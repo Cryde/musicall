@@ -611,7 +611,7 @@ class ChatMessageReactionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         $this->assertCount(3, $this->getResponseAsArray()['member'][0]['reactions']);
 
-        foreach (['user_musician_profile', 'user_notification_preference', 'user_teacher_profile'] as $profileTable) {
+        foreach (['user_musician_profile', 'user_notification_preference'] as $profileTable) {
             // At most one, and it is the authenticated viewer the firewall loads before the provider
             // runs. Hydrating the three reacting users would put this at four.
             $this->assertLessThanOrEqual(

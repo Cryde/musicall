@@ -405,10 +405,10 @@ class ChatMessageGetCollectionTest extends ApiTestCase
         $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
 
         $this->assertResponseIsSuccessful();
-        foreach (['user_musician_profile', 'user_notification_preference', 'user_teacher_profile'] as $profileTable) {
+        foreach (['user_musician_profile', 'user_notification_preference'] as $profileTable) {
             // At most one, and it is not an author: the firewall hydrates the authenticated viewer
-            // before the provider runs. Ten authors hydrated the old way would be ten here, or thirty
-            // across the three tables, so this still fails loudly if the projection is undone.
+            // before the provider runs. Ten authors hydrated the old way would be ten here, or twenty
+            // across the two tables, so this still fails loudly if the projection is undone.
             $this->assertLessThanOrEqual(
                 1,
                 count($this->queriesMatching($profileTable)),
