@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { DIRECTORY, SERVICE_KINDS } from '../constants/serviceKinds.js'
-import { serviceMenuEntries, visibleServiceSearches } from './serviceSearchLinks.js'
+import {
+  isDirectoryVisible,
+  kindSwitchQuery,
+  serviceMenuEntries,
+  visibleServiceSearches
+} from './serviceSearchLinks.js'
 
 const kindsOf = (searches) => searches.map(([kind]) => kind)
 
@@ -82,5 +87,39 @@ describe('serviceMenuEntries', () => {
         route: 'app_search_teacher'
       }
     ])
+  })
+})
+
+describe('isDirectoryVisible', () => {
+  it('shows the annuaire to everyone once announced, and to testers only before', () => {
+    assert.equal(isDirectoryVisible({ testerOnly: false }, false), true)
+    assert.equal(isDirectoryVisible({ testerOnly: true }, true), true)
+    assert.equal(isDirectoryVisible({ testerOnly: true }, false), false)
+  })
+})
+
+describe('kindSwitchQuery', () => {
+  const lyon = { lat: '45.76', lng: '4.84', location: 'Lyon', radius: '25' }
+
+  it('keeps the city and its radius, and drops what only the kind left behind means', () => {
+    assert.deepEqual(
+      kindSwitchQuery({ ...lyon, instrument: 'guitare', level: 'beginner', online: '1' }, false),
+      lyon
+    )
+  })
+
+  it('keeps the style for a search that has a style filter', () => {
+    assert.deepEqual(kindSwitchQuery({ ...lyon, style: 'rock', speciality: 'concert' }, true), {
+      ...lyon,
+      style: 'rock'
+    })
+  })
+
+  it('drops the style for a search without one', () => {
+    assert.deepEqual(kindSwitchQuery({ style: 'rock' }, false), {})
+  })
+
+  it('keeps nothing from a search with no filter', () => {
+    assert.deepEqual(kindSwitchQuery({}, true), {})
   })
 })

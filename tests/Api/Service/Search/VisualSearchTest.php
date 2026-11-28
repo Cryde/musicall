@@ -66,6 +66,9 @@ class VisualSearchTest extends ApiTestCase
                     '@type' => 'PhotographerSearchResult',
                     'username' => 'lea',
                     'name' => 'Léa Martin',
+                    'user_id' => $lea->user->id,
+                    'service_id' => $lea->id,
+                    'city' => 'Villeurbanne',
                     'headline' => 'Tes concerts en images',
                     'specialities' => ['concert', 'cover'],
                     'price' => 25000,
@@ -154,8 +157,8 @@ class VisualSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 2,
             'member' => [
-                $this->card(ServiceKind::Photography, 'villeurbanne', ['distance' => 4.3]),
-                $this->card(ServiceKind::Photography, 'travels', ['distance' => 50.2]),
+                $this->card(ServiceKind::Photography, 'villeurbanne', ['distance' => 4.3, 'city' => 'Villeurbanne']),
+                $this->card(ServiceKind::Photography, 'travels', ['distance' => 50.2, 'city' => 'Saint-Étienne']),
             ],
             'view' => ['@id' => '/api/services/photography?lat=45.764&lng=4.8357&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -210,6 +213,8 @@ class VisualSearchTest extends ApiTestCase
                     '@type' => 'GraphicDesignerSearchResult',
                     'username' => 'nina',
                     'name' => 'Nina Roy',
+                    'user_id' => $nina->user->id,
+                    'service_id' => $nina->id,
                     'headline' => 'Ta pochette, du croquis au fichier imprimeur',
                     'specialities' => ['cover', 'logo'],
                     'price' => 35000,
@@ -240,9 +245,9 @@ class VisualSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 2,
             'member' => [
-                $this->card(ServiceKind::Web, 'villeurbanne', ['distance' => 4.3]),
+                $this->card(ServiceKind::Web, 'villeurbanne', ['distance' => 4.3, 'city' => 'Villeurbanne']),
                 // Found remotely, so no distance.
-                $this->card(ServiceKind::Web, 'remote', ['online' => true]),
+                $this->card(ServiceKind::Web, 'remote', ['online' => true, 'city' => 'Saint-Étienne']),
             ],
             'view' => ['@id' => '/api/services/web?lat=45.764&lng=4.8357&online=1&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -269,7 +274,8 @@ class VisualSearchTest extends ApiTestCase
     /** Around a city, online adds the graphic designers who work remotely, wherever they are, after the ones in reach. */
     public function test_online_adds_the_graphic_designers_working_remotely_to_a_radius(): void
     {
-        ServicePlaceFactory::new()->atMyPlace(self::VILLEURBANNE)->create(['service' => $this->provider(ServiceKind::GraphicDesign, 'villeurbanne')]);
+        $villeurbanne = $this->provider(ServiceKind::GraphicDesign, 'villeurbanne');
+        ServicePlaceFactory::new()->atMyPlace(self::VILLEURBANNE)->create(['service' => $villeurbanne]);
         $remote = $this->provider(ServiceKind::GraphicDesign, 'remote');
         ServicePlaceFactory::new()->atMyPlace(self::SAINT_ETIENNE)->create(['service' => $remote]);
         ServicePlaceFactory::new()->remote()->create(['service' => $remote]);
@@ -289,6 +295,9 @@ class VisualSearchTest extends ApiTestCase
                     '@type' => 'GraphicDesignerSearchResult',
                     'username' => 'villeurbanne',
                     'name' => 'villeurbanne',
+                    'user_id' => $villeurbanne->user->id,
+                    'service_id' => $villeurbanne->id,
+                    'city' => 'Villeurbanne',
                     'specialities' => [],
                     'distance' => 4.3,
                     'online' => false,
@@ -300,6 +309,9 @@ class VisualSearchTest extends ApiTestCase
                     '@type' => 'GraphicDesignerSearchResult',
                     'username' => 'remote',
                     'name' => 'remote',
+                    'user_id' => $remote->user->id,
+                    'service_id' => $remote->id,
+                    'city' => 'Saint-Étienne',
                     'specialities' => [],
                     'online' => true,
                     'styles' => [],
@@ -312,7 +324,7 @@ class VisualSearchTest extends ApiTestCase
     public function test_a_speciality_keeps_its_graphic_designers_and_comes_first_on_their_card(): void
     {
         $this->provider(ServiceKind::GraphicDesign, 'covers', ['specialities' => ['cover']]);
-        $this->provider(ServiceKind::GraphicDesign, 'logos', ['specialities' => ['cover', 'logo']], created: '2024-01-02');
+        $logos = $this->provider(ServiceKind::GraphicDesign, 'logos', ['specialities' => ['cover', 'logo']], created: '2024-01-02');
 
         $this->client->request('GET', '/api/services/graphic-design', ['speciality' => 'logo']);
 
@@ -328,6 +340,8 @@ class VisualSearchTest extends ApiTestCase
                     '@type' => 'GraphicDesignerSearchResult',
                     'username' => 'logos',
                     'name' => 'logos',
+                    'user_id' => $logos->user->id,
+                    'service_id' => $logos->id,
                     'specialities' => ['logo', 'cover'],
                     'online' => false,
                     'styles' => [],
@@ -402,15 +416,28 @@ class VisualSearchTest extends ApiTestCase
             default => throw new \LogicException('Not a kind shown by its works'),
         };
 
+        $service = $this->serviceOf($username, $kind);
+
         return [
             '@id' => '/api/' . $resource . '_search_results/' . $username,
             '@type' => $type,
             'username' => $username,
             'name' => $username,
+            'user_id' => $service->user->id,
+            'service_id' => $service->id,
             'specialities' => [],
             'styles' => [],
             ...$remote,
             ...$filled,
         ];
+    }
+
+    /** The member's service of that kind, whose ids its card carries. */
+    private function serviceOf(string $username, ServiceKind $kind): Service
+    {
+        $service = ServiceFactory::repository()->findOneBy(['user' => UserFactory::repository()->findOneBy(['username' => $username]), 'kind' => $kind]);
+        self::assertInstanceOf(Service::class, $service);
+
+        return $service;
     }
 }

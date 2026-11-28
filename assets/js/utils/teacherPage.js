@@ -56,6 +56,21 @@ export function levelRange(levels) {
   return [ordered[0], ordered[ordered.length - 1]]
 }
 
+/**
+ * How a search card names the levels taught (#1456): all of them, one, two neighbours as a range (« Débutant à
+ * intermédiaire »), or two apart one after the other. Null without a known level.
+ */
+export function levelsLine(levels) {
+  const taught = orderedLevels(levels)
+  if (taught.length === 0) return null
+  if (taught.length === LEVEL_ORDER.length) return { key: 'all' }
+  if (taught.length === 1) return { key: 'one', level: taught[0] }
+
+  const [first, last] = [taught[0], taught.at(-1)]
+  const neighbours = LEVEL_ORDER.indexOf(last) - LEVEL_ORDER.indexOf(first) === taught.length - 1
+  return neighbours ? { key: 'range', from: first, to: last } : { key: 'pair', first, second: last }
+}
+
 /** Where the lessons happen, for one line: the teacher's own city first, then any place's city. */
 export function placesSummary(locations) {
   const places = Array.isArray(locations) ? locations : []

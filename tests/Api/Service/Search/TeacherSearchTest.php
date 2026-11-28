@@ -8,6 +8,7 @@ use App\Entity\Attribute\Instrument;
 use App\Entity\Attribute\Style;
 use App\Entity\Service\Service;
 use App\Entity\User;
+use App\Enum\Service\ServiceKind;
 use App\Enum\Service\ServiceStatus;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -80,6 +81,8 @@ class TeacherSearchTest extends ApiTestCase
                     '@type' => 'TeacherSearchResult',
                     'username' => 'claire',
                     'name' => 'Claire Dumont',
+                    'user_id' => $claire->user->id,
+                    'city' => 'Ixelles',
                     'instruments' => [
                         ['@type' => 'TeacherSearchInstrument', 'id' => $guitar->id, 'name' => 'Guitare', 'slug' => 'guitare'],
                         ['@type' => 'TeacherSearchInstrument', 'id' => $bass->id, 'name' => 'Basse', 'slug' => 'basse'],
@@ -182,9 +185,9 @@ class TeacherSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 3,
             'member' => [
-                $this->card('ixelles', ['distance' => 2.2]),
-                $this->card('uccle', ['distance' => 5.7]),
-                $this->card('travels_from_leuven', ['distance' => 24.7]),
+                $this->card('ixelles', ['distance' => 2.2, 'city' => 'Ixelles']),
+                $this->card('uccle', ['distance' => 5.7, 'city' => 'Uccle']),
+                $this->card('travels_from_leuven', ['distance' => 24.7, 'city' => 'Leuven']),
             ],
             'view' => ['@id' => '/api/services/teaching?lat=50.8503&lng=4.3517&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -207,9 +210,9 @@ class TeacherSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 2,
             'member' => [
-                $this->card('ixelles', ['distance' => 2.2]),
+                $this->card('ixelles', ['distance' => 2.2, 'city' => 'Ixelles']),
                 // Found online, so no distance: « En ligne ».
-                $this->card('liege_and_online', ['online' => true]),
+                $this->card('liege_and_online', ['online' => true, 'city' => 'Liège']),
             ],
             'view' => ['@id' => '/api/services/teaching?lat=50.8503&lng=4.3517&online=1&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -217,7 +220,10 @@ class TeacherSearchTest extends ApiTestCase
 
     public function test_a_point_without_a_radius_sorts_every_teacher_by_distance(): void
     {
-        ServicePlaceFactory::new()->remote()->create(['service' => $this->teacher('online_only')]);
+        $onlineOnly = $this->teacher('online_only');
+        // Where they live is not where they teach: their card names no city.
+        $onlineOnly->user->profile->location = 'Namur';
+        ServicePlaceFactory::new()->remote()->create(['service' => $onlineOnly]);
         ServicePlaceFactory::new()->atMyPlace(self::LIEGE)->create(['service' => $this->teacher('liege')]);
         ServicePlaceFactory::new()->atMyPlace(self::IXELLES)->create(['service' => $this->teacher('ixelles')]);
 
@@ -230,8 +236,8 @@ class TeacherSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 3,
             'member' => [
-                $this->card('ixelles', ['distance' => 2.2]),
-                $this->card('liege', ['distance' => 89.7]),
+                $this->card('ixelles', ['distance' => 2.2, 'city' => 'Ixelles']),
+                $this->card('liege', ['distance' => 89.7, 'city' => 'Liège']),
                 $this->card('online_only', ['online' => true]),
             ],
             'view' => ['@id' => '/api/services/teaching?lat=50.8503&lng=4.3517', '@type' => 'PartialCollectionView'],
@@ -340,9 +346,9 @@ class TeacherSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 3,
             'member' => [
-                $this->card('mid_free', ['distance' => 5.7, 'free_trial' => true]),
-                $this->card('far_free', ['distance' => 24.7, 'free_trial' => true]),
-                $this->card('near_no_trial', ['distance' => 2.2]),
+                $this->card('mid_free', ['distance' => 5.7, 'free_trial' => true, 'city' => 'Uccle']),
+                $this->card('far_free', ['distance' => 24.7, 'free_trial' => true, 'city' => 'Leuven']),
+                $this->card('near_no_trial', ['distance' => 2.2, 'city' => 'Ixelles']),
             ],
             'view' => ['@id' => '/api/services/teaching?lat=50.8503&lng=4.3517&order=free_trial&radius=50', '@type' => 'PartialCollectionView'],
         ]);
@@ -611,11 +617,14 @@ class TeacherSearchTest extends ApiTestCase
      */
     private function card(string $username, array $filled = []): array
     {
+        $service = $this->serviceOf($username, ServiceKind::Teaching);
+
         return [
             '@id' => '/api/teacher_search_results/' . $username,
             '@type' => 'TeacherSearchResult',
             'username' => $username,
             'name' => $username,
+            'user_id' => $service->user->id,
             'instruments' => [],
             'online' => false,
             'free_trial' => false,
@@ -623,5 +632,14 @@ class TeacherSearchTest extends ApiTestCase
             'styles' => [],
             ...$filled,
         ];
+    }
+
+    /** The member's service of that kind, whose ids its card carries. */
+    private function serviceOf(string $username, ServiceKind $kind): Service
+    {
+        $service = ServiceFactory::repository()->findOneBy(['user' => UserFactory::repository()->findOneBy(['username' => $username]), 'kind' => $kind]);
+        self::assertInstanceOf(Service::class, $service);
+
+        return $service;
     }
 }

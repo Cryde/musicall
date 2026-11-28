@@ -328,14 +328,23 @@ class Service implements ViewableInterface
         return $works;
     }
 
-    /** The city a page title names: the member's own place first, then any place, then the profile's city. */
+    /** The city a page title names: its place's city, then the profile's city. */
     public function mainCity(): ?string
+    {
+        return $this->placeCity() ?? ($this->user->profile->location ?: null);
+    }
+
+    /**
+     * The city of one of its places, the member's own first. Never the profile's: a member who only works remotely
+     * has no city to show on a search card.
+     */
+    public function placeCity(): ?string
     {
         $places = $this->places->filter(static fn (ServicePlace $place): bool => (bool) $place->city);
         $own = $places->filter(static fn (ServicePlace $place): bool => $place->type === ServicePlaceType::AtMyPlace)->first();
         $any = $own ?: $places->first();
 
-        return $any ? $any->city : ($this->user->profile->location ?: null);
+        return $any ? $any->city : null;
     }
 
     /** Whether one of its places is remote work, which a search card says. */

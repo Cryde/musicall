@@ -26,7 +26,7 @@ readonly class VisualSearchResultBuilder
     {
         $this->cardBuilder->fill($result, $service, $distance, $searchedSpeciality);
         $result->deliveryDays = DeliveryDetails::of($service)->deliveryDays;
-        // Its places are only loaded for a kind given remotely (ServiceRepository::findForSearchCards()).
+        // Only a kind given remotely says so; the others' cards never name remote work.
         $result->online = $service->kind->worksRemotely() ? $service->isOfferedRemotely() : null;
 
         return $result;

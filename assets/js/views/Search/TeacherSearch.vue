@@ -1,130 +1,65 @@
 <template>
-  <div class="flex flex-col gap-5 max-w-6xl w-full mx-auto">
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-surface-900 dark:text-surface-0">
-          {{ t('search.teacher.heading') }}
-        </h1>
-        <p class="mt-1 text-surface-600 dark:text-surface-400">{{ t('search.teacher.intro') }}</p>
-      </div>
-      <!-- At the top: a teacher checking who else teaches here sees it without scrolling past every result. -->
-      <p class="text-sm text-surface-600 dark:text-surface-400">
-        {{ t('search.teacher.teacher_cta') }}
-        <router-link :to="{ name: 'app_user_services' }" class="text-primary-700 dark:text-primary-300 font-medium hover:underline">
-          {{ t('search.teacher.teacher_cta_link') }}
-        </router-link>
-      </p>
-    </div>
+  <div class="flex flex-col gap-3 md:gap-8">
+    <SearchPageHeader
+      :title="t('search.teacher.heading')"
+      :crumb="t('menu.search_teachers')"
+      in-directory
+      :cta-label="t('search.teacher.offer_lessons')"
+      :cta-lead="t('search.teacher.teacher_cta')"
+      :cta-link="t('search.teacher.teacher_cta_link')"
+    />
+
+    <ServiceKindRow current="teaching" />
 
     <!-- The filters search on their own as they change (#1075). -->
-    <section
-      :aria-label="t('search.teacher.filters_label')"
-      class="bg-surface-0 dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 p-4 sm:p-5 flex flex-wrap items-center gap-3"
-    >
-      <div class="grid grid-cols-2 lg:flex lg:flex-wrap gap-2.5 w-full lg:w-auto">
-        <FloatLabel variant="in" class="col-span-2 sm:col-span-1">
-          <Select
-            v-model="filters.instrument"
-            input-id="teacher-search-instrument"
-            :options="teacherSearchStore.instruments"
-            option-label="name"
-            data-key="id"
-            filter
-            show-clear
-            class="w-full lg:w-44"
-          />
-          <label for="teacher-search-instrument">{{ t('search.teacher.instrument') }}</label>
-        </FloatLabel>
+    <SearchFilterBar :active-count="activeChips.length" @clear="clearFilters">
+      <Select
+        v-model="filters.instrument"
+        :options="teacherSearchStore.instruments"
+        option-label="name"
+        data-key="id"
+        filter
+        show-clear
+        :placeholder="t('search.teacher.instrument')"
+        :aria-label="t('search.teacher.instrument')"
+        class="w-full lg:w-48"
+      />
+      <SearchWhereField v-model:city="filters.city" v-model:radius="filters.radius" />
+      <Select
+        v-model="filters.level"
+        :options="levelOptions"
+        option-label="label"
+        option-value="value"
+        show-clear
+        :placeholder="t('search.teacher.level')"
+        :aria-label="t('search.teacher.level')"
+        class="w-full lg:w-40"
+      />
+      <Select
+        v-model="filters.ageGroup"
+        :options="ageGroupOptions"
+        option-label="label"
+        option-value="value"
+        show-clear
+        :placeholder="t('search.teacher.age_group')"
+        :aria-label="t('search.teacher.age_group')"
+        class="w-full lg:w-40"
+      />
+      <!-- Widens a search around a city; without one every teacher is already found. -->
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer lg:ml-1">
+        <ToggleSwitch v-model="filters.online" />
+        {{ t('search.teacher.online') }}
+      </label>
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+        <ToggleSwitch v-model="filters.freeTrial" />
+        {{ t('search.teacher.free_trial') }}
+      </label>
+    </SearchFilterBar>
 
-        <div class="col-span-2 sm:col-span-1">
-          <button
-            type="button"
-            class="p-select w-full lg:w-48 h-full min-h-[3.25rem] flex items-center justify-between gap-2 px-3 text-left"
-            :aria-expanded="isCityPanelOpen"
-            aria-haspopup="dialog"
-            @click="toggleCityPanel"
-          >
-            <span class="flex flex-col min-w-0">
-              <span class="text-xs text-surface-500 dark:text-surface-400">{{ t('search.teacher.where') }}</span>
-              <span class="truncate text-surface-900 dark:text-surface-0">{{ whereLabel }}</span>
-            </span>
-            <i class="pi pi-chevron-down text-surface-500 text-sm" aria-hidden="true" />
-          </button>
-          <Popover ref="cityPanel" @show="isCityPanelOpen = true" @hide="handleCityPanelHide">
-            <div class="flex flex-col gap-3 w-72">
-              <label for="teacher-search-city" class="text-sm font-medium">{{ t('search.teacher.where') }}</label>
-              <CityAutoComplete
-                ref="cityField"
-                v-model="cityDraft"
-                input-id="teacher-search-city"
-                :placeholder="t('search.teacher.city_placeholder')"
-                @blur="cityField?.pickFirstSuggestion()"
-              />
-              <span id="teacher-search-radius" class="text-sm font-medium">{{ t('search.teacher.radius') }}</span>
-              <SelectButton
-                v-model="filters.radius"
-                :options="radiusOptions"
-                option-label="label"
-                option-value="value"
-                :allow-empty="false"
-                aria-labelledby="teacher-search-radius"
-                class="w-full [&_.p-togglebutton]:flex-1"
-              />
-              <Button
-                v-if="filters.city"
-                :label="t('search.teacher.clear_city')"
-                icon="pi pi-times"
-                severity="secondary"
-                text
-                size="small"
-                class="self-start"
-                @click="clearCity"
-              />
-            </div>
-          </Popover>
-        </div>
+    <SearchFilterChips :chips="activeChips" />
 
-        <FloatLabel variant="in">
-          <Select
-            v-model="filters.level"
-            input-id="teacher-search-level"
-            :options="levelOptions"
-            option-label="label"
-            option-value="value"
-            show-clear
-            class="w-full lg:w-40"
-          />
-          <label for="teacher-search-level">{{ t('search.teacher.level') }}</label>
-        </FloatLabel>
-
-        <FloatLabel variant="in">
-          <Select
-            v-model="filters.ageGroup"
-            input-id="teacher-search-age-group"
-            :options="ageGroupOptions"
-            option-label="label"
-            option-value="value"
-            show-clear
-            class="w-full lg:w-40"
-          />
-          <label for="teacher-search-age-group">{{ t('search.teacher.age_group') }}</label>
-        </FloatLabel>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-3 lg:ml-2">
-        <!-- Widens a search around a city; without one every teacher is already found. -->
-        <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
-          <ToggleSwitch v-model="filters.online" />
-          {{ t('search.teacher.online') }}
-        </label>
-        <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
-          <ToggleSwitch v-model="filters.freeTrial" />
-          {{ t('search.teacher.free_trial') }}
-        </label>
-      </div>
-    </section>
-
-    <div class="flex flex-wrap items-center gap-3">
+    <!-- No count without an answer: « Aucun prof » under the skeletons, or over an error, read as an empty search. -->
+    <div v-if="!isLoading && !hasError" class="flex flex-wrap items-center gap-3">
       <h2 class="font-semibold text-surface-900 dark:text-surface-0" aria-live="polite">
         {{ resultsHeading }}
       </h2>
@@ -145,13 +80,13 @@
 
     <Message v-if="hasError" severity="error" :closable="false">{{ t('search.teacher.error') }}</Message>
 
-    <div v-if="isLoading" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Skeleton v-for="n in 4" :key="n" height="13rem" border-radius="1rem" />
+    <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-8">
+      <Skeleton v-for="n in 4" :key="n" height="17rem" border-radius="1rem" />
     </div>
 
     <template v-else-if="teacherSearchStore.teachers.length">
       <div
-        class="grid grid-cols-1 lg:grid-cols-2 gap-4 transition-opacity"
+        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-8 items-stretch transition-opacity"
         :class="{ 'opacity-60': isRefreshing }"
         :aria-busy="isRefreshing"
       >
@@ -164,33 +99,25 @@
           @toggle-listen="toggleListen(teacher.username)"
         />
       </div>
-      <div v-if="teacherSearchStore.hasMore" class="flex justify-center">
+      <div v-if="teacherSearchStore.hasMore" class="flex justify-center md:mb-9">
         <Button
           :label="t('search.teacher.load_more')"
+          :icon="isLoadingMore ? 'pi pi-spin pi-spinner' : 'pi pi-arrow-down'"
           :loading="isLoadingMore"
           severity="secondary"
-          outlined
+          size="large"
           @click="loadMore"
         />
       </div>
     </template>
 
-    <div
+    <SearchEmptyState
       v-else-if="!hasError"
-      class="bg-surface-0 dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 p-8 text-center flex flex-col items-center gap-3"
-    >
-      <i class="pi pi-search text-3xl text-surface-400" aria-hidden="true" />
-      <p class="font-semibold text-surface-900 dark:text-surface-0">{{ t('search.teacher.empty_title') }}</p>
-      <p class="text-surface-600 dark:text-surface-400">{{ t('search.teacher.empty_text') }}</p>
-      <Button
-        v-if="hasFilters"
-        :label="t('search.teacher.clear_filters')"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="clearFilters"
-      />
-    </div>
+      :title="t('search.teacher.empty_title')"
+      :text="t('search.teacher.empty_text')"
+      :can-clear="hasFilters"
+      @clear="clearFilters"
+    />
   </div>
 </template>
 
@@ -200,9 +127,7 @@ defineOptions({ name: 'TeacherSearch' })
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
 import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
-import FloatLabel from 'primevue/floatlabel'
 import Message from 'primevue/message'
-import Popover from 'primevue/popover'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
@@ -210,11 +135,17 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import CityAutoComplete from '../../components/Global/CityAutoComplete.vue'
+import SearchEmptyState from '../../components/Search/Service/SearchEmptyState.vue'
+import SearchFilterBar from '../../components/Search/Service/SearchFilterBar.vue'
+import SearchFilterChips from '../../components/Search/Service/SearchFilterChips.vue'
+import SearchPageHeader from '../../components/Search/Service/SearchPageHeader.vue'
+import SearchWhereField from '../../components/Search/Service/SearchWhereField.vue'
+import ServiceKindRow from '../../components/Search/Service/ServiceKindRow.vue'
 import { getAgeGroupLabel, getStudentLevelLabel } from '../../constants/teacherProfile.js'
 import { intlLocale } from '../../i18n/formatLocale.js'
 import { useTeacherSearchStore } from '../../store/search/teacher.js'
 import { createSearchAutoRun } from '../../utils/searchAutoRun.js'
+import { activeSearchFilters } from '../../utils/teacherResults.js'
 import { loadNextResultsPage } from '../../utils/teacherResultsNavigation.js'
 import {
   effectiveOrder,
@@ -223,7 +154,6 @@ import {
   TEACHER_AGE_GROUPS,
   TEACHER_LEVELS,
   TEACHER_ORDERS,
-  TEACHER_RADII,
   teacherFiltersFromUrlQuery,
   teacherSearchParams,
   teacherSearchUrlQuery
@@ -255,11 +185,6 @@ const TITLE_KEYS = {
 }
 
 const filters = reactive(emptyTeacherFilters())
-// The city field's own value: the typed text until a city is picked.
-const cityDraft = ref(null)
-const cityField = ref(null)
-const cityPanel = ref(null)
-const isCityPanelOpen = ref(false)
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
@@ -267,12 +192,6 @@ const isLoadingMore = ref(false)
 const hasError = ref(false)
 const playingUsername = ref(null)
 
-const radiusOptions = computed(() =>
-  TEACHER_RADII.map((radius) => ({
-    value: radius,
-    label: t('search.teacher.radius_option', { radius })
-  }))
-)
 const levelOptions = computed(() =>
   TEACHER_LEVELS.map((level) => ({ value: level, label: getStudentLevelLabel(level) }))
 )
@@ -291,10 +210,36 @@ const searchedInstrumentSlug = computed(() => teacherSearchStore.filters?.instru
 // No city and no order asked: the newest first, which no button names.
 const shownOrder = computed(() => effectiveOrder(filters.order, !!filters.city))
 
-const whereLabel = computed(() =>
-  filters.city
-    ? t('search.teacher.where_value', { city: filters.city.name, radius: filters.radius })
-    : t('search.teacher.anywhere')
+// « Filtres actifs » (#1456): the filters the search reads as set, each with its words and its ×.
+const CHIPS = {
+  instrument: { label: (filter) => filter.name, remove: () => (filters.instrument = null) },
+  city: {
+    label: (filter) =>
+      t('search.service.where_value', { city: filter.city, radius: filter.radius }),
+    icon: 'pi pi-map-marker',
+    remove: () => (filters.city = null)
+  },
+  level: {
+    label: (filter) => getStudentLevelLabel(filter.level),
+    remove: () => (filters.level = null)
+  },
+  age_group: {
+    label: (filter) => getAgeGroupLabel(filter.ageGroup),
+    remove: () => (filters.ageGroup = null)
+  },
+  online: { label: () => t('search.teacher.online'), remove: () => (filters.online = false) },
+  free_trial: {
+    label: () => t('search.teacher.free_trial'),
+    remove: () => (filters.freeTrial = false)
+  }
+}
+const activeChips = computed(() =>
+  activeSearchFilters(filters).map((filter) => ({
+    key: filter.key,
+    label: CHIPS[filter.key].label(filter),
+    icon: CHIPS[filter.key].icon,
+    remove: CHIPS[filter.key].remove
+  }))
 )
 
 /**
@@ -354,7 +299,6 @@ onMounted(async () => {
   // Only an instrument in the address needs the list before searching: its slug becomes an id.
   if (route.query.instrument) await instrumentsLoaded
   Object.assign(filters, teacherFiltersFromUrlQuery(route.query, teacherSearchStore.instruments))
-  cityDraft.value = filters.city
   searchedKey = filtersKey.value
   try {
     await teacherSearchStore.search(filters)
@@ -411,29 +355,6 @@ async function loadMore() {
 
 function clearFilters() {
   Object.assign(filters, emptyTeacherFilters())
-  cityDraft.value = null
-}
-
-// --- The city -------------------------------------------------------------------------------------------
-
-function toggleCityPanel(event) {
-  cityPanel.value.toggle(event)
-}
-
-// A city counts once picked, not while it is typed.
-watch(cityDraft, (city) => {
-  if (city && typeof city === 'object') filters.city = city
-  else if (!city) filters.city = null
-})
-
-async function handleCityPanelHide() {
-  isCityPanelOpen.value = false
-  await cityField.value?.pickFirstSuggestion()
-}
-
-function clearCity() {
-  cityDraft.value = null
-  cityPanel.value.hide()
 }
 
 function toggleListen(username) {

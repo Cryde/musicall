@@ -1,19 +1,24 @@
 <template>
-  <div class="flex flex-col gap-6 max-w-6xl w-full mx-auto">
-    <div>
-      <h1 class="text-2xl md:text-3xl font-bold text-surface-900 dark:text-surface-0">{{ t('search.directory.heading') }}</h1>
-      <p class="mt-1 max-w-2xl text-surface-600 dark:text-surface-400">{{ t('search.directory.intro') }}</p>
-    </div>
+  <div class="flex flex-col gap-3 md:gap-8">
+    <SearchPageHeader
+      :title="t('search.directory.heading')"
+      :intro="t('search.directory.intro')"
+      :crumb="t('search.directory.heading')"
+      :cta-label="t('search.service.offer_services')"
+      :cta-lead="t('search.directory.cta')"
+      :cta-link="t('search.service.cta_link')"
+    />
 
-    <section aria-labelledby="directory-pros">
-      <h2 id="directory-pros" class="mb-3 text-lg font-semibold text-surface-900 dark:text-surface-0">
-        {{ t('search.directory.pros') }}
+    <section aria-labelledby="directory-kinds">
+      <h2 id="directory-kinds" class="mb-2 md:mb-3 text-sm font-normal text-surface-600 dark:text-surface-400">
+        {{ t('search.service.looking_for') }}
       </h2>
       <Message v-if="hasError" severity="error" :closable="false">{{ t('search.directory.error') }}</Message>
-      <ul v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4" :aria-busy="isLoading">
+      <!-- Two per row on a phone, like « Un musicien / Un groupe ». -->
+      <ul v-else class="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3" :aria-busy="isLoading">
         <li v-for="card in cards" :key="card.key">
-          <Skeleton v-if="isLoading" height="11rem" border-radius="1rem" />
-          <DirectoryKindCard v-else :kind="card.kind" :count="card.count" />
+          <Skeleton v-if="isLoading" height="4.25rem" border-radius="0.75rem" />
+          <DirectoryKindTile v-else :kind="card.kind" :count="card.count" />
         </li>
       </ul>
     </section>
@@ -34,9 +39,7 @@
       </div>
     </section>
 
-    <div
-      class="flex flex-wrap sm:flex-nowrap items-center gap-4 p-5 rounded-2xl border bg-surface-0 dark:bg-surface-900 border-surface-200 dark:border-surface-700"
-    >
+    <div class="flex flex-wrap sm:flex-nowrap items-center gap-4 p-5 rounded-2xl shadow-sm bg-surface-0 dark:bg-surface-900">
       <span
         class="w-10 h-10 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300"
       >
@@ -50,18 +53,10 @@
         :label="t('search.directory.trade_cta')"
         icon="pi pi-comment"
         severity="secondary"
-        outlined
         class="w-full sm:w-auto shrink-0"
         @click="handleSuggestTrade"
       />
     </div>
-
-    <p class="text-sm text-center text-surface-600 dark:text-surface-400">
-      {{ t('search.directory.cta') }}
-      <router-link :to="{ name: 'app_user_services' }" class="text-primary-700 dark:text-primary-300 font-medium hover:underline">
-        {{ t('search.service.cta_link') }}
-      </router-link>
-    </p>
   </div>
 </template>
 
@@ -74,11 +69,12 @@ import Tag from 'primevue/tag'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import serviceSearchApi from '../../api/service/serviceSearch.js'
+import SearchPageHeader from '../../components/Search/Service/SearchPageHeader.vue'
 import { SERVICE_KINDS } from '../../constants/serviceKinds.js'
 import { useFeedbackStore } from '../../store/feedback.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { directoryCards } from '../../utils/directory.js'
-import DirectoryKindCard from './DirectoryKindCard.vue'
+import DirectoryKindTile from './DirectoryKindTile.vue'
 
 const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()

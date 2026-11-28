@@ -1,121 +1,66 @@
 <template>
-  <div class="flex flex-col gap-5 max-w-6xl w-full mx-auto">
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-surface-900 dark:text-surface-0">
-          {{ t(config.text.heading) }}
-        </h1>
-        <p class="mt-1 text-surface-600 dark:text-surface-400">{{ t(SERVICE_KINDS[kind].search.introKey) }}</p>
-      </div>
-      <p class="text-sm text-surface-600 dark:text-surface-400">
-        {{ t(config.text.cta) }}
-        <router-link :to="{ name: 'app_user_services' }" class="text-primary-700 dark:text-primary-300 font-medium hover:underline">
-          {{ t('search.service.cta_link') }}
-        </router-link>
-      </p>
-    </div>
+  <div class="flex flex-col gap-3 md:gap-8">
+    <SearchPageHeader
+      :title="t(config.text.heading)"
+      :crumb="t(SERVICE_KINDS[kind].search.menuKey)"
+      in-directory
+      :cta-label="t('search.service.offer_services')"
+      :cta-lead="t(config.text.cta)"
+      :cta-link="t('search.service.cta_link')"
+    />
+
+    <ServiceKindRow :current="kind" />
 
     <!-- The filters search on their own as they change. -->
-    <section
-      :aria-label="t('search.service.filters_label')"
-      class="bg-surface-0 dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 p-4 sm:p-5 flex flex-wrap items-center gap-3"
-    >
-      <div class="grid grid-cols-2 lg:flex lg:flex-wrap gap-2.5 w-full lg:w-auto">
-        <FloatLabel variant="in" class="col-span-2 sm:col-span-1">
-          <Select
-            v-model="filters.speciality"
-            :input-id="`${idPrefix}-speciality`"
-            :options="specialityOptions"
-            option-label="label"
-            option-value="value"
-            show-clear
-            class="w-full lg:w-52"
-          />
-          <label :for="`${idPrefix}-speciality`">{{ t('search.service.speciality') }}</label>
-        </FloatLabel>
-
-        <div class="col-span-2 sm:col-span-1">
-          <button
-            type="button"
-            class="p-select w-full lg:w-48 h-full min-h-[3.25rem] flex items-center justify-between gap-2 px-3 text-left"
-            :aria-expanded="isCityPanelOpen"
-            aria-haspopup="dialog"
-            @click="(event) => cityPanel.toggle(event)"
-          >
-            <span class="flex flex-col min-w-0">
-              <span class="text-xs text-surface-500 dark:text-surface-400">{{ t('search.service.where') }}</span>
-              <span class="truncate text-surface-900 dark:text-surface-0">{{ whereLabel }}</span>
-            </span>
-            <i class="pi pi-chevron-down text-surface-500 text-sm" aria-hidden="true" />
-          </button>
-          <Popover ref="cityPanel" @show="isCityPanelOpen = true" @hide="handleCityPanelHide">
-            <div class="flex flex-col gap-3 w-72">
-              <label :for="`${idPrefix}-city`" class="text-sm font-medium">{{ t('search.service.where') }}</label>
-              <CityAutoComplete
-                ref="cityField"
-                v-model="cityDraft"
-                :input-id="`${idPrefix}-city`"
-                :placeholder="t('search.service.city_placeholder')"
-                @blur="cityField?.pickFirstSuggestion()"
-              />
-              <span :id="`${idPrefix}-radius`" class="text-sm font-medium">{{ t('search.service.radius') }}</span>
-              <SelectButton
-                v-model="filters.radius"
-                :options="radiusOptions"
-                option-label="label"
-                option-value="value"
-                :allow-empty="false"
-                :aria-labelledby="`${idPrefix}-radius`"
-                class="w-full [&_.p-togglebutton]:flex-1"
-              />
-              <Button
-                v-if="filters.city"
-                :label="t('search.service.clear_city')"
-                icon="pi pi-times"
-                severity="secondary"
-                text
-                size="small"
-                class="self-start"
-                @click="clearCity"
-              />
-            </div>
-          </Popover>
-        </div>
-
-        <FloatLabel variant="in" class="col-span-2 sm:col-span-1">
-          <Select
-            v-model="filters.style"
-            :input-id="`${idPrefix}-style`"
-            :options="styleStore.styles || []"
-            option-label="name"
-            data-key="id"
-            filter
-            show-clear
-            class="w-full lg:w-44"
-          />
-          <label :for="`${idPrefix}-style`">{{ t('search.service.style') }}</label>
-        </FloatLabel>
-      </div>
-
+    <SearchFilterBar :active-count="activeChips.length" @clear="clearFilters">
+      <Select
+        v-model="filters.speciality"
+        :options="specialityOptions"
+        option-label="label"
+        option-value="value"
+        show-clear
+        :placeholder="t('search.service.speciality')"
+        :aria-label="t('search.service.speciality')"
+        class="w-full lg:w-52"
+      />
+      <SearchWhereField v-model:city="filters.city" v-model:radius="filters.radius" />
+      <Select
+        v-model="filters.style"
+        :options="styleStore.styles || []"
+        option-label="name"
+        data-key="id"
+        filter
+        show-clear
+        :placeholder="t('search.service.style')"
+        :aria-label="t('search.service.style')"
+        class="w-full lg:w-48"
+      />
       <!-- Widens a search around a city; without one every member is already found. -->
-      <label v-if="config.hasOnline" class="inline-flex items-center gap-2 text-sm cursor-pointer lg:ml-2">
+      <label v-if="config.hasOnline" class="inline-flex items-center gap-2 text-sm cursor-pointer lg:ml-1">
         <ToggleSwitch v-model="filters.online" />
         {{ t(config.text.online) }}
       </label>
-    </section>
+    </SearchFilterBar>
 
-    <h2 class="font-semibold text-surface-900 dark:text-surface-0" aria-live="polite">
+    <SearchFilterChips :chips="activeChips" />
+
+    <!-- No count without an answer: « Aucun photographe » under the skeletons, or over an error, read as an empty search. -->
+    <h2 v-if="!isLoading && !hasError" class="font-semibold text-surface-900 dark:text-surface-0" aria-live="polite">
       {{ t(SERVICE_KINDS[kind].search.countKey, { count: totalItems }, totalItems) }}
     </h2>
 
     <Message v-if="hasError" severity="error" :closable="false">{{ t('search.service.error') }}</Message>
 
-    <div v-if="isLoading" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Skeleton v-for="n in 4" :key="n" height="11rem" border-radius="1rem" />
+    <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-8">
+      <Skeleton v-for="n in 4" :key="n" height="17rem" border-radius="1rem" />
     </div>
 
     <template v-else-if="results.length">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 transition-opacity" :class="{ 'opacity-60': isRefreshing }" :aria-busy="isRefreshing">
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-8 items-stretch transition-opacity"
+        :class="{ 'opacity-60': isRefreshing }"
+        :aria-busy="isRefreshing"
+      >
         <SpecialitySearchCard
           v-for="result in results"
           :key="result.username"
@@ -124,61 +69,61 @@
           :speciality-keys="config.specialityKeys"
           :unit-keys="config.unitKeys"
           :days="config.daysField ? result[config.daysField] : null"
+          :searched-style-id="filters.style?.id ?? null"
         />
       </div>
-      <div v-if="hasMore" class="flex justify-center">
-        <Button :label="t(config.text.loadMore)" :loading="isLoadingMore" severity="secondary" outlined @click="loadMore" />
+      <div v-if="hasMore" class="flex justify-center md:mb-9">
+        <Button
+          :label="t(config.text.loadMore)"
+          :icon="isLoadingMore ? 'pi pi-spin pi-spinner' : 'pi pi-arrow-down'"
+          :loading="isLoadingMore"
+          severity="secondary"
+          size="large"
+          @click="loadMore"
+        />
       </div>
     </template>
 
-    <div
+    <SearchEmptyState
       v-else-if="!hasError"
-      class="bg-surface-0 dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 p-8 text-center flex flex-col items-center gap-3"
-    >
-      <i class="pi pi-search text-3xl text-surface-400" aria-hidden="true" />
-      <p class="font-semibold text-surface-900 dark:text-surface-0">{{ t(config.text.emptyTitle) }}</p>
-      <p class="text-surface-600 dark:text-surface-400">{{ t(config.text.emptyText) }}</p>
-      <Button
-        v-if="hasFilters"
-        :label="t('search.service.clear_filters')"
-        severity="secondary"
-        outlined
-        size="small"
-        @click="clearFilters"
-      />
-    </div>
+      :title="t(config.text.emptyTitle)"
+      :text="t(config.text.emptyText)"
+      :can-clear="hasFilters"
+      @clear="clearFilters"
+    />
   </div>
 </template>
 
 <script setup>
 import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
-import FloatLabel from 'primevue/floatlabel'
 import Message from 'primevue/message'
-import Popover from 'primevue/popover'
 import Select from 'primevue/select'
-import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import serviceSearchApi from '../../api/service/serviceSearch.js'
-import CityAutoComplete from '../../components/Global/CityAutoComplete.vue'
+import SearchEmptyState from '../../components/Search/Service/SearchEmptyState.vue'
+import SearchFilterBar from '../../components/Search/Service/SearchFilterBar.vue'
+import SearchFilterChips from '../../components/Search/Service/SearchFilterChips.vue'
+import SearchPageHeader from '../../components/Search/Service/SearchPageHeader.vue'
+import SearchWhereField from '../../components/Search/Service/SearchWhereField.vue'
+import ServiceKindRow from '../../components/Search/Service/ServiceKindRow.vue'
 import { SERVICE_KINDS } from '../../constants/serviceKinds.js'
 import { SPECIALITY_SEARCHES } from '../../constants/specialitySearches.js'
 import { useStyleStore } from '../../store/attribute/style.js'
 import { createSearchAutoRun } from '../../utils/searchAutoRun.js'
 import {
   emptySpecialityFilters,
-  SPECIALITY_SEARCH_RADII,
   specialityFiltersFromUrlQuery,
   specialitySearchParams,
   specialitySearchUrlQuery
 } from '../../utils/specialitySearch.js'
 import SpecialitySearchCard from './SpecialitySearchCard.vue'
 
-/** The searches by speciality (#1410, #1411): sound engineers, photographers and videographers, on the teacher search's model. */
+/** The searches by speciality (#1410, #1411), on the teacher search's model, drawn like the musician search (#1456). */
 const props = defineProps({
   /** A ServiceKind value of SPECIALITY_SEARCHES, from the route. */
   kind: { type: String, required: true }
@@ -194,11 +139,6 @@ const specialities = computed(() => Object.keys(config.value.specialityKeys))
 const idPrefix = computed(() => `${props.kind}-search`)
 
 const filters = reactive(emptySpecialityFilters())
-// The city field's own value: the typed text until a city is picked.
-const cityDraft = ref(null)
-const cityField = ref(null)
-const cityPanel = ref(null)
-const isCityPanelOpen = ref(false)
 
 const results = ref([])
 const totalItems = ref(0)
@@ -215,16 +155,32 @@ const specialityOptions = computed(() =>
     label: t(config.value.specialityKeys[speciality])
   }))
 )
-const radiusOptions = computed(() =>
-  SPECIALITY_SEARCH_RADII.map((radius) => ({
-    value: radius,
-    label: t('search.service.radius_option', { radius })
-  }))
-)
-const whereLabel = computed(() =>
-  filters.city
-    ? t('search.service.where_value', { city: filters.city.name, radius: filters.radius })
-    : t('search.service.anywhere')
+// « Filtres actifs » (#1456). « À distance aussi » only widens a search around a city, so alone it is not one.
+const activeChips = computed(() =>
+  [
+    filters.speciality && {
+      key: 'speciality',
+      label: t(config.value.specialityKeys[filters.speciality]),
+      remove: () => (filters.speciality = null)
+    },
+    filters.city && {
+      key: 'city',
+      label: t('search.service.where_value', { city: filters.city.name, radius: filters.radius }),
+      icon: 'pi pi-map-marker',
+      remove: () => (filters.city = null)
+    },
+    filters.style && {
+      key: 'style',
+      label: filters.style.name,
+      remove: () => (filters.style = null)
+    },
+    filters.city &&
+      filters.online && {
+        key: 'online',
+        label: t(config.value.text.online),
+        remove: () => (filters.online = false)
+      }
+  ].filter(Boolean)
 )
 
 useTitle(() => t(config.value.text.title), { restoreOnUnmount: false })
@@ -272,7 +228,6 @@ async function start() {
   )
   // Only a kind given remotely is searched that way.
   if (!config.value.hasOnline) filters.online = false
-  cityDraft.value = filters.city
   searchedKey = filtersKey.value
   try {
     await search(specialitySearchParams(filters))
@@ -327,22 +282,5 @@ async function loadMore() {
 
 function clearFilters() {
   Object.assign(filters, emptySpecialityFilters())
-  cityDraft.value = null
-}
-
-// A city counts once picked, not while it is typed.
-watch(cityDraft, (city) => {
-  if (city && typeof city === 'object') filters.city = city
-  else if (!city) filters.city = null
-})
-
-async function handleCityPanelHide() {
-  isCityPanelOpen.value = false
-  await cityField.value?.pickFirstSuggestion()
-}
-
-function clearCity() {
-  cityDraft.value = null
-  cityPanel.value.hide()
 }
 </script>
