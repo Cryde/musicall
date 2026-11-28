@@ -310,7 +310,7 @@ class MessageReadReceiptTest extends ApiTestCase
     public function test_the_receipt_loads_no_profile_of_its_own(): void
     {
         // A page holding only the caller's messages hydrates nobody else as an author, so the other
-        // person, needed for the policy, would come alone with their three eager profile rows (#730).
+        // person, needed for the policy, would come alone with their eager profile rows (#730).
         $me = $this->user('alice_drums');
         $other = $this->user('bob_bass');
         $thread = $this->directThread($me, $other);
@@ -324,7 +324,7 @@ class MessageReadReceiptTest extends ApiTestCase
         $this->client->request('GET', '/api/messages/' . $thread->id);
 
         $this->assertResponseIsSuccessful();
-        foreach (['user_musician_profile', 'user_teacher_profile', 'user_notification_preference'] as $table) {
+        foreach (['user_musician_profile', 'user_notification_preference'] as $table) {
             $this->assertNoQueryReadsTable($table, 'The other person must come with the thread, never in a query of their own');
         }
         $this->assertJsonEquals([

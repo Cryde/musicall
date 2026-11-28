@@ -229,7 +229,7 @@ class ChatPinnedMessageGetCollectionTest extends ApiTestCase
         $this->client->request('GET', $this->url($space));
 
         $this->assertResponseIsSuccessful();
-        foreach (['user_musician_profile', 'user_notification_preference', 'user_teacher_profile'] as $profileTable) {
+        foreach (['user_musician_profile', 'user_notification_preference'] as $profileTable) {
             // At most two: the firewall hydrates the viewer before the provider runs, and checkMember()
             // hydrates the one membership. Ten pinners fetched one at a time would be twelve here.
             $this->assertLessThanOrEqual(

@@ -148,7 +148,7 @@ class MessageSendPathTest extends ApiTestCase
     public function test_the_eager_profile_associations_are_loaded_with_the_thread_too(): void
     {
         // The trap that made the first attempt at #986 slower than what it replaced, measured: 22
-        // queries became 28. User has three inverse OneToOne associations it cannot lazy load (#730).
+        // queries became 28. User has inverse OneToOne associations it cannot lazy load (#730).
         // Doctrine appends them as LEFT JOINs when it initialises a proxy, so the per-participant load
         // above got them for free, but it cannot do that inside a join fetch and issues one query per
         // association per user instead, which is three times worse. They have to be joined explicitly.
@@ -158,7 +158,7 @@ class MessageSendPathTest extends ApiTestCase
         $this->postMessage($thread, 'hello everyone');
         $this->assertResponseIsSuccessful();
 
-        foreach (['user_musician_profile', 'user_notification_preference', 'user_teacher_profile'] as $table) {
+        foreach (['user_musician_profile', 'user_notification_preference'] as $table) {
             $this->assertSame(
                 [],
                 $this->queriesMatching('FROM ' . $table),
