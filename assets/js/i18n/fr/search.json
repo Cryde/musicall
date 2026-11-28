@@ -129,16 +129,9 @@
     "title_city": "Prof de musique à {city} - MusicAll",
     "title_instrument_city": "Prof {instrument} à {city} - MusicAll",
     "heading": "Trouver un prof",
-    "intro": "Des musiciens qui enseignent près de chez toi, ou en ligne.",
     "filters_label": "Filtres de la recherche",
     "instrument": "Instrument",
-    "where": "Où",
-    "anywhere": "Partout",
     "where_value": "{city}, {radius} km",
-    "city_placeholder": "Ta ville",
-    "radius": "Distance",
-    "radius_option": "{radius} km",
-    "clear_city": "Partout",
     "level": "Niveau",
     "age_group": "Pour",
     "online": "En ligne aussi",
@@ -159,18 +152,19 @@
     "price_from": "dès {price}",
     "per_minutes": "les {minutes} min",
     "free_trial_badge": "Essai offert",
-    "listen": "Écouter",
+    "listen": "Écouter un extrait",
     "listen_close": "Fermer",
     "listen_aria": "Écouter {name}",
-    "view": "Voir ses cours",
-    "view_aria": "Voir ses cours : {name}",
     "load_more": "Voir plus de profs",
     "empty_title": "Aucun prof ne correspond à ta recherche",
     "empty_text": "Élargis la distance, ajoute les profs en ligne ou retire un filtre.",
-    "clear_filters": "Effacer les filtres",
     "error": "La recherche n'a pas abouti. Réessaie dans un instant.",
     "teacher_cta": "Tu donnes des cours ?",
-    "teacher_cta_link": "Crée ta page prof"
+    "teacher_cta_link": "Crée ta page prof",
+    "offer_lessons": "Proposer mes cours",
+    "city_online": "{city}, ou en ligne",
+    "levels_all": "Tous niveaux",
+    "levels_pair": "{first} et {second}"
   },
   "pending": {
     "announce_sign_in": "Connecte-toi pour publier ton annonce, on garde ce que tu as écrit.",
@@ -183,7 +177,6 @@
   },
   "sound_engineer": {
     "heading": "Trouver un ingé son",
-    "intro": "Mixage, mastering, enregistrement ou son en concert, près de chez toi ou à distance.",
     "engineer_cta": "Tu es ingénieur du son ?",
     "count": "Aucun ingé son | {count} ingé son | {count} ingés son",
     "load_more": "Voir plus d'ingés son",
@@ -192,7 +185,6 @@
   },
   "photographer": {
     "heading": "Trouver un photographe",
-    "intro": "Concert, photo promo, pochette ou studio, près de chez toi.",
     "cta": "Tu es photographe ?",
     "count": "Aucun photographe | {count} photographe | {count} photographes",
     "load_more": "Voir plus de photographes",
@@ -201,7 +193,6 @@
   },
   "videographer": {
     "heading": "Trouver un vidéaste",
-    "intro": "Clip, live session, captation de concert ou montage, près de chez toi.",
     "cta": "Tu es vidéaste ?",
     "count": "Aucun vidéaste | {count} vidéaste | {count} vidéastes",
     "load_more": "Voir plus de vidéastes",
@@ -210,7 +201,6 @@
   },
   "graphic_designer": {
     "heading": "Trouver un graphiste",
-    "intro": "Pochette, logo, affiche ou merch, près de chez toi ou à distance.",
     "cta": "Tu es graphiste ?",
     "count": "Aucun graphiste | {count} graphiste | {count} graphistes",
     "load_more": "Voir plus de graphistes",
@@ -219,7 +209,6 @@
   },
   "webmaster": {
     "heading": "Trouver un webmaster",
-    "intro": "Site de groupe, dossier de presse en ligne ou boutique, près de chez toi ou à distance.",
     "cta": "Tu es webmaster ?",
     "count": "Aucun webmaster | {count} webmaster | {count} webmasters",
     "load_more": "Voir plus de webmasters",
@@ -228,7 +217,6 @@
   },
   "producer": {
     "heading": "Trouver un producteur",
-    "intro": "Beatmaking, arrangement, réalisation artistique ou topline, près de chez toi ou à distance.",
     "cta": "Tu es producteur ?",
     "count": "Aucun producteur | {count} producteur | {count} producteurs",
     "load_more": "Voir plus de producteurs",
@@ -254,14 +242,25 @@
     "online": "À distance aussi",
     "days": "{count} jour de délai | {count} jours de délai",
     "empty_text": "Élargis la distance ou retire un filtre.",
-    "empty_text_online": "Élargis la distance, ajoute ceux qui travaillent à distance ou retire un filtre."
+    "empty_text_online": "Élargis la distance, ajoute ceux qui travaillent à distance ou retire un filtre.",
+    "offer_services": "Proposer mes services",
+    "looking_for": "Je recherche :",
+    "show_filters": "Afficher les filtres",
+    "show_filters_count": "Afficher les filtres · {count}",
+    "hide_filters": "Masquer les filtres",
+    "active_filters": "Filtres actifs :",
+    "view_page": "Voir la page",
+    "view_page_aria": "Voir la page de {name}",
+    "contact": "Contacter",
+    "contact_aria": "Contacter {name}",
+    "all_styles_aria": "+{count} : {styles}",
+    "city_remote": "{city}, ou à distance",
+    "where_aria": "Où : {place}"
   },
   "directory": {
     "title": "Annuaire des pros de la musique - MusicAll",
     "heading": "Annuaire",
     "intro": "Les pros de la musique près de chez toi : choisis un métier, puis cherche autour de ta ville.",
-    "pros": "Pros",
-    "nobody_yet": "Personne pour l'instant",
     "be_first": "Sois le premier",
     "places": "Lieux",
     "places_title": "Studios, salles de répétition et magasins de musique",
@@ -272,6 +271,24 @@
     "trade_cta": "Propose ton métier",
     "trade_message": "Mon métier :",
     "cta": "Tu proposes un service ?",
-    "error": "L'annuaire n'a pas pu être chargé. Réessaie dans un instant."
+    "error": "L'annuaire n'a pas pu être chargé. Réessaie dans un instant.",
+    "tile": {
+      "teaching": "Un prof",
+      "sound_engineering": "Un ingé son",
+      "photography": "Un photographe",
+      "video": "Un vidéaste",
+      "graphic_design": "Un graphiste",
+      "web": "Un webmaster",
+      "production": "Un producteur"
+    },
+    "tile_short": {
+      "teaching": "Prof",
+      "sound_engineering": "Ingé son",
+      "photography": "Photographe",
+      "video": "Vidéaste",
+      "graphic_design": "Graphiste",
+      "web": "Webmaster",
+      "production": "Producteur"
+    }
   }
 }

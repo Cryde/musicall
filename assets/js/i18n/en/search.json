@@ -129,16 +129,9 @@
     "title_city": "Music teacher in {city} - MusicAll",
     "title_instrument_city": "{instrument} teacher in {city} - MusicAll",
     "heading": "Find a teacher",
-    "intro": "Musicians who teach near you, or online.",
     "filters_label": "Search filters",
     "instrument": "Instrument",
-    "where": "Where",
-    "anywhere": "Anywhere",
     "where_value": "{city}, {radius} km",
-    "city_placeholder": "Your city",
-    "radius": "Distance",
-    "radius_option": "{radius} km",
-    "clear_city": "Anywhere",
     "level": "Level",
     "age_group": "For",
     "online": "Online too",
@@ -159,18 +152,19 @@
     "price_from": "from {price}",
     "per_minutes": "for {minutes} min",
     "free_trial_badge": "Free trial",
-    "listen": "Listen",
+    "listen": "Play a sample",
     "listen_close": "Close",
     "listen_aria": "Listen to {name}",
-    "view": "See their lessons",
-    "view_aria": "See their lessons: {name}",
     "load_more": "More teachers",
     "empty_title": "No teacher matches your search",
     "empty_text": "Widen the distance, add the teachers who teach online or remove a filter.",
-    "clear_filters": "Clear the filters",
     "error": "The search did not go through. Try again in a moment.",
     "teacher_cta": "Do you teach?",
-    "teacher_cta_link": "Create your teacher page"
+    "teacher_cta_link": "Create your teacher page",
+    "offer_lessons": "Offer my lessons",
+    "city_online": "{city}, or online",
+    "levels_all": "All levels",
+    "levels_pair": "{first} and {second}"
   },
   "pending": {
     "announce_sign_in": "Sign in to publish your ad, we keep what you wrote.",
@@ -183,7 +177,6 @@
   },
   "sound_engineer": {
     "heading": "Find a sound engineer",
-    "intro": "Mixing, mastering, recording or live sound, near you or remotely.",
     "engineer_cta": "Are you a sound engineer?",
     "count": "No sound engineer | {count} sound engineer | {count} sound engineers",
     "load_more": "More sound engineers",
@@ -192,7 +185,6 @@
   },
   "photographer": {
     "heading": "Find a photographer",
-    "intro": "Concerts, promo shoots, record covers or studio work, near you.",
     "cta": "Are you a photographer?",
     "count": "No photographer | {count} photographer | {count} photographers",
     "load_more": "More photographers",
@@ -201,7 +193,6 @@
   },
   "videographer": {
     "heading": "Find a videographer",
-    "intro": "Music videos, live sessions, concert films or editing, near you.",
     "cta": "Are you a videographer?",
     "count": "No videographer | {count} videographer | {count} videographers",
     "load_more": "More videographers",
@@ -210,7 +201,6 @@
   },
   "graphic_designer": {
     "heading": "Find a graphic designer",
-    "intro": "Record covers, logos, posters or merch, near you or remotely.",
     "cta": "Are you a graphic designer?",
     "count": "No graphic designer | {count} graphic designer | {count} graphic designers",
     "load_more": "More graphic designers",
@@ -219,7 +209,6 @@
   },
   "webmaster": {
     "heading": "Find a webmaster",
-    "intro": "Band websites, online press kits or online stores, near you or remotely.",
     "cta": "Are you a webmaster?",
     "count": "No webmaster | {count} webmaster | {count} webmasters",
     "load_more": "More webmasters",
@@ -228,7 +217,6 @@
   },
   "producer": {
     "heading": "Find a producer",
-    "intro": "Beatmaking, arrangement, record production or toplines, near you or remotely.",
     "cta": "Are you a producer?",
     "count": "No producer | {count} producer | {count} producers",
     "load_more": "More producers",
@@ -254,14 +242,25 @@
     "online": "Remote too",
     "days": "{count}-day turnaround | {count}-day turnaround",
     "empty_text": "Widen the distance or remove a filter.",
-    "empty_text_online": "Widen the distance, add those who work remotely or remove a filter."
+    "empty_text_online": "Widen the distance, add those who work remotely or remove a filter.",
+    "offer_services": "Offer my services",
+    "looking_for": "I'm looking for:",
+    "show_filters": "Show filters",
+    "show_filters_count": "Show filters ({count})",
+    "hide_filters": "Hide filters",
+    "active_filters": "Active filters:",
+    "view_page": "View page",
+    "view_page_aria": "View {name}'s page",
+    "contact": "Contact",
+    "contact_aria": "Contact {name}",
+    "all_styles_aria": "+{count}: {styles}",
+    "city_remote": "{city}, or remotely",
+    "where_aria": "Where: {place}"
   },
   "directory": {
     "title": "Directory of music professionals - MusicAll",
     "heading": "Directory",
     "intro": "Music professionals near you: pick a trade, then search around your city.",
-    "pros": "Professionals",
-    "nobody_yet": "Nobody yet",
     "be_first": "Be the first",
     "places": "Places",
     "places_title": "Studios, rehearsal rooms and music shops",
@@ -272,6 +271,24 @@
     "trade_cta": "Suggest your trade",
     "trade_message": "My trade:",
     "cta": "Do you offer a service?",
-    "error": "The directory could not be loaded. Try again in a moment."
+    "error": "The directory could not be loaded. Try again in a moment.",
+    "tile": {
+      "teaching": "A teacher",
+      "sound_engineering": "A sound engineer",
+      "photography": "A photographer",
+      "video": "A videographer",
+      "graphic_design": "A graphic designer",
+      "web": "A webmaster",
+      "production": "A producer"
+    },
+    "tile_short": {
+      "teaching": "Teacher",
+      "sound_engineering": "Sound engineer",
+      "photography": "Photographer",
+      "video": "Videographer",
+      "graphic_design": "Designer",
+      "web": "Webmaster",
+      "production": "Producer"
+    }
   }
 }

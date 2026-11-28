@@ -15,3 +15,10 @@ export function useIsPhone() {
 export function useIsBelowMd() {
   return useMediaQuery(BELOW_MD_MEDIA_QUERY)
 }
+
+/** From Tailwind's `lg` breakpoint: the `lg:` variant's query, where the pro searches' filters stop folding. */
+export const AT_LEAST_LG_MEDIA_QUERY = '(width >= 64rem)'
+
+export function useIsAtLeastLg() {
+  return useMediaQuery(AT_LEAST_LG_MEDIA_QUERY)
+}

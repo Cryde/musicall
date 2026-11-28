@@ -26,6 +26,9 @@ readonly class SpecialitySearchResultBuilder
         $result->username = $user->username;
         $result->name = $user->getDisplayName();
         $result->profilePictureUrl = $this->pictureUrlBuilder->build($user);
+        $result->userId = $user->id;
+        $result->serviceId = (string) $service->id;
+        $result->city = $service->placeCity();
         $result->headline = $service->headline;
         $specialities = $service->specialities;
         // The searched one first, as « Mastering et mixage » reads.

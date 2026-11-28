@@ -28,18 +28,21 @@ const PROFILE_LOAD_TIMEOUT_MS = 10_000
 
 /**
  * Keeps the message a visitor wrote to an announce's author (#1306) or from a profile (#1305) when « Envoyer » stops
- * them. `announceId` is null for a message about no announce.
+ * them. `announceId` is null for a message about no announce; `route` is the page that offers it back, when signing
+ * in leads elsewhere than this one (a search card's message comes back on the member's page, #1456).
  *
- * @returns {(draft: { announceId: string|null, recipientId: string, content: string }) => boolean} whether it was kept
+ * @returns {(draft: { announceId: string|null, recipientId: string, content: string, route?: string }) => boolean}
+ *   whether it was kept
  */
 export function useKeepContactDraft() {
   const pendingAction = usePendingAction()
 
-  return (draft) =>
+  return ({ route, ...draft }) =>
     pendingAction.keep({
       kind: MESSAGE_SEND,
       payload: contactDraftPayload(draft),
-      stoppedOnSubmit: true
+      stoppedOnSubmit: true,
+      route
     })
 }
 
@@ -79,15 +82,15 @@ export function useContactDraftResumer(open) {
 /**
  * Keeps a message a visitor wrote on a profile (#1305).
  *
- * @returns {(draft: { profile: object, announceId?: string|null, content: string }) => string} the sentence of the
- *   sign-in prompt, promising the message is kept only when it was
+ * @returns {(draft: { profile: object, announceId?: string|null, content: string, route?: string }) => string} the
+ *   sentence of the sign-in prompt, promising the message is kept only when it was
  */
 export function useKeepProfileContactDraft() {
   const { t } = useI18n()
   const keepContactDraft = useKeepContactDraft()
 
-  return ({ profile, announceId = null, content }) =>
-    keepContactDraft({ announceId, recipientId: profile.user_id, content })
+  return ({ profile, announceId = null, content, route }) =>
+    keepContactDraft({ announceId, recipientId: profile.user_id, content, route })
       ? t('search.pending.contact_sign_in', { name: displayName(profile) })
       : t('profile.common.contact_auth_required')
 }

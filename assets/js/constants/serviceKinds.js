@@ -3,7 +3,8 @@
  * its icon, its colours, its name and what it is (as full keys for the i18n check), its public page and its search.
  *
  * A search with `testerOnly` is merged but not yet announced: its menu entries show to ROLE_TESTER accounts only.
- * Announcing it is setting it to false. `introKey` and `countKey` are what its card in the annuaire says (#1414).
+ * Announcing it is setting it to false. `countKey` is what its tile in the annuaire says (#1414), `tileKey` names the
+ * kind on it, `tileShortKey` on a phone, where « Un photographe » does not fit (#1456).
  */
 export const SERVICE_KINDS = {
   teaching: {
@@ -15,8 +16,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_teacher',
       menuKey: 'menu.search_teachers',
-      introKey: 'search.teacher.intro',
       countKey: 'search.teacher.count',
+      tileKey: 'search.directory.tile.teaching',
+      tileShortKey: 'search.directory.tile_short.teaching',
       testerOnly: false
     }
   },
@@ -29,8 +31,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_sound_engineer',
       menuKey: 'menu.search_sound_engineers',
-      introKey: 'search.sound_engineer.intro',
       countKey: 'search.sound_engineer.count',
+      tileKey: 'search.directory.tile.sound_engineering',
+      tileShortKey: 'search.directory.tile_short.sound_engineering',
       testerOnly: true
     }
   },
@@ -43,8 +46,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_photographer',
       menuKey: 'menu.search_photographers',
-      introKey: 'search.photographer.intro',
       countKey: 'search.photographer.count',
+      tileKey: 'search.directory.tile.photography',
+      tileShortKey: 'search.directory.tile_short.photography',
       testerOnly: true
     }
   },
@@ -57,8 +61,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_videographer',
       menuKey: 'menu.search_videographers',
-      introKey: 'search.videographer.intro',
       countKey: 'search.videographer.count',
+      tileKey: 'search.directory.tile.video',
+      tileShortKey: 'search.directory.tile_short.video',
       testerOnly: true
     }
   },
@@ -71,8 +76,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_graphic_designer',
       menuKey: 'menu.search_graphic_designers',
-      introKey: 'search.graphic_designer.intro',
       countKey: 'search.graphic_designer.count',
+      tileKey: 'search.directory.tile.graphic_design',
+      tileShortKey: 'search.directory.tile_short.graphic_design',
       testerOnly: true
     }
   },
@@ -85,8 +91,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_webmaster',
       menuKey: 'menu.search_webmasters',
-      introKey: 'search.webmaster.intro',
       countKey: 'search.webmaster.count',
+      tileKey: 'search.directory.tile.web',
+      tileShortKey: 'search.directory.tile_short.web',
       testerOnly: true
     }
   },
@@ -99,8 +106,9 @@ export const SERVICE_KINDS = {
     search: {
       route: 'app_search_producer',
       menuKey: 'menu.search_producers',
-      introKey: 'search.producer.intro',
       countKey: 'search.producer.count',
+      tileKey: 'search.directory.tile.production',
+      tileShortKey: 'search.directory.tile_short.production',
       testerOnly: true
     }
   }

@@ -300,12 +300,8 @@ class ServiceRepository extends ServiceEntityRepository
                 ->getQuery()
                 ->getResult();
         }
-        $collections = ['styles', 'offers', 'media'];
-        // Only a kind given remotely says so on its card, from its places.
-        if ($kind->worksRemotely()) {
-            $collections[] = 'places';
-        }
-        foreach ($collections as $collection) {
+        // The places give every card its city, and a kind given remotely says so.
+        foreach (['styles', 'offers', 'media', 'places'] as $collection) {
             $this->createQueryBuilder('service')
                 ->addSelect('item')
                 ->leftJoin('service.' . $collection, 'item')

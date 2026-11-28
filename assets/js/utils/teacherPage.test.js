@@ -7,6 +7,7 @@ import {
   lessonContentForm,
   lessonContentPayload,
   levelRange,
+  levelsLine,
   listAfterFirst,
   orderedLevels,
   placesSummary,
@@ -221,5 +222,37 @@ describe('withInstrumentFirst', () => {
     const instruments = [guitar, bass]
     withInstrumentFirst(instruments, 'bass-id')
     assert.deepEqual(instruments, [guitar, bass])
+  })
+})
+
+describe('levelsLine', () => {
+  it('says all levels when the three are taught', () => {
+    assert.deepEqual(levelsLine(['beginner', 'intermediate', 'advanced']), { key: 'all' })
+  })
+
+  it('names a single level', () => {
+    assert.deepEqual(levelsLine(['advanced']), { key: 'one', level: 'advanced' })
+  })
+
+  it('reads two neighbouring levels as a range, in teaching order', () => {
+    assert.deepEqual(levelsLine(['intermediate', 'beginner']), {
+      key: 'range',
+      from: 'beginner',
+      to: 'intermediate'
+    })
+  })
+
+  it('names two levels apart one after the other, never as a range', () => {
+    assert.deepEqual(levelsLine(['advanced', 'beginner']), {
+      key: 'pair',
+      first: 'beginner',
+      second: 'advanced'
+    })
+  })
+
+  it('says nothing without a known level', () => {
+    assert.equal(levelsLine([]), null)
+    assert.equal(levelsLine(null), null)
+    assert.equal(levelsLine(['expert']), null)
   })
 })

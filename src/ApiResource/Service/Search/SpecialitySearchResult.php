@@ -24,6 +24,14 @@ abstract class SpecialitySearchResult
 
     public ?string $profilePictureUrl = null;
 
+    /** Who « Contacter » writes to, and the service the message is about. */
+    public string $userId;
+
+    public string $serviceId;
+
+    /** The city of one of the member's places (Service::placeCity()); null for a member who only works remotely. */
+    public ?string $city = null;
+
     public ?string $headline = null;
 
     /**

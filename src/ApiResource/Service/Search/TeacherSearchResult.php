@@ -131,6 +131,12 @@ class TeacherSearchResult
 
     public ?string $profilePictureUrl = null;
 
+    /** Who « Contacter » writes to. */
+    public string $userId;
+
+    /** The city of one of the teacher's places (Service::placeCity()); null for a teacher found online only. */
+    public ?string $city = null;
+
     /**
      * The searched instrument first.
      *

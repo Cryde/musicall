@@ -8,6 +8,7 @@ use App\Entity\Attribute\Style;
 use App\Entity\Service\Service;
 use App\Enum\Musician\MediaPlatform;
 use App\Enum\Service\OfferUnit;
+use App\Enum\Service\ServiceKind;
 use App\Enum\Service\ServiceStatus;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -43,6 +44,8 @@ class ProducerSearchTest extends ApiTestCase
             'specialities' => ['beatmaking', 'record_production'],
         ], styles: [$pop]);
         $sam->user->profile->displayName = 'Sam Diallo';
+        // Remote only: where Sam lives is not where Sam works, so the card names no city.
+        $sam->user->profile->location = 'Paris';
         ServicePlaceFactory::new()->remote()->create(['service' => $sam]);
         // Cheaper, but for a whole day: the card names the price of a track.
         ServiceOfferFactory::new()->create(['service' => $sam, 'unit' => OfferUnit::Day, 'quantity' => null, 'price' => 20000, 'title' => 'Une journée de studio']);
@@ -64,6 +67,8 @@ class ProducerSearchTest extends ApiTestCase
                     '@type' => 'ProducerSearchResult',
                     'username' => 'sam',
                     'name' => 'Sam Diallo',
+                    'user_id' => $sam->user->id,
+                    'service_id' => $sam->id,
                     'headline' => 'Ton son, de la maquette au master',
                     'specialities' => ['beatmaking', 'record_production'],
                     'online' => true,
@@ -154,9 +159,9 @@ class ProducerSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 2,
             'member' => [
-                $this->card('montreuil', ['distance' => 7.1]),
+                $this->card('montreuil', ['distance' => 7.1, 'city' => 'Montreuil']),
                 // Found remotely, so no distance.
-                $this->card('rouen_and_remote', ['online' => true]),
+                $this->card('rouen_and_remote', ['online' => true, 'city' => 'Rouen']),
             ],
             'view' => ['@id' => '/api/services/production?lat=48.8566&lng=2.3522&online=1&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -281,15 +286,28 @@ class ProducerSearchTest extends ApiTestCase
      */
     private function card(string $username, array $filled = []): array
     {
+        $service = $this->serviceOf($username, ServiceKind::Production);
+
         return [
             '@id' => '/api/producer_search_results/' . $username,
             '@type' => 'ProducerSearchResult',
             'username' => $username,
             'name' => $username,
+            'user_id' => $service->user->id,
+            'service_id' => $service->id,
             'specialities' => [],
             'online' => false,
             'styles' => [],
             ...$filled,
         ];
+    }
+
+    /** The member's service of that kind, whose ids its card carries. */
+    private function serviceOf(string $username, ServiceKind $kind): Service
+    {
+        $service = ServiceFactory::repository()->findOneBy(['user' => UserFactory::repository()->findOneBy(['username' => $username]), 'kind' => $kind]);
+        self::assertInstanceOf(Service::class, $service);
+
+        return $service;
     }
 }

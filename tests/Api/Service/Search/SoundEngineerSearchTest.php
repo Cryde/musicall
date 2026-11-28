@@ -7,6 +7,7 @@ namespace App\Tests\Api\Service\Search;
 use App\Entity\Attribute\Style;
 use App\Entity\Service\Service;
 use App\Enum\Service\OfferUnit;
+use App\Enum\Service\ServiceKind;
 use App\Enum\Service\ServiceStatus;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -65,6 +66,9 @@ class SoundEngineerSearchTest extends ApiTestCase
                     '@type' => 'SoundEngineerSearchResult',
                     'username' => 'julien',
                     'name' => 'Julien Roche',
+                    'user_id' => $julien->user->id,
+                    'service_id' => $julien->id,
+                    'city' => 'Ixelles',
                     'headline' => 'Ta démo mixée comme un disque',
                     'specialities' => ['mixing', 'mastering'],
                     'online' => true,
@@ -174,9 +178,9 @@ class SoundEngineerSearchTest extends ApiTestCase
             '@type' => 'Collection',
             'totalItems' => 2,
             'member' => [
-                $this->card('ixelles', ['distance' => 2.2]),
+                $this->card('ixelles', ['distance' => 2.2, 'city' => 'Ixelles']),
                 // Found remotely, so no distance.
-                $this->card('liege_and_remote', ['online' => true]),
+                $this->card('liege_and_remote', ['online' => true, 'city' => 'Liège']),
             ],
             'view' => ['@id' => '/api/services/sound-engineering?lat=50.8503&lng=4.3517&online=1&radius=10', '@type' => 'PartialCollectionView'],
         ]);
@@ -300,15 +304,28 @@ class SoundEngineerSearchTest extends ApiTestCase
      */
     private function card(string $username, array $filled = []): array
     {
+        $service = $this->serviceOf($username, ServiceKind::SoundEngineering);
+
         return [
             '@id' => '/api/sound_engineer_search_results/' . $username,
             '@type' => 'SoundEngineerSearchResult',
             'username' => $username,
             'name' => $username,
+            'user_id' => $service->user->id,
+            'service_id' => $service->id,
             'specialities' => [],
             'online' => false,
             'styles' => [],
             ...$filled,
         ];
+    }
+
+    /** The member's service of that kind, whose ids its card carries. */
+    private function serviceOf(string $username, ServiceKind $kind): Service
+    {
+        $service = ServiceFactory::repository()->findOneBy(['user' => UserFactory::repository()->findOneBy(['username' => $username]), 'kind' => $kind]);
+        self::assertInstanceOf(Service::class, $service);
+
+        return $service;
     }
 }

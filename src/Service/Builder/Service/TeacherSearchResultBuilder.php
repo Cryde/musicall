@@ -34,6 +34,8 @@ readonly class TeacherSearchResultBuilder
         $result->username = $user->username;
         $result->name = $user->getDisplayName();
         $result->profilePictureUrl = $this->pictureUrlBuilder->build($user);
+        $result->userId = $user->id;
+        $result->city = $service->placeCity();
         $result->instruments = $this->instruments($service, $searched);
         $result->distance = $distance !== null ? round($distance / 1000, 1) : null;
         $result->online = $service->isOfferedRemotely();

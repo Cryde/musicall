@@ -1,4 +1,6 @@
 export const MAX_VISIBLE_STYLES = 5
+// Three tags fit one line of a phone's card.
+export const PHONE_VISIBLE_STYLES = 3
 
 export function formatStyles(styles, limit = MAX_VISIBLE_STYLES) {
   const styleNames = styles.map((style) => style.name.toLocaleLowerCase())
