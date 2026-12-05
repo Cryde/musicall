@@ -1,0 +1,91 @@
+// A model is built from dozens of primitives, then merged into one mesh per material, so a drum kit
+// costs about six draw calls instead of a hundred.
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+const KEPT_ATTRIBUTES = ['position', 'normal', 'uv']
+const SILHOUETTE_SEGMENTS = 28
+
+/**
+ * A sphere or a capsule has no crease for EdgesGeometry to ink, so a head or a mic ball would be
+ * a white blob on the plan. Its outline as seen from above is added instead: the equator of a
+ * sphere, the widest ring of an upright capsule.
+ */
+function silhouette(mesh, into) {
+  const radius = mesh.geometry.parameters.radius
+  const isSphere = mesh.geometry.type === 'SphereGeometry'
+  const centre = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld)
+  const scale = new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld)
+  const point = (angle) => {
+    if (isSphere)
+      return new THREE.Vector3(
+        Math.cos(angle) * radius * scale.x,
+        0,
+        Math.sin(angle) * radius * scale.x
+      ).add(centre)
+    return new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius).applyMatrix4(
+      mesh.matrixWorld
+    )
+  }
+  for (let i = 0; i < SILHOUETTE_SEGMENTS; i++) {
+    const a = point((i / SILHOUETTE_SEGMENTS) * Math.PI * 2)
+    const b = point(((i + 1) / SILHOUETTE_SEGMENTS) * Math.PI * 2)
+    into.push(a.x, a.y, a.z, b.x, b.y, b.z)
+  }
+}
+
+export function bake(root) {
+  root.updateMatrixWorld(true)
+  const buckets = new Map()
+  const loose = []
+  const outline = []
+  let facesUpstage = false
+  root.traverse((object) => {
+    if (object.userData.facesUpstage) facesUpstage = true
+    if (!object.isMesh) return
+    if (object.userData.keep) {
+      loose.push(object)
+      return
+    }
+    if (object.geometry.type === 'SphereGeometry' || object.geometry.type === 'CapsuleGeometry')
+      silhouette(object, outline)
+    const geometry = object.geometry.index
+      ? object.geometry.toNonIndexed()
+      : object.geometry.clone()
+    geometry.applyMatrix4(object.matrixWorld)
+    for (const name of Object.keys(geometry.attributes)) {
+      if (!KEPT_ATTRIBUTES.includes(name)) geometry.deleteAttribute(name)
+    }
+    geometry.clearGroups()
+    if (!buckets.has(object.material)) buckets.set(object.material, [])
+    buckets.get(object.material).push(geometry)
+  })
+
+  const baked = new THREE.Group()
+  for (const [material, geometries] of buckets) {
+    const mesh = new THREE.Mesh(mergeGeometries(geometries, false), material)
+    // The shadow pass ignores opacity, so glass or acrylic would cast a solid shadow.
+    mesh.castShadow = !material.isMeshBasicMaterial && !material.transparent
+    mesh.receiveShadow = true
+    baked.add(mesh)
+  }
+  const bounds = new THREE.Box3().setFromObject(baked)
+  baked.userData.size = bounds.getSize(new THREE.Vector3())
+  baked.userData.centre = bounds.getCenter(new THREE.Vector3())
+  baked.userData.radius = Math.max(
+    Math.abs(bounds.min.x),
+    Math.abs(bounds.max.x),
+    Math.abs(bounds.min.z),
+    Math.abs(bounds.max.z)
+  )
+  baked.userData.facesUpstage = facesUpstage
+  // Not in userData, which clone() copies through JSON for every element.
+  baked.planOutline = outline
+
+  for (const mesh of loose) {
+    mesh.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale)
+    mesh.removeFromParent()
+    baked.add(mesh)
+  }
+  return baked
+}
