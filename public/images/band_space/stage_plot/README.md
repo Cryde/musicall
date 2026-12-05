@@ -49,11 +49,30 @@ that leaves the band, so the licence of what is printed has to be known.
 |---|---|---|
 | _all PNG placeholders_ | generated placeholder, this repository | n/a |
 | `assets/icons/stage_plot/*.svg` | drawn for this project | this repository |
+| `plan/`, `thumb/`, `manifest.json` | rendered from this project's 3D models | this repository |
 
 ## Adding an icon
 
 1. Add a case to `TechRiderStagePlotIcon` with its `category()` and French `label()`.
 2. Drop `{slug}.png` in this directory.
+3. Add its model to `BUILDERS` in `assets/js/stagePlot/registry.js` and run `npm run stage-plot-artwork`.
+
+## Pictures rendered from the 3D models (#1462)
+
+`npm run stage-plot-artwork` renders every model of `assets/js/stagePlot/registry.js` through the
+local Chrome (`playwright-core`, no browser download) and writes:
+
+- `plan/light/{slug}.png` and `plan/dark/{slug}.png`: the model seen from straight above in that
+  theme's Plan fill, with its soft shadow, on a transparent background;
+- `plan/ink/{slug}.png`: its ink alone, as an alpha mask. It is filled with the element's colour, or
+  the theme's ink, where it is drawn, so one mask serves every colour;
+- `thumb/{slug}.png`: the catalogue tile;
+- `manifest.json`: each model's footprint, `width` and `depth` in metres, and the pictures'
+  `pixels_per_metre`. A plan picture is centred on its footprint, and its size in metres is its size
+  in pixels divided by `pixels_per_metre`: wider than the footprint, by its shadow.
+
+The output is deterministic: a second run changes no file unless a model changed. It runs on a
+developer's machine, never in CI, and its output is committed.
 
 ## Drawing a real symbol for one
 

@@ -9,9 +9,9 @@ namespace App\Enum\BandSpace;
  * fixture to keep in sync and a join to read something static. The value is the slug, and the
  * slug is also the filename, so there is one string to get right per icon.
  *
- * The first pass is what the reference rider actually places. Adding one means adding a case
- * and dropping the matching PNG in place; TechRiderStagePlotIconArtworkTest fails if either
- * half is missing.
+ * The first pass is what the reference rider actually places. Adding one means adding a case,
+ * dropping the matching PNG in place and rendering its model's pictures (see the README beside
+ * them); TechRiderStagePlotIconArtworkTest fails if any half is missing.
  */
 enum TechRiderStagePlotIcon: string
 {

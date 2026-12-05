@@ -1,0 +1,89 @@
+{
+  "pixels_per_metre": 530,
+  "footprints": {
+    "drum_kit": {
+      "width": 2,
+      "depth": 1.8
+    },
+    "drum_stool": {
+      "width": 0.483,
+      "depth": 0.455
+    },
+    "guitar_amp": {
+      "width": 0.76,
+      "depth": 0.37
+    },
+    "bass_amp": {
+      "width": 0.624,
+      "depth": 0.43
+    },
+    "keyboard": {
+      "width": 1.3,
+      "depth": 0.52
+    },
+    "keyboard_stand": {
+      "width": 0.752,
+      "depth": 0.52
+    },
+    "vocal_mic": {
+      "width": 0.533,
+      "depth": 0.879
+    },
+    "instrument_mic": {
+      "width": 0.392,
+      "depth": 0.549
+    },
+    "di_box": {
+      "width": 0.1,
+      "depth": 0.156
+    },
+    "wedge_monitor": {
+      "width": 0.584,
+      "depth": 0.524
+    },
+    "in_ear_pack": {
+      "width": 0.106,
+      "depth": 0.136
+    },
+    "mixing_desk": {
+      "width": 1.22,
+      "depth": 0.72
+    },
+    "io_rack": {
+      "width": 0.57,
+      "depth": 0.53
+    },
+    "power_socket": {
+      "width": 0.534,
+      "depth": 0.161
+    },
+    "par_can": {
+      "width": 0.3,
+      "depth": 0.365
+    },
+    "light_bar": {
+      "width": 1,
+      "depth": 0.12
+    },
+    "strobe": {
+      "width": 0.392,
+      "depth": 0.2
+    },
+    "riser": {
+      "width": 1,
+      "depth": 1
+    },
+    "music_stand": {
+      "width": 0.48,
+      "depth": 0.388
+    },
+    "laptop": {
+      "width": 0.533,
+      "depth": 0.465
+    },
+    "person_marker": {
+      "width": 0.625,
+      "depth": 0.27
+    }
+  }
+}
