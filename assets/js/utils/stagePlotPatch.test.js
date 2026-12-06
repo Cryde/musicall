@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import {
   contextFor,
   linkedRow,
+  linkedRowCounts,
   placedEntries,
   placedSuggestions,
-  rowsOfElement,
   suggestedRows,
   suggestionsFor
 } from './stagePlotPatch.js'
@@ -23,6 +24,7 @@ const ICON_LABELS = {
   instrument_mic: 'Micro instrument',
   kick_drum: 'Grosse caisse',
   drum_stool: 'Siège de batterie',
+  drum_rug: 'Tapis de batterie',
   wedge_monitor: 'Retour de scène'
 }
 
@@ -96,7 +98,7 @@ describe('the rows a placed element proposes', () => {
     })
   })
 
-  it('lists the unchecked ones too, and never the backline', () => {
+  it('lists the unchecked ones too, and the backline it brings', () => {
     const kit = element('kit', 'drum_kit', 0.5, 0.3)
     const listed = suggestionsFor(kit, ICONS)
 
@@ -104,7 +106,58 @@ describe('the rows a placed element proposes', () => {
       listed.filter((suggestion) => !suggestion.checked).map((suggestion) => suggestion.key),
       ['snare-bottom', 'ride']
     )
-    assert.ok(listed.every((suggestion) => suggestion.list !== 'backline'))
+    assert.deepEqual(
+      listed
+        .filter((suggestion) => suggestion.list === 'backline')
+        .map((suggestion) => suggestion.key),
+      ['kick', 'snare', 'hi-hat', 'toms', 'cymbals', 'rug', 'throne']
+    )
+  })
+
+  it('proposes a kit its backline, each line counted and left to the organiser (#1467)', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const added = placing(kit, plotOf([kit], { backline: [] }))
+
+    assert.deepEqual(
+      added.backline.map((row) => [row.quantity, row.name, row.provided_by]),
+      [
+        [1, 'Grosse caisse 22" et sa pédale', 'venue'],
+        [1, 'Caisse claire 14" et son pied', 'venue'],
+        [1, 'Charleston et son pied', 'venue'],
+        [1, 'Toms 10", 12" et 16"', 'venue'],
+        [2, 'Pieds de cymbale perche', 'venue'],
+        [1, 'Tapis de batterie', 'venue'],
+        [1, 'Siège de batterie', 'venue']
+      ]
+    )
+    assert.deepEqual(added.backline[6], {
+      quantity: 1,
+      name: 'Siège de batterie',
+      provided_by: 'venue',
+      note: '',
+      element_id: 'kit',
+      suggestion: 'throne'
+    })
+  })
+
+  it('proposes a separate stool and a separate rug their line', () => {
+    const stool = element('stool', 'drum_stool', 0.2, 0.5)
+    const rug = element('rug', 'drum_rug', 0.8, 0.5)
+
+    assert.deepEqual(
+      placing(stool, plotOf([stool, rug], { backline: [] })).backline.map((row) => row.name),
+      ['Siège de batterie']
+    )
+    assert.deepEqual(
+      placing(rug, plotOf([stool, rug], { backline: [] })).backline.map((row) => row.name),
+      ['Tapis de batterie 2 × 1,8 m']
+    )
+  })
+
+  it('proposes no backline to a rider without a backline section', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+
+    assert.deepEqual(placing(kit, plotOf([kit])).backline, [])
   })
 
   it('proposes each built-in its rows', () => {
@@ -321,8 +374,8 @@ describe('the rules of the stage around an element', () => {
     )
     assert.deepEqual(contextFor(kick, plot).hints, [
       {
-        key: 'band_space_tech_rider.patch_suggestions.kit_part_unchecked',
-        params: { kit: 'Batterie', rows: 'KICK IN' },
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: { neighbours: 'Batterie', rows: 'KICK IN' },
         remove: null
       }
     ])
@@ -341,20 +394,133 @@ describe('the rules of the stage around an element', () => {
 
     assert.deepEqual(contextFor(kick, plot).hints, [
       {
-        key: 'band_space_tech_rider.patch_suggestions.kit_part_doubled',
-        params: { kit: 'Batterie', rows: 'KICK IN' },
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_doubled',
+        params: { neighbours: 'Batterie', rows: 'KICK IN' },
         remove: null
       }
     ])
   })
 
-  // The backline waits for the next step, but a stool already shares the kit's key for its seat.
-  it("matches a stool to the kit's throne", () => {
+  it('starts a stool beside a kit that counts its throne unchecked, and says why (#1467)', () => {
     const kit = element('kit', 'drum_kit', 0.5, 0.3)
     const stool = element('stool', 'drum_stool', 0.5, 0.4)
     const plot = plotOf([kit, stool], { backline: [linked('kit', 'throne', null)] })
 
     assert.deepEqual([...contextFor(stool, plot).unchecked], ['backline:throne'])
+    assert.deepEqual(placedSuggestions(stool, plot), [])
+    assert.deepEqual(contextFor(stool, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: { neighbours: 'Batterie', rows: 'Siège de batterie' },
+        remove: null
+      }
+    ])
+  })
+
+  it('starts a rug beside a kit that counts its rug unchecked', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const rug = element('rug', 'drum_rug', 0.5, 0.35)
+    const plot = plotOf([kit, rug], { backline: [linked('kit', 'rug', null)] })
+
+    assert.deepEqual(placedSuggestions(rug, plot), [])
+    assert.deepEqual(contextFor(rug, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: { neighbours: 'Batterie', rows: 'Tapis de batterie 2 × 1,8 m' },
+        remove: null
+      }
+    ])
+  })
+
+  it('leaves a stool its throne beside a kit whose throne was unticked', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const plot = plotOf([kit, stool], { backline: [linked('kit', 'rug', null)] })
+
+    assert.deepEqual(
+      placedSuggestions(stool, plot).map((suggestion) => suggestion.key),
+      ['throne']
+    )
+    assert.deepEqual(contextFor(stool, plot).hints, [])
+  })
+
+  it('starts the throne and the rug of a kit beside a separate stool and rug unchecked, and says why', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const rug = element('rug', 'drum_rug', 0.5, 0.35)
+    const plot = plotOf([stool, rug, kit], {
+      backline: [linked('stool', 'throne', null), linked('rug', 'rug', null)]
+    })
+
+    assert.deepEqual([...contextFor(kit, plot).unchecked], ['backline:rug', 'backline:throne'])
+    const backline = placedSuggestions(kit, plot).filter(
+      (suggestion) => suggestion.list === 'backline'
+    )
+    assert.deepEqual(
+      backline.map((suggestion) => suggestion.key),
+      ['kick', 'snare', 'hi-hat', 'toms', 'cymbals']
+    )
+    assert.deepEqual(contextFor(kit, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: {
+          neighbours: 'Tapis de batterie, Siège de batterie',
+          rows: 'Tapis de batterie, Siège de batterie'
+        },
+        remove: null
+      }
+    ])
+  })
+
+  it('warns about a kit whose throne doubles the stool beside it', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const plot = plotOf([stool, kit], {
+      backline: [linked('stool', 'throne', null), linked('kit', 'throne', null)]
+    })
+
+    assert.deepEqual(contextFor(kit, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_doubled',
+        params: { neighbours: 'Siège de batterie', rows: 'Siège de batterie' },
+        remove: null
+      }
+    ])
+  })
+
+  it('starts a kit beside a separate kick without the rows the kick already has, as the kick beside a kit', () => {
+    const kick = element('kick', 'kick_drum', 0.55, 0.3)
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const plot = plotOf([kick, kit], {
+      inputs: [linked('kick', 'kick-in', 1)],
+      backline: [linked('kick', 'kick', null)]
+    })
+
+    assert.deepEqual([...contextFor(kit, plot).unchecked], ['inputs:kick-in', 'backline:kick'])
+    assert.deepEqual(contextFor(kit, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: { neighbours: 'Grosse caisse', rows: 'KICK IN, Grosse caisse 22" et sa pédale' },
+        remove: null
+      }
+    ])
+  })
+
+  it('leaves a kit its throne beside a stool that brings none, or far from one', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const farStool = element('far', 'drum_stool', 0.9, 0.9)
+    const keys = (plot) =>
+      placedSuggestions(kit, plot)
+        .filter((suggestion) => suggestion.list === 'backline')
+        .map((suggestion) => suggestion.key)
+
+    assert.ok(keys(plotOf([stool, kit], { backline: [] })).includes('throne'))
+    assert.ok(
+      keys(plotOf([farStool, kit], { backline: [linked('far', 'throne', null)] })).includes(
+        'throne'
+      )
+    )
   })
 })
 
@@ -472,6 +638,26 @@ describe('several elements placed at once', () => {
     )
   })
 
+  it('gives a kit and a separate stool one throne, whichever is placed first', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const thrones = (placed) =>
+      placedEntries(placed, plotOf([kit, stool], { backline: [] }))
+        .filter(({ suggestion }) => suggestion.key === 'throne')
+        .map(({ element: owner }) => owner.id)
+
+    assert.deepEqual(thrones([kit, stool]), ['kit'])
+    assert.deepEqual(thrones([stool, kit]), ['stool'])
+  })
+
+  it('fills only the lists asked for, so a new patch list does not bring back unticked backline', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const entries = placedEntries([kit], plotOf([kit], { backline: [] }), PATCH_DIRECTIONS)
+
+    assert.ok(entries.length > 0)
+    assert.ok(entries.every(({ suggestion }) => suggestion.list !== 'backline'))
+  })
+
   it('leaves the plot it reads untouched', () => {
     const mic = element('m', 'vocal_mic', 0.5, 0.8)
     const plot = plotOf([mic])
@@ -483,14 +669,20 @@ describe('several elements placed at once', () => {
 })
 
 describe('the rows of an element', () => {
-  it('finds a row by its element and its suggestion, and every row of an element', () => {
+  it('finds a row by its element and its suggestion, and counts the rows of an element by list', () => {
     const rows = {
       inputs: [linked('kit', 'kick-in', 1), linked('gtr', 'di', 2)],
-      outputs: [linked('kit', 'monitor', 1)]
+      outputs: [linked('kit', 'monitor', 1)],
+      backline: [linked('kit', 'throne', null), linked('kit', 'rug', null)]
     }
 
     assert.equal(linkedRow(rows.inputs, 'gtr', 'di'), rows.inputs[1])
     assert.equal(linkedRow(rows.inputs, 'gtr', 'stereo'), null)
-    assert.deepEqual(rowsOfElement(rows, 'kit'), [rows.inputs[0], rows.outputs[0]])
+    assert.deepEqual(linkedRowCounts(rows, 'kit'), { inputs: 1, outputs: 1, backline: 2 })
+    // Only the lists the rider has a section for.
+    assert.deepEqual(linkedRowCounts({ inputs: rows.inputs, outputs: [] }, 'gtr'), {
+      inputs: 1,
+      outputs: 0
+    })
   })
 })

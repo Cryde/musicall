@@ -3,8 +3,10 @@
 namespace App\Service\BandSpace\TechRider;
 
 use App\Entity\BandSpace\TechRider;
+use App\Entity\BandSpace\TechRiderBacklineRow;
 use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\BandSpace\TechRiderPatchRow;
+use App\Enum\BandSpace\TechRiderBacklineColumn;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchColumn;
 use App\Enum\BandSpace\TechRiderPatchDirection;
@@ -290,6 +292,7 @@ readonly class TechRiderPdfRenderer
         return match ($item->type) {
             TechRiderItemType::Text => $base + ['html' => $this->tipTapRenderer->render($item->content)],
             TechRiderItemType::PatchList => $base + $this->patchListViewModel($item),
+            TechRiderItemType::Backline => $base + $this->backlineViewModel($item),
             TechRiderItemType::StagePlot => $base + $this->stagePlotViewModel($item, $workspace, $assets, $channelsByElement),
             TechRiderItemType::Contacts => $base + $this->contactsViewModel($item),
             TechRiderItemType::Document => $base,
@@ -348,6 +351,27 @@ readonly class TechRiderPdfRenderer
             'inputs_label' => TechRiderPatchDirection::Input->label(),
             'outputs_label' => TechRiderPatchDirection::Output->label(),
             'columns' => array_map(static fn (TechRiderPatchColumn $column): string => $column->label(), TechRiderPatchColumn::cases()),
+        ];
+    }
+
+    /**
+     * The provider prints as its label: the venue reads « L'organisateur », not a stored value.
+     *
+     * @return array<string, mixed>
+     */
+    private function backlineViewModel(TechRiderItem $item): array
+    {
+        $rows = $item->backlineRows->toArray();
+        usort($rows, static fn (TechRiderBacklineRow $a, TechRiderBacklineRow $b): int => $a->position <=> $b->position);
+
+        return [
+            'rows' => array_map(static fn (TechRiderBacklineRow $row): array => [
+                'quantity' => $row->quantity,
+                'name' => $row->name,
+                'provided_by' => $row->providedBy->label(),
+                'note' => $row->note,
+            ], $rows),
+            'columns' => array_map(static fn (TechRiderBacklineColumn $column): string => $column->label(), TechRiderBacklineColumn::cases()),
         ];
     }
 

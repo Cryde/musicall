@@ -86,6 +86,16 @@ class TechRiderItem
     #[ORM\OrderBy(['position' => SortDirection::Ascending])]
     public Collection $patchRows;
 
+    /**
+     * The lines of a Backline item (#1467). No cascade and no orphanRemoval, for the reason given on
+     * $patchRows: the replace procedure deletes them in bulk and resets this collection.
+     *
+     * @var Collection<int, TechRiderBacklineRow>
+     */
+    #[ORM\OneToMany(targetEntity: TechRiderBacklineRow::class, mappedBy: 'item')]
+    #[ORM\OrderBy(['position' => SortDirection::Ascending])]
+    public Collection $backlineRows;
+
     #[ORM\Column(type: Types::INTEGER)]
     public int $position = 0;
 
@@ -99,5 +109,6 @@ class TechRiderItem
     {
         $this->creationDatetime = new DateTime();
         $this->patchRows = new ArrayCollection();
+        $this->backlineRows = new ArrayCollection();
     }
 }

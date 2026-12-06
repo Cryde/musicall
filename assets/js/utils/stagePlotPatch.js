@@ -1,15 +1,21 @@
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
+import { blankBacklineRow } from './backlineGrid.js'
 import { blankPatchRow, MAX_CHANNEL, nextChannel } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { elementName } from './stagePlotNames.js'
 import { toMetres } from './stagePlotScale.js'
 
 /**
- * The patch list a stage plot proposes, and the rules of the stage around each element (#1466).
+ * The patch list and the backline a stage plot proposes, and the rules of the stage around each
+ * element (#1466, #1467).
  *
- * A plot is read as `{ elements, stage, rows: { inputs, outputs }, iconsBySlug }`: the elements in the
- * order placed, the patch list's rows, and the catalogue by slug.
+ * A plot is read as `{ elements, stage, rows: { inputs, outputs, backline }, iconsBySlug }`: the
+ * elements in the order placed, the rows of each list, and the catalogue by slug. A list the rider has
+ * no section for is left out of `rows`, and nothing is proposed for it.
  */
+
+/** Every list an element's rows go to. */
+export const ROW_LISTS = [...PATCH_DIRECTIONS, 'backline']
 
 /** The usual order of a patch list: drums first, then the rhythm section, the melody, the voices. */
 export const GROUP_ORDER = [
@@ -31,7 +37,7 @@ export const ROLE_KEYS = {
   'guitar-amp': [],
   bass: ['inputs:di'],
   'bass-amp': ['inputs:di'],
-  kit: ['backline:throne'],
+  kit: ['backline:throne', 'backline:rug'],
   'kit-part': [],
   'extra-input': ['inputs:line']
 }
@@ -58,8 +64,14 @@ export function linkedRow(rows, elementId, key) {
   return rows.find(rowMatcher(elementId, key)) ?? null
 }
 
-export function rowsOfElement(rows, elementId) {
-  return [...rows.inputs, ...rows.outputs].filter(rowMatcher(elementId))
+/** How many rows an element brought to each list of `rows`. */
+export function linkedRowCounts(rows, elementId) {
+  return Object.fromEntries(
+    Object.entries(rows).map(([list, listRows]) => [
+      list,
+      listRows.filter(rowMatcher(elementId)).length
+    ])
+  )
 }
 
 /** A label the band typed, not the catalogue name every element starts with. */
@@ -87,21 +99,21 @@ export const NAMING_RULES = {
 }
 
 function suggestedName(element, suggestion, iconsBySlug) {
+  // A console's scribble strip is named after the element, a line of backline names the gear.
+  if (suggestion.list === 'backline') return suggestion.name
   const rule = NAMING_RULES[SUGGESTIONS[element.icon]?.naming]
   const label = ownLabel(element, iconsBySlug)
 
   return rule && label ? rule(label, label.toLocaleUpperCase('fr-FR')) : suggestion.name
 }
 
-/** The inputs and outputs an element suggests, named after it, each with its rank among its suggestions. */
+/** The rows an element suggests, named after it, each with its rank among its suggestions. */
 export function suggestionsFor(element, iconsBySlug = {}) {
-  return (SUGGESTIONS[element.icon]?.items ?? [])
-    .map((suggestion, index) => ({
-      ...suggestion,
-      index,
-      name: suggestedName(element, suggestion, iconsBySlug)
-    }))
-    .filter((suggestion) => PATCH_DIRECTIONS.includes(suggestion.list))
+  return (SUGGESTIONS[element.icon]?.items ?? []).map((suggestion, index) => ({
+    ...suggestion,
+    index,
+    name: suggestedName(element, suggestion, iconsBySlug)
+  }))
 }
 
 function distanceBetween(a, b, stage) {
@@ -124,7 +136,7 @@ function nearestElement(element, plot, test, within) {
 const hasRow = (plot, element, list, key) =>
   linkedRow(plot.rows[list] ?? [], element.id, key) !== null
 
-const hasInputs = (plot, element) => plot.rows.inputs.some(rowMatcher(element.id))
+const hasInputs = (plot, element) => (plot.rows.inputs ?? []).some(rowMatcher(element.id))
 
 // Whole keys, written out, so the catalogue tests find each one in use.
 function hint(key, params, remove = null) {
@@ -208,39 +220,49 @@ function extraInputRule(element, plot, context) {
   })
 }
 
-/** A kick, a snare or a stool beside a kit that already counts them: the same keys, so the same gear. */
-function kitPartRule(element, plot, context) {
-  const kit = nearestElement(element, plot, (other) => roleOf(other) === 'kit', NEAR)
-  if (!kit) return
+/**
+ * Gear a neighbour already counts: a kit and a separate part of one (a kick, a stool, a rug) suggest
+ * it under the same keys, so whichever is placed second starts without those rows, either way round.
+ */
+function sharedGearRule(partnerRole) {
+  return (element, plot, context) => {
+    const shared = (SUGGESTIONS[element.icon]?.items ?? [])
+      .map((item) => ({
+        item,
+        partner: nearestElement(
+          element,
+          plot,
+          (other) => roleOf(other) === partnerRole && hasRow(plot, other, item.list, item.key),
+          NEAR
+        )
+      }))
+      .filter(({ partner }) => partner !== null)
+    if (shared.length === 0) return
 
-  const shared = (SUGGESTIONS[element.icon]?.items ?? []).filter((item) =>
-    hasRow(plot, kit, item.list, item.key)
-  )
-  if (shared.length === 0) return
-
-  for (const item of shared) context.unchecked.add(`${item.list}:${item.key}`)
-  const doubled = shared.filter((item) => hasRow(plot, element, item.list, item.key))
-  const named = (items) => items.map((item) => item.name).join(', ')
-  const kitName = elementName(kit, plot.iconsBySlug)
-  context.hints.push(
-    doubled.length > 0
-      ? hint('band_space_tech_rider.patch_suggestions.kit_part_doubled', {
-          kit: kitName,
-          rows: named(doubled)
-        })
-      : hint('band_space_tech_rider.patch_suggestions.kit_part_unchecked', {
-          kit: kitName,
-          rows: named(shared)
-        })
-  )
+    for (const { item } of shared) context.unchecked.add(`${item.list}:${item.key}`)
+    const doubled = shared.filter(({ item }) => hasRow(plot, element, item.list, item.key))
+    const listed = doubled.length > 0 ? doubled : shared
+    const params = {
+      neighbours: [
+        ...new Set(listed.map(({ partner }) => elementName(partner, plot.iconsBySlug)))
+      ].join(', '),
+      rows: listed.map(({ item }) => item.name).join(', ')
+    }
+    context.hints.push(
+      doubled.length > 0
+        ? hint('band_space_tech_rider.patch_suggestions.shared_gear_doubled', params)
+        : hint('band_space_tech_rider.patch_suggestions.shared_gear_unchecked', params)
+    )
+  }
 }
 
 const RULES = {
+  kit: sharedGearRule('kit-part'),
   'electric-guitar': guitarRule,
   'guitar-amp': guitarAmpRule,
   bass: bassRule,
   'bass-amp': bassRule,
-  'kit-part': kitPartRule,
+  'kit-part': sharedGearRule('kit'),
   'extra-input': extraInputRule
 }
 
@@ -258,26 +280,36 @@ export function contextFor(element, plot) {
   return context
 }
 
-/** The suggestions placing an element adds: those checked by default that the stage does not uncheck. */
+/**
+ * The suggestions placing an element adds: those checked by default that the stage does not
+ * uncheck, in the lists the rider has a section for.
+ */
 export function placedSuggestions(element, plot) {
   const { unchecked } = contextFor(element, plot)
 
   return suggestionsFor(element, plot.iconsBySlug).filter(
-    (suggestion) => suggestion.checked && !unchecked.has(`${suggestion.list}:${suggestion.key}`)
+    (suggestion) =>
+      suggestion.checked &&
+      plot.rows[suggestion.list] !== undefined &&
+      !unchecked.has(`${suggestion.list}:${suggestion.key}`)
   )
 }
 
 /**
- * The suggestions placing `elements` one after the other adds. Each sees the rows of those before
- * it, so a bass amp placed after its bass does not get a second DI.
+ * The suggestions placing `elements` one after the other adds to `lists`. Each sees the rows of
+ * those before it, so a bass amp placed after its bass does not get a second DI. A list just created
+ * is filled alone: the others already hold what the band kept, and unticked.
  *
  * @returns {Array<{ element: object, suggestion: object }>}
  */
-export function placedEntries(elements, plot) {
-  const rows = { inputs: [...plot.rows.inputs], outputs: [...plot.rows.outputs] }
+export function placedEntries(elements, plot, lists = ROW_LISTS) {
+  const rows = Object.fromEntries(
+    Object.entries(plot.rows).map(([list, listRows]) => [list, [...listRows]])
+  )
   const entries = []
   for (const element of elements) {
     for (const suggestion of placedSuggestions(element, { ...plot, rows })) {
+      if (!lists.includes(suggestion.list)) continue
       entries.push({ element, suggestion })
       rows[suggestion.list].push({ element_id: element.id, suggestion: suggestion.key })
     }
@@ -326,6 +358,17 @@ function uniqueName(name, rows) {
   return `${name} ${n}`
 }
 
+/** A line of backline counts its gear, and the organiser provides it until the band says otherwise. */
+function backlineRowFrom(element, suggestion) {
+  return {
+    ...blankBacklineRow(),
+    name: suggestion.name,
+    quantity: suggestion.qty ?? 1,
+    element_id: element.id,
+    suggestion: suggestion.key
+  }
+}
+
 /** An input suggests its microphone, stand and 48V, an output its monitor type. */
 function rowFrom(element, suggestion) {
   return {
@@ -341,20 +384,25 @@ function rowFrom(element, suggestion) {
 }
 
 /**
- * The rows for `entries` (`{ element, suggestion }`), by list, in the order of GROUP_ORDER, each on
- * the next free channel after the plot's rows and those before it, as patchGrid.js numbers a new row.
+ * The rows for `entries` (`{ element, suggestion }`), by list, in the order of GROUP_ORDER. A patch
+ * row takes the next free channel after the plot's rows and those before it, as patchGrid.js numbers
+ * a new row; a line of backline has no channel.
  *
- * @returns {{ inputs: object[], outputs: object[] }}
+ * @returns {{ inputs: object[], outputs: object[], backline: object[] }}
  */
 export function suggestedRows(entries, plot) {
-  const added = { inputs: [], outputs: [] }
+  const added = Object.fromEntries(ROW_LISTS.map((list) => [list, []]))
   const ordered = entries
     .map((entry) => ({ entry, order: orderOf(entry, plot) }))
     .sort((a, b) => compareOrder(a.order, b.order))
 
   for (const { entry } of ordered) {
     const { element, suggestion } = entry
-    const taken = [...plot.rows[suggestion.list], ...added[suggestion.list]]
+    if (suggestion.list === 'backline') {
+      added.backline.push(backlineRowFrom(element, suggestion))
+      continue
+    }
+    const taken = [...(plot.rows[suggestion.list] ?? []), ...added[suggestion.list]]
     const row = rowFrom(element, suggestion)
     const channel = nextChannel(taken)
     added[suggestion.list].push({

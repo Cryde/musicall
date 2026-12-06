@@ -75,6 +75,7 @@ class TechRiderCreateTest extends ApiTestCase
                 'update_datetime' => null,
                 'file' => null,
                 'patch_list' => null,
+                'backline' => null,
                 'contacts' => null,
             ], $expectedByType[$item->type->value]),
             $items,

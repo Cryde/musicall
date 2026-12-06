@@ -7,16 +7,11 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\BandSpace\TechRider\TechRiderItemResource;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceFile;
-use App\Entity\BandSpace\TechRider;
-use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
 use App\Repository\BandSpace\BandSpaceFileRepository;
-use App\Repository\BandSpace\TechRiderRepository;
-use App\Repository\BandSpace\TechRiderItemRepository;
-use App\Security\BandSpace\BandSpaceMemberChecker;
-use App\Security\BandSpace\TechRiderWriteGuard;
+use App\Security\BandSpace\TechRiderItemWriteChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\File\BandSpaceFileMimeAllowlist;
@@ -26,7 +21,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
@@ -36,10 +30,7 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private BandSpaceMemberChecker $memberChecker,
-        private TechRiderWriteGuard $writeGuard,
-        private TechRiderRepository $techRiderRepository,
-        private TechRiderItemRepository $itemRepository,
+        private TechRiderItemWriteChecker $itemWriteChecker,
         private BandSpaceFileRepository $fileRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private TechRiderItemBuilder $itemBuilder,
@@ -59,19 +50,12 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
             throw new AccessDeniedHttpException();
         }
 
-        [$bandSpace] = $this->memberChecker->checkMemberForWrite((string) $uriVariables['bandSpaceId'], $user);
-
-        $techRider = $this->techRiderRepository->findOneByIdAndBandSpace((string) $uriVariables['riderId'], $bandSpace);
-        if (!$techRider instanceof TechRider) {
-            throw new NotFoundHttpException('band_space.tech_rider.not_found');
-        }
-
-        $this->writeGuard->assertWritable($techRider);
-
-        $item = $this->itemRepository->findOneByIdAndRider((string) $uriVariables['id'], $techRider);
-        if (!$item instanceof TechRiderItem) {
-            throw new NotFoundHttpException('band_space.tech_rider.item.not_found');
-        }
+        [$bandSpace, $techRider, $item] = $this->itemWriteChecker->checkItemForWrite(
+            (string) $uriVariables['bandSpaceId'],
+            (string) $uriVariables['riderId'],
+            (string) $uriVariables['id'],
+            $user,
+        );
 
         // Absent and null mean different things here: a title-only save must not erase the
         // content, and clearing the content is a legitimate request. Only the raw payload

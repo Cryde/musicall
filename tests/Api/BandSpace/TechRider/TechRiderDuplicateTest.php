@@ -162,6 +162,7 @@ class TechRiderDuplicateTest extends ApiTestCase
             'content' => null,
             'file' => null,
             'patch_list' => null,
+            'backline' => null,
             'contacts' => null,
             'position' => $position,
             'creation_datetime' => $body['items'][$index]['creation_datetime'],

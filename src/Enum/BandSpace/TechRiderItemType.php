@@ -21,6 +21,7 @@ enum TechRiderItemType: string
     case PatchList = 'patch_list';
     case Contacts = 'contacts';
     case StagePlot = 'stage_plot';
+    case Backline = 'backline';
 
     /** @return list<string> for Assert\Choice, which cannot take an enum directly here. */
     public static function values(): array
@@ -36,6 +37,7 @@ enum TechRiderItemType: string
             self::PatchList => 'Patch list',
             self::Contacts => 'Membres et contacts',
             self::StagePlot => 'Plan de scène',
+            self::Backline => 'Backline',
         };
     }
 
@@ -75,12 +77,6 @@ enum TechRiderItemType: string
     public function usesFile(): bool
     {
         return $this === self::Document;
-    }
-
-    /** Whether the item's body lives in its own table, written through a dedicated endpoint. */
-    public function storesRelationalRows(): bool
-    {
-        return $this === self::PatchList;
     }
 
     /**

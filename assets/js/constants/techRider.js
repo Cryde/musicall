@@ -48,6 +48,16 @@ export const RIDER_SECTION_TYPES = Object.freeze([
     }
   },
   {
+    value: 'backline',
+    icon: 'pi-box',
+    get label() {
+      return i18n.global.t('band_space_tech_rider.section_type.backline')
+    },
+    get description() {
+      return i18n.global.t('band_space_tech_rider.section_type.backline_description')
+    }
+  },
+  {
     value: 'contacts',
     icon: 'pi-users',
     get label() {
@@ -73,4 +83,8 @@ export function riderSectionTypeIcon(type) {
   return (
     RIDER_SECTION_TYPES.find((sectionType) => sectionType.value === type)?.icon ?? 'pi-align-left'
   )
+}
+
+export function riderSectionTypeLabel(type) {
+  return RIDER_SECTION_TYPES.find((sectionType) => sectionType.value === type)?.label ?? type
 }

@@ -193,6 +193,7 @@ class TechRiderItemContentFormatTest extends ApiTestCase
             'content' => ['showEmails' => true],
             'file' => null,
             'patch_list' => null,
+            'backline' => null,
             'contacts' => [
                 'show_emails' => true,
                 'lines' => [$user->username],
