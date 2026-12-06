@@ -28,6 +28,11 @@ export const TECH_RIDER_COLOURS = Object.freeze([
   { value: 'grey', label: 'Gris', hex: '#6b7280' }
 ])
 
+/** A palette colour's hex, or null for no colour or one the palette does not know. */
+export function techRiderColourHex(value) {
+  return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex ?? null
+}
+
 /** Hex values only, for validating what the editor is allowed to apply. */
 export const TECH_RIDER_COLOUR_HEXES = Object.freeze(TECH_RIDER_COLOURS.map((colour) => colour.hex))
 

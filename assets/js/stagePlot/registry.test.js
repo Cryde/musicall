@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
-import { BUILDERS } from './registry.js'
+import { BUILDERS, COLOURED_SLUGS } from './registry.js'
 
 /**
  * The models and their committed pictures are two halves that live apart: `npm run stage-plot-artwork`
@@ -18,5 +18,9 @@ describe('stage plot registry', () => {
     const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'))
 
     assert.deepEqual(Object.keys(manifest.footprints).sort(), Object.keys(BUILDERS).sort())
+  })
+
+  it('names only slugs it builds as taking a colour', () => {
+    for (const slug of COLOURED_SLUGS) assert.ok(BUILDERS[slug], slug)
   })
 })

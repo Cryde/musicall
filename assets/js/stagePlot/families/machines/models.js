@@ -764,6 +764,9 @@ function turntable(parent, x, y, z) {
   add(deck, cylG(0.006, 0.006, 0.03, 10), MAT.ledRed, -0.205, plinth + 0.015, 0.09)
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   dj_decks: buildDjDecks,
   dj_controller: buildDjController,

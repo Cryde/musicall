@@ -1,0 +1,191 @@
+import { DECK_HEIGHT } from '../stagePlot/constants.js'
+import { boxesOverlap } from './stagePlotLabels.js'
+import { cosSin } from './stagePlotScale.js'
+
+/**
+ * The pure maths of the stage plot's « 3D » and « Public » views (#1465). The scene is in metres, y up,
+ * its origin the middle of the deck, x toward the stage's right as the audience sees it and z toward
+ * the audience: a point (x, z) of the floor is a point (x, y) of the Plan, moved to the middle.
+ */
+
+/** Where the audience's eyes are, standing on the floor in front of the deck. */
+const EYE_LEVEL = 1.75
+const PUBLIC_MIN_DISTANCE = 7
+
+/** « 3D » starts above the audience, a little to its left. */
+const ORBIT_POLAR_DEGREES = 57
+const ORBIT_AZIMUTH_DEGREES = -28
+
+/** A viewport narrower than this is framed as this, so a portrait phone does not back off forever. */
+const MIN_FRAMED_ASPECT = 0.3
+
+function radians(degrees) {
+  return (degrees * Math.PI) / 180
+}
+
+/**
+ * Where a view's camera stands and what it looks at: « 3D » above the audience, « Public » at eye
+ * level in it. Each backs off until the stage fits across the viewport, the narrow side on a phone.
+ *
+ * @param {'3d'|'front'} view
+ * @param {{width: number, depth: number}} stage In metres.
+ * @param {{fov: number, aspect: number}} lens The vertical field of view in degrees, and width over height.
+ */
+export function cameraPose(view, stage, { fov, aspect }) {
+  const { width, depth } = stage
+  const across = Math.tan(radians(fov / 2)) * Math.max(MIN_FRAMED_ASPECT, aspect)
+
+  if (view === 'front') {
+    return {
+      position: {
+        x: 0,
+        y: EYE_LEVEL,
+        z: depth / 2 + Math.max(PUBLIC_MIN_DISTANCE, (width / 2 + 1) / across)
+      },
+      target: { x: 0, y: DECK_HEIGHT + 0.8, z: 0 }
+    }
+  }
+
+  const target = { x: 0, y: DECK_HEIGHT, z: 0.3 }
+  const radius = Math.max(
+    Math.max(width, depth) * 1.12 + 3.5,
+    (Math.hypot(width, depth) / 2 + 0.8) / across
+  )
+  const polar = radians(ORBIT_POLAR_DEGREES)
+  const azimuth = radians(ORBIT_AZIMUTH_DEGREES)
+
+  return {
+    position: {
+      x: target.x + radius * Math.sin(polar) * Math.sin(azimuth),
+      y: target.y + radius * Math.cos(polar),
+      z: target.z + radius * Math.sin(polar) * Math.cos(azimuth)
+    },
+    target
+  }
+}
+
+/** Where a ray meets the level floor at `height`, or null when it runs along it or away from it. */
+export function floorHit({ origin, direction }, height) {
+  if (Math.abs(direction.y) < 1e-9) return null
+
+  const distance = (height - origin.y) / direction.y
+  if (distance < 0) return null
+
+  return { x: origin.x + direction.x * distance, z: origin.z + direction.z * distance }
+}
+
+/** An element's centre on the deck. */
+export function scenePoint(element, stage) {
+  return { x: (element.x - 0.5) * stage.width, z: (element.y - 0.5) * stage.depth }
+}
+
+/** A point on the deck as fractions of the stage, unclamped: placeFraction() clamps and snaps them. */
+export function stageFractions(point, stage) {
+  return { x: point.x / stage.width + 0.5, y: point.z / stage.depth + 0.5 }
+}
+
+/** A point of the Plan's maths, in metres from the stage's back left corner, on the deck. */
+export function fromPlanMetres(point, stage) {
+  return { x: point.x - stage.width / 2, z: point.y - stage.depth / 2 }
+}
+
+/** A point on the deck in the Plan's axes, where y grows toward the audience as z does. */
+export function toPlanAxes(point) {
+  return { x: point.x, y: point.z }
+}
+
+/**
+ * A stored rotation as three.js turns an object about y. The Plan turns clockwise seen from above,
+ * as CSS does, which three.js counts as negative.
+ */
+export function yaw(rotation) {
+  return -radians(rotation ?? 0)
+}
+
+/**
+ * What a built model is shared by: its slug, its colour when the model takes one (a light, the
+ * musician), and its size when the plot sizes it (a riser).
+ *
+ * @param {{slug: string, colour: string|null, size: {width: number, depth: number}|null}} item
+ * @param {boolean} takesColour
+ */
+export function modelKey({ slug, colour, size }, takesColour) {
+  return [slug, takesColour ? (colour ?? '') : '', size ? `${size.width}x${size.depth}` : ''].join(
+    '|'
+  )
+}
+
+/** Whether a footprint, turned clockwise as CSS turns it, covers a point. In the Plan's axes. */
+function covers({ centre, size, rotation }, point) {
+  const { cos, sin } = cosSin(rotation)
+  const dx = point.x - centre.x
+  const dy = point.y - centre.y
+
+  return (
+    Math.abs(dx * cos + dy * sin) <= size.width / 2 &&
+    Math.abs(-dx * sin + dy * cos) <= size.depth / 2
+  )
+}
+
+/**
+ * How high each element stands above the deck: on top of the highest floor element (a riser, a rug)
+ * under its centre. A floor element only climbs onto a taller one, so a rug lies on a riser while two
+ * risers that overlap both stay on the deck. In the Plan's axes.
+ *
+ * @param {Array<{id: string, centre: {x: number, y: number}, size: {width: number, depth: number}, rotation: number, isFloor: boolean, height: number}>} items
+ * @returns {Record<string, number>}
+ */
+export function standingHeights(items) {
+  const floors = items.filter((item) => item.isFloor)
+  const floorBase = new Map(
+    floors.map((floor) => [
+      floor.id,
+      Math.max(
+        0,
+        ...floors
+          .filter((under) => under.height > floor.height && covers(under, floor.centre))
+          .map((under) => under.height)
+      )
+    ])
+  )
+
+  return Object.fromEntries(
+    items.map((item) => {
+      if (item.isFloor) return [item.id, floorBase.get(item.id)]
+
+      const tops = floors
+        .filter((floor) => covers(floor, item.centre))
+        .map((floor) => floorBase.get(floor.id) + floor.height)
+
+      return [item.id, Math.max(0, ...tops)]
+    })
+  )
+}
+
+/**
+ * Which labels show, so that none covers another: the highest ranked place theirs first, and one
+ * that would overlap a placed label is hidden until the camera comes closer. A pinned label shows
+ * anyway. Boxes are in screen pixels, centred on (x, y), kept `gap` apart.
+ *
+ * @param {Array<{id: string, x: number, y: number, width: number, height: number, rank: number, pinned?: boolean}>} labels
+ * @returns {Set<string>}
+ */
+export function visibleLabels(labels, gap) {
+  const placed = []
+  const shown = new Set()
+
+  for (const label of [...labels].sort((a, b) => b.rank - a.rank)) {
+    const box = {
+      left: label.x - label.width / 2 - gap,
+      right: label.x + label.width / 2 + gap,
+      top: label.y - label.height / 2 - gap,
+      bottom: label.y + label.height / 2 + gap
+    }
+    if (!label.pinned && placed.some((other) => boxesOverlap(box, other))) continue
+
+    placed.push(box)
+    shown.add(label.id)
+  }
+
+  return shown
+}
