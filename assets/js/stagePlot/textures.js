@@ -518,3 +518,50 @@ export function woodGrain(ctx, w, h, colour, lines) {
     ctx.fillRect(x, 0, i % 3 ? 1 : 2, h)
   }
 }
+
+/** The cream of a binding, a pickguard's edge or an inlay. */
+export const CREAM = '#efe3c4'
+
+// A swatch in the bottom-left corner of a body texture holds the colour of the sides, for oneTexel().
+const SWATCH = 12
+
+/** A body finish across its outline's bounding box, square texels; `paint` draws inside the outline, metres mapped by `at`. */
+export function bodyTexture(points, { width = 256, outside, side = null, paint }) {
+  const box = new THREE.Box2().setFromPoints(points)
+  const size = box.getSize(new THREE.Vector2())
+  const height = Math.round((width * size.y) / size.x)
+  const texture = canvasTexture(width, height, (ctx, w, h) => {
+    const outline = outlinePath(points, w, h)
+    const at = (x, y) => [((x - box.min.x) / size.x) * w, (1 - (y - box.min.y) / size.y) * h]
+    ctx.fillStyle = outside
+    ctx.fillRect(0, 0, w, h)
+    if (side) {
+      ctx.fillStyle = side
+      ctx.fillRect(0, h - SWATCH, SWATCH, SWATCH)
+    }
+    ctx.save()
+    ctx.clip(outline)
+    paint(ctx, w, h, { outline, at, scale: w / size.x, points })
+    ctx.restore()
+  })
+  texture.userData.side = [SWATCH / 2 / width, SWATCH / 2 / height]
+  return texture
+}
+
+/** A band of `px` pixels just inside the outline: binding on a top, as the clip keeps only the inner half of the stroke. */
+export function binding(ctx, outline, colour, px) {
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = px * 2
+  ctx.strokeStyle = colour
+  ctx.stroke(outline)
+}
+
+/** The finish darkening toward the rim along the body's own outline, as a burst does. */
+export function rimShade(ctx, outline, colour, steps, step) {
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = colour
+  for (let i = 1; i <= steps; i++) {
+    ctx.lineWidth = i * step
+    ctx.stroke(outline)
+  }
+}

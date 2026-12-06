@@ -286,12 +286,16 @@
     "no_icon_found": "No icons found"
   },
   "icon_picker": {
-    "label": "Available icons",
-    "title": "Icons",
-    "search_placeholder": "Search...",
-    "search_label": "Search for an icon",
+    "label": "Element catalogue",
+    "title": "Catalogue",
+    "count": "{count} element | {count} elements",
+    "search_placeholder": "Search for an element",
+    "search_label": "Search the catalogue",
+    "categories": "Categories",
     "all": "All",
-    "no_match": "No icons match.",
+    "no_match": "No elements match.",
+    "no_match_query": "No elements match \"{query}\".",
+    "hint": "Click to place in the centre, or drag onto the stage.",
     "place": "Place {icon} in the centre of the stage",
     "category": {
       "audio": "Sound",

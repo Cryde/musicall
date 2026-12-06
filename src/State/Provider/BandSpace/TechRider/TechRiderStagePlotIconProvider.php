@@ -20,9 +20,9 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
     }
 
     /**
-     * Straight off the enum, in declaration order. No sorting: the enum groups related icons
-     * together already, and reordering here would mean the catalogue and the source disagree
-     * about what "first" means.
+     * Straight off the enum, in declaration order. No sorting: the enum is declared family by family
+     * in the catalogue's order already, and reordering here would mean the catalogue and the source
+     * disagree about what "first" means.
      *
      * @return TechRiderStagePlotIconResource[]|TechRiderStagePlotIconResource
      */
@@ -47,6 +47,9 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $resource->label = $icon->label();
         $resource->category = $icon->category()->value;
         $resource->categoryColour = $icon->category()->hex();
+        $resource->family = $icon->family()->value;
+        $resource->familyLabel = $icon->family()->label();
+        $resource->familyPosition = $icon->family()->position();
         $resource->imageUrl = $icon->picturePath(TechRiderStagePlotPicture::LightFill);
         $resource->darkImageUrl = $icon->picturePath(TechRiderStagePlotPicture::DarkFill);
         $resource->inkMaskUrl = $icon->picturePath(TechRiderStagePlotPicture::InkMask);
