@@ -1381,6 +1381,9 @@ function tromboneOnStand(parent, x) {
   )
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   brass: buildBrass,
   trumpet: buildTrumpet,

@@ -57,7 +57,8 @@ export function labelBox(side, centre, halfExtent, size, gap) {
   return { left, top, right: left + size.width, bottom: top + size.height }
 }
 
-function overlaps(a, b) {
+/** Whether two boxes `{ left, top, right, bottom }` cover each other. */
+export function boxesOverlap(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 }
 
@@ -89,7 +90,7 @@ export function declutterLabels(labels, bounds, { gap, selectedId = null }) {
     const free = LABEL_SIDES.find((side) => {
       const box = labelBox(side, label.centre, label.halfExtent, label.size, gap)
 
-      return inside(box, bounds) && !placed.some((other) => overlaps(box, other))
+      return inside(box, bounds) && !placed.some((other) => boxesOverlap(box, other))
     })
     const side = free ?? DEFAULT_LABEL_SIDE
 

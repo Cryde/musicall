@@ -1312,6 +1312,9 @@ function buildCajon(root) {
   }
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   congas: buildCongas,
   cajon: buildCajon,

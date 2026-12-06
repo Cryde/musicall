@@ -12,21 +12,30 @@ function buildPowerSocket(root) {
   tube(root, [-0.17, 0.02, 0], [-0.36, 0.01, -0.12], 0.007, MAT.rubber)
 }
 
-// A metre by default, so a picture shows a riser rather than a dance floor.
-function buildRiser(root, { side = 1 }) {
+// A metre square by default, so a picture shows a riser rather than a dance floor. The 3D view
+// builds one at the width and depth the plot gives it.
+function buildRiser(root, { width = 1, depth = 1 }) {
   const h = RISER_HEIGHT
-  add(root, boxG(side, 0.025, side), MAT.riserTop, 0, h - 0.0125, 0)
-  add(root, boxG(side, 0.06, side), MAT.steel, 0, h - 0.055, 0)
+  add(root, boxG(width, 0.025, depth), MAT.riserTop, 0, h - 0.0125, 0)
+  add(root, boxG(width, 0.06, depth), MAT.steel, 0, h - 0.055, 0)
   const inset = 0.08
-  const edge = side / 2 - inset
-  const legs = side > 1.2 ? [-1, 0, 1] : [-1, 1]
-  for (const lx of legs) {
-    for (const lz of legs)
-      add(root, cylG(0.024, 0.024, h - 0.085, 10), MAT.steel, lx * edge, (h - 0.085) / 2, lz * edge)
+  const edgeX = width / 2 - inset
+  const edgeZ = depth / 2 - inset
+  const legs = (side) => (side > 1.2 ? [-1, 0, 1] : [-1, 1])
+  for (const lx of legs(width)) {
+    for (const lz of legs(depth))
+      add(
+        root,
+        cylG(0.024, 0.024, h - 0.085, 10),
+        MAT.steel,
+        lx * edgeX,
+        (h - 0.085) / 2,
+        lz * edgeZ
+      )
   }
-  for (const s of [-edge, edge]) {
-    tube(root, [-edge, 0.12, s], [edge, 0.12, s], 0.012, MAT.steel)
-    tube(root, [s, 0.12, -edge], [s, 0.12, edge], 0.012, MAT.steel)
+  for (const s of [-1, 1]) {
+    tube(root, [-edgeX, 0.12, s * edgeZ], [edgeX, 0.12, s * edgeZ], 0.012, MAT.steel)
+    tube(root, [s * edgeX, 0.12, -edgeZ], [s * edgeX, 0.12, edgeZ], 0.012, MAT.steel)
   }
 }
 
@@ -74,6 +83,9 @@ function buildPerson(root, { colour }) {
   add(root, new THREE.SphereGeometry(0.105, 20, 16), body, 0, 1.6, 0)
   add(root, new THREE.SphereGeometry(0.022, 10, 8), body, 0, 1.6, 0.1)
 }
+
+/** The slugs whose model takes the element's colour, so the 3D view builds one per colour. */
+export const COLOURED = ['person_marker']
 
 export const BUILDERS = {
   power_socket: buildPowerSocket,
