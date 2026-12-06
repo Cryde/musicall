@@ -1,6 +1,6 @@
 import { backline, input } from '../../suggestionRows.js'
 
-/** The existing guitar amp's rows, with this amp's own backline line. */
+/** A guitar amp's rows, with this amp's own backline line. */
 function guitarAmpRows(backlineName) {
   return [
     input('amp', 'GTR AMP', 'SM57', { stand: 'Petit pied perche' }),
@@ -9,7 +9,22 @@ function guitarAmpRows(backlineName) {
   ]
 }
 
+/** A bass amp's rows: its DI, a mic on its cabinet, and its own backline line. */
+function bassAmpRows(backlineName) {
+  return [
+    input('di', 'BASS DI', 'DI active', { phantom: true }),
+    input('amp', 'BASS AMP', 'Beta 52A', { stand: 'Petit pied perche', checked: false }),
+    backline('amp', backlineName)
+  ]
+}
+
 export const SUGGESTIONS = {
+  guitar_amp: { group: 'guitars', role: 'guitar-amp', items: guitarAmpRows('Ampli guitare') },
+  bass_amp: {
+    group: 'bass',
+    role: 'bass-amp',
+    items: bassAmpRows('Ampli basse, tête et baffle')
+  },
   guitar_combo: {
     group: 'guitars',
     role: 'guitar-amp',
@@ -25,15 +40,7 @@ export const SUGGESTIONS = {
     role: 'guitar-amp',
     items: guitarAmpRows('Ampli guitare, tête et deux baffles 4\u00a0×\u00a012')
   },
-  bass_combo: {
-    group: 'bass',
-    role: 'bass-amp',
-    items: [
-      input('di', 'BASS DI', 'DI active', { phantom: true }),
-      input('amp', 'BASS AMP', 'Beta 52A', { stand: 'Petit pied perche', checked: false }),
-      backline('amp', 'Combo basse')
-    ]
-  },
+  bass_combo: { group: 'bass', role: 'bass-amp', items: bassAmpRows('Combo basse') },
   bass_cab: {
     group: 'bass',
     items: [

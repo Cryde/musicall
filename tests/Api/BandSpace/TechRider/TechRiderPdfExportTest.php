@@ -619,6 +619,70 @@ class TechRiderPdfExportTest extends ApiTestCase
         $this->assertMatchesRegularExpression('/class="stage-label stage-label-below"\s+style="left:36.4mm;top:82.18mm;/', $html);
     }
 
+    /**
+     * Each element prints its input channels from the rows that point at it (#1466), a stereo row
+     * counting both of its own, on the side its label leaves free. A row pointing at an element that
+     * is gone, an output, and a list left out of the document print nothing.
+     */
+    public function test_an_element_prints_its_input_channels_opposite_its_label(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie', 'label_side' => 'above'],
+            ['id' => 'pads', 'icon' => 'drum_kit', 'x' => 0.2, 'y' => 0.5, 'label' => 'Pads'],
+        ]]);
+        $printed = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::PatchList,
+            'title' => 'Patch list',
+            'position' => 1,
+        ])->create();
+        $rows = [
+            ['kit', TechRiderPatchDirection::Input, 1, false],
+            ['kit', TechRiderPatchDirection::Input, 2, false],
+            ['kit', TechRiderPatchDirection::Input, 3, false],
+            ['kit', TechRiderPatchDirection::Input, 4, false],
+            ['kit', TechRiderPatchDirection::Input, 5, false],
+            ['kit', TechRiderPatchDirection::Input, 6, false],
+            ['kit', TechRiderPatchDirection::Input, 7, true],
+            ['kit', TechRiderPatchDirection::Input, 12, false],
+            ['pads', TechRiderPatchDirection::Input, 20, false],
+            ['gone', TechRiderPatchDirection::Input, 30, false],
+            ['kit', TechRiderPatchDirection::Output, 3, false],
+        ];
+        foreach ($rows as $position => [$elementId, $direction, $channel, $stereo]) {
+            TechRiderPatchRowFactory::new([
+                'item' => $printed,
+                'direction' => $direction,
+                'channel' => $channel,
+                'stereo' => $stereo,
+                'elementId' => $elementId,
+                'position' => $position,
+            ])->create();
+        }
+        $leftOut = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::PatchList,
+            'title' => 'Acoustique',
+            'position' => 2,
+            'isIncluded' => false,
+        ])->create();
+        TechRiderPatchRowFactory::new(['item' => $leftOut, 'channel' => 40, 'elementId' => 'pads'])->create();
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        preg_match_all('#<span\s+class="stage-channels stage-label-(\w+)"\s+style="left:([\d.]+)mm;top:([\d.]+)mm;[^"]*"\s*>([^<]*)</span>#', $html, $matches, PREG_SET_ORDER);
+        $this->assertSame(
+            [
+                // The kit's label is above, so its channels go below: 65 + 16.38 + 0.8.
+                ['below', '91', '82.18', '1-8, 12'],
+                // No side stored is a label below, so the channels go above.
+                ['above', '36.4', '47.82', '20'],
+            ],
+            array_map(static fn (array $match): array => array_slice($match, 1), $matches),
+        );
+    }
+
     /** Reachable before a file is picked, and again after the referenced file is deleted (SET NULL). */
     /** A document with no file has nothing to print, so it is left out like any empty item (#1090). */
     public function test_a_document_item_with_no_file_is_left_out(): void

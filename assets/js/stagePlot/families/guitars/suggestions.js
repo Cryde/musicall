@@ -6,7 +6,26 @@ const electricRows = () => [
   backline('stand', 'Stand guitare')
 ]
 
+const bassRows = () => [
+  input('di', 'BASS DI', 'DI active', { phantom: true }),
+  backline('stand', 'Stand basse')
+]
+
 export const SUGGESTIONS = {
+  electric_guitar: { group: 'guitars', role: 'electric-guitar', items: electricRows() },
+  acoustic_guitar: {
+    group: 'guitars',
+    items: [
+      input('di', 'AC GTR DI', 'DI active', { phantom: true }),
+      input('mic', 'AC GTR MIC', 'KM 184', {
+        stand: 'Petit pied perche',
+        phantom: true,
+        checked: false
+      }),
+      backline('stand', 'Stand guitare')
+    ]
+  },
+  bass_guitar: { group: 'bass', role: 'bass', items: bassRows() },
   electric_guitar_single_cut: {
     group: 'guitars',
     role: 'electric-guitar',
@@ -27,14 +46,7 @@ export const SUGGESTIONS = {
       backline('footstool', 'Repose-pied', { checked: false })
     ]
   },
-  bass_guitar_5: {
-    group: 'bass',
-    role: 'bass',
-    items: [
-      input('di', 'BASS DI', 'DI active', { phantom: true }),
-      backline('stand', 'Stand basse')
-    ]
-  },
+  bass_guitar_5: { group: 'bass', role: 'bass', items: bassRows() },
   acoustic_bass: {
     group: 'bass',
     role: 'bass',

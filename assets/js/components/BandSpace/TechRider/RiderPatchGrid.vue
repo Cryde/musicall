@@ -84,14 +84,12 @@
          own box on a phone rather than squeezing every cell to nothing. Relative, so the sr-only
          labels inside, which are absolutely positioned, are clipped with it and do not widen the page. -->
     <div v-else ref="tableBoxRef" class="relative overflow-x-auto" @focusout="handleTableFocusOut">
-      <table class="w-full min-w-[40rem] table-fixed border-collapse text-sm">
+      <table class="w-full table-fixed border-collapse text-sm" :class="layout.minWidth">
         <caption class="sr-only">{{ label }}</caption>
         <colgroup>
           <col class="w-16" />
           <col class="w-24" />
-          <col />
-          <col />
-          <col />
+          <col v-for="field in layout.fields" :key="field" :class="COLUMN_WIDTHS[field]" />
           <col class="w-11" />
         </colgroup>
         <thead>
@@ -100,9 +98,15 @@
               <span class="sr-only">{{ t('band_space_tech_rider.patch_grid.selection_header') }}</span>
             </th>
             <th scope="col" class="px-2 py-1.5">{{ patchColumnLabel('channel') }}</th>
-            <th scope="col" class="px-2 py-1.5">{{ patchColumnLabel('name') }}</th>
-            <th scope="col" class="px-2 py-1.5">{{ patchColumnLabel('microphone') }}</th>
-            <th scope="col" class="px-2 py-1.5">{{ patchColumnLabel('routing') }}</th>
+            <th
+              v-for="field in layout.fields"
+              :key="field"
+              scope="col"
+              class="px-2 py-1.5"
+              :class="field === 'phantom_power' ? 'text-center' : ''"
+            >
+              {{ patchColumnLabel(field) }}
+            </th>
             <th scope="col">
               <span class="sr-only">{{ t('band_space_tech_rider.patch_grid.actions_header') }}</span>
             </th>
@@ -113,10 +117,14 @@
             <tr
               class="group border-t border-surface-200 dark:border-surface-700"
               :class="[
-                selectedKeys.has(row.key) ? 'bg-primary-50 dark:bg-primary-950/30' : '',
+                selectedKeys.has(row.key) || isHighlighted(row) ? 'bg-primary-50 dark:bg-primary-950/30' : '',
                 rowHasError(index) ? 'bg-red-50 dark:bg-red-950/30' : '',
                 dropTargetKey === row.key ? 'outline-2 outline-primary-400 -outline-offset-2' : ''
               ]"
+              @mouseenter="emit('row-hover', row.element_id ?? null)"
+              @mouseleave="emit('row-hover', null)"
+              @focusin="emit('row-hover', row.element_id ?? null)"
+              @focusout="emit('row-hover', null)"
               @dragover="(event) => handleDragOver(event, row.key)"
               @dragleave="handleDragLeave(row.key)"
               @drop="(event) => handleDrop(event, row.key)"
@@ -172,13 +180,24 @@
                 </div>
               </td>
               <td :data-cell="`${index}:name`" v-bind="cellHandlers(index, 'name')">
-                <input
-                  v-model="row.name"
-                  :readonly="readOnly"
-                  :maxlength="FIELD_LIMITS.name"
-                  :class="CELL_INPUT"
-                  :aria-label="cellLabel('name', index)"
-                />
+                <div class="flex items-center">
+                  <!-- The plot element this row came from, so both screens show the link (#1466). -->
+                  <span
+                    v-if="linkedName(row)"
+                    class="shrink-0 pl-1 text-primary-600 dark:text-primary-300"
+                    :title="t('band_space_tech_rider.patch_grid.linked_to', { element: linkedName(row) })"
+                  >
+                    <i class="pi pi-link text-xs" aria-hidden="true" />
+                    <span class="sr-only">{{ t('band_space_tech_rider.patch_grid.linked_to', { element: linkedName(row) }) }}</span>
+                  </span>
+                  <input
+                    v-model="row.name"
+                    :readonly="readOnly"
+                    :maxlength="FIELD_LIMITS.name"
+                    :class="CELL_INPUT"
+                    :aria-label="cellLabel('name', index)"
+                  />
+                </div>
               </td>
               <td :data-cell="`${index}:microphone`" v-bind="cellHandlers(index, 'microphone')">
                 <AutoComplete
@@ -212,6 +231,35 @@
                   </template>
                 </AutoComplete>
               </td>
+              <td
+                :data-cell="`${index}:${layout.listField}`"
+                v-bind="cellHandlers(index, layout.listField)"
+              >
+                <AutoComplete
+                  :model-value="row[layout.listField]"
+                  :suggestions="listOptions"
+                  complete-on-focus
+                  :delay="0"
+                  :empty-search-message="t('band_space_tech_rider.patch_grid.microphone_empty')"
+                  :search-message="t('band_space_tech_rider.patch_grid.microphone_search', PRIMEVUE_COUNT)"
+                  :selection-message="t('band_space_tech_rider.patch_grid.microphone_selection', PRIMEVUE_COUNT)"
+                  :disabled="readOnly"
+                  :input-class="CELL_AUTOCOMPLETE"
+                  class="w-full"
+                  :aria-label="cellLabel(layout.listField, index)"
+                  @complete="(event) => (listQuery = event.query)"
+                  @update:model-value="(value) => (row[layout.listField] = typeof value === 'string' ? value : '')"
+                />
+              </td>
+              <td v-if="hasPhantomPower" class="text-center">
+                <input
+                  v-model="row.phantom_power"
+                  type="checkbox"
+                  class="w-4 h-4 accent-primary-600"
+                  :disabled="readOnly"
+                  :aria-label="cellLabel('phantom_power', index)"
+                />
+              </td>
               <td :data-cell="`${index}:routing`" v-bind="cellHandlers(index, 'routing')">
                 <input
                   v-model="row.routing"
@@ -242,7 +290,7 @@
             </tr>
             <tr v-if="rowHasError(index)" class="bg-red-50 dark:bg-red-950/30">
               <td />
-              <td colspan="5" class="px-2 pb-2 text-xs text-red-700 dark:text-red-300" role="alert">
+              <td :colspan="layout.fields.length + 2" class="px-2 pb-2 text-xs text-red-700 dark:text-red-300" role="alert">
                 {{ rowErrorText(index) }}
               </td>
             </tr>
@@ -263,20 +311,23 @@
                 @compositionend="(event) => promote(event, 'channel', parseChannel(event.target.value))"
               />
             </td>
-            <td v-for="field in TEXT_FIELDS" :key="field" :data-cell="`blank:${field}`" v-bind="cellHandlers('blank', field)">
-              <input
-                :maxlength="FIELD_LIMITS[field]"
-                :placeholder="
-                  field === 'name'
-                    ? t('band_space_tech_rider.patch_grid.new_entry_placeholder')
-                    : patchColumnPlaceholder(field)
-                "
-                :class="[CELL_INPUT, PLACEHOLDER_STYLE]"
-                :aria-label="t('band_space_tech_rider.patch_grid.new_entry_cell', { column: patchColumnLabel(field) })"
-                @input="(event) => promote(event, field, event.target.value)"
-                @compositionend="(event) => promote(event, field, event.target.value)"
-              />
-            </td>
+            <template v-for="field in layout.fields" :key="field">
+              <td v-if="field === 'phantom_power'" />
+              <td v-else :data-cell="`blank:${field}`" v-bind="cellHandlers('blank', field)">
+                <input
+                  :maxlength="FIELD_LIMITS[field]"
+                  :placeholder="
+                    field === 'name'
+                      ? t('band_space_tech_rider.patch_grid.new_entry_placeholder')
+                      : patchColumnPlaceholder(field)
+                  "
+                  :class="[CELL_INPUT, PLACEHOLDER_STYLE]"
+                  :aria-label="t('band_space_tech_rider.patch_grid.new_entry_cell', { column: patchColumnLabel(field) })"
+                  @input="(event) => promote(event, field, event.target.value)"
+                  @compositionend="(event) => promote(event, field, event.target.value)"
+                />
+              </td>
+            </template>
             <td />
           </tr>
         </tbody>
@@ -328,11 +379,14 @@ import {
   patchColumnLabel,
   patchColumnPlaceholder
 } from '../../../constants/techRiderPatchColumns.js'
+import { MONITOR_TYPES, PATCH_STANDS } from '../../../constants/techRiderPatchOptions.js'
 import {
+  blankPatchRow,
   duplicateChannels,
   microphoneSuggestionGroups,
   nextChannel,
   parseChannel,
+  queryMatcher,
   renumberedChannels,
   rowClashes,
   selectionAfterClick
@@ -351,17 +405,48 @@ const props = defineProps({
   errors: { type: Object, default: () => ({ list: [], rows: {} }) },
   readOnly: { type: Boolean, default: false },
   /** `{ used: [{ name, usage_count }], catalogue: [name] }`, for the Micro cells. */
-  microphoneSuggestions: { type: Object, default: () => ({ used: [], catalogue: [] }) }
+  microphoneSuggestions: { type: Object, default: () => ({ used: [], catalogue: [] }) },
+  /** An input has a stand and 48V, an output a monitor type. */
+  direction: { type: String, default: 'inputs' },
+  /** The stage plot's elements by id, to show which one a row came from. */
+  elementNames: { type: Object, default: () => ({}) },
+  /** The element selected on the plot, whose rows are tinted. */
+  highlightedElementId: { type: String, default: null }
 })
 
-/** Leaving a cell means the edit in it is done, so the parent saves without waiting. */
-const emit = defineEmits(['cell-left'])
+/**
+ * Leaving a cell means the edit in it is done, so the parent saves without waiting. `row-hover`
+ * names the element of the row under the pointer, or null, so the plot can point at it.
+ */
+const emit = defineEmits(['cell-left', 'row-hover'])
 
 const { t } = useI18n()
 
 const uid = useId()
 
-const TEXT_FIELDS = ['name', 'microphone', 'routing']
+/**
+ * What tells the two directions apart. `fields` are the columns between the channel and the row
+ * menu, in order; `listField` is the one offered from `options`.
+ */
+const DIRECTION_LAYOUTS = {
+  inputs: {
+    fields: ['name', 'microphone', 'stand', 'phantom_power', 'routing'],
+    listField: 'stand',
+    options: PATCH_STANDS,
+    minWidth: 'min-w-[54rem]'
+  },
+  outputs: {
+    fields: ['name', 'microphone', 'monitor_type', 'routing'],
+    listField: 'monitor_type',
+    options: MONITOR_TYPES,
+    minWidth: 'min-w-[48rem]'
+  }
+}
+
+const COLUMN_WIDTHS = { stand: 'w-40', monitor_type: 'w-40', phantom_power: 'w-14' }
+
+const layout = computed(() => DIRECTION_LAYOUTS[props.direction])
+const hasPhantomPower = computed(() => layout.value.fields.includes('phantom_power'))
 
 /**
  * Mirrors the column lengths in App\Validator\BandSpace\TechRider\TechRiderPatchRows. Enforced
@@ -369,7 +454,7 @@ const TEXT_FIELDS = ['name', 'microphone', 'routing']
  * a rejected save of the whole grid. Pinned against the PHP constants by
  * tests/Unit/Validator/BandSpace/TechRider/TechRiderPatchLimitsTest.php.
  */
-const FIELD_LIMITS = { name: 120, microphone: 120, routing: 180 }
+const FIELD_LIMITS = { name: 120, microphone: 120, routing: 180, stand: 60, monitor_type: 60 }
 
 // A cell reads as text until hovered or focused, the way a spreadsheet does.
 const CELL_INPUT =
@@ -403,6 +488,7 @@ const rowMenuRef = ref(null)
 const selectionColourMenuRef = ref(null)
 const menuRowKey = ref(null)
 const microphoneQuery = ref('')
+const listQuery = ref('')
 const draggedKey = ref(null)
 const dropTargetKey = ref(null)
 const selectedKeys = ref(new Set())
@@ -423,6 +509,9 @@ const microphoneGroups = computed(() =>
   microphoneSuggestionGroups(microphoneQuery.value ?? '', props.microphoneSuggestions)
 )
 
+/** The stands or the monitors that contain what has been typed, all of them on an empty cell. */
+const listOptions = computed(() => layout.value.options.filter(queryMatcher(listQuery.value)))
+
 const selectedRows = computed(() => props.rows.filter((row) => selectedKeys.value.has(row.key)))
 const selectionLabel = computed(() =>
   t('band_space_tech_rider.patch_grid.selection_count', selectedRows.value.length)
@@ -436,6 +525,14 @@ watch(
     selectedKeys.value = new Set([...selectedKeys.value].filter((key) => keys.has(key)))
   }
 )
+
+function linkedName(row) {
+  return row.element_id ? (props.elementNames[row.element_id] ?? null) : null
+}
+
+function isHighlighted(row) {
+  return props.highlightedElementId !== null && row.element_id === props.highlightedElementId
+}
 
 function clashes(row) {
   return rowClashes(row, duplicates.value)
@@ -474,12 +571,8 @@ function newRow(values = {}) {
     // A client-side key, not the server id: a full replace regenerates every id, and a row that
     // has never been saved has none at all, so v-for cannot be keyed on it.
     key: `row-${uid}-${keyCounter++}`,
+    ...blankPatchRow(),
     channel: nextChannel(props.rows),
-    stereo: false,
-    name: '',
-    microphone: '',
-    routing: '',
-    colour: null,
     ...values
   }
 }
@@ -643,9 +736,10 @@ function insertAt(index) {
   focusCell(index, 'name')
 }
 
+/** The copy keeps its element but is no suggestion's row: the element's own stays the ticked one. */
 function duplicateRow(index) {
   const { key: _key, channel: _channel, ...values } = props.rows[index]
-  props.rows.splice(index + 1, 0, newRow(values))
+  props.rows.splice(index + 1, 0, newRow({ ...values, suggestion: null }))
 }
 
 function move(fromIndex, toIndex) {

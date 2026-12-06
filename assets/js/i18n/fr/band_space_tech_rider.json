@@ -185,7 +185,12 @@
     "colour": "Couleur",
     "name_placeholder": "ex. KICK IN",
     "microphone_placeholder": "ex. Beta 91",
-    "routing_placeholder": "ex. Split A1"
+    "routing_placeholder": "ex. Split A1",
+    "stand": "Pied",
+    "phantom_power": "48V",
+    "monitor_type": "Type",
+    "stand_placeholder": "ex. Petit pied perche",
+    "monitor_type_placeholder": "ex. Wedge 15\""
   },
   "patch_direction": {
     "inputs": "Entrées",
@@ -225,7 +230,38 @@
     "insert_below": "Insérer en dessous",
     "to_mono": "Repasser en mono (1 canal)",
     "to_stereo": "Canal stéréo (2 canaux)",
-    "delete_entry": "Supprimer l’entrée"
+    "delete_entry": "Supprimer l’entrée",
+    "linked_to": "Lié à « {element} » sur le plan de scène"
+  },
+  "patch_suggestions": {
+    "title": "Patch list",
+    "label": "Lignes de patch list de {element}",
+    "no_patch_list": "Crée la patch list sous la scène pour y ajouter les lignes de cet élément.",
+    "nothing": "Cet élément n'ajoute rien à la patch list.",
+    "stereo": "stéréo",
+    "note": "Cochée, une suggestion est une ligne de la patch list, liée à cet élément. La décocher retire cette ligne seulement.",
+    "remove_duplicate": "Retirer la DI en double",
+    "guitar_beside_amp_unchecked": "DI décochée : {amp} est juste à côté, la guitare passe sans doute par son micro.",
+    "guitar_beside_amp_doubled": "{amp} est juste à côté : cette DI double sans doute le micro de l'ampli.",
+    "amp_beside_guitar_with_di": "{guitar} a déjà une DI : avec le micro de cet ampli, la guitare arrive deux fois à la console.",
+    "bass_di_unchecked": "DI décochée : {other} a déjà la sienne, une seule suffit pour la basse.",
+    "bass_di_doubled": "{other} a déjà une DI : une seule suffit pour la basse.",
+    "extra_input_unchecked": "Entrée décochée : {source} est juste à côté et a déjà ses entrées.",
+    "extra_input_doubled": "{source} est juste à côté et a déjà ses entrées : cette ligne les double peut-être.",
+    "kit_part_unchecked": "Décoché, déjà compté par {kit} juste à côté : {rows}.",
+    "kit_part_doubled": "En double avec {kit} juste à côté : {rows}."
+  },
+  "patch_dock": {
+    "label": "Patch list du plan de scène",
+    "title": "Patch list",
+    "section": "Section",
+    "none": "Ce rider n'a pas encore de patch list. Crée-la : chaque élément posé y ajoutera ses lignes.",
+    "create": "Créer la patch list",
+    "limit": "La limite de {max} lignes est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes est atteinte : {count} lignes n'ont pas été ajoutées.",
+    "remove_rows_header": "Lignes de patch list",
+    "remove_rows_message": "« {element} » avait {count} ligne dans la patch list. La retirer aussi ? | « {element} » avait {count} lignes dans la patch list. Les retirer aussi ?",
+    "remove_rows_accept": "Retirer",
+    "remove_rows_reject": "Garder"
   },
   "stage_plot": {
     "element_count": "{count} / {max} éléments",

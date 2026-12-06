@@ -47,6 +47,8 @@ class TechRiderPatchLimitsTest extends TestCase
                 'name' => TechRiderPatchRows::MAX_NAME_LENGTH,
                 'microphone' => TechRiderPatchRows::MAX_MICROPHONE_LENGTH,
                 'routing' => TechRiderPatchRows::MAX_ROUTING_LENGTH,
+                'stand' => TechRiderPatchRows::MAX_STAND_LENGTH,
+                'monitor_type' => TechRiderPatchRows::MAX_MONITOR_TYPE_LENGTH,
             ],
             $found,
             sprintf('The field lengths have drifted. Update %s and %s together.', self::GRID_PATH, TechRiderPatchRows::class),
