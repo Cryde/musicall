@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  blankPatchRow,
   channelLabel,
   duplicateChannels,
+  gridRowFrom,
   microphoneSuggestionGroups,
   nextChannel,
   occupiedChannels,
   parseChannel,
+  payloadRowFrom,
+  queryMatcher,
   renumberedChannels,
   rowClashes,
   selectionAfterClick
@@ -18,6 +22,111 @@ import {
 
 const mono = (channel) => ({ channel, stereo: false })
 const stereo = (channel) => ({ channel, stereo: true })
+
+describe('the shape of a row', () => {
+  it('gives every column a blank, in a new object each time', () => {
+    const row = blankPatchRow()
+    row.name = 'KICK'
+
+    assert.deepEqual(blankPatchRow(), {
+      channel: null,
+      stereo: false,
+      name: '',
+      microphone: '',
+      routing: '',
+      colour: null,
+      element_id: null,
+      suggestion: null,
+      stand: '',
+      phantom_power: false,
+      monitor_type: ''
+    })
+  })
+
+  it('reads a row from the API with every column, a missing or null one blank, and nothing else', () => {
+    const row = gridRowFrom({
+      id: 'server-id',
+      channel: 3,
+      stereo: true,
+      name: 'OH',
+      microphone: null,
+      colour: 'red',
+      colour_hex: '#ff0000',
+      element_id: 'kit-1',
+      suggestion: 'oh',
+      phantom_power: true,
+      position: 2
+    })
+
+    assert.deepEqual(row, {
+      channel: 3,
+      stereo: true,
+      name: 'OH',
+      microphone: '',
+      routing: '',
+      colour: 'red',
+      element_id: 'kit-1',
+      suggestion: 'oh',
+      stand: '',
+      phantom_power: true,
+      monitor_type: ''
+    })
+  })
+
+  it('sends every column, text trimmed and empty text as null', () => {
+    const payload = payloadRowFrom({
+      key: 'row-1',
+      ...blankPatchRow(),
+      channel: 4,
+      name: '  VOX ',
+      microphone: '   ',
+      element_id: 'mic-1',
+      suggestion: 'vox',
+      stand: 'Grand pied perche'
+    })
+
+    assert.deepEqual(payload, {
+      channel: 4,
+      stereo: false,
+      name: 'VOX',
+      microphone: null,
+      routing: null,
+      colour: null,
+      element_id: 'mic-1',
+      suggestion: 'vox',
+      stand: 'Grand pied perche',
+      phantom_power: false,
+      monitor_type: null
+    })
+  })
+
+  it('round trips a stored row unchanged, so a list just read never looks edited', () => {
+    const stored = payloadRowFrom({
+      ...blankPatchRow(),
+      channel: 1,
+      name: 'KICK',
+      phantom_power: true
+    })
+
+    assert.deepEqual(payloadRowFrom(gridRowFrom(stored)), stored)
+  })
+})
+
+describe('queryMatcher', () => {
+  it('matches what contains the text typed, whatever its case', () => {
+    const options = ['Petit pied perche', 'Grand pied perche', 'Pince']
+
+    assert.deepEqual(options.filter(queryMatcher(' PERCHE')), [
+      'Petit pied perche',
+      'Grand pied perche'
+    ])
+  })
+
+  it('matches everything on an empty or missing query', () => {
+    assert.equal(queryMatcher('')('Pince'), true)
+    assert.equal(queryMatcher(null)('Pince'), true)
+  })
+})
 
 describe('occupiedChannels', () => {
   it('is the channel of a mono row', () => {

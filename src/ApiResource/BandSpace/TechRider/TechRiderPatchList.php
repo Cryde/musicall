@@ -49,4 +49,10 @@ class TechRiderPatchList
 
     /** @var array<array-key, mixed> */
     public array $outputs = [];
+
+    /**
+     * The item's `update_datetime` as the client last read it (#1466): the plot and the patch list
+     * section both write this list, so a save built on an older read is refused. Absent reads as null.
+     */
+    public ?\DateTimeImmutable $updateDatetime = null;
 }

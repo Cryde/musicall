@@ -67,6 +67,8 @@ export function useSnapshotAutosave({ itemId, isReadOnly, serialise, delayMs = 1
      * the rider brings it.
      */
     shouldReseed: (serverSnapshot) =>
-      !autosave.isDirty() && !autosave.isSaving() && !autosave.isConfirmed(serverSnapshot)
+      !autosave.isDirty() && !autosave.isSaving() && !autosave.isConfirmed(serverSnapshot),
+    /** Whether the server's state is the one last saved or seeded. */
+    isConfirmed: autosave.isConfirmed
   }
 }

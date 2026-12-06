@@ -1,6 +1,39 @@
 import { backline, input } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
+  drum_kit: {
+    group: 'drums',
+    role: 'kit',
+    items: [
+      input('kick-in', 'KICK IN', 'Beta 91A', { phantom: true }),
+      input('kick-out', 'KICK OUT', 'Beta 52A', { stand: 'Petit pied perche' }),
+      input('snare-top', 'SNARE TOP', 'SM57', { stand: 'Petit pied perche' }),
+      input('snare-bottom', 'SNARE BOTTOM', 'e604', { stand: 'Pince', checked: false }),
+      input('hi-hat', 'HI-HAT', 'SM81', { stand: 'Petit pied perche', phantom: true }),
+      input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
+      input('tom-2', 'TOM 2', 'e604', { stand: 'Pince' }),
+      input('floor-tom', 'FLOOR TOM', 'e604', { stand: 'Pince' }),
+      input('ride', 'RIDE', 'SM81', {
+        stand: 'Petit pied perche',
+        phantom: true,
+        checked: false
+      }),
+      input('oh', 'OH', 'KM 184', { stand: 'Grand pied perche', phantom: true, stereo: true }),
+      backline('kick', 'Grosse caisse 22" et sa pédale'),
+      backline('snare', 'Caisse claire 14" et son pied'),
+      backline('hi-hat', 'Charleston et son pied'),
+      backline('toms', 'Toms 10", 12" et 16"'),
+      backline('cymbals', 'Pieds de cymbale perche', { qty: 2 }),
+      backline('rug', 'Tapis de batterie'),
+      backline('throne', 'Siège de batterie')
+    ]
+  },
+  // A part of a kit shares the kit's keys for the same gear, so beside a kit it starts unchecked.
+  drum_stool: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [backline('throne', 'Siège de batterie')]
+  },
   drum_kit_jazz: {
     group: 'drums',
     role: 'kit',
@@ -67,6 +100,7 @@ export const SUGGESTIONS = {
   },
   kick_drum: {
     group: 'drums',
+    role: 'kit-part',
     items: [
       input('kick-in', 'KICK IN', 'Beta 91A', { phantom: true }),
       input('kick-out', 'KICK OUT', 'Beta 52A', { stand: 'Petit pied perche' }),
@@ -75,6 +109,7 @@ export const SUGGESTIONS = {
   },
   snare_drum: {
     group: 'drums',
+    role: 'kit-part',
     items: [
       input('snare-top', 'SNARE TOP', 'SM57', { stand: 'Petit pied perche' }),
       input('snare-bottom', 'SNARE BOTTOM', 'e604', { stand: 'Pince', checked: false }),
@@ -83,21 +118,35 @@ export const SUGGESTIONS = {
   },
   floor_tom: {
     group: 'drums',
+    role: 'kit-part',
     items: [
       input('floor-tom', 'FLOOR TOM', 'e604', { stand: 'Pince' }),
-      backline('floor-tom', 'Tom basse 16"')
+      backline('toms', 'Tom basse 16"')
     ]
   },
   hi_hat: {
     group: 'drums',
+    role: 'kit-part',
     items: [
       input('hi-hat', 'HI-HAT', 'SM81', { stand: 'Petit pied perche', phantom: true }),
       backline('hi-hat', 'Charleston 14" et son pied')
     ]
   },
-  cymbal_straight: { group: 'drums', items: [backline('stand', 'Pied de cymbale droit')] },
-  cymbal_boom: { group: 'drums', items: [backline('stand', 'Pied de cymbale perche')] },
-  drum_rug: { group: 'drums', items: [backline('rug', 'Tapis de batterie 2 × 1,8 m')] },
+  cymbal_straight: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [backline('cymbals', 'Pied de cymbale droit')]
+  },
+  cymbal_boom: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [backline('cymbals', 'Pied de cymbale perche')]
+  },
+  drum_rug: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [backline('rug', 'Tapis de batterie 2 × 1,8 m')]
+  },
   drum_shield: {
     group: 'drums',
     items: [backline('shield', 'Paravent de batterie, 5 panneaux')]
@@ -109,5 +158,9 @@ export const SUGGESTIONS = {
       backline('stand', 'Pied de caisse claire pour le pad')
     ]
   },
-  double_pedal: { group: 'drums', items: [backline('pedal', 'Double pédale de grosse caisse')] }
+  double_pedal: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [backline('pedal', 'Double pédale de grosse caisse')]
+  }
 }

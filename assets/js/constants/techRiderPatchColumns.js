@@ -24,7 +24,11 @@ const COLUMN_LABEL_KEYS = Object.freeze({
   name: 'band_space_tech_rider.patch_column.name',
   microphone: 'band_space_tech_rider.patch_column.microphone',
   routing: 'band_space_tech_rider.patch_column.routing',
-  colour: 'band_space_tech_rider.patch_column.colour'
+  colour: 'band_space_tech_rider.patch_column.colour',
+  // Editor only: the PDF's table keeps its five columns.
+  stand: 'band_space_tech_rider.patch_column.stand',
+  phantom_power: 'band_space_tech_rider.patch_column.phantom_power',
+  monitor_type: 'band_space_tech_rider.patch_column.monitor_type'
 })
 
 /**
@@ -34,7 +38,9 @@ const COLUMN_LABEL_KEYS = Object.freeze({
 const COLUMN_PLACEHOLDER_KEYS = Object.freeze({
   name: 'band_space_tech_rider.patch_column.name_placeholder',
   microphone: 'band_space_tech_rider.patch_column.microphone_placeholder',
-  routing: 'band_space_tech_rider.patch_column.routing_placeholder'
+  routing: 'band_space_tech_rider.patch_column.routing_placeholder',
+  stand: 'band_space_tech_rider.patch_column.stand_placeholder',
+  monitor_type: 'band_space_tech_rider.patch_column.monitor_type_placeholder'
 })
 
 const DIRECTION_LABEL_KEYS = Object.freeze({

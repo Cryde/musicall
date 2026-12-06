@@ -30,6 +30,9 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   const contentRequestIds = new Map()
 
   const stagePlotIcons = ref([])
+  const stagePlotIconsBySlug = computed(() =>
+    Object.fromEntries(stagePlotIcons.value.map((icon) => [icon.slug, icon]))
+  )
   let stagePlotIconsRequest = null
 
   async function fetchRiders(bandSpaceId) {
@@ -200,8 +203,29 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     )
   }
 
-  async function savePatchList(bandSpaceId, riderId, itemId, grid) {
-    replaceItem(await bandSpaceTechRidersApi.savePatchList(bandSpaceId, riderId, itemId, grid))
+  /**
+   * `updateDatetime` comes from the editor, the date of the rows it shows: one read from the store
+   * could be newer than those rows, and the save would then overwrite what changed in between.
+   */
+  async function savePatchList(bandSpaceId, riderId, itemId, grid, updateDatetime) {
+    const saved = await bandSpaceTechRidersApi.savePatchList(
+      bandSpaceId,
+      riderId,
+      itemId,
+      grid,
+      updateDatetime
+    )
+    replaceItem(saved)
+
+    return saved
+  }
+
+  /** One section read again, without the page's loading state that would unmount every editor. */
+  async function reloadItem(bandSpaceId, riderId, itemId) {
+    const item = await bandSpaceTechRidersApi.getItem(bandSpaceId, riderId, itemId)
+    replaceItem(item)
+
+    return item
   }
 
   async function saveStagePlot(bandSpaceId, riderId, itemId, plot) {
@@ -392,6 +416,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     saveStatus,
     refusedItemIds,
     stagePlotIcons: readonly(stagePlotIcons),
+    stagePlotIconsBySlug,
     isLoading: readonly(isLoading),
     isLoadingActive: readonly(isLoadingActive),
     loadError: readonly(loadError),
@@ -406,6 +431,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     renameItem,
     saveItemContent,
     savePatchList,
+    reloadItem,
     saveStagePlot,
     loadStagePlotIcons,
     setItemFile,

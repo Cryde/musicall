@@ -17,6 +17,7 @@ use App\Security\BandSpace\TechRiderWriteGuard;
 use App\Service\Builder\BandSpace\TechRider\TechRiderItemBuilder;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -64,6 +65,11 @@ readonly class TechRiderPatchListUpdateProcessor implements ProcessorInterface
             throw new UnprocessableEntityHttpException(
                 'band_space.tech_rider.item.patch_list_wrong_type',
             );
+        }
+
+        // Instants to the second: the stored column has no microseconds, the response never had any.
+        if ($data->updateDatetime?->getTimestamp() !== $item->updateDatetime?->getTimestamp()) {
+            throw new ConflictHttpException('band_space.tech_rider.patch_list.stale');
         }
 
         // Everything the save consists of, including the activity row and the timestamp, happens

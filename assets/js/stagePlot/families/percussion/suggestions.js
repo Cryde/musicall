@@ -1,6 +1,27 @@
 import { backline, input } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
+  congas: {
+    group: 'percussion',
+    items: [
+      input('conga-1', 'CONGA 1', 'Beta 98', { stand: 'Pince', phantom: true }),
+      input('conga-2', 'CONGA 2', 'Beta 98', { stand: 'Pince', phantom: true }),
+      input('perc-oh', 'PERC OH', 'KM 184', {
+        stand: 'Grand pied perche',
+        phantom: true,
+        checked: false
+      }),
+      backline('congas', 'Congas et leurs stands')
+    ]
+  },
+  cajon: {
+    group: 'percussion',
+    items: [
+      input('cajon-in', 'CAJON IN', 'Beta 91A', { phantom: true }),
+      input('cajon-front', 'CAJON FRONT', 'e604', { stand: 'Petit pied perche', checked: false }),
+      backline('cajon', 'Cajón')
+    ]
+  },
   bongos: {
     group: 'percussion',
     items: [

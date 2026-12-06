@@ -118,7 +118,10 @@ readonly class TechRiderPdfRenderer
             $pendingAssets = [];
         };
 
-        foreach ($this->printedItems($rider) as $item) {
+        $items = $this->printedItems($rider);
+        $channelsByElement = $this->inputChannelsByElement($items);
+
+        foreach ($items as $item) {
             if ($item->type === TechRiderItemType::Document) {
                 $attachment = $this->attachmentReader->prepare($item, $workspace, self::MAX_ATTACHMENT_BYTES);
 
@@ -138,7 +141,7 @@ readonly class TechRiderPdfRenderer
                 continue;
             }
 
-            $pending[] = $this->viewModel($item, $workspace, $pendingAssets);
+            $pending[] = $this->viewModel($item, $workspace, $pendingAssets, $channelsByElement);
         }
 
         $flush(headerFirst: true);
@@ -275,18 +278,19 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * @param list<string> $assets collects the stage plot pictures this item needs
+     * @param list<string>             $assets            collects the stage plot pictures this item needs
+     * @param array<string, list<int>> $channelsByElement from inputChannelsByElement()
      *
      * @return array<string, mixed>
      */
-    private function viewModel(TechRiderItem $item, string $workspace, array &$assets): array
+    private function viewModel(TechRiderItem $item, string $workspace, array &$assets, array $channelsByElement): array
     {
         $base = ['type' => $item->type->value, 'title' => $item->title, 'anchor' => self::anchor($item)];
 
         return match ($item->type) {
             TechRiderItemType::Text => $base + ['html' => $this->tipTapRenderer->render($item->content)],
             TechRiderItemType::PatchList => $base + $this->patchListViewModel($item),
-            TechRiderItemType::StagePlot => $base + $this->stagePlotViewModel($item, $workspace, $assets),
+            TechRiderItemType::StagePlot => $base + $this->stagePlotViewModel($item, $workspace, $assets, $channelsByElement),
             TechRiderItemType::Contacts => $base + $this->contactsViewModel($item),
             TechRiderItemType::Document => $base,
         };
@@ -348,16 +352,43 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * @param list<string> $assets
+     * @param list<string>             $assets
+     * @param array<string, list<int>> $channelsByElement
      *
      * @return array<string, mixed>
      */
-    private function stagePlotViewModel(TechRiderItem $item, string $workspace, array &$assets): array
+    private function stagePlotViewModel(TechRiderItem $item, string $workspace, array &$assets, array $channelsByElement): array
     {
-        $layout = $this->stagePlotLayout->layout($item->content ?? [], $workspace);
+        $layout = $this->stagePlotLayout->layout($item->content ?? [], $workspace, $channelsByElement);
         array_push($assets, ...$layout['assets']);
 
         return $layout['view'];
+    }
+
+    /**
+     * The input channels each plot element has in the patch lists the document prints (#1466). A row
+     * whose element is gone is never looked up.
+     *
+     * @param list<TechRiderItem> $items from printedItems()
+     *
+     * @return array<string, list<int>>
+     */
+    private function inputChannelsByElement(array $items): array
+    {
+        $channels = [];
+        foreach ($items as $item) {
+            if ($item->type !== TechRiderItemType::PatchList) {
+                continue;
+            }
+
+            foreach ($item->patchRows as $row) {
+                if ($row->direction === TechRiderPatchDirection::Input && $row->elementId !== null) {
+                    $channels[$row->elementId] = [...$channels[$row->elementId] ?? [], ...$row->channels()];
+                }
+            }
+        }
+
+        return $channels;
     }
 
     /**

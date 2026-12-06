@@ -156,6 +156,11 @@ readonly class TechRiderItemBuilder
             'routing' => $row->routing,
             'colour' => $row->colour?->value,
             'colour_hex' => $row->colour?->hex(),
+            'element_id' => $row->elementId,
+            'suggestion' => $row->suggestion,
+            'stand' => $row->stand,
+            'phantom_power' => $row->phantomPower,
+            'monitor_type' => $row->monitorType,
             'position' => $row->position,
         ];
     }

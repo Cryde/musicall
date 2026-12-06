@@ -23,6 +23,7 @@ use App\Tests\Factory\User\UserFactory;
 use App\Validator\BandSpace\TechRider\TechRiderPatchRows;
 use DateTime;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -40,6 +41,9 @@ class TechRiderPatchListTest extends ApiTestCase
         'CONTENT_TYPE' => 'application/ld+json',
         'HTTP_ACCEPT' => 'application/ld+json',
     ];
+
+    /** The seeded item's last save, which a client that read it sends back. */
+    private const string STORED_UPDATE = '2026-12-01 10:15:30';
 
     public function test_saving_a_patch_list_persists_both_directions_in_array_order(): void
     {
@@ -123,6 +127,11 @@ class TechRiderPatchListTest extends ApiTestCase
                         'routing' => 'A3',
                         'colour' => 'green',
                         'colour_hex' => '#16a34a',
+                        'element_id' => null,
+                        'suggestion' => null,
+                        'stand' => null,
+                        'phantom_power' => false,
+                        'monitor_type' => null,
                         'position' => 0,
                     ],
                 ],
@@ -133,6 +142,323 @@ class TechRiderPatchListTest extends ApiTestCase
             'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
             'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
         ]);
+    }
+
+    /**
+     * A row placed from the stage plot (#1466) keeps its element, the suggestion that made it, its
+     * stand and 48V on an input, its monitor on an output, and the response says so.
+     */
+    public function test_the_stage_plot_fields_are_stored_and_returned(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [[
+                'channel' => 1,
+                'name' => 'KICK IN',
+                'microphone' => 'Beta 91A',
+                'element_id' => 'a1b2c3d4-kit-1',
+                'suggestion' => 'kick-in',
+                'stand' => 'Petit pied perche',
+                'phantom_power' => true,
+            ]],
+            'outputs' => [[
+                'channel' => 1,
+                'name' => 'RETOUR',
+                'element_id' => 'a1b2c3d4-wedge-2',
+                'suggestion' => 'monitor',
+                'monitor_type' => 'Wedge 15"',
+            ]],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+
+        $rows = self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item);
+        $this->assertCount(2, $rows);
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'patch_list',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Patch list',
+            'content' => null,
+            'file' => null,
+            'patch_list' => [
+                'inputs' => [
+                    [
+                        'id' => (string) $rows[0]->id,
+                        'channel' => 1,
+                        'stereo' => false,
+                        'name' => 'KICK IN',
+                        'microphone' => 'Beta 91A',
+                        'routing' => null,
+                        'colour' => null,
+                        'colour_hex' => null,
+                        'element_id' => 'a1b2c3d4-kit-1',
+                        'suggestion' => 'kick-in',
+                        'stand' => 'Petit pied perche',
+                        'phantom_power' => true,
+                        'monitor_type' => null,
+                        'position' => 0,
+                    ],
+                ],
+                'outputs' => [
+                    [
+                        'id' => (string) $rows[1]->id,
+                        'channel' => 1,
+                        'stereo' => false,
+                        'name' => 'RETOUR',
+                        'microphone' => null,
+                        'routing' => null,
+                        'colour' => null,
+                        'colour_hex' => null,
+                        'element_id' => 'a1b2c3d4-wedge-2',
+                        'suggestion' => 'monitor',
+                        'stand' => null,
+                        'phantom_power' => false,
+                        'monitor_type' => 'Wedge 15"',
+                        'position' => 0,
+                    ],
+                ],
+            ],
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /** A client written before #1466, the Flutter app's included, knows none of them: still a valid save. */
+    public function test_a_row_without_the_stage_plot_fields_is_accepted(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 4, 'name' => 'SNARE', 'microphone' => 'SM57']],
+            'outputs' => [['channel' => 2, 'name' => 'WEDGE']],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+
+        $rows = self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item);
+        $this->assertSame(
+            [['input', null, null, null, false, null], ['output', null, null, null, false, null]],
+            array_map(static fn ($row): array => [
+                $row->direction->value,
+                $row->elementId,
+                $row->suggestion,
+                $row->stand,
+                $row->phantomPower,
+                $row->monitorType,
+            ], $rows),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function overLengthFieldProvider(): iterable
+    {
+        yield 'element_id' => ['element_id', TechRiderPatchRows::MAX_ELEMENT_ID_LENGTH];
+        yield 'suggestion' => ['suggestion', TechRiderPatchRows::MAX_SUGGESTION_LENGTH];
+        yield 'stand' => ['stand', TechRiderPatchRows::MAX_STAND_LENGTH];
+        yield 'monitor_type' => ['monitor_type', TechRiderPatchRows::MAX_MONITOR_TYPE_LENGTH];
+    }
+
+    #[DataProvider('overLengthFieldProvider')]
+    public function test_an_over_length_stage_plot_field_is_refused(string $field, int $limit): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $this->seedRows($item, [['input', 1, 'KICK']]);
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 1, $field => str_repeat('é', $limit + 1)]],
+            'outputs' => [],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderPatchRows::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => "inputs[0].{$field}",
+                    'message' => "Ce champ ne peut pas dépasser {$limit} caractères",
+                    'code' => TechRiderPatchRows::ERROR_CODE,
+                ],
+            ],
+            'detail' => "inputs[0].{$field}: Ce champ ne peut pas dépasser {$limit} caractères",
+            'type' => '/validation_errors/' . TechRiderPatchRows::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => "inputs[0].{$field}: Ce champ ne peut pas dépasser {$limit} caractères",
+        ]);
+
+        $this->assertSame(
+            [['input', 1, 'KICK']],
+            array_map(
+                static fn ($row): array => [$row->direction->value, $row->channel, $row->name],
+                self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item),
+            ),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, mixed, string}>
+     */
+    public static function wronglyTypedFieldProvider(): iterable
+    {
+        yield 'phantom_power as a string' => ['phantom_power', 'oui', 'Ce champ doit valoir vrai ou faux'];
+        yield 'phantom_power as a number' => ['phantom_power', 1, 'Ce champ doit valoir vrai ou faux'];
+        yield 'element_id as a number' => ['element_id', 42, 'Ce champ doit être du texte'];
+        yield 'stand as a list' => ['stand', ['Pince'], 'Ce champ doit être du texte'];
+        yield 'monitor_type as a boolean' => ['monitor_type', true, 'Ce champ doit être du texte'];
+    }
+
+    #[DataProvider('wronglyTypedFieldProvider')]
+    public function test_a_wrongly_typed_stage_plot_field_is_refused(string $field, mixed $value, string $message): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 1, $field => $value]],
+            'outputs' => [],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderPatchRows::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => "inputs[0].{$field}",
+                    'message' => $message,
+                    'code' => TechRiderPatchRows::ERROR_CODE,
+                ],
+            ],
+            'detail' => "inputs[0].{$field}: {$message}",
+            'type' => '/validation_errors/' . TechRiderPatchRows::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => "inputs[0].{$field}: {$message}",
+        ]);
+
+        $this->assertSame([], self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item));
+    }
+
+    /**
+     * Two screens write this list since #1466, the plot's dock and the section. A save built on an
+     * older read would put back what another member just changed, so it is refused and nothing moves.
+     */
+    public function test_a_save_built_on_an_older_read_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $this->seedRows($item, [['input', 1, 'KICK IN']]);
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 1, 'name' => 'Écrasé']],
+            'outputs' => [],
+            'update_datetime' => (new DateTimeImmutable(self::STORED_UPDATE))->modify('-1 second')->format(\DateTimeInterface::ATOM),
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+        ]);
+
+        $this->assertSame(
+            [['input', 1, 'KICK IN']],
+            array_map(
+                static fn ($row): array => [$row->direction->value, $row->channel, $row->name],
+                self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item),
+            ),
+        );
+    }
+
+    /** No date is a client that never read a save, so it cannot write over one. */
+    public function test_a_save_without_a_date_over_a_saved_list_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PUT',
+            $this->itemUrl($bandSpace, $rider, $item) . '/patch_list',
+            ['inputs' => [['channel' => 1, 'name' => 'KICK']], 'outputs' => []],
+            self::HEADERS,
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+        ]);
+
+        $this->assertSame([], self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item));
+    }
+
+    /**
+     * The same instant is accepted however it is written: the stored microseconds are not in the
+     * response the client read, and an offset other than the server's names the same second.
+     */
+    public function test_the_date_last_read_is_accepted_to_the_second_in_any_offset(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $item->updateDatetime = new DateTime(self::STORED_UPDATE . '.654321');
+        self::getContainer()->get('doctrine.orm.entity_manager')->flush();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 1, 'name' => 'KICK']],
+            'outputs' => [],
+            'update_datetime' => (new DateTimeImmutable(self::STORED_UPDATE))
+                ->setTimezone(new \DateTimeZone('Pacific/Auckland'))
+                ->format(\DateTimeInterface::ATOM),
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(1, self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item));
+    }
+
+    /** A list nobody has saved yet has no date to name, so a first save sends none. */
+    public function test_the_first_save_of_a_list_needs_no_date(): void
+    {
+        [$user, $bandSpace, $rider] = $this->seed();
+        $fresh = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::PatchList,
+            'title' => 'Acoustique',
+            'position' => 1,
+        ])->create();
+
+        $this->put($user, $bandSpace, $rider, $fresh, [
+            'inputs' => [['channel' => 1, 'name' => 'GTR']],
+            'outputs' => [],
+            'update_datetime' => null,
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(1, self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($fresh));
     }
 
     /**
@@ -183,7 +509,10 @@ class TechRiderPatchListTest extends ApiTestCase
             [],
             [],
             self::HEADERS,
-            '{"inputs": {"5": {"channel": 9, "name": "KICK"}}, "outputs": []}',
+            sprintf(
+                '{"inputs": {"5": {"channel": 9, "name": "KICK"}}, "outputs": [], "update_datetime": "%s"}',
+                $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+            ),
         );
 
         $this->assertResponseIsSuccessful();
@@ -818,6 +1147,7 @@ class TechRiderPatchListTest extends ApiTestCase
             'type' => TechRiderItemType::PatchList,
             'title' => 'Patch list',
             'position' => 0,
+            'updateDatetime' => new DateTime(self::STORED_UPDATE),
         ])->create();
 
         return [$user, $bandSpace, $rider, $item];
@@ -845,10 +1175,16 @@ class TechRiderPatchListTest extends ApiTestCase
     }
 
     /**
+     * Sends the item's stored date, as a client that read it last does, unless the payload names one.
+     *
      * @param array<string, mixed> $payload
      */
     private function put(User $user, BandSpace $bandSpace, TechRider $rider, TechRiderItem $item, array $payload): void
     {
+        if (!array_key_exists('update_datetime', $payload)) {
+            $payload['update_datetime'] = $item->updateDatetime?->format(\DateTimeInterface::ATOM);
+        }
+
         $this->client->loginUser($user);
         $this->client->jsonRequest(
             'PUT',
