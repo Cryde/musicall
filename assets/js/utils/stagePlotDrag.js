@@ -1,12 +1,10 @@
 import {
-  MAX_SCALE,
-  MIN_SCALE,
   rotationFromPointer,
   rotationGrabOffset,
-  SCALE_STEP,
   snapFraction,
   toFraction
 } from '../constants/stagePlot.js'
+import { cosSin, riserSide } from './stagePlotScale.js'
 
 /**
  * The three stage plot pointer gestures, held as plain data keyed by element id.
@@ -38,11 +36,6 @@ export function placeFraction(value, freePlacement) {
   return freePlacement ? toFraction(value) : snapFraction(value)
 }
 
-/** Pixels between a captured centre and a pointer, for the scale ratio. */
-export function distanceFrom(centre, point) {
-  return Math.hypot(point.x - centre.x, point.y - centre.y)
-}
-
 /**
  * @param {{id: string, x: number, y: number}} element
  * @param {{x: number, y: number}} start Where the pointer went down, in stage fractions.
@@ -59,27 +52,61 @@ export function startMoveDrag(element, start, pointerId) {
 }
 
 /**
- * How far the reseed guarantee goes, for scale and rotate alike. Resolving by id keeps the gesture
- * writing to the element on screen, but the pivot geometry below is measured once at pointerdown.
- * A reseed that brings the same id back at different coordinates therefore leaves the rest of that
- * one gesture turning around where the icon used to sit. Cosmetic, and the next gesture measures
- * again. Recomputing the centre per event would fix rotate on its own, but scale reads
- * startDistance against that same centre, so moving one without re-deriving the other makes the
- * icon jump size mid-drag.
+ * The screen direction of a riser's width or depth, turned with it: CSS rotate() turns clockwise with
+ * y growing down, so the width runs along (cos, sin) and the depth along (-sin, cos).
+ */
+function resizeDirection(axis, rotation) {
+  const { cos, sin } = cosSin(rotation)
+
+  return axis === 'width' ? { x: cos, y: sin } : { x: -sin, y: cos }
+}
+
+function alongDirection(drag, point) {
+  return (point.x - drag.centre.x) * drag.direction.x + (point.y - drag.centre.y) * drag.direction.y
+}
+
+/**
+ * The pivot is measured once at pointerdown, as for rotate: a reseed that moves the element leaves the
+ * rest of that one gesture around its old place. Cosmetic, and the next gesture measures again.
  *
- * @param {{id: string, scale?: number}} element
- * @param {{x: number, y: number}} centre The element's centre in client pixels.
- * @param {number} startDistance Where the grip was grabbed, as a distance from that centre.
+ * @param {{id: string, rotation?: number, width?: number, depth?: number}} element A riser.
+ * @param {'width'|'depth'} axis The side the grabbed grip sizes.
+ * @param {{x: number, y: number}} centre The riser's centre in client pixels.
+ * @param {{x: number, y: number}} point Where the grip was grabbed, in client pixels.
+ * @param {number} pixelsPerMetre How big the stage is drawn.
  * @param {number} pointerId
  */
-export function startScaleDrag(element, centre, startDistance, pointerId) {
-  return {
+export function startResizeDrag(element, axis, centre, point, pixelsPerMetre, pointerId) {
+  const drag = {
     elementId: element.id,
     pointerId,
+    axis,
     centre,
-    startDistance,
-    startScale: element.scale ?? 1
+    pixelsPerMetre,
+    direction: resizeDirection(axis, element.rotation)
   }
+
+  // Recorded once, so grabbing the grip off its middle does not jump the edge to the pointer.
+  return {
+    ...drag,
+    grabOffset: ((element[axis] ?? 0) * pixelsPerMetre) / 2 - alongDirection(drag, point)
+  }
+}
+
+/**
+ * Both edges move, so the riser keeps its place. Stepped and clamped like the inspector's fields, so
+ * a drag cannot produce a size the server would refuse.
+ *
+ * @returns The riser resized, or null when it is no longer in the list.
+ */
+export function resizeDraggedElement(drag, elements, point) {
+  const element = draggedElement(drag, elements)
+  if (!element) return null
+
+  const halfSize = alongDirection(drag, point) + drag.grabOffset
+  element[drag.axis] = riserSide((2 * halfSize) / drag.pixelsPerMetre)
+
+  return element
 }
 
 /**
@@ -116,28 +143,6 @@ export function moveDraggedElement(drag, elements, position, freePlacement) {
 
   element.x = placeFraction(position.x + drag.offsetX, freePlacement)
   element.y = placeFraction(position.y + drag.offsetY, freePlacement)
-
-  return element
-}
-
-/**
- * Resizes the grabbed element from how far the pointer now sits from its centre.
- *
- * An absolute ratio against the grab distance rather than incremental deltas, so the size never
- * drifts away from the pointer over a long drag. Clamped and stepped to what the inspector's slider
- * offers, so dragging cannot produce a value the panel is unable to show or the server would refuse.
- *
- * @returns The element resized, or null when it is no longer in the list.
- */
-export function scaleDraggedElement(drag, elements, point) {
-  const element = draggedElement(drag, elements)
-  if (!element) return null
-
-  const next = (drag.startScale * distanceFrom(drag.centre, point)) / drag.startDistance
-  element.scale = Math.min(
-    MAX_SCALE,
-    Math.max(MIN_SCALE, Math.round(next / SCALE_STEP) * SCALE_STEP)
-  )
 
   return element
 }

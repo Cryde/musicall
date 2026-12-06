@@ -1,0 +1,129 @@
+import {
+  DEFAULT_ASPECT_RATIO,
+  DEFAULT_STAGE_WIDTH,
+  LEGACY_RISER_PERCENT,
+  MAX_ASPECT_RATIO,
+  MAX_RISER_SIZE,
+  MAX_STAGE_WIDTH,
+  MIN_ASPECT_RATIO,
+  MIN_RISER_SIZE,
+  MIN_STAGE_WIDTH,
+  PDF_MAX_HEIGHT_MM,
+  PDF_MAX_WIDTH_MM,
+  SIZE_STEP
+} from '../constants/stagePlot.js'
+
+/**
+ * The stage plot at real scale (#1463): a document stores positions as fractions of the stage, the
+ * stage's width in metres and each model's footprint comes from the catalogue, so everything drawn is
+ * metres turned into a share of the stage. TechRiderStagePlotPrintLayout does the same sums in PHP.
+ */
+
+/** Every plot saved before #1463 has no width, and reads as DEFAULT_STAGE_WIDTH wide. */
+export function stageWidthOf(stage) {
+  return stage?.width ?? DEFAULT_STAGE_WIDTH
+}
+
+export function stageDepthOf(stage) {
+  return stageWidthOf(stage) / (stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO)
+}
+
+/** An element's centre in metres from the stage's back left corner, y growing towards the audience. */
+export function toMetres(element, stage) {
+  return { x: element.x * stageWidthOf(stage), y: element.y * stageDepthOf(stage) }
+}
+
+/** A length in metres as a share of the stage width, which is what CSS sizes an element in. */
+export function percentOfStageWidth(metres, stageWidth) {
+  return (metres / stageWidth) * 100
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+/** A size the server accepts: on the step, within the range, and free of float noise. */
+function steppedSize(value, min, max) {
+  return Number(clamp(Math.round(value / SIZE_STEP) * SIZE_STEP, min, max).toFixed(1))
+}
+
+/** A resizable element's side as the server accepts it. */
+export function riserSide(value) {
+  return steppedSize(value, MIN_RISER_SIZE, MAX_RISER_SIZE)
+}
+
+/** An angle in degrees as CSS rotate() turns it: clockwise, y growing down. */
+export function cosSin(degrees) {
+  const radians = ((degrees ?? 0) * Math.PI) / 180
+
+  return { cos: Math.cos(radians), sin: Math.sin(radians) }
+}
+
+/**
+ * The square a riser saved with only `scale` was drawn as, `scale` times a share of the stage width,
+ * kept within what a riser may measure so its next save is accepted.
+ */
+export function legacyRiserSide(scale, stageWidth) {
+  return riserSide((LEGACY_RISER_PERCENT / 100) * (scale ?? 1) * stageWidth)
+}
+
+/**
+ * The `width` and `depth` an element stores: its own when its icon is resizable, or for a riser saved
+ * with only `scale`, the square that drew. Nothing for any other element, which its model sizes.
+ */
+export function storedSize(element, icon, stageWidth) {
+  if (!icon?.is_resizable) return {}
+
+  const legacy = () => legacyRiserSide(element.scale, stageWidth)
+
+  return { width: element.width ?? legacy(), depth: element.depth ?? legacy() }
+}
+
+/**
+ * What an element covers on the floor, in metres: its model's size, or the one the plot gives a
+ * resizable element. An icon the catalogue does not know (yet) covers nothing.
+ */
+export function footprintOf(element, icon, stageWidth) {
+  if (icon?.is_resizable) return storedSize(element, icon, stageWidth)
+
+  return { width: icon?.footprint_width ?? 0, depth: icon?.footprint_depth ?? 0 }
+}
+
+/**
+ * Half the width and half the depth of the box a rotated footprint fills, which is what a label has
+ * to clear on each side.
+ */
+export function rotatedHalfExtent({ width, depth }, rotation) {
+  const turn = cosSin(rotation)
+  const cos = Math.abs(turn.cos)
+  const sin = Math.abs(turn.sin)
+
+  return { x: (width * cos + depth * sin) / 2, y: (width * sin + depth * cos) / 2 }
+}
+
+/**
+ * A stage of the size asked for, as the document stores it: the width on the step and in range, and
+ * the depth as an aspect ratio, kept within the ratios the server accepts.
+ */
+export function stageSizeFrom(width, depth) {
+  const stageWidth = steppedSize(width, MIN_STAGE_WIDTH, MAX_STAGE_WIDTH)
+  const ratio = clamp(stageWidth / Math.max(SIZE_STEP, depth), MIN_ASPECT_RATIO, MAX_ASPECT_RATIO)
+
+  return { width: stageWidth, aspect_ratio: Math.round(ratio * 1000) / 1000 }
+}
+
+/**
+ * The stage at a new width, its stored aspect ratio kept: the depth field shows a rounded depth, which
+ * fed back would rewrite the ratio and move every element.
+ */
+export function withStageWidth(stage, width) {
+  return {
+    width: steppedSize(width, MIN_STAGE_WIDTH, MAX_STAGE_WIDTH),
+    aspect_ratio: stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO
+  }
+}
+
+/** The printed plot's width in millimetres: the page's, unless the stage is so deep it is narrowed. */
+export function pdfPlotWidth(aspectRatio) {
+  return Math.min(PDF_MAX_WIDTH_MM, PDF_MAX_HEIGHT_MM * aspectRatio)
+}

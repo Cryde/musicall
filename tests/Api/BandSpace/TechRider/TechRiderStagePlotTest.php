@@ -46,27 +46,39 @@ class TechRiderStagePlotTest extends ApiTestCase
 
         $plot = [
             'version' => 1,
-            'stage' => ['aspect_ratio' => 1.4],
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 8.4],
             'elements' => [
                 [
                     'id' => 'el-1',
-                    'icon' => 'drum_kit',
-                    'x' => 0.42,
-                    'y' => 0.55,
-                    'scale' => 1.0,
+                    'icon' => 'riser',
+                    'x' => 0.5,
+                    'y' => 0.25,
                     'rotation' => 0,
-                    'label' => 'Batterie',
+                    'label' => 'Praticable batterie',
                     'colour' => null,
+                    'width' => 2.4,
+                    'depth' => 2.0,
+                    'label_side' => 'above',
                 ],
                 [
                     'id' => 'el-2',
+                    'icon' => 'drum_kit',
+                    'x' => 0.5,
+                    'y' => 0.25,
+                    'rotation' => 0,
+                    'label' => 'Batterie',
+                    'colour' => null,
+                    'label_side' => 'below',
+                ],
+                [
+                    'id' => 'el-3',
                     'icon' => 'wedge_monitor',
                     'x' => 0.1,
                     'y' => 0.9,
-                    'scale' => 0.75,
                     'rotation' => 270,
                     'label' => 'Retour côté jardin',
                     'colour' => 'cyan',
+                    'label_side' => 'right',
                 ],
             ],
             'legend' => [['icon' => 'wedge_monitor', 'label' => 'Retours']],
@@ -99,6 +111,48 @@ class TechRiderStagePlotTest extends ApiTestCase
         $stored = self::getContainer()->get(TechRiderItemRepository::class)
             ->findOneByIdAndRider((string) $item->id, $rider);
         $this->assertSame($plot, $stored?->content);
+    }
+
+    /**
+     * A plot saved before #1463 has no stage width and sizes its elements by `scale`. It still
+     * saves, and comes back exactly as sent: the PDF reads it as 8 m wide and its riser as a square.
+     */
+    public function test_a_plot_saved_before_real_scale_is_accepted_as_sent(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.78],
+            'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.3, 'scale' => 4.0, 'rotation' => 0, 'label' => null, 'colour' => null],
+                ['id' => 'el-2', 'icon' => 'guitar_amp', 'x' => 0.2, 'y' => 0.3, 'scale' => 0.75, 'rotation' => 0, 'label' => 'Ampli', 'colour' => 'red'],
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
     }
 
     /** Clearing the plot without deleting the item. */
@@ -161,6 +215,7 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'y just past the stage' => ['y', 1.01];
     }
 
+    /** Still checked: a plot saved before #1463 sizes its elements by `scale`, and a riser falls back on it. */
     public function test_a_scale_outside_the_range_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
@@ -172,6 +227,185 @@ class TechRiderStagePlotTest extends ApiTestCase
         ]);
 
         $this->assertViolation('plot.elements[0].scale', 'La taille doit être comprise entre 0.25 et 4');
+    }
+
+    #[DataProvider('outOfRangeStageWidths')]
+    public function test_a_stage_width_outside_the_range_is_refused(mixed $width): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $width], 'elements' => []],
+        ]);
+
+        $this->assertViolation('plot.stage.width', 'La largeur de scène doit être comprise entre 2 et 40 m');
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function outOfRangeStageWidths(): iterable
+    {
+        yield 'narrower than a bar stage' => [1.9];
+        yield 'wider than a festival' => [40.1];
+        yield 'not a number' => ['wide'];
+    }
+
+    #[DataProvider('acceptedStageWidths')]
+    public function test_a_stage_width_within_the_range_is_accepted(int|float $width): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $width], 'elements' => []],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            // A stage with nothing on it is still an empty plot.
+            'is_empty' => true,
+            'title' => 'Plan de scène',
+            'content' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $width], 'elements' => []],
+            'file' => null,
+            'patch_list' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /** @return iterable<string, array{int|float}> */
+    public static function acceptedStageWidths(): iterable
+    {
+        yield 'the narrowest' => [2];
+        yield 'a club stage' => [8.4];
+        yield 'the widest' => [40];
+    }
+
+    #[DataProvider('outOfRangeRiserSizes')]
+    public function test_a_riser_size_outside_the_range_is_refused(string $side, float $size): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 2.0, 'depth' => 2.0, $side => $size],
+            ]],
+        ]);
+
+        $this->assertViolation("plot.elements[0].$side", "La taille d'un praticable doit être comprise entre 0.5 et 12 m");
+    }
+
+    /** @return iterable<string, array{string, float}> */
+    public static function outOfRangeRiserSizes(): iterable
+    {
+        yield 'too narrow' => ['width', 0.4];
+        yield 'too wide' => ['width', 12.1];
+        yield 'too shallow' => ['depth', 0.4];
+        yield 'too deep' => ['depth', 12.1];
+    }
+
+    public function test_a_riser_size_at_either_end_of_the_range_is_accepted(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 0.5, 'depth' => 12],
+            ]],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 0.5, 'depth' => 12],
+            ]],
+            'file' => null,
+            'patch_list' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /** Every other element has its model's real size, so a size on it would be stored and never drawn. */
+    public function test_a_size_on_an_element_other_than_a_riser_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'width' => 2.0],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0]', 'Champ inconnu dans le plan de scène');
+    }
+
+    public function test_an_unknown_label_side_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label_side' => 'diagonal'],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0].label_side', "Côté d'étiquette inconnu");
+    }
+
+    /** An element with no label has no side to store, so a null is the same as leaving it out. */
+    public function test_a_null_label_side_is_accepted(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => null, 'label_side' => null],
+            ]],
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => null, 'label_side' => null],
+            ]],
+            'file' => null,
+            'patch_list' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
     }
 
     /**

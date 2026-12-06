@@ -7,7 +7,6 @@ use App\Entity\BandSpace\TechRider;
 use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchDirection;
-use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Repository\BandSpace\TechRiderRepository;
 use App\Service\BandSpace\TechRider\TechRiderPdfRenderer;
 use App\Tests\ApiTestAssertionsTrait;
@@ -459,52 +458,165 @@ class TechRiderPdfExportTest extends ApiTestCase
     }
 
     /**
-     * A drawn symbol is inlined with both calibration constants applied, and does not also drag its
-     * now unused placeholder PNG into the upload.
-     *
-     * The constants are the point of this batch: they get tuned after a test print, so a template
-     * that stopped reading them would quietly pin the artwork at today's values.
+     * Gotenberg serves an uploaded file by its basename, so each icon's light fill travels once
+     * however many elements use it, and so does its ink in each colour it prints in.
      */
-    public function test_a_drawn_symbol_is_inlined_and_carries_the_calibration_constants(): void
+    public function test_a_stage_plot_uploads_each_fill_and_each_ink_once(): void
     {
         [, $bandSpace, $rider] = $this->seed();
-        $icon = TechRiderStagePlotIcon::DrumKit;
-        self::assertNotNull($icon->symbolPath(), 'This test needs an icon that has a drawn symbol');
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'guitar_amp', 'x' => 0.2, 'y' => 0.3],
+            ['id' => 'b', 'icon' => 'guitar_amp', 'x' => 0.8, 'y' => 0.3],
+            ['id' => 'c', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.3],
+        ]]);
 
-        $this->seedStagePlot($rider, $icon);
         $call = $this->render($bandSpace, $rider)->lastCall();
         $html = $call['documents']['index.html'];
 
-        $this->assertStringContainsString('viewBox="0 0 64 64"', $html, 'The symbol must be inlined');
-        $this->assertStringContainsString(
-            '--sp-stroke:' . TechRiderPdfRenderer::SYMBOL_STROKE_WIDTH,
-            $html,
-            'The stroke constant must reach the page',
+        $this->assertSame(
+            ['drum_kit-ink-23272e.png', 'drum_kit.png', 'guitar_amp-ink-23272e.png', 'guitar_amp.png'],
+            $this->stagePlotAssets($call['assets']),
         );
-        $this->assertStringContainsString(
-            'width:' . TechRiderPdfRenderer::SYMBOL_SIZE_PERCENT . '%',
-            $html,
-            'The size constant must reach the page',
-        );
-        $this->assertArrayNotHasKey(
-            $icon->value . '.png',
-            $call['assets'],
-            'An icon with a drawn symbol must not upload its placeholder PNG as well',
-        );
+        $this->assertStringEndsWith('/plan/light/guitar_amp.png', $call['assets']['guitar_amp.png']);
+        $this->assertStringEndsWith('/stage_plot_ink/guitar_amp-ink-23272e.png', $call['assets']['guitar_amp-ink-23272e.png']);
+        $this->assertSame(2, substr_count($html, '<img src="guitar_amp-ink-23272e.png" alt="">'));
     }
 
-    /** The other half of the set still travels as an uploaded PNG, which the symbol branch must not break. */
-    public function test_an_icon_with_no_symbol_still_uploads_its_png(): void
+    /**
+     * At real scale: a 10 m stage across the page's 182 mm is 18.2 mm a metre, so the 2 m by 1.8 m
+     * kit is 36.4 mm by 32.76 mm, and the scale bar takes the longest round length under 40 mm.
+     */
+    public function test_an_element_is_drawn_at_its_real_size_beside_a_scale_bar(): void
     {
         [, $bandSpace, $rider] = $this->seed();
-        $icon = TechRiderStagePlotIcon::Keyboard;
-        self::assertNull($icon->symbolPath(), 'This test needs an icon that has no drawn symbol yet');
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'rotation' => 90],
+        ]]);
 
-        $this->seedStagePlot($rider, $icon);
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        $this->assertStringContainsString('class="stage" style="width:182mm;height:130mm"', $html);
+        $this->assertStringContainsString('left:91mm;top:65mm;width:36.4mm;height:32.76mm;transform:translate(-50%,-50%) rotate(90deg)', $html);
+        $this->assertStringContainsString('Scène de 10 × 7,14 m (largeur × profondeur)', $html);
+        $this->assertStringContainsString('<span class="scale-bar-line" style="width:36.4mm"></span>', $html);
+        $this->assertStringContainsString('<span>2 m</span>', $html);
+    }
+
+    /** A plot saved before #1463 has no width, and prints as the 8 m stage the editor reads it as. */
+    public function test_a_plot_with_no_stage_width_prints_8_metres_wide(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4], 'elements' => [
+            ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'scale' => 3.0],
+        ]]);
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        $this->assertStringContainsString('Scène de 8 × 5,71 m (largeur × profondeur)', $html);
+        // 22.75 mm a metre: the kit keeps its own size whatever its old scale said.
+        $this->assertStringContainsString('width:45.5mm;height:40.95mm', $html);
+    }
+
+    /** The riser takes the size the plot gives it, or, saved with only a scale, the square it was drawn as. */
+    public function test_a_riser_is_drawn_at_its_width_and_depth(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.3, 'width' => 3, 'depth' => 2],
+            ['id' => 'b', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.7, 'scale' => 2.0],
+        ]]);
+
+        $call = $this->render($bandSpace, $rider)->lastCall();
+        $html = $call['documents']['index.html'];
+
+        $this->assertStringContainsString('width:54.6mm;height:36.4mm', $html);
+        // 6% of 10 m, twice over: a 1.2 m square.
+        $this->assertStringContainsString('width:21.84mm;height:21.84mm', $html);
+        // Each one a picture of its own size, its shadow 0.409 m around it whatever that size.
+        $this->assertSame(['riser-120x120.png', 'riser-300x200.png'], $this->stagePlotAssets($call['assets']));
+        $this->assertStringContainsString('<span class="stage-picture" style="width:69.503mm;height:51.303mm">', $html);
+        $this->assertStringContainsString('<span class="stage-picture" style="width:36.743mm;height:36.743mm">', $html);
+        $this->assertStringContainsString('<img src="riser-300x200.png" alt="">', $html);
+        $this->assertStringContainsString('<img src="riser-120x120.png" alt="">', $html);
+        $this->assertSame(2, substr_count($html, 'border:0.109mm solid #23272e'));
+    }
+
+    /**
+     * The Plan rounds an old riser's square to the editor's step and keeps it in a riser's range, so
+     * the page does too: a scale of 0.25 on a 2 m stage would otherwise print a 3 cm dot.
+     *
+     * @return iterable<string, array{float, float, string, string}>
+     */
+    public static function legacyRiserProvider(): iterable
+    {
+        // 6% of 8 m is 0.48 m, drawn as 0.5 m; 22.75 mm a metre.
+        yield 'rounded to the step' => [8.0, 1.0, 'width:11.375mm;height:11.375mm', 'riser-50x50.png'];
+        // 6% of a quarter of 2 m is 3 cm, drawn as the smallest riser; 91 mm a metre.
+        yield 'clamped to the smallest riser' => [2.0, 0.25, 'width:45.5mm;height:45.5mm', 'riser-50x50.png'];
+    }
+
+    #[DataProvider('legacyRiserProvider')]
+    public function test_a_riser_saved_with_only_a_scale_prints_at_the_size_the_plan_draws(
+        float $stageWidth,
+        float $scale,
+        string $expectedSize,
+        string $expectedAsset,
+    ): void {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $stageWidth], 'elements' => [
+            ['id' => 'a', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'scale' => $scale],
+        ]]);
+
         $call = $this->render($bandSpace, $rider)->lastCall();
 
-        $this->assertArrayHasKey($icon->value . '.png', $call['assets']);
-        $this->assertStringNotContainsString('viewBox="0 0 64 64"', $call['documents']['index.html']);
+        $this->assertStringContainsString($expectedSize, $call['documents']['index.html']);
+        $this->assertSame([$expectedAsset], $this->stagePlotAssets($call['assets']));
+    }
+
+    /** The editor keeps labels off the bar, so it is exactly the height the editor reserves. */
+    public function test_the_audience_bar_is_the_height_the_editor_keeps_labels_off(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5],
+        ]]);
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        $this->assertStringContainsString('<p class="stage-front" style="height:5mm;line-height:5mm">Face public</p>', $html);
+    }
+
+    /** The ink takes the element's colour, as its label does, or the light Plan's ink without one. */
+    public function test_a_coloured_element_is_inked_in_its_colour(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'guitar_amp', 'x' => 0.2, 'y' => 0.5, 'label' => 'Ampli', 'colour' => 'red'],
+            ['id' => 'b', 'icon' => 'bass_amp', 'x' => 0.8, 'y' => 0.5, 'label' => 'Basse'],
+        ]]);
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        $this->assertStringContainsString('<img src="guitar_amp-ink-dc2626.png" alt="">', $html);
+        $this->assertStringContainsString('<img src="bass_amp-ink-23272e.png" alt="">', $html);
+        $this->assertStringContainsString(';color:#dc2626"', $html);
+    }
+
+    /** The editor decides each label's side at this size, so the page only follows it. */
+    public function test_a_label_is_printed_on_its_stored_side(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie', 'label_side' => 'above'],
+            ['id' => 'b', 'icon' => 'drum_kit', 'x' => 0.2, 'y' => 0.5, 'label' => 'Pads'],
+        ]]);
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        // Above the kit's 32.76 mm, less the 0.8 mm gap: 65 - 16.38 - 0.8.
+        $this->assertMatchesRegularExpression('/class="stage-label stage-label-above"\s+style="left:91mm;top:47.82mm;/', $html);
+        // No side stored: below, the default.
+        $this->assertMatchesRegularExpression('/class="stage-label stage-label-below"\s+style="left:36.4mm;top:82.18mm;/', $html);
     }
 
     /** Reachable before a file is picked, and again after the referenced file is deleted (SET NULL). */
@@ -738,24 +850,39 @@ class TechRiderPdfExportTest extends ApiTestCase
         ])->create();
     }
 
-    /** Renders through the service so a rider can be exercised without loginUser's one-request life. */
-    private function seedStagePlot(object $rider, TechRiderStagePlotIcon $icon): void
+    /**
+     * @param array<string, mixed> $plot
+     */
+    private function seedStagePlot(object $rider, array $plot): void
     {
         TechRiderItemFactory::new([
             'techRider' => $rider,
             'type' => TechRiderItemType::StagePlot,
             'title' => 'Plan de scène',
             'position' => 0,
-            'content' => [
-                'version' => 1,
-                'stage' => ['aspect_ratio' => 1.4],
-                'elements' => [
-                    ['id' => 'a', 'icon' => $icon->value, 'x' => 0.5, 'y' => 0.5, 'scale' => 1.0, 'rotation' => 0],
-                ],
-            ],
+            'content' => $plot,
         ])->create();
     }
 
+    /**
+     * The pictures among the uploaded assets, sorted, the fonts left out.
+     *
+     * @param array<string, string> $assets
+     *
+     * @return list<string>
+     */
+    private function stagePlotAssets(array $assets): array
+    {
+        $pictures = array_values(array_filter(
+            array_keys($assets),
+            static fn (string $name): bool => str_ends_with($name, '.png'),
+        ));
+        sort($pictures);
+
+        return $pictures;
+    }
+
+    /** Renders through the service so a rider can be exercised without loginUser's one-request life. */
     private function render(object $bandSpace, object $rider): RecordingGotenbergClient
     {
         $gotenberg = self::getContainer()->get(RecordingGotenbergClient::class);

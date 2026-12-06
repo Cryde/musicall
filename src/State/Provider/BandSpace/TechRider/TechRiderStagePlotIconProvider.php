@@ -6,6 +6,8 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\ApiResource\BandSpace\TechRider\TechRiderStagePlotIconResource;
 use App\Enum\BandSpace\TechRiderStagePlotIcon;
+use App\Enum\BandSpace\TechRiderStagePlotPicture;
+use App\Service\BandSpace\TechRider\TechRiderStagePlotArtwork;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -13,6 +15,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 readonly class TechRiderStagePlotIconProvider implements ProviderInterface
 {
+    public function __construct(private TechRiderStagePlotArtwork $artwork)
+    {
+    }
+
     /**
      * Straight off the enum, in declaration order. No sorting: the enum groups related icons
      * together already, and reordering here would mean the catalogue and the source disagree
@@ -41,7 +47,20 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $resource->label = $icon->label();
         $resource->category = $icon->category()->value;
         $resource->categoryColour = $icon->category()->hex();
-        $resource->imageUrl = $icon->imagePath();
+        $resource->imageUrl = $icon->picturePath(TechRiderStagePlotPicture::LightFill);
+        $resource->darkImageUrl = $icon->picturePath(TechRiderStagePlotPicture::DarkFill);
+        $resource->inkMaskUrl = $icon->picturePath(TechRiderStagePlotPicture::InkMask);
+        $resource->thumbnailUrl = $icon->picturePath(TechRiderStagePlotPicture::Thumbnail);
+
+        $footprint = $this->artwork->footprint($icon);
+        $resource->footprintWidth = $footprint['width'];
+        $resource->footprintDepth = $footprint['depth'];
+
+        $picture = $this->artwork->pictureSize($icon);
+        $resource->pictureWidth = $picture['width'];
+        $resource->pictureDepth = $picture['depth'];
+        $resource->isResizable = $icon->isResizable();
+        $resource->isFloor = $icon->isFloor();
 
         return $resource;
     }
