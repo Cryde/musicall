@@ -18,7 +18,7 @@ class BandSpaceWriteGuardCoverageTest extends TestCase
 
     /**
      * Either of these means the processor is covered: the two guarded checker variants, SongWriteChecker's
-     * two methods (both go through checkMemberForWrite()), or the entity predicate for
+     * two methods and TechRiderItemWriteChecker's (all go through checkMemberForWrite()), or the entity predicate for
      * BandSpaceInvitationAcceptProcessor, which has no checker to hang the guard on because its space comes
      * from the invitation rather than from a URI variable.
      */
@@ -27,6 +27,7 @@ class BandSpaceWriteGuardCoverageTest extends TestCase
         'checkAdminForWrite(',
         'checkSongForWrite(',
         'checkFolderForWrite(',
+        'checkItemForWrite(',
         'isPendingDeletion(',
     ];
 

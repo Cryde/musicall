@@ -457,6 +457,15 @@ const SENTENCES = {
       inputs: a.payload?.input_count ?? 0,
       outputs: a.payload?.output_count ?? 0
     }),
+  'rider.rider_backline_updated': (a) =>
+    t(
+      'band_space_activity.rider.rider_backline_updated',
+      {
+        title: a.payload?.title ?? noValue(),
+        rider: a.payload?.rider_name ?? noValue()
+      },
+      a.payload?.row_count ?? 0
+    ),
 
   // Settings — band
   'settings.band_created': (a) =>

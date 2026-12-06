@@ -4,6 +4,7 @@ namespace App\Tests\Api\BandSpace\TechRider;
 
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\TechRider;
+use App\Enum\BandSpace\TechRiderBacklineProvider;
 use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchDirection;
@@ -16,6 +17,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
+use App\Tests\Factory\BandSpace\TechRiderBacklineRowFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\BandSpace\TechRiderPatchRowFactory;
@@ -390,6 +392,74 @@ class TechRiderPdfExportTest extends ApiTestCase
         ));
         $this->assertStringNotContainsString('Sorties', $html);
         $this->assertStringNotContainsString('Destination', $html);
+    }
+
+    /** The backline prints as a table, each line saying who brings it (#1467). */
+    public function test_a_backline_prints_its_rows_and_who_provides_each(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::Backline,
+            'title' => 'Backline',
+            'position' => 0,
+        ])->create();
+        TechRiderBacklineRowFactory::new(['item' => $item, 'name' => 'Tapis de batterie', 'position' => 1])->create();
+        TechRiderBacklineRowFactory::new([
+            'item' => $item,
+            'name' => 'Ampli basse',
+            'quantity' => 2,
+            'providedBy' => TechRiderBacklineProvider::Band,
+            'note' => 'Ampeg SVT',
+            'position' => 0,
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Qté</th>\s*<th>Désignation</th>\s*<th>Fourni par</th>\s*<th>Note</th>#',
+            $html,
+        );
+        // In position order, each line naming its provider rather than the stored value.
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">2</td>\s*<td>Ampli basse</td>\s*<td>Le groupe</td>\s*<td>Ampeg SVT</td>'
+            . '.*<td class="num">1</td>\s*<td>Tapis de batterie</td>\s*<td>L&\#039;organisateur</td>\s*<td></td>#s',
+            $html,
+        );
+    }
+
+    /** A backline with no line is left out, like every other empty section (#1090). */
+    public function test_an_empty_backline_is_left_out(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->addTextItem($rider, 'Catering', 0);
+        TechRiderItemFactory::new(['techRider' => $rider, 'type' => TechRiderItemType::Backline, 'title' => 'Backline', 'position' => 1])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertStringContainsString('Catering', $html);
+        $this->assertStringNotContainsString('Backline', $html);
+    }
+
+    /** A backline taken out of the PDF stays out with its rows, however full it is (#1467). */
+    public function test_an_excluded_backline_is_left_out(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->addTextItem($rider, 'Catering', 0);
+        $item = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::Backline,
+            'title' => 'Backline',
+            'position' => 1,
+            'isIncluded' => false,
+        ])->create();
+        TechRiderBacklineRowFactory::new(['item' => $item, 'name' => 'Ampli basse', 'position' => 0])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertStringContainsString('Catering', $html);
+        $this->assertStringNotContainsString('Backline', $html);
+        $this->assertStringNotContainsString('Ampli basse', $html);
     }
 
     /** A stereo pair prints both of its channels, as a console labels it (#1099). */

@@ -1,4 +1,5 @@
 import { i18n } from '../i18n/index.js'
+import { gridRowOf, payloadRowOf } from './riderGridRows.js'
 
 /**
  * The rules of the patch list table (#1099), kept out of the component so they can be tested:
@@ -25,25 +26,12 @@ export function blankPatchRow() {
   }
 }
 
-/** A row as the API returns it, as the grid edits it: every column, a missing or null one blank. */
 export function gridRowFrom(apiRow) {
-  return Object.fromEntries(
-    Object.entries(blankPatchRow()).map(([field, blank]) => [field, apiRow[field] ?? blank])
-  )
+  return gridRowOf(blankPatchRow(), apiRow)
 }
 
-/**
- * A grid row as the PUT takes it, every column included since the PUT replaces the row. Text is
- * trimmed and empty text sent as null, as the server stores it, so a field typed into and cleared
- * again does not read as a change forever after.
- */
 export function payloadRowFrom(row) {
-  return Object.fromEntries(
-    Object.entries(blankPatchRow()).map(([field, blank]) => {
-      const value = row[field] ?? blank
-      return [field, typeof value === 'string' ? value.trim() || null : value]
-    })
-  )
+  return payloadRowOf(blankPatchRow(), row)
 }
 
 /** Whether an option contains what has been typed, ignoring case. An empty query matches all. */
@@ -106,13 +94,6 @@ export function channelLabel(row) {
   if (row.channel === null || row.channel === undefined) return ''
 
   return row.stereo ? `${row.channel}-${row.channel + 1}` : String(row.channel)
-}
-
-/** What a channel cell holds once typed into: digits only, empty is « no channel yet ». */
-export function parseChannel(text) {
-  const digits = String(text).replace(/\D/g, '')
-
-  return digits === '' ? null : Number(digits)
 }
 
 /**

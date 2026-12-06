@@ -3,8 +3,10 @@
 namespace App\Service\Builder\BandSpace\TechRider;
 
 use App\ApiResource\BandSpace\TechRider\TechRiderItemResource;
+use App\Entity\BandSpace\TechRiderBacklineRow;
 use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\BandSpace\TechRiderPatchRow;
+use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Service\BandSpace\TechRider\TechRiderContactsRenderer;
 use App\Service\BandSpace\TechRider\TechRiderItemEmptiness;
@@ -44,6 +46,7 @@ readonly class TechRiderItemBuilder
         $dto->fileId = $entity->file === null ? null : (string) $entity->file->id;
         $dto->file = $this->buildFile($entity);
         $dto->patchList = $this->buildPatchList($entity);
+        $dto->backline = $this->buildBackline($entity);
         $dto->contacts = $this->buildContacts($entity);
         $dto->isEmpty = $this->emptiness->isEmpty($entity, $dto->contacts['lines'] ?? null);
         $dto->position = $entity->position;
@@ -89,7 +92,7 @@ readonly class TechRiderItemBuilder
      */
     private function buildPatchList(TechRiderItem $entity): ?array
     {
-        if (!$entity->type->storesRelationalRows()) {
+        if ($entity->type !== TechRiderItemType::PatchList) {
             return null;
         }
 
@@ -110,6 +113,34 @@ readonly class TechRiderItemBuilder
         return [
             'inputs' => $grouped[TechRiderPatchDirection::Input->value],
             'outputs' => $grouped[TechRiderPatchDirection::Output->value],
+        ];
+    }
+
+    /**
+     * An empty backline serialises as an empty list rather than null, as the patch list does.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildBackline(TechRiderItem $entity): ?array
+    {
+        if ($entity->type !== TechRiderItemType::Backline) {
+            return null;
+        }
+
+        $rows = $entity->backlineRows->toArray();
+        usort($rows, static fn (TechRiderBacklineRow $a, TechRiderBacklineRow $b): int => $a->position <=> $b->position);
+
+        return [
+            'rows' => array_map(static fn (TechRiderBacklineRow $row): array => [
+                'id' => (string) $row->id,
+                'name' => $row->name,
+                'quantity' => $row->quantity,
+                'provided_by' => $row->providedBy->value,
+                'note' => $row->note,
+                'element_id' => $row->elementId,
+                'suggestion' => $row->suggestion,
+                'position' => $row->position,
+            ], $rows),
         ];
     }
 

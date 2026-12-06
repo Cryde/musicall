@@ -212,6 +212,8 @@ band_space.task.reorder_mixed_status: "Toutes les tâches doivent avoir le même
 band_space.task.version_conflict: "Cette tâche a été modifiée par un autre membre depuis que tu l'as ouverte. Tes modifications n'ont pas été enregistrées afin de ne pas effacer les siennes."
 band_space.tech_rider.already_archived: "Ce tech rider est déjà archivé"
 band_space.tech_rider.archived_read_only: "Ce tech rider est archivé, les modifications sont désactivées"
+band_space.tech_rider.backline.stale: "Le backline a été modifié par un autre membre. Il vient d'être rechargé : refaites votre dernière modification."
+band_space.tech_rider.item.backline_wrong_type: "Seul un élément de type backline peut contenir un backline"
 band_space.tech_rider.item.content_not_writable: "Ce type d'élément ne stocke pas de contenu rédigé"
 band_space.tech_rider.item.file_not_in_space: "Fichier introuvable dans cet espace"
 band_space.tech_rider.item.file_requires_document_type: "Seul un élément de type document peut référencer un fichier"

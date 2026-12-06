@@ -43,14 +43,18 @@ class TechRiderRepository extends ServiceEntityRepository
         // so leaving them lazy just moves the query. Their file and its current version come
         // too, otherwise a document item costs two more queries each, which is the fan-out
         // this join exists to avoid. Same for patch rows, where the fan-out is per item rather
-        // than per row. buildItem sorts in PHP, so no ORDER BY is needed here.
+        // than per row. Backline rows the same: an item holds one kind of row or the other, so the
+        // two joins never multiply. Doctrine orders each fetch-joined collection by its
+        // #[ORM\OrderBy], but only when this query fills it: one already in memory keeps its
+        // own order, so the builders still sort.
         return $this->createQueryBuilder('r')
-            ->addSelect('author', 'items', 'file', 'fileVersion', 'patchRows')
+            ->addSelect('author', 'items', 'file', 'fileVersion', 'patchRows', 'backlineRows')
             ->leftJoin('r.createdBy', 'author')
             ->leftJoin('r.items', 'items')
             ->leftJoin('items.file', 'file')
             ->leftJoin('file.currentVersion', 'fileVersion')
             ->leftJoin('items.patchRows', 'patchRows')
+            ->leftJoin('items.backlineRows', 'backlineRows')
             ->where('r.id = :id')
             ->andWhere('r.bandSpace = :bandSpace')
             ->setParameter('id', $id)

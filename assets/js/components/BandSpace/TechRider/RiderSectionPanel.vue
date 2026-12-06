@@ -92,9 +92,15 @@
       :key="item.id"
       :band-space-id="bandSpaceId"
       :rider-id="riderId"
-      :item-id="item.id"
-      :patch-list="item.patch_list"
-      :update-datetime="item.update_datetime"
+      :item="item"
+      :read-only="readOnly"
+    />
+    <RiderBacklineEditor
+      v-else-if="item.type === 'backline'"
+      :key="item.id"
+      :band-space-id="bandSpaceId"
+      :rider-id="riderId"
+      :item="item"
       :read-only="readOnly"
     />
 
@@ -139,6 +145,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useId } from 'vue
 import { useI18n } from 'vue-i18n'
 import { riderSectionTypeIcon } from '../../../constants/techRider.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import RiderBacklineEditor from './RiderBacklineEditor.vue'
 import RiderContactsItemEditor from './RiderContactsItemEditor.vue'
 import RiderDocumentItemEditor from './RiderDocumentItemEditor.vue'
 import RiderPatchListEditor from './RiderPatchListEditor.vue'

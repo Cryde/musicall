@@ -76,11 +76,13 @@
   },
   "section_type": {
     "text": "Free text",
-    "text_description": "Backline, catering, dressing rooms, schedule",
+    "text_description": "Catering, dressing rooms, schedule",
     "stage_plot": "Stage plot",
     "stage_plot_description": "The layout on stage",
     "patch_list": "Input list",
     "patch_list_description": "Inputs and monitors",
+    "backline": "Backline",
+    "backline_description": "The gear to provide, and who brings it",
     "contacts": "Members and contacts",
     "contacts_description": "Taken from the member list",
     "document": "Document",
@@ -234,12 +236,14 @@
     "linked_to": "Linked to \"{element}\" on the stage plot"
   },
   "patch_suggestions": {
-    "title": "Patch list",
-    "label": "Patch list rows of {element}",
+    "title": "Patch list and backline",
+    "label": "Patch list and backline rows of {element}",
     "no_patch_list": "Create the patch list under the stage to add this element's rows to it.",
-    "nothing": "This element adds nothing to the patch list.",
+    "no_backline": "Create the backline under the stage to add this element's gear to it.",
+    "nothing": "This element adds nothing to the patch list or the backline.",
     "stereo": "stereo",
-    "note": "A ticked suggestion is a row of the patch list, linked to this element. Unticking it removes that row only.",
+    "quantity": "{count} x",
+    "note": "A ticked suggestion is a row of the patch list or the backline, linked to this element. Unticking it removes that row only.",
     "remove_duplicate": "Remove the extra DI",
     "guitar_beside_amp_unchecked": "DI unticked: {amp} is right next to it, so the guitar most likely goes through its mic.",
     "guitar_beside_amp_doubled": "{amp} is right next to it: this DI most likely doubles the amp's mic.",
@@ -248,20 +252,46 @@
     "bass_di_doubled": "{other} already has a DI: the bass needs only one.",
     "extra_input_unchecked": "Input unticked: {source} is right next to it and already has its inputs.",
     "extra_input_doubled": "{source} is right next to it and already has its inputs: this row may double them.",
-    "kit_part_unchecked": "Unticked, already counted by {kit} right next to it: {rows}.",
-    "kit_part_doubled": "Doubled with {kit} right next to it: {rows}."
+    "shared_gear_unchecked": "Unticked, already counted by {neighbours} right next to it: {rows}.",
+    "shared_gear_doubled": "Doubled with {neighbours} right next to it: {rows}."
   },
   "patch_dock": {
-    "label": "The stage plot's patch list",
-    "title": "Patch list",
+    "label": "The stage plot's patch list and backline",
+    "title": "Patch list and backline",
     "section": "Section",
     "none": "This rider has no patch list yet. Create it: every element placed will add its rows to it.",
     "create": "Create the patch list",
     "limit": "The limit of {max} rows has been reached: {count} row was not added. | The limit of {max} rows has been reached: {count} rows were not added.",
-    "remove_rows_header": "Patch list rows",
-    "remove_rows_message": "\"{element}\" had {count} row in the patch list. Remove it too? | \"{element}\" had {count} rows in the patch list. Remove them too?",
+    "remove_rows_header": "Rows linked to this element",
+    "remove_rows_message": "\"{element}\" had {rows}. Remove it too? | \"{element}\" had {rows}. Remove them too?",
+    "rows_in_patch_list": "{count} row in the patch list | {count} rows in the patch list",
+    "rows_in_backline": "{count} row in the backline | {count} rows in the backline",
     "remove_rows_accept": "Remove",
     "remove_rows_reject": "Keep"
+  },
+  "backline_column": {
+    "quantity": "Qty",
+    "name": "Item",
+    "provided_by": "Provided by",
+    "note": "Note"
+  },
+  "backline_provider": {
+    "venue": "The promoter",
+    "band": "The band"
+  },
+  "backline": {
+    "quantity_range": "{field}: a whole number from {min} to {max}"
+  },
+  "backline_grid": {
+    "new_row_cell": "{column}, new row",
+    "new_row_placeholder": "Add a row...",
+    "note_placeholder": "e.g. Ampeg SVT or equivalent",
+    "delete_row": "Delete the row"
+  },
+  "backline_dock": {
+    "none": "This rider has no backline yet. Create it: every element placed will add its gear to it.",
+    "create": "Create the backline",
+    "limit": "The backline limit of {max} rows has been reached: {count} row was not added. | The backline limit of {max} rows has been reached: {count} rows were not added."
   },
   "stage_plot": {
     "element_count": "{count} / {max} items",
