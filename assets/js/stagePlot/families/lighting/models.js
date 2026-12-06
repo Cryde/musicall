@@ -51,6 +51,9 @@ function buildStrobe(root) {
   add(body, new THREE.PlaneGeometry(0.31, 0.12), MAT.strobeLens, 0, 0, 0.066)
 }
 
+/** The slugs whose model takes the element's colour, so the 3D view builds one per colour. */
+export const COLOURED = ['par_can', 'light_bar']
+
 export const BUILDERS = {
   par_can: buildParCan,
   light_bar: buildLightBar,

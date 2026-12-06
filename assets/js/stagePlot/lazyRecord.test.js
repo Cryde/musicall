@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { lazyRecord } from './lazyRecord.js'
+import { lazyRecord, releaseLazyRecords } from './lazyRecord.js'
 
 describe('lazyRecord', () => {
   it('makes nothing until a property is read', () => {
@@ -27,5 +27,47 @@ describe('lazyRecord', () => {
     const first = record.plastic
     assert.equal(record.plastic, first)
     assert.deepEqual(calls, ['plastic'])
+  })
+})
+
+describe('releaseLazyRecords', () => {
+  function disposable(name, disposed) {
+    return { name, dispose: () => disposed.push(name) }
+  }
+
+  it('disposes what every record made, and only that', () => {
+    const disposed = []
+    const materials = lazyRecord({
+      tolex: () => disposable('tolex', disposed),
+      chrome: () => disposable('chrome', disposed)
+    })
+    const textures = lazyRecord({ grille: () => disposable('grille', disposed) })
+    materials.tolex
+    textures.grille
+
+    releaseLazyRecords()
+
+    assert.deepEqual(disposed.sort(), ['grille', 'tolex'])
+  })
+
+  it('makes a property afresh on the read after a release', () => {
+    let made = 0
+    const record = lazyRecord({ tolex: () => ({ made: ++made, dispose() {} }) })
+    const before = record.tolex
+
+    releaseLazyRecords()
+
+    assert.notEqual(record.tolex, before)
+    assert.equal(record.tolex.made, 2)
+  })
+
+  it('forgets a value with nothing to dispose', () => {
+    let made = 0
+    const record = lazyRecord({ plain: () => ++made })
+    record.plain
+
+    releaseLazyRecords()
+
+    assert.equal(record.plain, 2)
   })
 })

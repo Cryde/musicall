@@ -254,6 +254,15 @@
     "audience": "Face public",
     "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable se dimensionne avec les poignées de ses bords droit et bas."
   },
+  "stage_3d": {
+    "view_switch": "Vue du plan de scène",
+    "view_plan": "Plan",
+    "view_3d": "3D",
+    "view_front": "Public",
+    "label": "Plan de scène en 3D, {count} éléments. Sélectionne un élément puis utilise les flèches pour le déplacer.",
+    "help": "Glisse un élément pour le déplacer (Alt pour ignorer la grille) et l'anneau autour de l'élément sélectionné pour le faire pivoter (par pas de 15°, ou Alt pour un angle libre). Glisse ailleurs pour tourner autour de la scène, molette ou pincement pour zoomer. Flèches pour déplacer l'élément sélectionné, Entrée pour modifier son libellé, Suppr pour le retirer.",
+    "load_failed": "La vue 3D n'a pas pu être chargée. Le plan reste disponible."
+  },
   "stage_size": {
     "title": "Scène",
     "width": "Largeur (m)",

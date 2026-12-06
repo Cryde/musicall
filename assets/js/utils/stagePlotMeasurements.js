@@ -1,9 +1,28 @@
-import { cosSin, rotatedHalfExtent } from './stagePlotScale.js'
+import {
+  cosSin,
+  footprintOf,
+  rotatedHalfExtent,
+  stageDepthOf,
+  stageWidthOf,
+  toMetres
+} from './stagePlotScale.js'
 
 /**
- * The selected element's dimension lines, pure so the 3D view can reuse them. Points are in metres
+ * The selected element's dimension lines, for the Plan and the 3D views alike. Points are in metres
  * from the stage's back left corner; an element is `{ centre, size: {width, depth}, rotation }`.
  */
+
+/** How long the tick across each end of a dimension line is, in metres. */
+const MEASUREMENT_TICK_METRES = 0.09
+
+/** A document element as the measurements read it. */
+function onFloor(element, icon, stage) {
+  return {
+    centre: toMetres(element, stage),
+    size: footprintOf(element, icon, stageWidthOf(stage)),
+    rotation: element.rotation ?? 0
+  }
+}
 
 /** Shorter than this, a dimension line would be a tick over its own label. */
 const MIN_MEASURED_GAP = 0.05
@@ -110,4 +129,30 @@ export function measurements(element, others, stage) {
   if (nearest) lines.push({ side: 'neighbour', ...nearest })
 
   return lines.filter((line) => line.length >= MIN_MEASURED_GAP)
+}
+
+/**
+ * One element of the plot measured against the stage and the rest of the plot, with the outline of its
+ * footprint.
+ *
+ * @param {{width?: number, aspect_ratio?: number}} stage The stage as the document stores it.
+ */
+export function measurementsFor(element, elements, iconsBySlug, stage) {
+  const floorShape = (entry) => onFloor(entry, iconsBySlug[entry.icon], stage)
+  const shape = floorShape(element)
+  const others = elements.filter((entry) => entry !== element).map(floorShape)
+  const size = { width: stageWidthOf(stage), depth: stageDepthOf(stage) }
+
+  return { lines: measurements(shape, others, size), outline: footprintCorners(shape) }
+}
+
+/** The tick across each end of a dimension line, as two segments. */
+export function endTicks({ from, to, length }) {
+  const half = MEASUREMENT_TICK_METRES / 2
+  const across = { x: (-(to.y - from.y) / length) * half, y: ((to.x - from.x) / length) * half }
+
+  return [from, to].map((end) => ({
+    from: { x: end.x - across.x, y: end.y - across.y },
+    to: { x: end.x + across.x, y: end.y + across.y }
+  }))
 }

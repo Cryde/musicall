@@ -97,7 +97,7 @@
             <span class="flex items-center gap-2">
               <span
                 class="w-3 h-3 rounded-sm border border-surface-300 dark:border-surface-600 shrink-0"
-                :style="{ backgroundColor: hexFor(value) ?? 'transparent' }"
+                :style="{ backgroundColor: techRiderColourHex(value) ?? 'transparent' }"
                 aria-hidden="true"
               />
               <span class="truncate">{{ labelFor(value) }}</span>
@@ -215,7 +215,11 @@ import {
   SIZE_STEP,
   STAGE_PRESETS
 } from '../../../../constants/stagePlot.js'
-import { TECH_RIDER_COLOURS, techRiderColourLabel } from '../../../../constants/techRiderColours.js'
+import {
+  TECH_RIDER_COLOURS,
+  techRiderColourHex,
+  techRiderColourLabel
+} from '../../../../constants/techRiderColours.js'
 import { intlLocale, separator } from '../../../../i18n/formatLocale.js'
 import {
   riserSide,
@@ -245,6 +249,13 @@ const emit = defineEmits(['update', 'update-stage', 'duplicate', 'delete'])
 const { t } = useI18n()
 
 const uid = useId()
+
+/** Enter or a double click on an element brings the user here, so the editor asks for it by name. */
+function focusLabel() {
+  document.getElementById(`${uid}-label`)?.focus()
+}
+
+defineExpose({ focusLabel })
 
 /** What every field in metres shares: the size step, shown in the reader's own decimals. */
 const metreField = computed(() => ({
@@ -292,10 +303,6 @@ const colourOptions = computed(() => [
 ])
 
 const iconLabel = computed(() => props.icon?.label ?? props.element?.icon ?? '')
-
-function hexFor(value) {
-  return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex ?? null
-}
 
 /** « Aucune » for no colour, as for one the palette does not know. */
 function labelFor(value) {

@@ -31,9 +31,39 @@
               })
             }}
           </span>
+          <!-- Hidden where the browser draws no WebGL: the Plan is then the only view. -->
+          <SelectButton
+            v-if="canShow3d"
+            v-model="view"
+            :options="viewOptions"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+            size="small"
+            :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
+            class="ml-auto"
+          />
         </div>
 
+        <!-- The same document in every view, edited the same way, so the autosave sees no difference.
+             Leaving « 3D » or « Public » unmounts the scene, which gives its WebGL context back. -->
+        <StagePlot3dView
+          v-if="view !== 'plan'"
+          ref="stage3dRef"
+          :view="view"
+          :elements="elements"
+          :stage="stage"
+          :icons-by-slug="iconsBySlug"
+          :selected-element="selectedElement"
+          :read-only="readOnly"
+          @select="(id) => (selectedId = id)"
+          @place="placeAt"
+          @edit-label="focusLabelFor"
+          @delete="removeElement"
+          @unavailable="handle3dUnavailable"
+        />
         <StagePlotCanvas
+          v-else
           ref="canvasRef"
           :elements="elements"
           :stage="stage"
@@ -64,6 +94,7 @@
       <div class="flex flex-col gap-4 min-w-0">
         <StagePlotIconPicker :icons="icons" :read-only="readOnly" @place="placeInMiddle" />
         <StagePlotElementInspector
+          ref="inspectorRef"
           :element="selectedElement"
           :icon="selectedElement ? (iconsBySlug[selectedElement.icon] ?? null) : null"
           :stage="stage"
@@ -90,7 +121,7 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { computed, reactive, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
 import {
@@ -108,10 +139,33 @@ import {
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { pdfPlotWidth, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
+import { isWebglAvailable } from '../../../utils/webglSupport.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
 import StagePlotIconPicker from './StagePlot/StagePlotIconPicker.vue'
 import StagePlotLegendEditor from './StagePlot/StagePlotLegendEditor.vue'
+
+/**
+ * Three.js and the models ship in a chunk of their own, fetched the first time « 3D » or « Public » is
+ * chosen, so a rider page that stays on the Plan never downloads them.
+ */
+const StagePlot3dView = defineAsyncComponent({
+  loader: () => import('./StagePlot/StagePlot3dView.vue'),
+  loadingComponent: {
+    render: () =>
+      h(
+        'div',
+        { class: 'w-full aspect-square max-h-[36rem] flex items-center justify-center' },
+        h(ProgressSpinner, { style: 'width: 2rem; height: 2rem' })
+      )
+  },
+  errorComponent: {
+    render: () =>
+      h(Message, { severity: 'error', closable: false }, () =>
+        t('band_space_tech_rider.stage_3d.load_failed')
+      )
+  }
+})
 
 /** What a new resizable element measures, before anyone sizes it. */
 const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAULT_RISER_SIZE })
@@ -129,13 +183,23 @@ const { t } = useI18n()
 
 const techRidersStore = useBandTechRidersStore()
 
-const uid = useId()
+const inspectorRef = ref(null)
 const canvasRef = ref(null)
+const stage3dRef = ref(null)
 
 const elements = reactive([])
 const legend = reactive([])
 const stage = reactive({ width: DEFAULT_STAGE_WIDTH, aspect_ratio: DEFAULT_ASPECT_RATIO })
 const selectedId = ref(null)
+
+/** « Plan », « 3D » or « Public ». Asked once: the probe costs a WebGL context, handed back at once. */
+const canShow3d = ref(isWebglAvailable())
+const view = ref('plan')
+const viewOptions = computed(() => [
+  { value: 'plan', label: t('band_space_tech_rider.stage_3d.view_plan') },
+  { value: '3d', label: t('band_space_tech_rider.stage_3d.view_3d') },
+  { value: 'front', label: t('band_space_tech_rider.stage_3d.view_front') }
+])
 
 const isLoadingIcons = ref(true)
 const globalError = ref(null)
@@ -309,7 +373,15 @@ function placeInMiddle(slug) {
 
 function focusElement(id) {
   // Focus moves to the new element so the arrows act on it immediately, with no click needed.
-  requestAnimationFrame(() => canvasRef.value?.focusElement(id))
+  requestAnimationFrame(() =>
+    (view.value === 'plan' ? canvasRef.value : stage3dRef.value)?.focusElement(id)
+  )
+}
+
+/** The scene could not start or lost its context: back to the Plan, and no switch to fail again. */
+function handle3dUnavailable() {
+  canShow3d.value = false
+  view.value = 'plan'
 }
 
 function updateElement({ id, ...patch }) {
@@ -346,7 +418,7 @@ function removeElement(id) {
 function focusLabelFor(id) {
   selectedId.value = id
   requestAnimationFrame(() => {
-    document.getElementById(`${uid}-label`)?.focus()
+    inspectorRef.value?.focusLabel()
   })
 }
 

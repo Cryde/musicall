@@ -1911,6 +1911,9 @@ function violinBody(violin) {
   }
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   violin: buildViolin,
   viola: buildViola,
