@@ -22,13 +22,33 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             foreach (TechRiderStagePlotPicture::cases() as $picture) {
                 $path = $this->publicPath($icon->picturePath($picture));
                 $size = is_file($path) ? getimagesize($path) : false;
-                if ($size === false || $size[2] !== IMAGETYPE_PNG) {
-                    $missing[] = sprintf('%s/%s.png', $picture->value, $icon->value);
+                $type = $picture->extension() === 'png' ? IMAGETYPE_PNG : IMAGETYPE_WEBP;
+                if ($size === false || $size[2] !== $type) {
+                    $missing[] = $icon->picturePath($picture);
                 }
             }
         }
 
-        self::assertSame([], $missing, 'These pictures are missing or not PNGs. Add the model to assets/js/stagePlot/registry.js and run npm run stage-plot-artwork.');
+        self::assertSame([], $missing, 'These pictures are missing or not in their format. Add the model to its family in assets/js/stagePlot/families/ and run npm run stage-plot-artwork.');
+    }
+
+    /**
+     * The PDF tints the ink and puts the riser's slices together with GD, which reads a grey PNG with
+     * an alpha as truecolour: a palette picture would take the tint as a new palette entry.
+     */
+    public function test_gd_reads_the_printed_pictures_as_truecolour_with_alpha(): void
+    {
+        $notTruecolour = [];
+        foreach ([TechRiderStagePlotIcon::Riser, TechRiderStagePlotIcon::GuitarAmp, TechRiderStagePlotIcon::Harp] as $icon) {
+            foreach ([TechRiderStagePlotPicture::LightFill, TechRiderStagePlotPicture::InkMask] as $picture) {
+                $image = imagecreatefrompng($this->publicPath($icon->picturePath($picture)));
+                if ($image === false || !imageistruecolor($image) || imagecolorsforindex($image, (int) imagecolorat($image, 0, 0))['alpha'] !== 127) {
+                    $notTruecolour[] = $icon->picturePath($picture);
+                }
+            }
+        }
+
+        self::assertSame([], $notTruecolour, 'These pictures are not truecolour with a transparent corner.');
     }
 
     /** The other direction: a picture with no case is rendered from a model nothing can place. */
@@ -43,7 +63,9 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             self::assertNotEmpty($files, sprintf('%s holds no picture.', $picture->value));
 
             foreach ($files as $file) {
-                if (!in_array(pathinfo($file, PATHINFO_FILENAME), $slugs, true)) {
+                // A picture left in its former format is an orphan too: nothing serves it any more.
+                $expected = sprintf('%s.%s', pathinfo($file, PATHINFO_FILENAME), $picture->extension());
+                if (!in_array(pathinfo($file, PATHINFO_FILENAME), $slugs, true) || basename($file) !== $expected) {
                     $orphans[] = sprintf('%s/%s', $picture->value, basename($file));
                 }
             }
@@ -55,26 +77,23 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     /**
      * The Plan and the PDF lay the ink mask over the fill in one box, and TechRiderStagePlotArtwork
      * sizes every plan picture from the light fill: a mask of another size would print beside its
-     * picture.
+     * picture. The dark fill spans the same box at half the pixels, so only its proportions must match.
      */
-    public function test_the_plan_pictures_of_an_icon_share_one_size(): void
+    public function test_the_plan_pictures_of_an_icon_share_one_box(): void
     {
         $mismatched = [];
         foreach (TechRiderStagePlotIcon::cases() as $icon) {
-            $sizes = array_map(
-                fn (TechRiderStagePlotPicture $picture): string => implode('x', array_slice(
-                    getimagesize($this->publicPath($icon->picturePath($picture))) ?: [],
-                    0,
-                    2,
-                )),
-                [TechRiderStagePlotPicture::LightFill, TechRiderStagePlotPicture::DarkFill, TechRiderStagePlotPicture::InkMask],
-            );
-            if (count(array_unique($sizes)) !== 1) {
-                $mismatched[] = sprintf('%s (%s)', $icon->value, implode(', ', $sizes));
+            [$width, $depth] = $this->pixelSize($icon, TechRiderStagePlotPicture::LightFill);
+            [$inkWidth, $inkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::InkMask);
+            [$darkWidth, $darkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::DarkFill);
+            // Each side of the dark fill is rounded to the pixel on its own.
+            $darkAspectHolds = abs($darkWidth - $width / 2) <= 1 && abs($darkDepth - $depth / 2) <= 1;
+            if ([$inkWidth, $inkDepth] !== [$width, $depth] || !$darkAspectHolds) {
+                $mismatched[] = sprintf('%s (%dx%d, ink %dx%d, dark %dx%d)', $icon->value, $width, $depth, $inkWidth, $inkDepth, $darkWidth, $darkDepth);
             }
         }
 
-        self::assertSame([], $mismatched, 'These icons have plan pictures of different sizes.');
+        self::assertSame([], $mismatched, 'These icons have plan pictures that do not share one box.');
     }
 
     /** The manifest gives each picture its real size: an icon missing from it cannot be drawn to scale. */
@@ -92,11 +111,15 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         self::assertSame([], array_values(array_diff($entries, $slugs)), 'These manifest entries have no matching TechRiderStagePlotIcon case.');
     }
 
-    public function test_a_picture_url_names_its_directory_and_the_icon(): void
+    public function test_a_picture_url_names_its_directory_the_icon_and_its_format(): void
     {
         self::assertSame(
             '/images/band_space/stage_plot/plan/ink/drum_kit.png',
             TechRiderStagePlotIcon::DrumKit->picturePath(TechRiderStagePlotPicture::InkMask),
+        );
+        self::assertSame(
+            '/images/band_space/stage_plot/thumb/drum_kit.webp',
+            TechRiderStagePlotIcon::DrumKit->picturePath(TechRiderStagePlotPicture::Thumbnail),
         );
     }
 
@@ -109,6 +132,15 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
 
         // Two icons sharing a label are indistinguishable in the picker's list.
         self::assertSame(array_unique($labels), $labels);
+    }
+
+    /** @return array{int, int} */
+    private function pixelSize(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): array
+    {
+        $size = getimagesize($this->publicPath($icon->picturePath($picture)));
+        self::assertIsArray($size, sprintf('%s is not readable.', $icon->picturePath($picture)));
+
+        return [$size[0], $size[1]];
     }
 
     private function imageDirectory(): string

@@ -36,6 +36,40 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertSame(count(TechRiderStagePlotIcon::cases()), $body['totalItems']);
     }
 
+    /** The picker builds one section per family: every icon names its own, with its title and place. */
+    public function test_every_icon_is_in_its_family(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true);
+        $this->assertCount(102, $body['member']);
+        $sections = [];
+        foreach ($body['member'] as $entry) {
+            $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
+            ++$sections[$entry['family']]['icons'];
+            // One family, one title and one place, whichever of its icons serves them.
+            $this->assertSame($sections[$entry['family']]['label'], $entry['family_label']);
+            $this->assertSame($sections[$entry['family']]['position'], $entry['family_position']);
+        }
+
+        $this->assertSame([
+            'drums' => ['label' => 'Batterie', 'position' => 0, 'icons' => 15],
+            'percussion' => ['label' => 'Percussions', 'position' => 1, 'icons' => 15],
+            'guitars' => ['label' => 'Guitares et basses', 'position' => 2, 'icons' => 11],
+            'strings' => ['label' => 'Cordes', 'position' => 3, 'icons' => 10],
+            'keys' => ['label' => 'Claviers', 'position' => 4, 'icons' => 9],
+            'winds' => ['label' => 'Vents', 'position' => 5, 'icons' => 13],
+            'amps' => ['label' => 'Amplis et effets', 'position' => 6, 'icons' => 10],
+            'machines' => ['label' => 'Machines et DJ', 'position' => 7, 'icons' => 4],
+            'audio' => ['label' => 'Son', 'position' => 8, 'icons' => 7],
+            'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 3],
+            'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 5],
+        ], $sections);
+    }
+
     /** The full shape of one entry, so a renamed field shows up here. */
     public function test_an_entry_carries_its_label_category_pictures_and_size(): void
     {
@@ -57,10 +91,13 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'label' => 'Batterie',
             'category' => 'instrument',
             'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
             'image_url' => '/images/band_space/stage_plot/plan/light/drum_kit.png',
-            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.webp',
             'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_kit.png',
-            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.webp',
             // The kit's real size, from the manifest, and its pictures' size, shadow included.
             'footprint_width' => 2,
             'footprint_depth' => 1.8,
@@ -100,7 +137,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
 
     /**
      * The collection's own envelope. The per-entry assertions above deliberately compare against
-     * the enum rather than a hardcoded list of 21, so nothing else here would notice the wrapper
+     * the enum rather than a hardcoded list, so nothing else here would notice the wrapper
      * changing shape.
      */
     public function test_the_collection_envelope_is_well_formed(): void
@@ -141,10 +178,13 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'label' => 'Batterie',
             'category' => 'instrument',
             'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
             'image_url' => '/images/band_space/stage_plot/plan/light/drum_kit.png',
-            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.webp',
             'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_kit.png',
-            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.webp',
             'footprint_width' => 2,
             'footprint_depth' => 1.8,
             'picture_width' => 3.313,
@@ -169,15 +209,49 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'label' => 'Praticable',
             'category' => 'other',
             'category_colour' => '#64748b',
+            'family' => 'other',
+            'family_label' => 'Divers',
+            'family_position' => 10,
             'image_url' => '/images/band_space/stage_plot/plan/light/riser.png',
-            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/riser.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/riser.webp',
             'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/riser.png',
-            'thumbnail_url' => '/images/band_space/stage_plot/thumb/riser.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/riser.webp',
             'footprint_width' => 1,
             'footprint_depth' => 1,
             'picture_width' => 1.821,
             'picture_depth' => 1.821,
             'is_resizable' => true,
+            'is_floor' => true,
+        ]);
+    }
+
+    /** The drum rug lies under the kit, as the riser does, but keeps its own size. */
+    public function test_the_drum_rug_is_on_the_floor_at_a_fixed_size(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/drum_rug', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/drum_rug',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'drum_rug',
+            'label' => 'Tapis de batterie',
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
+            'image_url' => '/images/band_space/stage_plot/plan/light/drum_rug.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_rug.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_rug.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_rug.webp',
+            'footprint_width' => 2,
+            'footprint_depth' => 1.8,
+            'picture_width' => 2.957,
+            'picture_depth' => 2.757,
+            'is_resizable' => false,
             'is_floor' => true,
         ]);
     }
