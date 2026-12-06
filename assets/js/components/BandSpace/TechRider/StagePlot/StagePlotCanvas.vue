@@ -141,6 +141,14 @@
         </template>
       </div>
 
+      <!-- The element of the patch list row under the pointer, so a row can be found on the stage. -->
+      <div
+        v-if="pointedElement"
+        class="absolute z-30 rounded-sm outline-2 outline-dashed outline-offset-4 outline-primary-500 pointer-events-none"
+        :style="footprintStyle(pointedElement)"
+        aria-hidden="true"
+      />
+
       <!-- Alignment guides, drawn over the pictures. They only inform: the grid is what keeps a plot
            tidy, and a line that also pulled the element would fight it. -->
       <div
@@ -199,6 +207,7 @@ import {
 import { inkColour } from '../../../../utils/stagePlotInk.js'
 import { labelAnchor, labelSides } from '../../../../utils/stagePlotLabels.js'
 import { endTicks, measurementsFor } from '../../../../utils/stagePlotMeasurements.js'
+import { elementName } from '../../../../utils/stagePlotNames.js'
 import {
   footprintOf,
   percentOfStageWidth,
@@ -235,6 +244,8 @@ const props = defineProps({
   /** The catalogue by slug, for an icon's pictures, its footprint, its traits and its label. */
   iconsBySlug: { type: Object, default: () => ({}) },
   selectedElement: { type: Object, default: null },
+  /** The element a patch list row points at (#1466). */
+  pointedElement: { type: Object, default: null },
   readOnly: { type: Boolean, default: false }
 })
 
@@ -420,9 +431,8 @@ function registerElement(id, el) {
  * nothing, and this is the only description of the drawing a non-sighted user gets.
  */
 function describeElement(element) {
-  const name = element.label || props.iconsBySlug[element.icon]?.label || element.icon
   return t('band_space_tech_rider.stage_plot.element_description', {
-    name,
+    name: elementName(element, props.iconsBySlug),
     position: describePosition(element.x, element.y)
   })
 }

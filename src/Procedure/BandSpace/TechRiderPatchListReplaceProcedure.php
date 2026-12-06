@@ -94,7 +94,7 @@ readonly class TechRiderPatchListReplaceProcedure
         // with numeric keys deserialises into this property just as an array does, and reading
         // the keys would let a client set positions it is not supposed to control.
         foreach (array_values($payloadRows) as $position => $payloadRow) {
-            /** @var array{channel: int, stereo?: bool, name?: string|null, microphone?: string|null, routing?: string|null, colour?: string|null} $payloadRow */
+            /** @var array{channel: int, stereo?: bool, name?: string|null, microphone?: string|null, routing?: string|null, colour?: string|null, element_id?: string|null, suggestion?: string|null, stand?: string|null, phantom_power?: bool, monitor_type?: string|null} $payloadRow */
             $row = new TechRiderPatchRow();
             $row->item = $item;
             $row->direction = $direction;
@@ -104,6 +104,11 @@ readonly class TechRiderPatchListReplaceProcedure
             $row->microphone = $this->trimToNull($payloadRow['microphone'] ?? null);
             $row->routing = $this->trimToNull($payloadRow['routing'] ?? null);
             $row->colour = isset($payloadRow['colour']) ? TechRiderColour::from($payloadRow['colour']) : null;
+            $row->elementId = $this->trimToNull($payloadRow['element_id'] ?? null);
+            $row->suggestion = $this->trimToNull($payloadRow['suggestion'] ?? null);
+            $row->stand = $this->trimToNull($payloadRow['stand'] ?? null);
+            $row->phantomPower = $payloadRow['phantom_power'] ?? false;
+            $row->monitorType = $this->trimToNull($payloadRow['monitor_type'] ?? null);
             $row->position = $position;
 
             $rows[] = $row;

@@ -5,6 +5,54 @@ import { i18n } from '../i18n/index.js'
  * which channels a row takes, what a new row is numbered, and how a selection grows.
  */
 
+/**
+ * A patch list row with every column at its blank value. The grid's new row, a row read from the API
+ * and a row the stage plot proposes all start from it, so a new column is added here once.
+ */
+export function blankPatchRow() {
+  return {
+    channel: null,
+    stereo: false,
+    name: '',
+    microphone: '',
+    routing: '',
+    colour: null,
+    element_id: null,
+    suggestion: null,
+    stand: '',
+    phantom_power: false,
+    monitor_type: ''
+  }
+}
+
+/** A row as the API returns it, as the grid edits it: every column, a missing or null one blank. */
+export function gridRowFrom(apiRow) {
+  return Object.fromEntries(
+    Object.entries(blankPatchRow()).map(([field, blank]) => [field, apiRow[field] ?? blank])
+  )
+}
+
+/**
+ * A grid row as the PUT takes it, every column included since the PUT replaces the row. Text is
+ * trimmed and empty text sent as null, as the server stores it, so a field typed into and cleared
+ * again does not read as a change forever after.
+ */
+export function payloadRowFrom(row) {
+  return Object.fromEntries(
+    Object.entries(blankPatchRow()).map(([field, blank]) => {
+      const value = row[field] ?? blank
+      return [field, typeof value === 'string' ? value.trim() || null : value]
+    })
+  )
+}
+
+/** Whether an option contains what has been typed, ignoring case. An empty query matches all. */
+export function queryMatcher(query) {
+  const needle = (query ?? '').trim().toLowerCase()
+
+  return (option) => needle === '' || option.toLowerCase().includes(needle)
+}
+
 /** A stereo row takes its channel and the next, as a pair on a console. */
 export function occupiedChannels(row) {
   if (row.channel === null || row.channel === undefined) return []
@@ -108,8 +156,7 @@ export function selectionAfterClick(orderedKeys, selected, anchorKey, clickedKey
  * @param {{ used: {name: string, usage_count: number}[], catalogue: string[] }} suggestions
  */
 export function microphoneSuggestionGroups(query, suggestions) {
-  const needle = query.trim().toLowerCase()
-  const matches = (name) => needle === '' || name.toLowerCase().includes(needle)
+  const matches = queryMatcher(query)
 
   const groups = [
     {

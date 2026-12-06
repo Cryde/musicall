@@ -25,7 +25,11 @@
             :errors="errors[direction]"
             :read-only="readOnly"
             :microphone-suggestions="microphoneSuggestions"
+            :direction="direction"
+            :element-names="elementNames ?? plotElementNames"
+            :highlighted-element-id="highlightedElementId"
             @cell-left="flush"
+            @row-hover="(elementId) => emit('row-hover', elementId)"
           />
         </TabPanel>
       </TabPanels>
@@ -40,19 +44,21 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceTechRidersApi from '../../../api/bandSpace/band-space-tech-riders.js'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
 import { patchColumnLabel, patchDirectionLabel } from '../../../constants/techRiderPatchColumns.js'
 import { separator } from '../../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import { gridRowFrom, payloadRowFrom } from '../../../utils/patchGrid.js'
 import {
   directionToReveal,
   firstDirectionInError,
   PATCH_DIRECTIONS,
   patchErrorCount
 } from '../../../utils/patchListTabs.js'
+import { elementNamesOf } from '../../../utils/stagePlotNames.js'
 import RiderPatchGrid from './RiderPatchGrid.vue'
 
 const props = defineProps({
@@ -61,8 +67,16 @@ const props = defineProps({
   itemId: { type: String, required: true },
   /** `{ inputs: [...], outputs: [...] }` as the API returns it, or null on a fresh item. */
   patchList: { type: Object, default: null },
-  readOnly: { type: Boolean, default: false }
+  /** The item's `update_datetime`, the date of `patchList`. */
+  updateDatetime: { type: String, default: null },
+  readOnly: { type: Boolean, default: false },
+  /** The stage plot's element names by id. Left out, they are read from the rider's plots. */
+  elementNames: { type: Object, default: null },
+  /** The element selected on the plot, whose rows the grid tints. */
+  highlightedElementId: { type: String, default: null }
 })
+
+const emit = defineEmits(['row-hover'])
 
 /** Mirrors TechRiderPatchRows::MAX_ROWS_PER_DIRECTION. */
 const MAX_ROWS_PER_DIRECTION = 64
@@ -80,6 +94,23 @@ const globalError = ref(null)
 const activeDirection = ref('inputs')
 const microphoneSuggestions = ref({ used: [], catalogue: [] })
 let keyCounter = 0
+
+/**
+ * The date of the rows on screen, sent with each save so the server can refuse one built on an
+ * older read (#1466). It moves with the rows only: the store can hold a newer item than the rows
+ * shown, and saving with its date would overwrite what changed in between.
+ */
+let rowsDate = props.updateDatetime
+
+/** Every element of the rider's plots, so a row keeps showing its link outside the plot's dock. */
+const plotElementNames = computed(() =>
+  elementNamesOf(
+    (techRidersStore.activeTechRider?.items ?? [])
+      .filter((item) => item.type === 'stage_plot')
+      .flatMap((item) => item.content?.elements ?? []),
+    techRidersStore.stagePlotIconsBySlug
+  )
+)
 
 function rowsOf(direction) {
   return direction === 'inputs' ? inputs : outputs
@@ -109,28 +140,12 @@ function toLocalRows(apiRows) {
   return (apiRows ?? []).map((row) => ({
     // Server ids are regenerated on every save, so they cannot key a list that survives one.
     key: `row-${props.itemId}-${keyCounter++}`,
-    channel: row.channel,
-    stereo: row.stereo ?? false,
-    name: row.name ?? '',
-    microphone: row.microphone ?? '',
-    routing: row.routing ?? '',
-    colour: row.colour ?? null
+    ...gridRowFrom(row)
   }))
 }
 
-/**
- * Empty strings collapse to null, matching what the server stores, so a field the user typed
- * into and then cleared does not read as a change forever after.
- */
 function toPayloadRows(rows) {
-  return rows.map((row) => ({
-    channel: row.channel,
-    stereo: row.stereo,
-    name: row.name?.trim() ? row.name.trim() : null,
-    microphone: row.microphone?.trim() ? row.microphone.trim() : null,
-    routing: row.routing?.trim() ? row.routing.trim() : null,
-    colour: row.colour ?? null
-  }))
+  return rows.map(payloadRowFrom)
 }
 
 function serialise() {
@@ -145,9 +160,10 @@ function serialiseServerGrid() {
   })
 }
 
-function seedRows() {
-  inputs.splice(0, inputs.length, ...toLocalRows(props.patchList?.inputs))
-  outputs.splice(0, outputs.length, ...toLocalRows(props.patchList?.outputs))
+function seedRows(patchList = props.patchList, updateDatetime = props.updateDatetime) {
+  inputs.splice(0, inputs.length, ...toLocalRows(patchList?.inputs))
+  outputs.splice(0, outputs.length, ...toLocalRows(patchList?.outputs))
+  rowsDate = updateDatetime
   clearErrors()
 }
 
@@ -225,7 +241,7 @@ function validate() {
 // Seeded before autosave takes its first snapshot, so a freshly opened grid reads as saved.
 seedRows()
 
-const { markSaved, shouldReseed, flush } = useSnapshotAutosave({
+const { markSaved, shouldReseed, isConfirmed, flush } = useSnapshotAutosave({
   itemId: () => props.itemId,
   isReadOnly: () => props.readOnly,
   serialise,
@@ -233,7 +249,14 @@ const { markSaved, shouldReseed, flush } = useSnapshotAutosave({
   // Cleared once the save is taken, not before it is sent: clearing first would make every refusal
   // look like a new error and drag the editor back to its tab each time.
   save: async (payload) => {
-    await techRidersStore.savePatchList(props.bandSpaceId, props.riderId, props.itemId, payload)
+    const saved = await techRidersStore.savePatchList(
+      props.bandSpaceId,
+      props.riderId,
+      props.itemId,
+      payload,
+      rowsDate
+    )
+    rowsDate = saved.update_datetime
     clearErrors()
   },
   onError: (e) => {
@@ -242,13 +265,34 @@ const { markSaved, shouldReseed, flush } = useSnapshotAutosave({
       return e.violations?.[0]?.message ?? e.message
     }
     globalError.value = e.message
+    if (e.status === 409) reloadAfterConflict(e.message)
     return e.message
   }
 })
 
-function seed() {
-  seedRows()
+function seed(patchList = props.patchList, updateDatetime = props.updateDatetime) {
+  seedRows(patchList, updateDatetime)
   markSaved()
+}
+
+/**
+ * Another member saved first, or the rider was archived: the list on screen is no longer what the
+ * server holds, so it is read again and the server's message stays up to say what was lost.
+ */
+async function reloadAfterConflict(message) {
+  try {
+    const item = await techRidersStore.reloadItem(props.bandSpaceId, props.riderId, props.itemId)
+    seed(item.patch_list, item.update_datetime)
+    // The list now is the server's: nothing is waiting to be saved.
+    techRidersStore.clearItemSaveState(props.itemId)
+  } catch {
+    // The message already says the list changed. Its save state goes too: a retry would send the
+    // same stale date and be refused again. The next refresh of the rider brings the list.
+    techRidersStore.clearItemSaveState(props.itemId)
+  }
+  // Reseeding swaps every row key, and the watch on the keys clears the messages after this tick.
+  await nextTick()
+  globalError.value = message
 }
 
 // Server violations are addressed by array index, so adding, deleting or moving a row leaves
@@ -263,11 +307,17 @@ watch(
 
 // Reseeds when the item is swapped, and when a save elsewhere replaces the rider. Never over an
 // edit still on its way, and never for the answer to our own save, which would rebuild every row
-// and take the cursor away mid-word.
+// and take the cursor away mid-word. Server rows equal to the confirmed ones mean only the date
+// moved, for a rename or a toggle: the rows on screen take it.
 watch(
-  () => props.patchList,
+  () => [props.patchList, props.updateDatetime],
   () => {
-    if (shouldReseed(serialiseServerGrid())) seed()
+    const serverGrid = serialiseServerGrid()
+    if (shouldReseed(serverGrid)) {
+      seed()
+    } else if (isConfirmed(serverGrid)) {
+      rowsDate = props.updateDatetime
+    }
   }
 )
 
@@ -278,6 +328,34 @@ watch(
     activeDirection.value = 'inputs'
   }
 )
+
+/** Rows the stage plot proposes, numbered by it. Returns how many did not fit under the limit. */
+function addRows(added) {
+  let skipped = 0
+  for (const direction of PATCH_DIRECTIONS) {
+    const rows = rowsOf(direction)
+    for (const row of added[direction] ?? []) {
+      if (rows.length >= MAX_ROWS_PER_DIRECTION) {
+        skipped++
+        continue
+      }
+      rows.push({ ...row, key: `row-${props.itemId}-${keyCounter++}` })
+    }
+  }
+
+  return skipped
+}
+
+function removeRows(test) {
+  for (const direction of PATCH_DIRECTIONS) {
+    const rows = rowsOf(direction)
+    for (let index = rows.length - 1; index >= 0; index--) {
+      if (test(rows[index], direction)) rows.splice(index, 1)
+    }
+  }
+}
+
+defineExpose({ inputs, outputs, addRows, removeRows, maxRows: MAX_ROWS_PER_DIRECTION })
 
 // Suggestions only help: without them the cell is a plain text field, so a failure stays quiet.
 onMounted(async () => {

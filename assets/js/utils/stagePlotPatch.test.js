@@ -1,0 +1,496 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  contextFor,
+  linkedRow,
+  placedEntries,
+  placedSuggestions,
+  rowsOfElement,
+  suggestedRows,
+  suggestionsFor
+} from './stagePlotPatch.js'
+
+// 10 m by 5 m, so a tenth of the width is a metre and a fifth of the depth is a metre.
+const STAGE = { width: 10, aspect_ratio: 2 }
+const ICON_LABELS = {
+  drum_kit: 'Batterie',
+  electric_guitar: 'Guitare électrique',
+  guitar_amp: 'Ampli guitare',
+  bass_guitar: 'Basse',
+  bass_amp: 'Ampli basse',
+  vocal_mic: 'Micro chant',
+  di_box: 'Boîte de DI',
+  instrument_mic: 'Micro instrument',
+  kick_drum: 'Grosse caisse',
+  drum_stool: 'Siège de batterie',
+  wedge_monitor: 'Retour de scène'
+}
+
+const ICONS = Object.fromEntries(
+  Object.entries(ICON_LABELS).map(([slug, label]) => [slug, { slug, label }])
+)
+
+function element(id, icon, x, y, label = ICON_LABELS[icon] ?? '') {
+  return { id, icon, x, y, label }
+}
+
+function plotOf(elements, rows = {}) {
+  return {
+    elements,
+    stage: STAGE,
+    rows: { inputs: [], outputs: [], ...rows },
+    iconsBySlug: ICONS
+  }
+}
+
+/** The rows placing `placed` adds to `plot`, as the editor would. */
+function placing(placed, plot) {
+  return suggestedRows(
+    placedSuggestions(placed, plot).map((suggestion) => ({ element: placed, suggestion })),
+    plot
+  )
+}
+
+/** A row an element already brought, as the patch list holds it. */
+function linked(elementId, suggestion, channel, extra = {}) {
+  return {
+    element_id: elementId,
+    suggestion,
+    channel,
+    stereo: false,
+    name: suggestion.toUpperCase(),
+    ...extra
+  }
+}
+
+const summary = (rows) => rows.map((row) => [row.channel, row.stereo, row.name])
+
+describe('the rows a placed element proposes', () => {
+  it('proposes a kit its checked inputs, a stereo overhead taking two channels', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const added = placing(kit, plotOf([kit]))
+
+    assert.deepEqual(summary(added.inputs), [
+      [1, false, 'KICK IN'],
+      [2, false, 'KICK OUT'],
+      [3, false, 'SNARE TOP'],
+      [4, false, 'HI-HAT'],
+      [5, false, 'TOM 1'],
+      [6, false, 'TOM 2'],
+      [7, false, 'FLOOR TOM'],
+      [8, true, 'OH']
+    ])
+    assert.deepEqual(added.outputs, [])
+    assert.deepEqual(added.inputs[0], {
+      stereo: false,
+      microphone: 'Beta 91A',
+      routing: '',
+      colour: null,
+      element_id: 'kit',
+      suggestion: 'kick-in',
+      stand: 'Aucun',
+      phantom_power: true,
+      monitor_type: '',
+      name: 'KICK IN',
+      channel: 1
+    })
+  })
+
+  it('lists the unchecked ones too, and never the backline', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const listed = suggestionsFor(kit, ICONS)
+
+    assert.deepEqual(
+      listed.filter((suggestion) => !suggestion.checked).map((suggestion) => suggestion.key),
+      ['snare-bottom', 'ride']
+    )
+    assert.ok(listed.every((suggestion) => suggestion.list !== 'backline'))
+  })
+
+  it('proposes each built-in its rows', () => {
+    const proposed = (icon) => {
+      const placed = element('a', icon, 0.5, 0.5)
+      const added = placing(placed, plotOf([placed]))
+      return [...added.inputs, ...added.outputs].map((row) => row.name)
+    }
+
+    assert.deepEqual(
+      Object.fromEntries(
+        [
+          'drum_stool',
+          'congas',
+          'cajon',
+          'electric_guitar',
+          'acoustic_guitar',
+          'bass_guitar',
+          'violin',
+          'keyboard',
+          'keyboard_stand',
+          'brass',
+          'guitar_amp',
+          'bass_amp',
+          'dj_decks'
+        ].map((icon) => [icon, proposed(icon)])
+      ),
+      {
+        drum_stool: [],
+        congas: ['CONGA 1', 'CONGA 2'],
+        cajon: ['CAJON IN'],
+        electric_guitar: ['GTR DI'],
+        acoustic_guitar: ['AC GTR DI'],
+        bass_guitar: ['BASS DI'],
+        violin: ['VLN'],
+        keyboard: ['KEYS'],
+        keyboard_stand: [],
+        brass: ['TRP'],
+        guitar_amp: ['GTR AMP'],
+        bass_amp: ['BASS DI'],
+        dj_decks: ['DJ', 'RETOUR DJ']
+      }
+    )
+  })
+
+  it("proposes a family module's rows", () => {
+    const guitar = element('g', 'electric_guitar_single_cut', 0.5, 0.5)
+    const piano = element('p', 'grand_piano', 0.2, 0.5)
+
+    assert.deepEqual(summary(placing(guitar, plotOf([guitar])).inputs), [[1, false, 'GTR DI']])
+    assert.deepEqual(summary(placing(piano, plotOf([piano])).inputs), [[1, true, 'PIANO']])
+  })
+
+  it('puts a monitor in the outputs, with its type', () => {
+    const wedge = element('w', 'wedge_monitor', 0.5, 0.9)
+    const added = placing(wedge, plotOf([wedge]))
+
+    assert.deepEqual(added.inputs, [])
+    assert.deepEqual(
+      added.outputs.map((row) => [row.channel, row.name, row.monitor_type, row.microphone]),
+      [[1, 'RETOUR', 'Wedge 15"', '']]
+    )
+  })
+
+  it('names a vocal from its label, not from the catalogue name it starts with', () => {
+    const named = (label) => {
+      const mic = element('m', 'vocal_mic', 0.5, 0.8, label)
+      return placing(mic, plotOf([mic])).inputs[0].name
+    }
+
+    assert.equal(named('Micro chant'), 'VOX')
+    assert.equal(named('Chant lead'), 'LEAD VOX')
+    assert.equal(named('Chœurs'), 'BACK VOX')
+    assert.equal(named('Léa'), 'LÉA')
+  })
+
+  it('names a wedge and an in-ear after their label', () => {
+    const wedge = element('w', 'wedge_monitor', 0.5, 0.9, 'Retour 2')
+    const iem = element('i', 'in_ear_pack', 0.6, 0.9, 'In-ear batterie')
+
+    assert.equal(suggestionsFor(wedge, ICONS)[0].name, 'RETOUR 2')
+    assert.equal(suggestionsFor(iem, ICONS)[0].name, 'IEM BATTERIE')
+  })
+})
+
+describe('the rules of the stage around an element', () => {
+  it('starts a guitar beside its amp with its DI unchecked, and says why', () => {
+    const amp = element('amp', 'guitar_amp', 0.3, 0.5)
+    const guitar = element('gtr', 'electric_guitar', 0.5, 0.5)
+    const plot = plotOf([amp, guitar])
+
+    assert.deepEqual(placedSuggestions(guitar, plot), [])
+    assert.deepEqual(contextFor(guitar, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.guitar_beside_amp_unchecked',
+        params: { amp: 'Ampli guitare' },
+        remove: null
+      }
+    ])
+  })
+
+  it('offers to remove the DI of a guitar beside its amp that has one', () => {
+    const amp = element('amp', 'guitar_amp', 0.3, 0.5)
+    const guitar = element('gtr', 'electric_guitar', 0.5, 0.5)
+    const plot = plotOf([amp, guitar], { inputs: [linked('gtr', 'di', 1)] })
+
+    assert.deepEqual(contextFor(guitar, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.guitar_beside_amp_doubled',
+        params: { amp: 'Ampli guitare' },
+        remove: { elementId: 'gtr', list: 'inputs', key: 'di' }
+      }
+    ])
+    assert.deepEqual(contextFor(amp, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.amp_beside_guitar_with_di',
+        params: { guitar: 'Guitare électrique' },
+        remove: { elementId: 'gtr', list: 'inputs', key: 'di' }
+      }
+    ])
+  })
+
+  it('leaves a guitar far from any amp with its DI', () => {
+    const amp = element('amp', 'guitar_amp', 0.1, 0.5)
+    const guitar = element('gtr', 'electric_guitar', 0.9, 0.5)
+
+    assert.deepEqual(
+      placedSuggestions(guitar, plotOf([amp, guitar])).map((suggestion) => suggestion.key),
+      ['di']
+    )
+  })
+
+  it('gives a bass and its amp one DI between them', () => {
+    const bass = element('bass', 'bass_guitar', 0.5, 0.5)
+    const amp = element('amp', 'bass_amp', 0.6, 0.5)
+    const plot = plotOf([bass, amp], { inputs: [linked('bass', 'di', 1)] })
+
+    assert.deepEqual(placedSuggestions(amp, plot), [])
+    assert.deepEqual(contextFor(amp, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.bass_di_unchecked',
+        params: { other: 'Basse' },
+        remove: null
+      }
+    ])
+  })
+
+  it('offers to remove a second bass DI', () => {
+    const bass = element('bass', 'bass_guitar', 0.5, 0.5)
+    const amp = element('amp', 'bass_amp', 0.6, 0.5)
+    const plot = plotOf([bass, amp], {
+      inputs: [linked('bass', 'di', 1), linked('amp', 'di', 2)]
+    })
+
+    assert.deepEqual(contextFor(bass, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.bass_di_doubled',
+        params: { other: 'Ampli basse' },
+        remove: { elementId: 'bass', list: 'inputs', key: 'di' }
+      }
+    ])
+  })
+
+  it('starts a DI beside a source that has its inputs unchecked', () => {
+    const guitar = element('gtr', 'electric_guitar', 0.5, 0.5)
+    const di = element('di', 'di_box', 0.55, 0.5)
+    const withInputs = plotOf([guitar, di], { inputs: [linked('gtr', 'di', 1)] })
+
+    assert.deepEqual(placedSuggestions(di, withInputs), [])
+    assert.deepEqual(contextFor(di, withInputs).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.extra_input_unchecked',
+        params: { source: 'Guitare électrique' },
+        remove: null
+      }
+    ])
+    // Its source has no inputs yet: the DI is a source of its own.
+    assert.equal(placedSuggestions(di, plotOf([guitar, di])).length, 1)
+  })
+
+  it('warns about a mic beside a source that has its inputs, once it has its own', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const mic = element('mic', 'instrument_mic', 0.55, 0.3)
+    const plot = plotOf([kit, mic], {
+      inputs: [linked('kit', 'kick-in', 1), linked('mic', 'line', 2)]
+    })
+
+    assert.deepEqual(contextFor(mic, plot), {
+      unchecked: new Set(['inputs:line']),
+      hints: [
+        {
+          key: 'band_space_tech_rider.patch_suggestions.extra_input_doubled',
+          params: { source: 'Batterie' },
+          remove: null
+        }
+      ]
+    })
+    // Two metres away it is another source.
+    const far = element('mic', 'instrument_mic', 0.7, 0.3)
+    assert.equal(
+      contextFor(far, plotOf([kit, far], { inputs: [linked('kit', 'kick-in', 1)] })).hints.length,
+      0
+    )
+  })
+
+  it('starts a drum part beside a kit without the rows the kit already has', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const kick = element('kick', 'kick_drum', 0.55, 0.3)
+    const plot = plotOf([kit, kick], { inputs: [linked('kit', 'kick-in', 1)] })
+
+    assert.deepEqual(
+      placedSuggestions(kick, plot).map((suggestion) => suggestion.key),
+      ['kick-out']
+    )
+    assert.deepEqual(contextFor(kick, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.kit_part_unchecked',
+        params: { kit: 'Batterie', rows: 'KICK IN' },
+        remove: null
+      }
+    ])
+  })
+
+  it('warns about a drum part that doubles a row of the kit', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const kick = element('kick', 'kick_drum', 0.55, 0.3)
+    const plot = plotOf([kit, kick], {
+      inputs: [
+        linked('kit', 'kick-in', 1),
+        linked('kit', 'kick-out', 2),
+        linked('kick', 'kick-in', 3)
+      ]
+    })
+
+    assert.deepEqual(contextFor(kick, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.kit_part_doubled',
+        params: { kit: 'Batterie', rows: 'KICK IN' },
+        remove: null
+      }
+    ])
+  })
+
+  // The backline waits for the next step, but a stool already shares the kit's key for its seat.
+  it("matches a stool to the kit's throne", () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const plot = plotOf([kit, stool], { backline: [linked('kit', 'throne', null)] })
+
+    assert.deepEqual([...contextFor(stool, plot).unchecked], ['backline:throne'])
+  })
+})
+
+describe('the channels new rows take', () => {
+  it('follows on from the highest channel taken, as a new row in the grid does', () => {
+    const mic = element('m', 'vocal_mic', 0.5, 0.8)
+    const plot = plotOf([mic], {
+      inputs: [
+        { channel: 1, stereo: false, name: 'A' },
+        { channel: 9, stereo: true, name: 'B' }
+      ]
+    })
+
+    assert.deepEqual(summary(placing(mic, plot).inputs), [[11, false, 'VOX']])
+  })
+
+  it('numbers a batch in the usual order of a patch list, whatever order it was placed in', () => {
+    const mic = element('m', 'vocal_mic', 0.5, 0.8)
+    const bass = element('b', 'bass_guitar', 0.8, 0.5)
+    const keys = element('k', 'keyboard', 0.2, 0.5)
+    const kit = element('kit', 'drum_kit', 0.5, 0.2)
+    const wedge = element('w', 'wedge_monitor', 0.5, 0.95)
+    const plot = plotOf([mic, bass, keys, kit, wedge])
+    const entries = [mic, bass, keys, kit, wedge].flatMap((placed) =>
+      placedSuggestions(placed, plot).map((suggestion) => ({ element: placed, suggestion }))
+    )
+
+    const added = suggestedRows(entries, plot)
+
+    assert.deepEqual(
+      added.inputs.map((row) => [row.channel, row.name]),
+      [
+        [1, 'KICK IN'],
+        [2, 'KICK OUT'],
+        [3, 'SNARE TOP'],
+        [4, 'HI-HAT'],
+        [5, 'TOM 1'],
+        [6, 'TOM 2'],
+        [7, 'FLOOR TOM'],
+        [8, 'OH'],
+        [10, 'BASS DI'],
+        [11, 'KEYS'],
+        [13, 'VOX']
+      ]
+    )
+    // Outputs have channels of their own.
+    assert.deepEqual(summary(added.outputs), [[1, false, 'RETOUR']])
+  })
+
+  it('leaves a stereo row unnumbered when only the last channel is free', () => {
+    const keys = element('k', 'keyboard', 0.2, 0.5)
+    const plot = plotOf([keys], { inputs: [{ channel: 998, stereo: false, name: 'CLICK' }] })
+
+    const row = placing(keys, plot).inputs.find((candidate) => candidate.name === 'KEYS')
+
+    assert.deepEqual([row.channel, row.stereo], [null, true])
+  })
+
+  it('puts a DI with the source it stands by', () => {
+    const mic = element('m', 'vocal_mic', 0.5, 0.8)
+    const guitar = element('g', 'acoustic_guitar', 0.2, 0.5)
+    const di = element('di', 'di_box', 0.25, 0.5)
+    const plot = plotOf([mic, guitar, di])
+    const entries = [mic, di].map((placed) => ({
+      element: placed,
+      suggestion: placedSuggestions(placed, plot)[0]
+    }))
+
+    assert.deepEqual(
+      suggestedRows(entries, plot).inputs.map((row) => row.name),
+      ['DI', 'VOX']
+    )
+  })
+
+  it('tells two rows of the same name apart', () => {
+    const first = element('a', 'vocal_mic', 0.4, 0.8)
+    const second = element('b', 'vocal_mic', 0.6, 0.8)
+    const plot = plotOf([first, second], { inputs: [{ channel: 1, stereo: false, name: 'VOX' }] })
+
+    assert.deepEqual(summary(placing(second, plot).inputs), [[2, false, 'VOX 2']])
+  })
+
+  it('leaves the channel to be typed past the last one', () => {
+    const mic = element('m', 'vocal_mic', 0.5, 0.8)
+    const plot = plotOf([mic], { inputs: [{ channel: 999, stereo: false, name: 'LAST' }] })
+
+    assert.equal(placing(mic, plot).inputs[0].channel, null)
+  })
+})
+
+describe('several elements placed at once', () => {
+  it('lets each see the rows of those before it, as if placed one by one', () => {
+    const bass = element('b', 'bass_guitar', 0.4, 0.5)
+    const amp = element('a', 'bass_amp', 0.5, 0.5)
+    const kit = element('kit', 'drum_kit', 0.5, 0.2)
+    const kick = element('kick', 'kick_drum', 0.52, 0.22)
+    const plot = plotOf([bass, amp, kit, kick])
+
+    const entries = placedEntries([bass, amp, kit, kick], plot)
+
+    // One DI for the bass and its amp, and nothing for a kick the kit already counts.
+    assert.deepEqual(
+      entries.map(({ element: placed, suggestion }) => `${placed.id}:${suggestion.key}`),
+      [
+        'b:di',
+        'kit:kick-in',
+        'kit:kick-out',
+        'kit:snare-top',
+        'kit:hi-hat',
+        'kit:tom-1',
+        'kit:tom-2',
+        'kit:floor-tom',
+        'kit:oh'
+      ]
+    )
+  })
+
+  it('leaves the plot it reads untouched', () => {
+    const mic = element('m', 'vocal_mic', 0.5, 0.8)
+    const plot = plotOf([mic])
+
+    placedEntries([mic], plot)
+
+    assert.deepEqual(plot.rows, { inputs: [], outputs: [] })
+  })
+})
+
+describe('the rows of an element', () => {
+  it('finds a row by its element and its suggestion, and every row of an element', () => {
+    const rows = {
+      inputs: [linked('kit', 'kick-in', 1), linked('gtr', 'di', 2)],
+      outputs: [linked('kit', 'monitor', 1)]
+    }
+
+    assert.equal(linkedRow(rows.inputs, 'gtr', 'di'), rows.inputs[1])
+    assert.equal(linkedRow(rows.inputs, 'gtr', 'stereo'), null)
+    assert.deepEqual(rowsOfElement(rows, 'kit'), [rows.inputs[0], rows.outputs[0]])
+  })
+})

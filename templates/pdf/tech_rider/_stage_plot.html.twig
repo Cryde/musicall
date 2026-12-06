@@ -31,6 +31,13 @@
                     style="left:{{ element.label_left }}mm;top:{{ element.label_top }}mm;font-size:{{ item.label_font_size }}mm{% if element.label_colour %};color:{{ element.label_colour }}{% endif %}"
                 >{{ element.label }}</span>
             {% endfor %}
+            {# The element's input channels, on the side its label leaves free. #}
+            {% for element in item.elements|filter(element => element.channels) %}
+                <span
+                    class="stage-channels stage-label-{{ element.channels_side }}"
+                    style="left:{{ element.channels_left }}mm;top:{{ element.channels_top }}mm;font-size:{{ item.label_font_size }}mm"
+                >{{ element.channels }}</span>
+            {% endfor %}
             <p class="stage-front" style="height:{{ item.front_bar_height }}mm;line-height:{{ item.front_bar_height }}mm">Face public</p>
         </div>
 

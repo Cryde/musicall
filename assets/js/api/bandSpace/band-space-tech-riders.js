@@ -76,6 +76,19 @@ export default {
       .catch(handleApiError)
   },
 
+  getItem(bandSpaceId, riderId, itemId) {
+    return axios
+      .get(
+        Routing.generate('api_band_space_tech_rider_items_get_item', {
+          bandSpaceId,
+          riderId,
+          id: itemId
+        })
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
   createItem(bandSpaceId, riderId, data) {
     return axios
       .post(
@@ -121,10 +134,12 @@ export default {
   /**
    * PUT, because the whole grid is replaced. Positions are not sent: array order is the order
    * the server stores, so the payload cannot disagree with the list the user is looking at.
+   * `updateDatetime` is the date of the rows being edited: the server refuses a save built on an
+   * older read with a 409, now that the plot and the section both write the list (#1466).
    *
    * Returns the updated item, which carries the saved rows with their new ids.
    */
-  savePatchList(bandSpaceId, riderId, itemId, { inputs, outputs }) {
+  savePatchList(bandSpaceId, riderId, itemId, { inputs, outputs }, updateDatetime) {
     return axios
       .put(
         Routing.generate('api_band_space_tech_rider_patch_list_put', {
@@ -132,7 +147,7 @@ export default {
           riderId,
           itemId
         }),
-        { inputs, outputs },
+        { inputs, outputs, update_datetime: updateDatetime },
         { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
       )
       .then((resp) => resp.data)

@@ -109,6 +109,12 @@ readonly class TechRiderDuplicateProcedure
             $rowCopy->routing = $sourceRow->routing;
             $rowCopy->stereo = $sourceRow->stereo;
             $rowCopy->colour = $sourceRow->colour;
+            // The plot is copied with its element ids, so the copy's rows still point at its elements.
+            $rowCopy->elementId = $sourceRow->elementId;
+            $rowCopy->suggestion = $sourceRow->suggestion;
+            $rowCopy->stand = $sourceRow->stand;
+            $rowCopy->phantomPower = $sourceRow->phantomPower;
+            $rowCopy->monitorType = $sourceRow->monitorType;
             $rowCopy->position = $sourceRow->position;
 
             $this->entityManager->persist($rowCopy);

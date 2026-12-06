@@ -1,6 +1,16 @@
 import { backline, input } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
+  keyboard: {
+    group: 'keys',
+    items: [
+      input('keys', 'KEYS', 'DI stéréo', { stereo: true }),
+      input('keys-2', 'KEYS 2', 'DI stéréo', { stereo: true, checked: false }),
+      input('synth', 'SYNTH', 'DI active', { phantom: true, checked: false }),
+      backline('pedal', 'Pédale de sustain')
+    ]
+  },
+  keyboard_stand: { group: 'keys', items: [backline('stand', 'Stand de clavier')] },
   keyboard_double: {
     group: 'keys',
     items: [
