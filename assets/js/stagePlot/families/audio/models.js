@@ -140,6 +140,9 @@ function buildIoRack(root) {
   }
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   vocal_mic: buildVocalMic,
   instrument_mic: buildInstrumentMic,

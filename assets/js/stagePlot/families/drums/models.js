@@ -973,6 +973,9 @@ function buildDrumKit(root) {
   throne(root, 0, -0.6)
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   drum_kit: buildDrumKit,
   drum_stool: (root) => throne(root),

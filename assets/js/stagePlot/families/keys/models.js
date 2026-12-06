@@ -1106,6 +1106,9 @@ function buildKeyboard(root) {
   add(inner, new THREE.PlaneGeometry(0.16, 0.05), MAT.ledBlue, 0.38, y + 0.113, -0.1, -Math.PI / 2)
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   keyboard: buildKeyboard,
   keyboard_stand: buildKeyboardStand,

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   draggedElement,
+  dropPlacement,
+  elementKeyAction,
   moveDraggedElement,
   placeFraction,
   resizeDraggedElement,
@@ -267,5 +269,88 @@ describe('placeFraction', () => {
   it('keeps a placement inside the stage either way', () => {
     assert.equal(placeFraction(1.4, false), 1)
     assert.equal(placeFraction(-0.3, true), 0)
+  })
+})
+
+describe('dropPlacement', () => {
+  it('places a dropped icon on the grid, or freely with Alt', () => {
+    assert.deepEqual(dropPlacement('ampli', { x: 0.61, y: 0.64 }, false), {
+      slug: 'ampli',
+      x: 0.6,
+      y: 0.65
+    })
+    assert.deepEqual(dropPlacement('ampli', { x: 0.61, y: 1.2 }, true), {
+      slug: 'ampli',
+      x: 0.61,
+      y: 1
+    })
+  })
+})
+
+describe('elementKeyAction', () => {
+  function press(key, modifiers = {}) {
+    return { key, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, ...modifiers }
+  }
+
+  it('moves one grid step per arrow, back toward the top and the audience toward the bottom', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5 })
+
+    assert.deepEqual(elementKeyAction(press('ArrowRight'), plotted), {
+      type: 'moved',
+      position: { x: 0.525, y: 0.5 }
+    })
+    assert.deepEqual(elementKeyAction(press('ArrowUp'), plotted), {
+      type: 'moved',
+      position: { x: 0.5, y: 0.475 }
+    })
+  })
+
+  it('steps coarse with Shift and fine, off the grid, with Alt', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5 })
+
+    assert.deepEqual(elementKeyAction(press('ArrowLeft', { shiftKey: true }), plotted).position, {
+      x: 0.4,
+      y: 0.5
+    })
+    assert.deepEqual(elementKeyAction(press('ArrowDown', { altKey: true }), plotted).position, {
+      x: 0.5,
+      y: 0.505
+    })
+  })
+
+  it('snaps back onto the grid on a plain arrow after a fine step', () => {
+    const plotted = element('amp', { x: 0.505, y: 0.5 })
+
+    assert.equal(elementKeyAction(press('ArrowRight'), plotted).position.x, 0.525)
+  })
+
+  it('leaves the element itself to the caller', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5 })
+
+    elementKeyAction(press('ArrowRight'), plotted)
+
+    assert.deepEqual([plotted.x, plotted.y], [0.5, 0.5])
+  })
+
+  it('deletes on Delete and on Backspace, and edits the label on Enter', () => {
+    const plotted = element('amp')
+
+    assert.deepEqual(elementKeyAction(press('Delete'), plotted), { type: 'delete' })
+    assert.deepEqual(elementKeyAction(press('Backspace'), plotted), { type: 'delete' })
+    assert.deepEqual(elementKeyAction(press('Enter'), plotted), { type: 'edit-label' })
+  })
+
+  it('leaves Ctrl and Meta to the browser, whatever the key', () => {
+    const plotted = element('amp')
+
+    for (const key of ['ArrowLeft', 'Delete', 'Backspace', 'Enter']) {
+      assert.equal(elementKeyAction(press(key, { ctrlKey: true }), plotted), null)
+      assert.equal(elementKeyAction(press(key, { metaKey: true }), plotted), null)
+    }
+  })
+
+  it('does nothing on any other key', () => {
+    assert.equal(elementKeyAction(press('a'), element('amp')), null)
+    assert.equal(elementKeyAction(press('Escape'), element('amp')), null)
   })
 })

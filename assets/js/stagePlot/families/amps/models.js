@@ -962,6 +962,9 @@ function buildBassAmp(root) {
   )
 }
 
+/** None of this family's models takes the element's colour. */
+export const COLOURED = []
+
 export const BUILDERS = {
   guitar_amp: buildGuitarAmp,
   bass_amp: buildBassAmp,

@@ -1,4 +1,7 @@
 import {
+  COARSE_NUDGE_STEP,
+  FINE_NUDGE_STEP,
+  NUDGE_STEP,
   rotationFromPointer,
   rotationGrabOffset,
   snapFraction,
@@ -159,4 +162,51 @@ export function rotateDraggedElement(drag, elements, point, snapRotation) {
   element.rotation = rotationFromPointer(drag.centre, point, drag.grabOffset, snapRotation)
 
   return element
+}
+
+/** The picker's drop, placed by the same rule as a move. */
+export function dropPlacement(slug, position, freePlacement) {
+  return {
+    slug,
+    x: placeFraction(position.x, freePlacement),
+    y: placeFraction(position.y, freePlacement)
+  }
+}
+
+const NUDGES = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+}
+
+/**
+ * What a key does to the selected element, the same in the Plan and the 3D views: Delete or Backspace
+ * removes it, Enter edits its label, an arrow moves it one grid step, Alt a fine one, Shift a coarse
+ * one, as the pointer does. Ctrl and Meta are left to the browser, whose shortcuts they start.
+ *
+ * @param {{key: string, altKey: boolean, shiftKey: boolean, ctrlKey: boolean, metaKey: boolean}} event
+ * @param {{x: number, y: number}} element
+ * @returns {{type: 'delete'}|{type: 'edit-label'}|{type: 'moved', position: {x: number, y: number}}|null}
+ */
+export function elementKeyAction({ key, altKey, shiftKey, ctrlKey, metaKey }, element) {
+  if (ctrlKey || metaKey) return null
+  if (key === 'Delete' || key === 'Backspace') return { type: 'delete' }
+  if (key === 'Enter') return { type: 'edit-label' }
+
+  const direction = NUDGES[key]
+  if (!direction) return null
+
+  const step = altKey ? FINE_NUDGE_STEP : shiftKey ? COARSE_NUDGE_STEP : NUDGE_STEP
+  // Re-snapped on the grid steps, so repeated presses cannot accumulate a fractional offset that
+  // leaves the element permanently a hair off the line.
+  const place = altKey ? toFraction : snapFraction
+
+  return {
+    type: 'moved',
+    position: {
+      x: place(element.x + direction[0] * step),
+      y: place(element.y + direction[1] * step)
+    }
+  }
 }
