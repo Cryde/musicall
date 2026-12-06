@@ -13,30 +13,66 @@ export const MAX_ELEMENTS = 120
 export const MAX_LEGEND_ENTRIES = 20
 export const MAX_LABEL_LENGTH = 60
 
-export const MIN_SCALE = 0.25
-export const MAX_SCALE = 4.0
-
-/** The step the slider offers, which the on-canvas grip snaps to so the two agree. */
-export const SCALE_STEP = 0.25
-
 export const MIN_ASPECT_RATIO = 0.5
 export const MAX_ASPECT_RATIO = 3.0
 
 export const DEFAULT_ASPECT_RATIO = 1.4
 
 /**
- * How the icons are drawn. Mirrored in TechRiderPdfRenderer so a plot prints as it looks.
- *
- * The two SYMBOL_ values are the calibration knobs: tune them here after a test print, and every
- * surface and the PDF follow. SYMBOL_STROKE_WIDTH is in viewBox units on a 0 0 64 64 canvas, so it
- * is resolution independent, and the thinner strokes and filled details inside each file are
- * multiples of it rather than fixed.
- *
- * For scale, an element is 10.9mm wide on A4 at scale 1, so stroke 1.4 is 0.24mm of ink.
+ * The stage's real width, in metres (#1463). Its depth follows from the aspect ratio, and a plot saved
+ * before the width existed reads as DEFAULT_STAGE_WIDTH wide.
  */
-export const BASE_ICON_PERCENT = 6
-export const SYMBOL_STROKE_WIDTH = 1.4
-export const SYMBOL_SIZE_PERCENT = 100
+export const MIN_STAGE_WIDTH = 2
+export const MAX_STAGE_WIDTH = 40
+export const DEFAULT_STAGE_WIDTH = 8
+
+/** A riser is the one element the plot sizes, in metres. Every other one has its model's size. */
+export const MIN_RISER_SIZE = 0.5
+export const MAX_RISER_SIZE = 12
+
+/** A new riser's width and depth: a drum riser's common 2 m square. */
+export const DEFAULT_RISER_SIZE = 2
+
+/** What every size the editor offers steps by, in metres. */
+export const SIZE_STEP = 0.1
+
+/**
+ * A riser saved with only `scale` reads as a square of this share of the stage width per unit of
+ * scale, which is how wide the editor drew it before #1463, and takes a width and a depth at its next
+ * save.
+ */
+export const LEGACY_RISER_PERCENT = 6
+
+/**
+ * The riser is drawn from its picture's nine slices so its shadow keeps its size, which leaves its
+ * outline to a border this wide: the line every other picture is inked with.
+ */
+export const RISER_OUTLINE_METRES = 0.006
+
+/** The stage size's shortcuts, as width and depth in metres. */
+export const STAGE_PRESETS = Object.freeze([
+  { labelKey: 'band_space_tech_rider.stage_size.preset_bar', width: 4, depth: 3 },
+  { labelKey: 'band_space_tech_rider.stage_size.preset_club', width: 6, depth: 4 },
+  { labelKey: 'band_space_tech_rider.stage_size.preset_hall', width: 8.4, depth: 6 },
+  { labelKey: 'band_space_tech_rider.stage_size.preset_festival', width: 12, depth: 8 }
+])
+
+/** Where a label may sit, in the order a crowded one tries them. `below` is the default. */
+export const LABEL_SIDES = Object.freeze(['below', 'above', 'right', 'left'])
+
+/**
+ * The printed plot, from TechRiderStagePlotPrintLayout. The editor runs the label rule at this size
+ * before saving, so the sides it stores hold on paper whatever screen the plot was drawn on.
+ */
+export const PDF_MAX_WIDTH_MM = 182
+export const PDF_MAX_HEIGHT_MM = 200
+export const PDF_LABEL_FONT_SIZE_MM = 2.1
+export const PDF_LABEL_GAP_MM = 0.8
+export const PDF_FRONT_BAR_MM = 5
+
+/** The Plan's ink in each theme, for an element with no colour of its own. The PDF prints the light one. */
+export const PLAN_INK_LIGHT = '#23272e'
+export const PLAN_INK_DARK = '#d3dbe5'
 
 /**
  * Any whole degree from 0 to 359 is stored, so these four are shortcuts rather than the domain.
@@ -157,10 +193,8 @@ export function snapFraction(value) {
  * drawn where the reference sits: it says "the batterie is on this line", which is information. A
  * line drawn at the dragged element's own coordinate would follow the pointer and say nothing.
  *
- * Centres only. The document stores no width or height, so an element's rendered box is its icon's
- * intrinsic ratio times its scale, and asking for edges would mean measuring every element from the
- * DOM on every pointer move. Centres are also what a stage plot means by aligned: two wedges at the
- * same depth, a mic in front of an amp.
+ * Centres only, because centres are what a stage plot means by aligned: two wedges at the same depth,
+ * a mic in front of an amp. The distances to the edges are the measurement lines' job.
  *
  * Nothing is moved here. Guides inform; the grid is what keeps a plot tidy.
  */

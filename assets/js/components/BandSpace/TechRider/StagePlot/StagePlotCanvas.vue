@@ -1,119 +1,157 @@
 <template>
   <div class="flex flex-col gap-1 min-w-0">
-    <!-- The stage box. Aspect ratio drives the height so the shape is the same at any width, which
-         is what makes the stored fractions mean the same thing on a phone and on an A4 page. -->
+    <!-- The stage box, at real scale (#1463): a query container, so everything inside is sized in
+         `cqw`, a hundredth of the stage width, from metres. Aspect ratio drives the height so the
+         stored fractions mean the same thing on a phone and on an A4 page. -->
     <div
       ref="stageRef"
-      class="relative w-full rounded-lg border-2 border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-900 overflow-hidden select-none"
-      :style="{ aspectRatio: String(aspectRatio), backgroundImage: gridImage, backgroundSize: gridSize }"
+      class="stage-plot-stage relative w-full rounded-lg border-2 border-surface-300 dark:border-surface-600 bg-white dark:bg-[#1a212b] overflow-hidden select-none"
+      :style="{ aspectRatio: String(stage.aspect_ratio), backgroundImage: gridImage, backgroundSize: gridSize }"
       role="application"
       :aria-label="t('band_space_tech_rider.stage_canvas.label', { count: elements.length })"
       @pointerdown="handleStagePointerDown"
       @dragover.prevent
       @drop.prevent="handleDrop"
     >
-      <!-- The wrapper is sized in stage percentages, and the icon fills it. Sizing the icon itself
-           in percent does not work: its containing block is this wrapper, not the stage, so the
-           percentage resolved against a shrink-to-fit width and left the box as wide as the label
-           with a collapsed icon inside it. -->
+      <!-- The wrapper is the element's footprint, turned with it. Never under 20px, so a microphone
+           on a festival stage can still be grabbed. A floor element, a riser, sits under everything
+           else, whatever order it was placed in. -->
       <div
         v-for="element in elements"
         :key="element.id"
         :ref="(el) => registerElement(element.id, el)"
-        class="absolute -translate-x-1/2 -translate-y-1/2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-        :class="[
-          element.id === selectedId ? 'ring-2 ring-primary-500' : '',
-          readOnly ? '' : 'cursor-move'
-        ]"
-        :style="{
-          left: `${element.x * 100}%`,
-          top: `${element.y * 100}%`,
-          width: `${BASE_ICON_PERCENT * (element.scale ?? 1)}%`,
-          minWidth: '20px'
-        }"
+        class="absolute rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+        :class="readOnly ? '' : 'cursor-move'"
+        :style="elementStyle(element)"
         :tabindex="readOnly ? -1 : 0"
         role="button"
         :aria-label="describeElement(element)"
-        :aria-pressed="element.id === selectedId"
+        :aria-pressed="element.id === selectedElement?.id"
         @pointerdown.stop="handleElementPointerDown($event, element)"
         @keydown="handleElementKeydown($event, element)"
         @focus="emit('select', element.id)"
         @dblclick.stop="emit('edit-label', element.id)"
       >
+        <template v-if="iconsBySlug[element.icon]?.is_resizable">
+          <!-- Nine slices, so the shadow keeps its size around any width and depth, and an outline
+               of the ink every other picture is drawn with. -->
+          <span
+            class="stage-plot-sliced-fill pointer-events-none"
+            :style="slicedFillStyle(iconsBySlug[element.icon])"
+          />
+          <span class="absolute inset-0 pointer-events-none" :style="outlineStyle(element)" />
+        </template>
         <StagePlotIcon
-          :slug="element.icon"
-          :image-url="iconImage(element.icon)"
-          :colour="symbolColour(element)"
-          class="pointer-events-none mx-auto"
-          :style="{
-            transform: `rotate(${element.rotation ?? 0}deg)`,
-            width: `${SYMBOL_SIZE_PERCENT}%`
-          }"
+          v-else
+          :icon="iconsBySlug[element.icon] ?? null"
+          :colour="colourHex(element.colour)"
+          class="stage-plot-picture pointer-events-none"
+          :style="pictureStyle(element)"
         />
+      </div>
 
-        <!-- Real text, not painted into a bitmap: selectable, sharp at any size, and the thing
-             that carries the meaning when colour cannot. Taken out of the flow so a long label
-             cannot widen the box, which is what the selection ring wraps. -->
-        <span
-          v-if="element.label"
-          class="absolute top-full left-1/2 -translate-x-1/2 mt-0.5 text-[10px] leading-tight px-1 rounded bg-surface-0/80 dark:bg-surface-950/80 whitespace-nowrap pointer-events-none"
-          :style="element.colour ? { color: colourHex(element.colour) } : undefined"
+      <!-- Real text, not painted into a picture: selectable, sharp at any size, and the thing that
+           carries the meaning when colour cannot. After every element, so no picture covers a label,
+           on the side the label rule gave it. -->
+      <span
+        v-for="label in labels"
+        :key="label.id"
+        class="absolute z-20 text-[10px] leading-tight px-1 rounded bg-white/80 dark:bg-[#1a212b]/80 whitespace-nowrap pointer-events-none"
+        :style="label.style"
+      >
+        {{ label.text }}
+      </span>
+
+      <!-- The selected element's distances to each edge and to its nearest neighbour, in metres. -->
+      <template v-if="measurementLines.length > 0">
+        <svg
+          class="absolute inset-0 z-20 w-full h-full pointer-events-none text-primary-600 dark:text-primary-300"
+          :viewBox="`0 0 ${stageWidth} ${stageDepth}`"
+          aria-hidden="true"
         >
-          {{ element.label }}
+          <path
+            v-for="line in measurementLines"
+            :key="line.side"
+            :d="line.path"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        <span
+          v-for="line in measurementLines"
+          :key="`${line.side}-length`"
+          class="absolute z-20 -translate-x-1/2 -translate-y-1/2 text-[9px] leading-none px-0.5 rounded-sm bg-white/90 dark:bg-[#1a212b]/90 text-primary-700 dark:text-primary-300 whitespace-nowrap pointer-events-none"
+          :style="{ left: `${(line.middle.x / stageWidth) * 100}%`, top: `${(line.middle.y / stageDepth) * 100}%` }"
+          aria-hidden="true"
+        >
+          {{ line.text }}
         </span>
+      </template>
 
-        <!-- Handles on the selected element only, so the stage is not covered in furniture. Both
-             duplicate a control in the inspector rather than replacing it: this is the direct
-             manipulation shortcut, the panel is the accessible and precise path. -->
-        <template v-if="!readOnly && element.id === selectedId">
+      <!-- The selection, over every picture and label, so a selected riser shows its grips without
+           covering what stands on it. The footprint again, turned with the element; only the
+           handles take the pointer. They duplicate a control in the inspector rather than replacing
+           it: this is the direct manipulation shortcut, the panel is the accessible and precise path. -->
+      <div
+        v-if="selectedElement"
+        class="absolute z-30 rounded-sm ring-2 ring-primary-500 pointer-events-none"
+        :style="footprintStyle(selectedElement)"
+      >
+        <template v-if="!readOnly">
           <button
             type="button"
-            class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500"
+            class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500"
             :aria-label="
               t('band_space_tech_rider.stage_canvas.rotate', {
-                element: describeElement(element),
-                degrees: element.rotation ?? 0
+                element: describeElement(selectedElement),
+                degrees: selectedElement.rotation ?? 0
               })
             "
             v-tooltip.top="t('band_space_tech_rider.stage_canvas.rotate_tooltip')"
             @pointerdown.stop
-            @click.stop="rotateElement(element)"
+            @click.stop="rotateElement(selectedElement)"
           >
             <i class="pi pi-refresh text-[8px]" aria-hidden="true" />
           </button>
 
-          <!-- A drag grip, so aria-hidden: a pointer-only gesture has no keyboard meaning, and the
-               inspector's slider is the equivalent that does. -->
+          <!-- Free rotation. A drag grip, so aria-hidden: a pointer-only gesture has no keyboard
+               meaning, and the inspector's slider is the equivalent that does. -->
           <span
-            class="absolute -bottom-1.5 -right-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-nwse-resize"
+            class="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-primary border border-surface-0 dark:border-surface-950 cursor-grab pointer-events-auto"
             aria-hidden="true"
-            @pointerdown.stop="handleScalePointerDown($event, element)"
+            @pointerdown.stop="handleRotatePointerDown($event, selectedElement)"
           />
 
-          <!-- Free rotation, at top-left because the right edge is already taken: at the smallest
-               scale the wrapper is only 20px, and the rotate button and the scale grip between them
-               cover the whole of it. aria-hidden for the same reason as the scale grip. -->
-          <span
-            class="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-primary border border-surface-0 dark:border-surface-950 cursor-grab"
-            aria-hidden="true"
-            @pointerdown.stop="handleRotatePointerDown($event, element)"
-          />
+          <!-- A resizable element's width and depth, on the middle of the edge each one moves.
+               aria-hidden for the same reason: the inspector's fields are the keyboard path. -->
+          <template v-if="iconsBySlug[selectedElement.icon]?.is_resizable">
+            <span
+              class="absolute top-1/2 -right-1.5 -mt-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ew-resize pointer-events-auto"
+              aria-hidden="true"
+              @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'width')"
+            />
+            <span
+              class="absolute left-1/2 -bottom-1.5 -ml-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ns-resize pointer-events-auto"
+              aria-hidden="true"
+              @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'depth')"
+            />
+          </template>
         </template>
       </div>
 
-      <!-- Alignment guides, drawn after the elements so they sit over the icons. They only inform:
-           the grid is what keeps a plot tidy, and a line that also pulled the element would fight it.
-           aria-hidden and pointer-events-none for the same reason as the drag grips, a purely visual
-           aid during a pointer gesture. -->
+      <!-- Alignment guides, drawn over the pictures. They only inform: the grid is what keeps a plot
+           tidy, and a line that also pulled the element would fight it. -->
       <div
         v-if="alignmentGuides.x !== null"
-        class="absolute top-0 bottom-0 w-px bg-primary-500/70 pointer-events-none"
+        class="absolute top-0 bottom-0 z-20 w-px bg-primary-500/70 pointer-events-none"
         :style="{ left: `${alignmentGuides.x * 100}%` }"
         aria-hidden="true"
       />
       <div
         v-if="alignmentGuides.y !== null"
-        class="absolute left-0 right-0 h-px bg-primary-500/70 pointer-events-none"
+        class="absolute left-0 right-0 z-20 h-px bg-primary-500/70 pointer-events-none"
         :style="{ top: `${alignmentGuides.y * 100}%` }"
         aria-hidden="true"
       />
@@ -121,7 +159,8 @@
       <!-- The audience side. Everything on a rider is described relative to it, so an unlabelled
            box is ambiguous. -->
       <div
-        class="absolute inset-x-0 bottom-0 h-5 flex items-center justify-center bg-surface-200/80 dark:bg-surface-800/80 text-[10px] uppercase tracking-wider text-surface-700 dark:text-surface-200"
+        class="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center bg-surface-200/80 dark:bg-surface-800/80 text-[10px] uppercase tracking-wider text-surface-700 dark:text-surface-200 pointer-events-none"
+        :style="{ height: `${FRONT_BAR_PX}px` }"
       >
         {{ t('band_space_tech_rider.stage_canvas.audience') }}
       </div>
@@ -134,60 +173,111 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDarkMode } from '../../../../composables/useDarkMode.js'
 import {
-  BASE_ICON_PERCENT,
   COARSE_NUDGE_STEP,
   describePosition,
   FINE_NUDGE_STEP,
   findAlignmentGuides,
   NUDGE_STEP,
   nextQuarterTurn,
+  RISER_OUTLINE_METRES,
   SNAP_STEP,
-  SYMBOL_SIZE_PERCENT,
   snapFraction,
   toFraction
 } from '../../../../constants/stagePlot.js'
 import { TECH_RIDER_COLOURS } from '../../../../constants/techRiderColours.js'
+import { intlLocale } from '../../../../i18n/formatLocale.js'
 import {
-  distanceFrom,
   moveDraggedElement,
   placeFraction,
+  resizeDraggedElement,
   rotateDraggedElement,
-  scaleDraggedElement,
   startMoveDrag,
-  startRotateDrag,
-  startScaleDrag
+  startResizeDrag,
+  startRotateDrag
 } from '../../../../utils/stagePlotDrag.js'
+import { inkColour } from '../../../../utils/stagePlotInk.js'
+import { labelAnchor, labelSides } from '../../../../utils/stagePlotLabels.js'
+import { measurements } from '../../../../utils/stagePlotMeasurements.js'
+import {
+  footprintOf,
+  percentOfStageWidth,
+  rotatedHalfExtent,
+  stageDepthOf,
+  stageWidthOf,
+  toMetres
+} from '../../../../utils/stagePlotScale.js'
 import StagePlotIcon from './StagePlotIcon.vue'
+
+/** The Plan's labels, in pixels: what the label rule measures them by on screen. */
+const LABEL_FONT_SIZE_PX = 10
+const LABEL_PADDING_PX = 4
+const LABEL_GAP_PX = 2
+
+/** The « Face public » bar's height, which labels keep off. */
+const FRONT_BAR_PX = 20
+
+/** How a label hangs from its anchor on each side, as the printed page's CSS hangs it. */
+const LABEL_HANG = {
+  below: 'translateX(-50%)',
+  above: 'translate(-50%, -100%)',
+  right: 'translateY(-50%)',
+  left: 'translate(-100%, -50%)'
+}
+
+/** The end ticks of a dimension line, in metres, as the proof of concept draws them. */
+const MEASUREMENT_TICK_METRES = 0.09
+
+/** A grip under this is too small to hit, so a footprint never draws smaller. */
+const MIN_HIT_PIXELS = 20
 
 const props = defineProps({
   /** Mutated in place: the parent owns the plot so it can diff the whole document at once. */
   elements: { type: Array, required: true },
-  aspectRatio: { type: Number, required: true },
-  /** The catalogue, for resolving an icon slug to its image and French label. */
-  icons: { type: Array, default: () => [] },
-  selectedId: { type: String, default: null },
+  /** `{ width, aspect_ratio }`, the stage as the document stores it. */
+  stage: { type: Object, required: true },
+  /** The catalogue by slug, for an icon's pictures, its footprint, its traits and its label. */
+  iconsBySlug: { type: Object, default: () => ({}) },
+  selectedElement: { type: Object, default: null },
   readOnly: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['select', 'place', 'edit-label', 'delete'])
 
 const { t } = useI18n()
+const { isDarkMode } = useDarkMode()
 
 const stageRef = ref(null)
 const elementRefs = new Map()
 
 let drag = null
-let scaleDrag = null
+let resizeDrag = null
 let rotateDrag = null
 
 /** Frozen because the same reference is assigned on every drag end; nothing may mutate it. */
 const NO_GUIDES = Object.freeze({ x: null, y: null })
 
-/** Only ever set while a move drag is running; scaling and rotating do not move an element. */
+/** Only ever set while a move drag is running; resizing and rotating do not move an element. */
 const alignmentGuides = ref(NO_GUIDES)
+
+/** The stage's drawn width, for the label rule, which measures labels in pixels. */
+const stagePixels = ref(0)
+let resizeObserver = null
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(([entry]) => {
+    stagePixels.value = entry.contentRect.width
+  })
+  resizeObserver.observe(stageRef.value)
+})
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
+const stageWidth = computed(() => stageWidthOf(props.stage))
+const stageDepth = computed(() => stageDepthOf(props.stage))
 
 const gridImage = computed(() => {
   // Drawn with a gradient rather than an SVG asset: it is two lines, and this way it inherits the
@@ -198,6 +288,155 @@ const gridImage = computed(() => {
 
 const gridSize = computed(() => `${SNAP_STEP * 4 * 100}% ${SNAP_STEP * 4 * 100}%`)
 
+/** Metres as a length CSS draws inside the stage. */
+function cqw(metres) {
+  return `${percentOfStageWidth(metres, stageWidth.value)}cqw`
+}
+
+function footprint(element) {
+  return footprintOf(element, props.iconsBySlug[element.icon], stageWidth.value)
+}
+
+/** Where an element covers the floor, turned with it. */
+function footprintStyle(element) {
+  const { width, depth } = footprint(element)
+
+  return {
+    left: `${element.x * 100}%`,
+    top: `${element.y * 100}%`,
+    width: `max(${MIN_HIT_PIXELS}px, ${cqw(width)})`,
+    height: `max(${MIN_HIT_PIXELS}px, ${cqw(depth)})`,
+    transform: `translate(-50%, -50%) rotate(${element.rotation ?? 0}deg)`
+  }
+}
+
+function elementStyle(element) {
+  return { ...footprintStyle(element), zIndex: props.iconsBySlug[element.icon]?.is_floor ? 0 : 1 }
+}
+
+/** A picture is its footprint plus its shadow, centred on the footprint. */
+function pictureStyle(element) {
+  const icon = props.iconsBySlug[element.icon]
+
+  return {
+    width: cqw(icon?.picture_width ?? 0),
+    height: cqw(icon?.picture_depth ?? 0)
+  }
+}
+
+/** The margin of a resizable picture around its model is its shadow, the slices' border. */
+function slicedFillStyle(icon) {
+  const marginX = (icon.picture_width - icon.footprint_width) / 2
+  const marginY = (icon.picture_depth - icon.footprint_depth) / 2
+  const margins = `${cqw(marginY)} ${cqw(marginX)}`
+
+  return {
+    borderImageSource: `url("${isDarkMode.value ? icon.dark_image_url : icon.image_url}")`,
+    borderImageSlice: `${(marginY / icon.picture_depth) * 100}% ${(marginX / icon.picture_width) * 100}% fill`,
+    borderImageWidth: margins,
+    borderImageOutset: margins
+  }
+}
+
+function outlineStyle(element) {
+  return {
+    border: `max(1px, ${cqw(RISER_OUTLINE_METRES)}) solid ${inkColour(colourHex(element.colour), isDarkMode.value)}`
+  }
+}
+
+function colourHex(value) {
+  return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex ?? null
+}
+
+const labelSideById = computed(() => {
+  if (stagePixels.value === 0) return {}
+
+  return labelSides(props.elements, props.iconsBySlug, props.stage, {
+    width: stagePixels.value,
+    fontSize: LABEL_FONT_SIZE_PX,
+    gap: LABEL_GAP_PX,
+    padding: LABEL_PADDING_PX,
+    frontBar: FRONT_BAR_PX,
+    selectedId: props.selectedElement?.id ?? null
+  })
+})
+
+/** Where a label hangs from on its side, in pixels: the very point the label rule checked. */
+function labelStyle(element, side) {
+  const pixelsPerMetre = stagePixels.value / stageWidth.value
+  const halfExtent = rotatedHalfExtent(footprint(element), element.rotation)
+  // An offset from where the element itself is placed: the bordered stage is not exactly its width
+  // over its aspect ratio tall, so a centre worked out in pixels would sit up to a pixel off it.
+  const offset = labelAnchor(
+    side,
+    { x: 0, y: 0 },
+    { x: halfExtent.x * pixelsPerMetre, y: halfExtent.y * pixelsPerMetre },
+    LABEL_GAP_PX
+  )
+  const hex = colourHex(element.colour)
+
+  return {
+    left: `calc(${element.x * 100}% + ${offset.x}px)`,
+    top: `calc(${element.y * 100}% + ${offset.y}px)`,
+    transform: LABEL_HANG[side],
+    color: hex ? inkColour(hex, isDarkMode.value) : undefined
+  }
+}
+
+const labels = computed(() => {
+  // Laid out once the stage has been measured: before that, every anchor is its corner.
+  if (stagePixels.value === 0) return []
+
+  return props.elements
+    .filter((element) => element.label?.trim())
+    .map((element) => ({
+      id: element.id,
+      text: element.label.trim(),
+      style: labelStyle(element, labelSideById.value[element.id] ?? 'below')
+    }))
+})
+
+function onFloor(element) {
+  return {
+    centre: toMetres(element, props.stage),
+    size: footprint(element),
+    rotation: element.rotation ?? 0
+  }
+}
+
+const metresFormat = computed(
+  () => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 })
+)
+
+/** A dimension line with a tick across each end, in metres. */
+function dimensionPath({ from, to, length }) {
+  const across = {
+    x: (-(to.y - from.y) / length) * (MEASUREMENT_TICK_METRES / 2),
+    y: ((to.x - from.x) / length) * (MEASUREMENT_TICK_METRES / 2)
+  }
+  const tick = (point) =>
+    `M${point.x - across.x} ${point.y - across.y}L${point.x + across.x} ${point.y + across.y}`
+
+  return `M${from.x} ${from.y}L${to.x} ${to.y}${tick(from)}${tick(to)}`
+}
+
+const measurementLines = computed(() => {
+  const selected = props.selectedElement
+  if (!selected) return []
+
+  const others = props.elements.filter((element) => element !== selected).map(onFloor)
+  const stage = { width: stageWidth.value, depth: stageDepth.value }
+
+  return measurements(onFloor(selected), others, stage).map((line) => ({
+    side: line.side,
+    path: dimensionPath(line),
+    middle: { x: (line.from.x + line.to.x) / 2, y: (line.from.y + line.to.y) / 2 },
+    text: t('band_space_tech_rider.stage_plot.metres', {
+      value: metresFormat.value.format(line.length)
+    })
+  }))
+})
+
 function registerElement(id, el) {
   if (el) {
     elementRefs.set(id, el)
@@ -206,29 +445,12 @@ function registerElement(id, el) {
   }
 }
 
-function iconFor(slug) {
-  return props.icons.find((icon) => icon.slug === slug) ?? null
-}
-
-function iconImage(slug) {
-  return iconFor(slug)?.image_url ?? ''
-}
-
-/** The element's own colour wins; otherwise the symbol takes its category's. */
-function symbolColour(element) {
-  return colourHex(element.colour) ?? iconFor(element.icon)?.category_colour ?? null
-}
-
-function colourHex(value) {
-  return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex
-}
-
 /**
  * What a screen reader hears. The position is words rather than numbers because "0.42, 0.55" says
  * nothing, and this is the only description of the drawing a non-sighted user gets.
  */
 function describeElement(element) {
-  const name = element.label || iconFor(element.icon)?.label || element.icon
+  const name = element.label || props.iconsBySlug[element.icon]?.label || element.icon
   return t('band_space_tech_rider.stage_plot.element_description', {
     name,
     position: describePosition(element.x, element.y)
@@ -244,6 +466,20 @@ function stageFractions(event) {
   }
 }
 
+/** An element's centre in client pixels, the pivot of a rotation or a resize. */
+function clientCentre(element) {
+  const box = stageRef.value.getBoundingClientRect()
+
+  return {
+    x: box.left + box.width * element.x,
+    y: box.top + box.height * element.y
+  }
+}
+
+function isGestureRunning() {
+  return Boolean(drag || resizeDrag || rotateDrag)
+}
+
 function handleStagePointerDown() {
   if (props.readOnly) return
   emit('select', null)
@@ -253,7 +489,7 @@ function handleElementPointerDown(event, element) {
   if (props.readOnly || event.button !== 0) return
   // One drag at a time. A second pointer starting on another element would overwrite this state,
   // freezing the first element and leaving its stage listeners attached but inert.
-  if (drag || scaleDrag || rotateDrag) return
+  if (isGestureRunning()) return
 
   emit('select', element.id)
   drag = startMoveDrag(element, stageFractions(event), event.pointerId)
@@ -302,34 +538,21 @@ function handlePointerUp(event) {
   elementRefs.get(id)?.focus()
 }
 
-/**
- * The shortcut button: on to the next quarter turn, from wherever the element currently sits.
- *
- * It used to index into ROTATIONS, which returned -1 for anything off the list and so reset the
- * angle to 0. Harmless while nothing could produce an off-list angle; wrong now that the grip can.
- */
+/** The shortcut button: on to the next quarter turn, from wherever the element currently sits. */
 function rotateElement(element) {
   element.rotation = nextQuarterTurn(element.rotation ?? 0)
 }
 
 /**
- * Rotation by drag: the element follows the pointer's bearing around its own centre.
- *
- * The offset between that bearing and the current angle is taken once, so grabbing the grip does not
- * swing the icon round to meet the pointer. Snapping to 15 degrees keeps a plot tidy, and Alt frees
- * it to whole degrees, which is the same bargain Alt already makes with the position grid.
+ * Rotation by drag: the element follows the pointer's bearing around its own centre. Snapping to
+ * 15 degrees keeps a plot tidy, and Alt frees it to whole degrees, which is the same bargain Alt
+ * already makes with the position grid.
  */
 function handleRotatePointerDown(event, element) {
-  if (props.readOnly || drag || scaleDrag || rotateDrag) return
+  if (props.readOnly || isGestureRunning()) return
 
-  const box = stageRef.value.getBoundingClientRect()
-  const centre = {
-    x: box.left + box.width * element.x,
-    y: box.top + box.height * element.y
-  }
   const point = { x: event.clientX, y: event.clientY }
-
-  rotateDrag = startRotateDrag(element, centre, point, event.pointerId)
+  rotateDrag = startRotateDrag(element, clientCentre(element), point, event.pointerId)
 
   stageRef.value.setPointerCapture(event.pointerId)
   stageRef.value.addEventListener('pointermove', handleRotatePointerMove)
@@ -363,52 +586,53 @@ function handleRotatePointerUp(event) {
   elementRefs.get(id)?.focus()
 }
 
-/**
- * Scaling by drag, measured as the distance from the element's centre against where the grip
- * started. Absolute ratio rather than incremental deltas, so the size never drifts away from the
- * pointer over a long drag.
- */
-function handleScalePointerDown(event, element) {
-  if (props.readOnly || drag || scaleDrag || rotateDrag) return
+/** A resizable element's width or depth by drag, both edges moving so it keeps its place. */
+function handleResizePointerDown(event, element, axis) {
+  if (props.readOnly || isGestureRunning()) return
 
-  const box = stageRef.value.getBoundingClientRect()
-  const centre = {
-    x: box.left + box.width * element.x,
-    y: box.top + box.height * element.y
-  }
-  const startDistance = distanceFrom(centre, { x: event.clientX, y: event.clientY })
-  if (startDistance < 1) return
-
-  scaleDrag = startScaleDrag(element, centre, startDistance, event.pointerId)
-
-  stageRef.value.setPointerCapture(event.pointerId)
-  stageRef.value.addEventListener('pointermove', handleScalePointerMove)
-  stageRef.value.addEventListener('pointerup', handleScalePointerUp)
-  stageRef.value.addEventListener('pointercancel', handleScalePointerUp)
-}
-
-function endScaleDrag(pointerId) {
-  scaleDrag = null
-
-  stageRef.value.releasePointerCapture(pointerId)
-  stageRef.value.removeEventListener('pointermove', handleScalePointerMove)
-  stageRef.value.removeEventListener('pointerup', handleScalePointerUp)
-  stageRef.value.removeEventListener('pointercancel', handleScalePointerUp)
-}
-
-function handleScalePointerMove(event) {
-  if (!scaleDrag || event.pointerId !== scaleDrag.pointerId) return
+  // A riser saved with only its scale takes the size it is drawn at, so the grip starts from there.
+  Object.assign(element, footprint(element))
 
   const point = { x: event.clientX, y: event.clientY }
-  const resized = scaleDraggedElement(scaleDrag, props.elements, point)
-  if (!resized) endScaleDrag(event.pointerId)
+  // The content width, which `cqw` sizes against: the bordered box is a percent or so wider.
+  const pixelsPerMetre = stagePixels.value / stageWidth.value
+  resizeDrag = startResizeDrag(
+    element,
+    axis,
+    clientCentre(element),
+    point,
+    pixelsPerMetre,
+    event.pointerId
+  )
+
+  stageRef.value.setPointerCapture(event.pointerId)
+  stageRef.value.addEventListener('pointermove', handleResizePointerMove)
+  stageRef.value.addEventListener('pointerup', handleResizePointerUp)
+  stageRef.value.addEventListener('pointercancel', handleResizePointerUp)
 }
 
-function handleScalePointerUp(event) {
-  if (!scaleDrag || event.pointerId !== scaleDrag.pointerId) return
+function endResizeDrag(pointerId) {
+  resizeDrag = null
 
-  const id = scaleDrag.elementId
-  endScaleDrag(event.pointerId)
+  stageRef.value.releasePointerCapture(pointerId)
+  stageRef.value.removeEventListener('pointermove', handleResizePointerMove)
+  stageRef.value.removeEventListener('pointerup', handleResizePointerUp)
+  stageRef.value.removeEventListener('pointercancel', handleResizePointerUp)
+}
+
+function handleResizePointerMove(event) {
+  if (!resizeDrag || event.pointerId !== resizeDrag.pointerId) return
+
+  const point = { x: event.clientX, y: event.clientY }
+  const resized = resizeDraggedElement(resizeDrag, props.elements, point)
+  if (!resized) endResizeDrag(event.pointerId)
+}
+
+function handleResizePointerUp(event) {
+  if (!resizeDrag || event.pointerId !== resizeDrag.pointerId) return
+
+  const id = resizeDrag.elementId
+  endResizeDrag(event.pointerId)
 
   elementRefs.get(id)?.focus()
 }
@@ -475,3 +699,23 @@ defineExpose({
   }
 })
 </script>
+
+<style scoped>
+.stage-plot-stage {
+  container-type: inline-size;
+}
+
+.stage-plot-picture {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.stage-plot-sliced-fill {
+  position: absolute;
+  inset: 0;
+  border: 0 solid transparent;
+  border-image-repeat: stretch;
+}
+</style>

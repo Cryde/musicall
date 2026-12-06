@@ -8,7 +8,6 @@ use App\Entity\BandSpace\TechRiderPatchRow;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchColumn;
 use App\Enum\BandSpace\TechRiderPatchDirection;
-use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use Sensiolabs\GotenbergBundle\Builder\BuilderFileInterface;
 use Sensiolabs\GotenbergBundle\Builder\Pdf\HtmlPdfBuilder;
 use Sensiolabs\GotenbergBundle\Builder\Pdf\MergePdfBuilder;
@@ -43,29 +42,12 @@ readonly class TechRiderPdfRenderer
     private const string FONT_REGULAR_FILE = 'Inter-Regular.ttf';
     private const string FONT_BOLD_FILE = 'Inter-Bold.ttf';
 
-    /** Where the stage plot icons live, under public/ and unhashed so the path is predictable. */
-    private const string ICON_DIRECTORY = 'public';
-
     private const float MARGIN_TOP_MM = 16.0;
     private const float MARGIN_BOTTOM_MM = 14.0;
     private const float MARGIN_SIDE_MM = 14.0;
 
     /** Characters per name in the footer, which holds band, rider, date and page on one line. */
     private const int FOOTER_NAME_WIDTH = 50;
-
-    /**
-     * These three mirror assets/js/constants/stagePlot.js so a plot prints as it looks, and are
-     * public so TechRiderStagePlotLimitsTest can pin the two files together.
-     *
-     * The SYMBOL_ pair is the calibration: tune them after a test print. Stroke is in viewBox units
-     * on a 0 0 64 64 canvas, so an element 10.9mm wide at scale 1 puts stroke 1.4 at 0.24mm of ink.
-     */
-    public const float BASE_ICON_PERCENT = 6.0;
-    public const float SYMBOL_STROKE_WIDTH = 1.4;
-    public const float SYMBOL_SIZE_PERCENT = 100.0;
-
-    /** Matches DEFAULT_ASPECT_RATIO in the editor, for a plot saved before `stage` existed. */
-    private const float DEFAULT_ASPECT_RATIO = 1.4;
 
     /**
      * An attachment above this is named rather than included.
@@ -83,6 +65,7 @@ readonly class TechRiderPdfRenderer
         private TechRiderContactsRenderer $contactsRenderer,
         private TechRiderAttachmentReader $attachmentReader,
         private TechRiderItemEmptiness $emptiness,
+        private TechRiderStagePlotPrintLayout $stagePlotLayout,
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
     ) {
@@ -155,7 +138,7 @@ readonly class TechRiderPdfRenderer
                 continue;
             }
 
-            $pending[] = $this->viewModel($item, $pendingAssets);
+            $pending[] = $this->viewModel($item, $workspace, $pendingAssets);
         }
 
         $flush(headerFirst: true);
@@ -292,18 +275,18 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * @param list<string> $assets collects the stage plot icons this item needs
+     * @param list<string> $assets collects the stage plot pictures this item needs
      *
      * @return array<string, mixed>
      */
-    private function viewModel(TechRiderItem $item, array &$assets): array
+    private function viewModel(TechRiderItem $item, string $workspace, array &$assets): array
     {
         $base = ['type' => $item->type->value, 'title' => $item->title, 'anchor' => self::anchor($item)];
 
         return match ($item->type) {
             TechRiderItemType::Text => $base + ['html' => $this->tipTapRenderer->render($item->content)],
             TechRiderItemType::PatchList => $base + $this->patchListViewModel($item),
-            TechRiderItemType::StagePlot => $base + $this->stagePlotViewModel($item, $assets),
+            TechRiderItemType::StagePlot => $base + $this->stagePlotViewModel($item, $workspace, $assets),
             TechRiderItemType::Contacts => $base + $this->contactsViewModel($item),
             TechRiderItemType::Document => $base,
         };
@@ -369,78 +352,12 @@ readonly class TechRiderPdfRenderer
      *
      * @return array<string, mixed>
      */
-    private function stagePlotViewModel(TechRiderItem $item, array &$assets): array
+    private function stagePlotViewModel(TechRiderItem $item, string $workspace, array &$assets): array
     {
-        $document = $item->content ?? [];
-        $aspectRatio = $document['stage']['aspect_ratio'] ?? null;
+        $layout = $this->stagePlotLayout->layout($item->content ?? [], $workspace);
+        array_push($assets, ...$layout['assets']);
 
-        $elements = [];
-        foreach (is_array($document['elements'] ?? null) ? $document['elements'] : [] as $element) {
-            if (!is_array($element)) {
-                continue;
-            }
-
-            $icon = TechRiderStagePlotIcon::tryFrom(is_string($element['icon'] ?? null) ? $element['icon'] : '');
-            if ($icon === null) {
-                continue;
-            }
-
-            $scale = is_numeric($element['scale'] ?? null) ? (float) $element['scale'] : 1.0;
-            $colour = $this->colourHex($element['colour'] ?? null);
-            $symbol = $this->symbolMarkup($icon);
-
-            // Only a PNG needs uploading. A symbol is already in the HTML by the time this runs.
-            if ($symbol === null) {
-                $assets[] = $this->iconPath($icon);
-            }
-
-            $elements[] = [
-                'symbol' => $symbol,
-                'image' => $icon->value . '.png',
-                'left' => round(((float) ($element['x'] ?? 0)) * 100, 4),
-                'top' => round(((float) ($element['y'] ?? 0)) * 100, 4),
-                'width' => round(self::BASE_ICON_PERCENT * $scale, 4),
-                'rotation' => is_int($element['rotation'] ?? null) ? $element['rotation'] : 0,
-                'label' => is_string($element['label'] ?? null) ? $element['label'] : null,
-                'colour' => $colour,
-                'symbol_colour' => $colour ?? $icon->category()->hex(),
-            ];
-        }
-
-        $legend = [];
-        foreach (is_array($document['legend'] ?? null) ? $document['legend'] : [] as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-
-            $icon = TechRiderStagePlotIcon::tryFrom(is_string($entry['icon'] ?? null) ? $entry['icon'] : '');
-            if ($icon === null) {
-                continue;
-            }
-
-            $symbol = $this->symbolMarkup($icon);
-            if ($symbol === null) {
-                $assets[] = $this->iconPath($icon);
-            }
-
-            $legend[] = [
-                'symbol' => $symbol,
-                'image' => $icon->value . '.png',
-                // The legend has no element behind it, so the category colour is the only one it has.
-                'symbol_colour' => $icon->category()->hex(),
-                'label' => is_string($entry['label'] ?? null) && $entry['label'] !== ''
-                    ? $entry['label']
-                    : $icon->label(),
-            ];
-        }
-
-        return [
-            'aspect_ratio' => is_numeric($aspectRatio) ? (float) $aspectRatio : self::DEFAULT_ASPECT_RATIO,
-            'elements' => $elements,
-            'legend' => $legend,
-            'symbol_stroke_width' => self::SYMBOL_STROKE_WIDTH,
-            'symbol_size_percent' => self::SYMBOL_SIZE_PERCENT,
-        ];
+        return $layout['view'];
     }
 
     /**
@@ -462,36 +379,6 @@ readonly class TechRiderPdfRenderer
                 is_array($item->content['note'] ?? null) ? $item->content['note'] : null,
             ),
         ];
-    }
-
-    private function colourHex(mixed $colour): ?string
-    {
-        if (!is_string($colour)) {
-            return null;
-        }
-
-        return \App\Enum\BandSpace\TechRiderColour::tryFrom($colour)?->hex();
-    }
-
-    private function iconPath(TechRiderStagePlotIcon $icon): string
-    {
-        return $this->projectDir . '/' . self::ICON_DIRECTORY . $icon->imagePath();
-    }
-
-    /**
-     * Inlined rather than uploaded as an asset: an SVG behind an <img> cannot see the page's colour
-     * and would print black. A missing file falls back to the PNG rather than failing the export.
-     */
-    private function symbolMarkup(TechRiderStagePlotIcon $icon): ?string
-    {
-        $path = $icon->symbolPath();
-        if ($path === null) {
-            return null;
-        }
-
-        $markup = @file_get_contents($this->projectDir . '/' . $path);
-
-        return $markup === false ? null : trim($markup);
     }
 
     /**

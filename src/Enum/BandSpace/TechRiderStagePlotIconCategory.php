@@ -15,10 +15,7 @@ enum TechRiderStagePlotIconCategory: string
     case Lighting = 'lighting';
     case Other = 'other';
 
-    /**
-     * What a drawn symbol takes when its element has no colour of its own. Same four values the
-     * placeholder PNGs are painted with, which until now existed only as pixels and a README table.
-     */
+    /** Served with the catalogue, so the four values live in one place. */
     public function hex(): string
     {
         return match ($this) {
