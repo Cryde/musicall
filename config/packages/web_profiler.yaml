@@ -9,5 +9,9 @@ when@test:
     framework:
         profiler:
             collect: false
-            # One storage per paratest worker: FileProfilerStorage appends to a single index.csv.
-            dsn: 'file:%kernel.cache_dir%/profiler%env(default::TEST_TOKEN)%'
+
+    # One storage per paratest worker: FileProfilerStorage appends to a single index.csv. Set on the storage's
+    # parameter, not framework.profiler.dsn: Symfony 8.2 inlines that option at compile time, and every worker
+    # shares the one container bin/test-parallel warms.
+    parameters:
+        profiler.storage.dsn: 'file:%kernel.cache_dir%/profiler%env(default::TEST_TOKEN)%'

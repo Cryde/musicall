@@ -42,7 +42,7 @@ class HttpClientErrorObservabilityListenerTest extends ApiTestCase
             'status' => 401,
             'route' => 'api_users_get_self',
             'method' => 'GET',
-            'message' => 'Access Denied. The user is not appropriately authenticated.',
+            'message' => 'Access Denied. The user is neither fully authenticated nor remembered.',
             'exception_class' => AccessDeniedException::class,
             'client_platform' => 'ios',
             'client_version' => '1.13.0',

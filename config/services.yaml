@@ -207,6 +207,15 @@ when@test:
         App\Tests\Double\RecordingHub:
             public: true
 
+        # Symfony 8.2 deprecates adding a listener to the compiled dispatcher at runtime, so a test
+        # hands its reaction to this listener instead. A new event needs its tag here.
+        App\Tests\Double\ScriptedEventListener:
+            public: true
+            tags:
+                - { name: kernel.event_listener, event: kernel.request }
+                - { name: kernel.event_listener, event: Symfony\Component\Mailer\Event\MessageEvent }
+                - { name: kernel.event_listener, event: App\Event\MessageSentEvent }
+
         # Only the interface, which is what publishers inject. Not mercure.hub.default itself: that
         # one is also what Authorization reads the token factory and public URL from, so replacing it
         # would stop the subscriber cookie being minted and take the #949 tests with it.

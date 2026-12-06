@@ -4,6 +4,7 @@ namespace App\Tests\Api\Message;
 
 use App\Entity\Message\MessageThreadMeta;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\ScriptedEventListener;
 use App\Tests\Factory\Message\MessageThreadMetaFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
@@ -84,7 +85,7 @@ class MessageEmailWorkerFailureTest extends ApiTestCase
     /** Brevo refusing the call: the mailer transport fails once it is actually sending. */
     private function failEveryEmailSend(): void
     {
-        self::getContainer()->get('event_dispatcher')->addListener(MessageEvent::class, static function (MessageEvent $event): void {
+        self::getContainer()->get(ScriptedEventListener::class)->on(MessageEvent::class, static function (MessageEvent $event): void {
             if (!$event->isQueued()) {
                 throw new TransportException('Brevo refused the call');
             }

@@ -6,6 +6,7 @@ namespace App\Tests\Api\Attribute;
 
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\ScriptedEventListener;
 use App\Tests\Factory\Attribute\InstrumentFactory;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -208,13 +209,12 @@ class InstrumentGetCollectionTest extends ApiTestCase
         // After RequestLocaleListener (7), which only resolves an enabled locale. Not the LocaleSwitcher: it
         // would also change the process-wide \Locale default, which outlives this test.
         $translator = $container->get('translator');
-        $container->get('event_dispatcher')->addListener(
+        $container->get(ScriptedEventListener::class)->on(
             KernelEvents::REQUEST,
             static function (RequestEvent $event) use ($locale, $translator): void {
                 $event->getRequest()->setLocale($locale);
                 $translator->setLocale($locale);
             },
-            0,
         );
     }
 }

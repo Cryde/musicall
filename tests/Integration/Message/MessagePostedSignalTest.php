@@ -14,6 +14,7 @@ use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\Procedure\Message\MessageSenderProcedure;
 use App\Tests\Double\RecordingHub;
+use App\Tests\Double\ScriptedEventListener;
 use App\Tests\Double\ThrowingHub;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
@@ -23,7 +24,6 @@ use App\Tests\Factory\Message\MessageThreadMetaFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -133,7 +133,7 @@ class MessagePostedSignalTest extends KernelTestCase
         self::bootKernel();
         $container = self::getContainer();
         $hub = $container->get(RecordingHub::class);
-        $container->get(EventDispatcherInterface::class)->addListener(
+        $container->get(ScriptedEventListener::class)->on(
             MessageSentEvent::class,
             static fn () => throw new \RuntimeException('the email provider is down'),
         );
