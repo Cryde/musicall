@@ -42,12 +42,8 @@
           @dragstart="handleDragStart($event, icon)"
           @click="emit('place', icon.slug)"
         >
-          <StagePlotIcon
-            :slug="icon.slug"
-            :image-url="icon.image_url"
-            :colour="icon.category_colour"
-            class="w-8 h-8"
-          />
+          <!-- The catalogue tile, the model seen in three quarters: easier to recognise than from above. -->
+          <img :src="icon.thumbnail_url" alt="" class="w-10 h-10 object-contain" draggable="false" />
           <span class="text-[10px] leading-tight text-center line-clamp-2">{{ icon.label }}</span>
         </button>
       </li>
@@ -61,7 +57,6 @@ import InputText from 'primevue/inputtext'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { iconCategoryLabel } from '../../../../constants/stagePlot.js'
-import StagePlotIcon from './StagePlotIcon.vue'
 
 const props = defineProps({
   icons: { type: Array, default: () => [] },

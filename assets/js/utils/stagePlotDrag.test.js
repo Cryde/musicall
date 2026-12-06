@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  distanceFrom,
   draggedElement,
   moveDraggedElement,
   placeFraction,
+  resizeDraggedElement,
   rotateDraggedElement,
-  scaleDraggedElement,
   startMoveDrag,
-  startRotateDrag,
-  startScaleDrag
+  startResizeDrag,
+  startRotateDrag
 } from './stagePlotDrag.js'
 
 /**
@@ -25,7 +24,7 @@ import {
  */
 
 function element(id, values = {}) {
-  return { id, icon: 'ampli', x: 0.5, y: 0.5, scale: 1, rotation: 0, ...values }
+  return { id, icon: 'ampli', x: 0.5, y: 0.5, rotation: 0, ...values }
 }
 
 /** What seed() does to the list: the same document, rebuilt as brand new objects. */
@@ -130,51 +129,81 @@ describe('moveDraggedElement', () => {
   })
 })
 
-describe('scaleDraggedElement', () => {
+describe('resizeDraggedElement', () => {
   const CENTRE = { x: 0, y: 0 }
+  // 50 pixels to the metre: a 2 m riser is drawn 100 pixels wide, its width grip 50 pixels out.
+  const PIXELS_PER_METRE = 50
 
-  it('resizes the element the user grabbed after a reseed has replaced it', () => {
-    const elements = [element('a', { scale: 1 }), element('b', { scale: 1 })]
+  function riser(id, values = {}) {
+    return element(id, { icon: 'riser', width: 2, depth: 2, ...values })
+  }
+
+  it('resizes the riser the user grabbed after a reseed has replaced it', () => {
+    const elements = [riser('a'), riser('b')]
     const grabbed = elements[0]
-    const drag = startScaleDrag(grabbed, CENTRE, distanceFrom(CENTRE, { x: 100, y: 0 }), 1)
+    const drag = startResizeDrag(grabbed, 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
 
     const reseeded = reseed(elements)
-    const resized = scaleDraggedElement(drag, reseeded, { x: 200, y: 0 })
+    const resized = resizeDraggedElement(drag, reseeded, { x: 100, y: 0 })
 
     assert.equal(resized, reseeded[0])
-    assert.equal(reseeded[0].scale, 2)
-    assert.equal(grabbed.scale, 1)
+    assert.equal(reseeded[0].width, 4)
+    assert.equal(reseeded[0].depth, 2)
+    assert.equal(grabbed.width, 2)
   })
 
-  it('clamps and steps to what the inspector slider offers', () => {
-    const elements = [element('a', { scale: 1 })]
-    const drag = startScaleDrag(elements[0], CENTRE, 100, 1)
+  it('sizes the depth from the pointer along the depth, towards the audience', () => {
+    const elements = [riser('a')]
+    const drag = startResizeDrag(elements[0], 'depth', CENTRE, { x: 0, y: 50 }, PIXELS_PER_METRE, 1)
 
-    scaleDraggedElement(drag, elements, { x: 1000, y: 0 })
-    assert.equal(elements[0].scale, 4)
+    resizeDraggedElement(drag, elements, { x: 40, y: 75 })
 
-    scaleDraggedElement(drag, elements, { x: 1, y: 0 })
-    assert.equal(elements[0].scale, 0.25)
-
-    scaleDraggedElement(drag, elements, { x: 130, y: 0 })
-    assert.equal(elements[0].scale, 1.25)
+    assert.equal(elements[0].depth, 3)
+    assert.equal(elements[0].width, 2)
   })
 
-  it('measures against the scale the element had when the grip was grabbed', () => {
-    const elements = [element('a', { scale: 2 })]
-    const drag = startScaleDrag(elements[0], CENTRE, 100, 1)
+  it('follows the side turned with the riser', () => {
+    // A quarter turn clockwise: the width now runs down the screen.
+    const elements = [riser('a', { rotation: 90 })]
+    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 0, y: 50 }, PIXELS_PER_METRE, 1)
 
-    const reseeded = reseed(elements)
-    scaleDraggedElement(drag, reseeded, { x: 150, y: 0 })
+    resizeDraggedElement(drag, elements, { x: 0, y: 75 })
+    assert.equal(elements[0].width, 3)
 
-    assert.equal(reseeded[0].scale, 3)
+    resizeDraggedElement(drag, elements, { x: 75, y: 50 })
+    assert.equal(elements[0].width, 2)
   })
 
-  it('reports nothing to resize once the element has been deleted mid drag', () => {
-    const elements = [element('a'), element('b')]
-    const drag = startScaleDrag(elements[0], CENTRE, 100, 1)
+  it('does not jump when the grip is grabbed off its middle', () => {
+    const elements = [riser('a')]
+    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 55, y: 0 }, PIXELS_PER_METRE, 1)
 
-    assert.equal(scaleDraggedElement(drag, reseed([elements[1]]), { x: 200, y: 0 }), null)
+    resizeDraggedElement(drag, elements, { x: 55, y: 0 })
+    assert.equal(elements[0].width, 2)
+
+    resizeDraggedElement(drag, elements, { x: 80, y: 0 })
+    assert.equal(elements[0].width, 3)
+  })
+
+  it('steps by 10 cm and stays within what a riser may measure', () => {
+    const elements = [riser('a')]
+    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
+
+    resizeDraggedElement(drag, elements, { x: 57, y: 0 })
+    assert.equal(elements[0].width, 2.3)
+
+    resizeDraggedElement(drag, elements, { x: 5000, y: 0 })
+    assert.equal(elements[0].width, 12)
+
+    resizeDraggedElement(drag, elements, { x: -40, y: 0 })
+    assert.equal(elements[0].width, 0.5)
+  })
+
+  it('reports nothing to resize once the riser has been deleted mid drag', () => {
+    const elements = [riser('a'), riser('b')]
+    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
+
+    assert.equal(resizeDraggedElement(drag, reseed([elements[1]]), { x: 100, y: 0 }), null)
   })
 })
 
@@ -238,12 +267,5 @@ describe('placeFraction', () => {
   it('keeps a placement inside the stage either way', () => {
     assert.equal(placeFraction(1.4, false), 1)
     assert.equal(placeFraction(-0.3, true), 0)
-  })
-})
-
-describe('distanceFrom', () => {
-  it('measures a pointer against a centre', () => {
-    assert.equal(distanceFrom({ x: 0, y: 0 }, { x: 3, y: 4 }), 5)
-    assert.equal(distanceFrom({ x: 10, y: 10 }, { x: 10, y: 10 }), 0)
   })
 })

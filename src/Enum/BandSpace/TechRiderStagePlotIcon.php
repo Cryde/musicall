@@ -9,9 +9,9 @@ namespace App\Enum\BandSpace;
  * fixture to keep in sync and a join to read something static. The value is the slug, and the
  * slug is also the filename, so there is one string to get right per icon.
  *
- * The first pass is what the reference rider actually places. Adding one means adding a case,
- * dropping the matching PNG in place and rendering its model's pictures (see the README beside
- * them); TechRiderStagePlotIconArtworkTest fails if any half is missing.
+ * The first pass is what the reference rider actually places. Adding one means adding a case and
+ * rendering its model's pictures (see the README beside them); TechRiderStagePlotIconArtworkTest
+ * fails if either half is missing.
  */
 enum TechRiderStagePlotIcon: string
 {
@@ -40,13 +40,6 @@ enum TechRiderStagePlotIcon: string
     /** Directory only, so the path is built in one place and the tests can check it. */
     public const string IMAGE_DIRECTORY = 'images/band_space/stage_plot';
 
-    /**
-     * Under assets/ rather than public/ because a symbol is inlined, never fetched by URL: an SVG
-     * behind an <img> is an isolated document that the page's colour cannot reach, so currentColor
-     * would render black.
-     */
-    public const string SYMBOL_DIRECTORY = 'assets/icons/stage_plot';
-
     /** @return list<string> for Assert\Choice, which cannot take an enum directly here. */
     public static function values(): array
     {
@@ -55,31 +48,12 @@ enum TechRiderStagePlotIcon: string
 
     /**
      * Under public/ and unhashed, unlike anything in assets/ which Vite fingerprints at build.
-     * A stable path means the picker, the stored document and any future server side renderer
-     * all name the same file, and a renderer reading from disk can predict the filename.
+     * A stable path means the catalogue, the Plan and the PDF renderer all name the same file, and
+     * the renderer reading from disk can predict the filename.
      */
-    public function imagePath(): string
+    public function picturePath(TechRiderStagePlotPicture $picture): string
     {
-        return sprintf('/%s/%s.png', self::IMAGE_DIRECTORY, $this->value);
-    }
-
-    /**
-     * Null is the normal state, not an error: symbols are drawn in batches so the stroke weight can
-     * be calibrated on a real print first. A null means fall back to the placeholder PNG.
-     */
-    public function symbolPath(): ?string
-    {
-        return match ($this) {
-            self::DrumKit,
-            self::WedgeMonitor,
-            self::GuitarAmp,
-            self::BassAmp,
-            self::VocalMic,
-            self::ParCan,
-            self::PowerSocket => sprintf('%s/%s.svg', self::SYMBOL_DIRECTORY, $this->value),
-
-            default => null,
-        };
+        return sprintf('/%s/%s/%s.png', self::IMAGE_DIRECTORY, $picture->value, $this->value);
     }
 
     public function category(): TechRiderStagePlotIconCategory
@@ -137,5 +111,20 @@ enum TechRiderStagePlotIcon: string
             self::Laptop => 'Ordinateur portable',
             self::PersonMarker => 'Emplacement musicien',
         };
+    }
+
+    /**
+     * Sized by the plot rather than by its model: it stores `width` and `depth`, is drawn from its
+     * picture's nine slices, and gets grips for both in the Plan.
+     */
+    public function isResizable(): bool
+    {
+        return $this === self::Riser;
+    }
+
+    /** Lies on the floor, so it is drawn under every other element, whatever order they were placed in. */
+    public function isFloor(): bool
+    {
+        return $this === self::Riser;
     }
 }

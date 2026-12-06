@@ -3,37 +3,53 @@
 {% else %}
     <div class="stage-block">
         {#
-            The aspect ratio is what makes the stored fractions mean the same thing here as on screen:
-            every position is a fraction of this box, so the box has to have the shape the editor had.
+            Everything is in millimetres at real scale: the editor ran its label rule at this size
+            before saving, so the side each label was given holds here.
         #}
-        <div class="stage" style="aspect-ratio: {{ item.aspect_ratio }}">
+        <div class="stage" style="width:{{ item.width }}mm;height:{{ item.height }}mm">
             {% for element in item.elements %}
                 <div
                     class="stage-item"
-                    style="left:{{ element.left }}%;top:{{ element.top }}%;width:{{ element.width }}%"
+                    style="left:{{ element.left }}mm;top:{{ element.top }}mm;width:{{ element.width }}mm;height:{{ element.height }}mm;transform:translate(-50%,-50%) rotate({{ element.rotation }}deg)"
                 >
-                    {% if element.symbol %}
-                        <span class="stage-symbol" style="transform:rotate({{ element.rotation }}deg);color:{{ element.symbol_colour }};--sp-stroke:{{ item.symbol_stroke_width }};width:{{ item.symbol_size_percent }}%">{{ element.symbol|raw }}</span>
-                    {% else %}
-                        <img src="{{ element.image }}" alt="" style="transform:rotate({{ element.rotation }}deg)">
-                    {% endif %}
-                    {% if element.label %}
-                        <span class="stage-label"{% if element.colour %} style="color:{{ element.colour }}"{% endif %}>{{ element.label }}</span>
+                    {# The fill, and over it the ink already in the element's colour, or a resizable element's outline. #}
+                    <span class="stage-picture" style="width:{{ element.picture_width }}mm;height:{{ element.picture_height }}mm">
+                        <img src="{{ element.image }}" alt="">
+                        {% if element.ink_image %}
+                            <img src="{{ element.ink_image }}" alt="">
+                        {% endif %}
+                    </span>
+                    {% if element.outline %}
+                        <span class="stage-outline" style="border:{{ element.outline }}mm solid {{ element.ink }}"></span>
                     {% endif %}
                 </div>
             {% endfor %}
-            <p class="stage-front">Face public</p>
+            {# After every picture, so no picture covers a label. #}
+            {% for element in item.elements|filter(element => element.label) %}
+                <span
+                    class="stage-label stage-label-{{ element.label_side }}"
+                    style="left:{{ element.label_left }}mm;top:{{ element.label_top }}mm;font-size:{{ item.label_font_size }}mm{% if element.label_colour %};color:{{ element.label_colour }}{% endif %}"
+                >{{ element.label }}</span>
+            {% endfor %}
+            <p class="stage-front" style="height:{{ item.front_bar_height }}mm;line-height:{{ item.front_bar_height }}mm">Face public</p>
+        </div>
+
+        <div class="stage-scale">
+            <span>Scène de {{ item.stage_width }} × {{ item.stage_depth }} m (largeur × profondeur)</span>
+            <span class="scale-bar">
+                <span class="scale-bar-line" style="width:{{ item.scale_bar.length }}mm"></span>
+                <span>{{ item.scale_bar.label }}</span>
+            </span>
         </div>
 
         {% if item.legend is not empty %}
             <ul class="legend">
                 {% for entry in item.legend %}
                     <li>
-                        {% if entry.symbol %}
-                            <span class="legend-symbol" style="color:{{ entry.symbol_colour }};--sp-stroke:{{ item.symbol_stroke_width }}">{{ entry.symbol|raw }}</span>
-                        {% else %}
+                        <span class="legend-picture">
                             <img src="{{ entry.image }}" alt="">
-                        {% endif %}
+                            <img src="{{ entry.ink_image }}" alt="">
+                        </span>
                         <span>{{ entry.label }}</span>
                     </li>
                 {% endfor %}

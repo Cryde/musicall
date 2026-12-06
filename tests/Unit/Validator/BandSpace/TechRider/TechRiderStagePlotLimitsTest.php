@@ -2,14 +2,15 @@
 
 namespace App\Tests\Unit\Validator\BandSpace\TechRider;
 
-use App\Service\BandSpace\TechRider\TechRiderPdfRenderer;
+use App\Enum\BandSpace\TechRiderStagePlotLabelSide;
+use App\Service\BandSpace\TechRider\TechRiderStagePlotPrintLayout;
 use App\Validator\BandSpace\TechRider\TechRiderStagePlot;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The stage plot editor repeats the server's limits so a control can refuse a value where the user
- * is looking rather than after a round trip: the element cap greys out placement, the scale range
- * bounds a slider, the rotations fill a button group.
+ * is looking rather than after a round trip: the element cap greys out placement, the size ranges
+ * bound the stage and riser fields, the rotations fill a button group.
  *
  * Duplicated on purpose, for the same reason as the colour palette and the patch list limits: the
  * numbers are PHP constants, so changing them is a deploy and the bundle rebuilds in the same
@@ -29,15 +30,24 @@ class TechRiderStagePlotLimitsTest extends TestCase
             'MAX_ELEMENTS' => TechRiderStagePlot::MAX_ELEMENTS,
             'MAX_LEGEND_ENTRIES' => TechRiderStagePlot::MAX_LEGEND_ENTRIES,
             'MAX_LABEL_LENGTH' => TechRiderStagePlot::MAX_LABEL_LENGTH,
-            'MIN_SCALE' => TechRiderStagePlot::MIN_SCALE,
-            'MAX_SCALE' => TechRiderStagePlot::MAX_SCALE,
             'MIN_ASPECT_RATIO' => TechRiderStagePlot::MIN_ASPECT_RATIO,
             'MAX_ASPECT_RATIO' => TechRiderStagePlot::MAX_ASPECT_RATIO,
-            // Not limits but geometry: the PDF redraws the plot from the same numbers, so a plot
-            // that drifts here prints at a different size or weight than the editor showed.
-            'BASE_ICON_PERCENT' => TechRiderPdfRenderer::BASE_ICON_PERCENT,
-            'SYMBOL_STROKE_WIDTH' => TechRiderPdfRenderer::SYMBOL_STROKE_WIDTH,
-            'SYMBOL_SIZE_PERCENT' => TechRiderPdfRenderer::SYMBOL_SIZE_PERCENT,
+            'MIN_STAGE_WIDTH' => TechRiderStagePlot::MIN_STAGE_WIDTH,
+            'MAX_STAGE_WIDTH' => TechRiderStagePlot::MAX_STAGE_WIDTH,
+            'DEFAULT_STAGE_WIDTH' => TechRiderStagePlot::DEFAULT_STAGE_WIDTH,
+            'DEFAULT_ASPECT_RATIO' => TechRiderStagePlot::DEFAULT_ASPECT_RATIO,
+            'MIN_RISER_SIZE' => TechRiderStagePlot::MIN_RISER_SIZE,
+            'MAX_RISER_SIZE' => TechRiderStagePlot::MAX_RISER_SIZE,
+            'SIZE_STEP' => TechRiderStagePlot::SIZE_STEP,
+            'LEGACY_RISER_PERCENT' => TechRiderStagePlot::LEGACY_RISER_PERCENT,
+            // Not limits but geometry: the editor decides each label's side at the printed size, and
+            // draws the riser's outline as the PDF does, so a drift here prints labels over each other.
+            'PDF_MAX_WIDTH_MM' => TechRiderStagePlotPrintLayout::MAX_WIDTH_MM,
+            'PDF_MAX_HEIGHT_MM' => TechRiderStagePlotPrintLayout::MAX_HEIGHT_MM,
+            'PDF_LABEL_FONT_SIZE_MM' => TechRiderStagePlotPrintLayout::LABEL_FONT_SIZE_MM,
+            'PDF_LABEL_GAP_MM' => TechRiderStagePlotPrintLayout::LABEL_GAP_MM,
+            'PDF_FRONT_BAR_MM' => TechRiderStagePlotPrintLayout::FRONT_BAR_MM,
+            'RISER_OUTLINE_METRES' => TechRiderStagePlotPrintLayout::RISER_OUTLINE_METRES,
         ];
     }
 
@@ -123,37 +133,55 @@ class TechRiderStagePlotLimitsTest extends TestCase
         $this->assertLessThanOrEqual(TechRiderStagePlot::MAX_ASPECT_RATIO, $default);
     }
 
-    /**
-     * Every ratio the editor offers has to be inside the range the server accepts, or a user picks
-     * one from a dropdown and the save is refused. Narrowing the range on the PHP side without
-     * pruning the list is the drift this catches.
-     */
-    public function test_every_offered_aspect_ratio_is_within_range(): void
+    /** The Plan's light ink is what the PDF prints an element with no colour in. */
+    public function test_the_plan_ink_matches_the_printed_ink(): void
     {
-        preg_match_all(
-            '/\{ value: ([0-9.]+), label: /',
-            $this->readEditor(),
-            $matches,
-        );
-        self::assertNotEmpty($matches[1], 'No ASPECT_RATIO_OPTIONS entries were parsed.');
+        preg_match("/export const PLAN_INK_LIGHT = '(#[0-9a-f]{6})'/", $this->read(), $matches);
+        self::assertNotEmpty($matches, sprintf('No PLAN_INK_LIGHT export found in %s.', self::CONSTANTS_PATH));
 
-        foreach ($matches[1] as $value) {
-            $ratio = $value + 0;
-            self::assertGreaterThanOrEqual(TechRiderStagePlot::MIN_ASPECT_RATIO, $ratio, (string) $value);
-            self::assertLessThanOrEqual(TechRiderStagePlot::MAX_ASPECT_RATIO, $ratio, (string) $value);
+        $this->assertSame(TechRiderStagePlotPrintLayout::DEFAULT_INK, $matches[1]);
+    }
+
+    /** A side the editor stores has to be one the server accepts, and the PDF can place. */
+    public function test_the_label_sides_match_the_enum(): void
+    {
+        preg_match('/export const LABEL_SIDES = Object\.freeze\(\[([^\]]+)]\)/', $this->read(), $matches);
+        self::assertNotEmpty($matches, sprintf('No LABEL_SIDES export found in %s.', self::CONSTANTS_PATH));
+
+        $sides = array_map(static fn (string $side): string => trim($side, " '\n"), explode(',', $matches[1]));
+        $expected = array_map(
+            static fn (TechRiderStagePlotLabelSide $side): string => $side->value,
+            TechRiderStagePlotLabelSide::cases(),
+        );
+        sort($sides);
+        sort($expected);
+
+        $this->assertSame($expected, $sides);
+    }
+
+    /** A preset outside the server's ranges would be refused the moment it is picked. */
+    public function test_every_stage_preset_is_within_range(): void
+    {
+        preg_match_all('/width: ([0-9.]+), depth: ([0-9.]+) }/', $this->read(), $matches, PREG_SET_ORDER);
+        self::assertNotEmpty($matches, 'No STAGE_PRESETS entries were parsed.');
+
+        foreach ($matches as [$preset, $width, $depth]) {
+            $ratio = ($width + 0) / ($depth + 0);
+            self::assertGreaterThanOrEqual(TechRiderStagePlot::MIN_STAGE_WIDTH, $width + 0, $preset);
+            self::assertLessThanOrEqual(TechRiderStagePlot::MAX_STAGE_WIDTH, $width + 0, $preset);
+            self::assertGreaterThanOrEqual(TechRiderStagePlot::MIN_ASPECT_RATIO, $ratio, $preset);
+            self::assertLessThanOrEqual(TechRiderStagePlot::MAX_ASPECT_RATIO, $ratio, $preset);
         }
     }
 
-    private function readEditor(): string
+    /** A new riser has to save. */
+    public function test_the_default_riser_size_is_within_range(): void
     {
-        // tests/Unit/Validator/BandSpace/TechRider -> project root
-        $path = \dirname(__DIR__, 5) . '/assets/js/components/BandSpace/TechRider/RiderStagePlotEditor.vue';
-        self::assertFileExists($path);
+        preg_match('/export const DEFAULT_RISER_SIZE = ([0-9.]+)/', $this->read(), $matches);
+        self::assertNotEmpty($matches, sprintf('No DEFAULT_RISER_SIZE export found in %s.', self::CONSTANTS_PATH));
 
-        $source = file_get_contents($path);
-        self::assertIsString($source);
-
-        return $source;
+        $this->assertGreaterThanOrEqual(TechRiderStagePlot::MIN_RISER_SIZE, $matches[1] + 0);
+        $this->assertLessThanOrEqual(TechRiderStagePlot::MAX_RISER_SIZE, $matches[1] + 0);
     }
 
     private function read(): string

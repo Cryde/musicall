@@ -34,11 +34,38 @@ class TechRiderStagePlot extends Constraint
      */
     public const int MAX_ELEMENT_ID_LENGTH = 64;
 
+    /**
+     * `scale` sized an element before #1463 drew everything to scale. It stays accepted, so a plot
+     * saved before still validates, and is ignored except as a riser's fallback size.
+     */
     public const float MIN_SCALE = 0.25;
     public const float MAX_SCALE = 4.0;
 
     public const float MIN_ASPECT_RATIO = 0.5;
     public const float MAX_ASPECT_RATIO = 3.0;
+
+    /** `stage.width`, in metres. The depth follows from the aspect ratio. */
+    public const float MIN_STAGE_WIDTH = 2.0;
+    public const float MAX_STAGE_WIDTH = 40.0;
+
+    /** What a plot saved before `stage.width` existed reads as. */
+    public const float DEFAULT_STAGE_WIDTH = 8.0;
+
+    /** What a plot saved before `stage` existed reads as, and a new plot starts with. */
+    public const float DEFAULT_ASPECT_RATIO = 1.4;
+
+    /** A riser's `width` and `depth`, in metres. Every other element takes its size from its model. */
+    public const float MIN_RISER_SIZE = 0.5;
+    public const float MAX_RISER_SIZE = 12.0;
+
+    /** The step of every size the editor offers, in metres. */
+    public const float SIZE_STEP = 0.1;
+
+    /**
+     * A riser saved with only `scale` reads as a square of this share of the stage width per unit of
+     * scale, which is how wide the editor drew it before #1463.
+     */
+    public const float LEGACY_RISER_PERCENT = 6.0;
 
     /**
      * Any whole degree. A stage is not built on a grid: wedges angle in towards a performer and a
@@ -67,6 +94,9 @@ class TechRiderStagePlot extends Constraint
     public string $unknownIconMessage = 'band_space.tech_rider.stage_plot.icon_unknown';
     public string $unknownColourMessage = 'band_space.tech_rider.stage_plot.colour_unknown';
     public string $aspectRatioOutOfRangeMessage = 'band_space.tech_rider.stage_plot.aspect_ratio_out_of_range';
+    public string $stageWidthOutOfRangeMessage = 'band_space.tech_rider.stage_plot.stage_width_out_of_range';
+    public string $riserSizeOutOfRangeMessage = 'band_space.tech_rider.stage_plot.riser_size_out_of_range';
+    public string $unknownLabelSideMessage = 'band_space.tech_rider.stage_plot.label_side_unknown';
 
     public function getTargets(): string
     {
