@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { greyAlphaPng } from './png.js'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 const OUTPUT = join(ROOT, 'public/images/band_space/stage_plot')
@@ -14,9 +15,14 @@ const SETTINGS = {
   pixelsPerMetre: 530,
   // About 0.25 mm on that print, the weight the stage plot's symbols were calibrated to.
   inkWidth: 3,
-  thumbnailSize: 168
+  thumbnailSize: 168,
+  // The dark fill and the tile: smooth shading, where a lossy WebP this good shows no artefact.
+  webpQuality: 0.9,
+  // The dark fill is only drawn on screens, under the ink drawn at full density, which keeps the
+  // edges sharp: half the print density is enough for its soft shading, at a quarter of the weight.
+  darkScale: 0.5
 }
-// Past this, the plan pictures should move to WebP or a lower density: every rider's PDF uploads them.
+// Past this, lower the density or the WebP quality: the pictures ship with every deploy.
 const SIZE_BUDGET_BYTES = 5 * 1024 * 1024
 
 // The page only reaches three.js and the engine, both read from this checkout.
@@ -79,8 +85,10 @@ try {
       ([name, settings]) => window.stagePlotArtwork.renderPictures(name, settings),
       [slug, SETTINGS]
     )
-    for (const [path, base64] of Object.entries(files)) {
-      const bytes = Buffer.from(base64, 'base64')
+    for (const [path, picture] of Object.entries(files)) {
+      const bytes = picture.webp
+        ? Buffer.from(picture.webp, 'base64')
+        : greyAlphaPng(picture.width, picture.height, Buffer.from(picture.greyAlpha, 'base64'))
       await mkdir(dirname(join(OUTPUT, path)), { recursive: true })
       if (await writeIfChanged(join(OUTPUT, path), bytes)) changed++
       written.add(path)
@@ -99,7 +107,7 @@ try {
     `${slugs.length} models, ${written.size + 1} files, ${(totalBytes / 1024 / 1024).toFixed(2)} MB, ${changed} changed.`
   )
   if (totalBytes > SIZE_BUDGET_BYTES)
-    console.warn('Over 5 MB: switch the plan pictures to WebP or lower the density.')
+    console.warn('Over 5 MB: lower the density or the WebP quality.')
 } finally {
   await browser.close()
 }
