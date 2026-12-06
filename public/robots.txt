@@ -1,2 +1,13 @@
+# Moteurs chinois : pas de valeur pour un site francophone, aussi bloqués par User-Agent côté Caddy
+User-agent: Baiduspider
+Disallow: /
+
+User-agent: Baiduspider-render
+Disallow: /
+
+User-agent: Sogou web spider
+Disallow: /
+
+# Ne pas ajouter /api/ : Googlebot en a besoin pour afficher les pages de la SPA.
 User-agent: *
-Disallow: 
+Disallow: /oauth/
