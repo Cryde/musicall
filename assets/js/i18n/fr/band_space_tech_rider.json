@@ -286,12 +286,16 @@
     "no_icon_found": "Aucune icône trouvée"
   },
   "icon_picker": {
-    "label": "Icônes disponibles",
-    "title": "Icônes",
-    "search_placeholder": "Rechercher...",
-    "search_label": "Rechercher une icône",
+    "label": "Catalogue des éléments",
+    "title": "Catalogue",
+    "count": "{count} élément | {count} éléments",
+    "search_placeholder": "Rechercher un élément",
+    "search_label": "Rechercher dans le catalogue",
+    "categories": "Catégories",
     "all": "Tout",
-    "no_match": "Aucune icône ne correspond.",
+    "no_match": "Aucun élément ne correspond.",
+    "no_match_query": "Aucun élément ne correspond à « {query} ».",
+    "hint": "Cliquez pour poser au centre, ou glissez sur la scène.",
     "place": "Placer {icon} au centre de la scène",
     "category": {
       "audio": "Son",

@@ -55,7 +55,7 @@
       >
         <template #option="{ option }">
           <span class="flex items-center gap-2">
-            <img :src="option.thumbnail_url" alt="" class="w-6 h-6 object-contain" />
+            <img :src="option.thumbnail_url" alt="" loading="lazy" class="w-6 h-6 object-contain" />
             <span>{{ option.label }}</span>
           </span>
         </template>

@@ -57,6 +57,14 @@ class TechRiderStagePlotIconResource
     /** Served rather than mapped in the browser so the four values live in one place. */
     public string $categoryColour;
 
+    /** The catalogue's section: the instrument's family, or the category of anything else. */
+    public string $family;
+
+    public string $familyLabel;
+
+    /** Where the section comes in the catalogue, from 0. */
+    public int $familyPosition;
+
     /**
      * The light Plan's fill picture. Unhashed and under public/, so this URL is stable across builds,
      * as are the other three pictures.

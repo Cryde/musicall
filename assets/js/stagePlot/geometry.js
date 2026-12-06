@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { MAT } from './materials.js'
 
 export const UP = new THREE.Vector3(0, 1, 0)
+export const v2 = (x, y) => new THREE.Vector2(x, y)
 const Z_AXIS = new THREE.Vector3(0, 0, 1)
 export const boxG = (w, h, d) => new THREE.BoxGeometry(w, h, d)
 export const rboxG = (w, h, d, r = 0.012) => new RoundedBoxGeometry(w, h, d, 2, r)
@@ -94,29 +95,45 @@ export function beam(mesh) {
   return mesh
 }
 
-export function drum(parent, { r, depth, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 }) {
+/** A drum along its local y: a shell, a head and a hoop at each end. A kit's shell is open, its heads close it. */
+export function drum(
+  parent,
+  {
+    r,
+    depth,
+    x = 0,
+    y = 0,
+    z = 0,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+    shell = MAT.shell,
+    open = false,
+    segments = 28,
+    hoop = [6, 36]
+  }
+) {
   const group = new THREE.Group()
-  add(group, cylG(r, r, depth, 28), MAT.shell)
-  add(group, cylG(r * 1.012, r * 1.012, 0.006, 28), MAT.head, 0, depth / 2 + 0.003, 0)
-  add(group, cylG(r * 1.012, r * 1.012, 0.006, 28), MAT.head, 0, -depth / 2 - 0.003, 0)
-  add(
-    group,
-    new THREE.TorusGeometry(r * 1.018, 0.007, 6, 36),
-    MAT.chrome,
-    0,
-    depth / 2,
-    0,
-    Math.PI / 2
-  )
-  add(
-    group,
-    new THREE.TorusGeometry(r * 1.018, 0.007, 6, 36),
-    MAT.chrome,
-    0,
-    -depth / 2,
-    0,
-    Math.PI / 2
-  )
+  add(group, new THREE.CylinderGeometry(r, r, depth, segments, 1, open), shell)
+  for (const side of [1, -1]) {
+    add(
+      group,
+      cylG(r * 1.012, r * 1.012, 0.006, segments),
+      MAT.head,
+      0,
+      side * (depth / 2 + 0.003),
+      0
+    )
+    add(
+      group,
+      new THREE.TorusGeometry(r * 1.018, 0.007, hoop[0], hoop[1]),
+      MAT.chrome,
+      0,
+      (side * depth) / 2,
+      0,
+      Math.PI / 2
+    )
+  }
   group.position.set(x, y, z)
   group.rotation.set(rx, ry, rz)
   parent.add(group)
@@ -143,6 +160,18 @@ export function mic(parent, at, direction, { length = 0.16, ball = 0.027 } = {})
   group.position.set(...at)
   group.quaternion.setFromUnitVectors(UP, direction.clone().normalize())
   parent.add(group)
+}
+
+/** A laptop open on its keyboard's centre (x, y, z), its screen toward -z and leant by `lidTilt` from upright. */
+export function laptop(parent, x, y, z, lidTilt) {
+  add(parent, rboxG(0.32, 0.016, 0.22, 0.005), MAT.silver, x, y, z)
+  add(parent, new THREE.PlaneGeometry(0.28, 0.1), MAT.panel, x, y + 0.0085, z + 0.025, -Math.PI / 2)
+  const lid = new THREE.Group()
+  lid.position.set(x, y + 0.008, z - 0.11)
+  lid.rotation.x = lidTilt
+  parent.add(lid)
+  add(lid, rboxG(0.32, 0.21, 0.008, 0.004), MAT.silver, 0, 0.105, 0)
+  add(lid, new THREE.PlaneGeometry(0.29, 0.18), MAT.laptopScreen, 0, 0.108, 0.0045)
 }
 
 export function throne(parent, x = 0, z = 0) {
@@ -186,24 +215,28 @@ export function outlineUv(points, wall = null) {
   }
 }
 
-/** An outline in the xy plane given thickness, from z = 0 to z = depth; `bevel` chamfers its edges. */
-export function slab(points, depth, { uv, bevel = 0 } = {}) {
+/** An outline in the xy plane given thickness, from z = 0 to z = depth; `bevel` rounds its edges. */
+export function slab(points, depth, { uv, bevel = 0, bevelSegments = 1 } = {}) {
   const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(points), {
     depth: depth - bevel * 2,
     bevelEnabled: bevel > 0,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 1,
+    bevelSegments,
     UVGenerator: uv
   })
   return geometry.translate(0, 0, bevel)
 }
 
-/** A side profile drawn in (z, y) pairs, given its width along x and centred on x = 0. */
-export function profileX(points, width) {
+/**
+ * A side profile drawn in (z, y) pairs, given its width along x and centred on x = 0. A bevel grows
+ * the outline by its size, so a bevelled profile is drawn that much inside.
+ */
+export function profileX(points, width, { bevel = 0, bevelSegments = 1 } = {}) {
   return slab(
     points.map(([z, y]) => new THREE.Vector2(z, y)),
-    width
+    width,
+    { bevel, bevelSegments }
   )
     .rotateY(-Math.PI / 2)
     .translate(width / 2, 0, 0)
@@ -230,6 +263,15 @@ export function planeIn(width, height, texture, rect) {
   return remapUv(new THREE.PlaneGeometry(width, height), texture, rect)
 }
 
+/** archedPlate's ring t, from 0 at the rim to 1 at the crown: the outline drawn in toward `middle`. */
+const archRing = (point, middle, t) => [
+  point.x * (1 - t * 0.97),
+  middle + (point.y - middle) * (1 - t * 0.5)
+]
+
+/** How high archedPlate's ring t stands. */
+const archRise = (height, t) => height * (1 - (1 - t) ** 2)
+
 /** A violin's arched plate: rings of the outline drawn in and raised along z; its rim stays the outline, which the plan inks. */
 export function archedPlate(points, height, rings = 7) {
   const box = new THREE.Box2().setFromPoints(points)
@@ -240,10 +282,9 @@ export function archedPlate(points, height, rings = 7) {
   const index = []
   for (let k = 0; k <= rings; k++) {
     const t = k / rings
-    const z = height * (1 - (1 - t) ** 2)
+    const z = archRise(height, t)
     for (const point of points) {
-      const x = point.x * (1 - t * 0.97)
-      const y = middle + (point.y - middle) * (1 - t * 0.5)
+      const [x, y] = archRing(point, middle, t)
       positions.push(x, y, z)
       uvs.push((x - box.min.x) / size.x, (y - box.min.y) / size.y)
     }
@@ -267,6 +308,55 @@ export function archedPlate(points, height, rings = 7) {
   geometry.setIndex(index)
   geometry.computeVertexNormals()
   return geometry
+}
+
+/** Whether (x, y) is inside the closed polygon `ring` of [x, y] pairs. */
+export function insidePolygon(x, y, ring) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** How high archedPlate() stands at (x, y): the innermost of its rings that still encloses the point. */
+export function archHeight(points, height, x, y) {
+  const box = new THREE.Box2().setFromPoints(points)
+  const middle = (box.min.y + box.max.y) / 2
+  let reached = 0
+  for (let k = 1; k <= 28; k++) {
+    const t = k / 28
+    if (
+      !insidePolygon(
+        x,
+        y,
+        points.map((point) => archRing(point, middle, t))
+      )
+    )
+      break
+    reached = t
+  }
+  return archRise(height, reached)
+}
+
+/** Gives every mesh of `group` drawn in `from` the material `to`: a shared helper's part in a family's finish. */
+export function retint(group, from, to) {
+  group.traverse((object) => {
+    if (object.material === from) object.material = to
+  })
+}
+
+/** A headstock group tilted back at the nut, and a function taking a point of the instrument into its frame. */
+export function tiltedHead(instrument, nutY, boardTop, angle) {
+  const head = new THREE.Group()
+  head.position.set(0, nutY + 0.004, boardTop - 0.006)
+  head.rotation.x = -angle
+  instrument.add(head)
+  head.updateMatrix()
+  const into = head.matrix.clone().invert()
+  return { head, toHead: (point) => new THREE.Vector3(...point).applyMatrix4(into).toArray() }
 }
 
 /** A U-bend of tubing in the xy plane, centred on (x, y), its two ends `span` apart, bulging toward `angle`. */

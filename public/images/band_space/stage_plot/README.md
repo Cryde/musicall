@@ -15,17 +15,31 @@ keeps one name, and a renderer reading from disk can predict it.
 `npm run stage-plot-artwork` renders every model of `assets/js/stagePlot/registry.js` through the
 local Chrome (`playwright-core`, no browser download) and writes:
 
-- `plan/light/{slug}.png` and `plan/dark/{slug}.png`: the model seen from straight above in that
-  theme's Plan fill, with its soft shadow, on a transparent background;
-- `plan/ink/{slug}.png`: its ink alone, as an alpha mask, the same size as the fills. It is filled
+- `plan/light/{slug}.png`: the model seen from straight above in the light Plan's fill, with its
+  soft shadow, on a transparent background;
+- `plan/dark/{slug}.webp`: the same in the dark Plan's fill, over the same metres at half the
+  pixels;
+- `plan/ink/{slug}.png`: its ink alone, as an alpha mask, the size of the light fill. It is filled
   with the element's colour, or the theme's ink, where it is drawn, so one mask serves every colour;
-- `thumb/{slug}.png`: the catalogue tile, the model in three quarters;
+- `thumb/{slug}.webp`: the catalogue tile, the model in three quarters;
 - `manifest.json`: each model's footprint, `width` and `depth` in metres, and the pictures'
   `pixels_per_metre`. A plan picture is centred on its footprint, and its size in metres is its size
   in pixels divided by `pixels_per_metre`: wider than the footprint, by its shadow.
 
 The output is deterministic: a second run changes no file unless a model changed. It runs on a
 developer's machine, never in CI, and its output is committed.
+
+## Formats, and their weight
+
+The pictures are committed, so the script warns when they pass 5 MB together. 102 models weigh
+4.8 MB, where Chrome's own RGBA PNGs weighed 22 MB.
+
+- **The light fill and the ink mask stay PNG**, because the PDF reads them with GD in production. The
+  Plan is grey, so they are grey with an alpha, written by `artwork/png.js` with each row's filter
+  chosen and zlib at its best. GD reads that as truecolour, which the ink's tint needs.
+- **The dark fill and the thumbnail are WebP**: only browsers draw them. The dark fill is lossy at
+  half the light fill's density, which the Plan does not show: the browser scales it to the same
+  metres, and the riser's slices are cut in percentages.
 
 ## How they are drawn at real scale (#1463)
 
@@ -57,8 +71,16 @@ be known.
 
 ## Adding an icon
 
-1. Add a case to `TechRiderStagePlotIcon` with its `category()` and French `label()`.
-2. Add its model to `BUILDERS` in `assets/js/stagePlot/registry.js` and run `npm run stage-plot-artwork`.
+The models are filed by family under `assets/js/stagePlot/families/{family}/`: `models.js` builds
+them with three.js, `catalogue.js` holds the words a search matches, which the picker reads without
+three.js, and `suggestions.js`, when the family has one, the rows each element suggests for the
+patch list.
+
+1. Add a case to `TechRiderStagePlotIcon`, in its family's place: the catalogue lists the icons in
+   the order the enum declares them. Give it its `family()` and French `label()`; its `category()`
+   comes from the family.
+2. Add its builder to `BUILDERS` in its family's `models.js` and its tags to its `catalogue.js`, then
+   run `npm run stage-plot-artwork`.
 
 `TechRiderStagePlotIconArtworkTest` fails if a case is missing a picture or a footprint, or if a
-picture is on disk for no case.
+picture is on disk for no case; `assets/js/stagePlot/catalogue.test.js` if a model has no tags.

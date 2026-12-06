@@ -9,13 +9,201 @@
       "width": 0.483,
       "depth": 0.455
     },
-    "guitar_amp": {
-      "width": 0.76,
-      "depth": 0.37
+    "drum_kit_jazz": {
+      "width": 1.8,
+      "depth": 1.6
     },
-    "bass_amp": {
-      "width": 0.624,
-      "depth": 0.43
+    "drum_kit_double": {
+      "width": 2.4,
+      "depth": 2.1
+    },
+    "drum_kit_electronic": {
+      "width": 1.6,
+      "depth": 1.4
+    },
+    "kick_drum": {
+      "width": 0.684,
+      "depth": 0.874
+    },
+    "snare_drum": {
+      "width": 0.428,
+      "depth": 0.439
+    },
+    "floor_tom": {
+      "width": 0.508,
+      "depth": 0.505
+    },
+    "hi_hat": {
+      "width": 0.464,
+      "depth": 0.642
+    },
+    "cymbal_straight": {
+      "width": 0.544,
+      "depth": 0.539
+    },
+    "cymbal_boom": {
+      "width": 0.566,
+      "depth": 0.926
+    },
+    "drum_rug": {
+      "width": 2,
+      "depth": 1.8
+    },
+    "drum_shield": {
+      "width": 2.305,
+      "depth": 0.85
+    },
+    "drum_pad": {
+      "width": 0.445,
+      "depth": 0.406
+    },
+    "double_pedal": {
+      "width": 0.485,
+      "depth": 0.38
+    },
+    "congas": {
+      "width": 0.892,
+      "depth": 0.404
+    },
+    "cajon": {
+      "width": 0.3,
+      "depth": 0.301
+    },
+    "bongos": {
+      "width": 0.475,
+      "depth": 0.393
+    },
+    "djembe": {
+      "width": 0.344,
+      "depth": 0.344
+    },
+    "darbuka": {
+      "width": 0.48,
+      "depth": 0.462
+    },
+    "timbales": {
+      "width": 0.947,
+      "depth": 0.629
+    },
+    "timpani": {
+      "width": 1.565,
+      "depth": 0.934
+    },
+    "tambourine": {
+      "width": 0.539,
+      "depth": 0.413
+    },
+    "frame_drum": {
+      "width": 0.457,
+      "depth": 0.464
+    },
+    "percussion_table": {
+      "width": 0.714,
+      "depth": 0.464
+    },
+    "cowbell": {
+      "width": 0.48,
+      "depth": 0.384
+    },
+    "mark_tree": {
+      "width": 0.72,
+      "depth": 0.474
+    },
+    "gong": {
+      "width": 1.21,
+      "depth": 0.57
+    },
+    "xylophone": {
+      "width": 1.336,
+      "depth": 0.691
+    },
+    "vibraphone": {
+      "width": 1.365,
+      "depth": 0.734
+    },
+    "electric_guitar": {
+      "width": 0.35,
+      "depth": 0.403
+    },
+    "acoustic_guitar": {
+      "width": 0.406,
+      "depth": 0.468
+    },
+    "bass_guitar": {
+      "width": 0.35,
+      "depth": 0.403
+    },
+    "electric_guitar_single_cut": {
+      "width": 0.35,
+      "depth": 0.408
+    },
+    "electric_guitar_hollow": {
+      "width": 0.407,
+      "depth": 0.404
+    },
+    "electric_guitar_slab": {
+      "width": 0.35,
+      "depth": 0.402
+    },
+    "classical_guitar": {
+      "width": 0.373,
+      "depth": 0.453
+    },
+    "bass_guitar_5": {
+      "width": 0.358,
+      "depth": 0.406
+    },
+    "acoustic_bass": {
+      "width": 0.439,
+      "depth": 0.478
+    },
+    "double_bass": {
+      "width": 0.917,
+      "depth": 0.753
+    },
+    "pedal_steel": {
+      "width": 0.879,
+      "depth": 0.884
+    },
+    "violin": {
+      "width": 0.8,
+      "depth": 0.334
+    },
+    "viola": {
+      "width": 0.35,
+      "depth": 0.307
+    },
+    "cello": {
+      "width": 0.586,
+      "depth": 1.048
+    },
+    "harp": {
+      "width": 1.556,
+      "depth": 0.572
+    },
+    "banjo": {
+      "width": 0.35,
+      "depth": 0.5
+    },
+    "mandolin": {
+      "width": 0.264,
+      "depth": 0.441
+    },
+    "ukulele": {
+      "width": 0.243,
+      "depth": 0.371
+    },
+    "bouzouki": {
+      "width": 0.35,
+      "depth": 0.457
+    },
+    "oud": {
+      "width": 0.37,
+      "depth": 0.477
+    },
+    "sitar": {
+      "width": 1.6,
+      "depth": 1.1
     },
     "keyboard": {
       "width": 1.3,
@@ -24,6 +212,142 @@
     "keyboard_stand": {
       "width": 0.752,
       "depth": 0.52
+    },
+    "keyboard_double": {
+      "width": 1.32,
+      "depth": 0.77
+    },
+    "grand_piano": {
+      "width": 2.696,
+      "depth": 1.515
+    },
+    "upright_piano": {
+      "width": 1.52,
+      "depth": 1.175
+    },
+    "organ": {
+      "width": 1.983,
+      "depth": 1.243
+    },
+    "electric_piano": {
+      "width": 1.152,
+      "depth": 0.616
+    },
+    "synth": {
+      "width": 0.673,
+      "depth": 0.5
+    },
+    "accordion": {
+      "width": 0.44,
+      "depth": 0.462
+    },
+    "brass": {
+      "width": 0.588,
+      "depth": 0.316
+    },
+    "trumpet": {
+      "width": 0.216,
+      "depth": 0.227
+    },
+    "trombone": {
+      "width": 0.407,
+      "depth": 0.312
+    },
+    "saxophone_alto": {
+      "width": 0.373,
+      "depth": 0.44
+    },
+    "saxophone_tenor": {
+      "width": 0.425,
+      "depth": 0.508
+    },
+    "saxophone_baritone": {
+      "width": 0.451,
+      "depth": 0.57
+    },
+    "clarinet": {
+      "width": 0.245,
+      "depth": 0.235
+    },
+    "flute": {
+      "width": 0.19,
+      "depth": 0.168
+    },
+    "oboe": {
+      "width": 0.208,
+      "depth": 0.183
+    },
+    "bassoon": {
+      "width": 0.472,
+      "depth": 0.391
+    },
+    "french_horn": {
+      "width": 0.513,
+      "depth": 0.399
+    },
+    "tuba": {
+      "width": 0.548,
+      "depth": 0.429
+    },
+    "harmonica": {
+      "width": 0.29,
+      "depth": 0.381
+    },
+    "guitar_amp": {
+      "width": 0.76,
+      "depth": 0.37
+    },
+    "bass_amp": {
+      "width": 0.624,
+      "depth": 0.43
+    },
+    "guitar_combo": {
+      "width": 0.7,
+      "depth": 0.286
+    },
+    "guitar_combo_small": {
+      "width": 0.52,
+      "depth": 0.245
+    },
+    "guitar_stack": {
+      "width": 0.782,
+      "depth": 0.368
+    },
+    "bass_combo": {
+      "width": 0.592,
+      "depth": 0.446
+    },
+    "bass_cab": {
+      "width": 0.632,
+      "depth": 0.456
+    },
+    "acoustic_amp": {
+      "width": 0.427,
+      "depth": 0.392
+    },
+    "keyboard_amp": {
+      "width": 0.592,
+      "depth": 0.424
+    },
+    "pedalboard": {
+      "width": 0.634,
+      "depth": 0.586
+    },
+    "dj_decks": {
+      "width": 1.4,
+      "depth": 0.702
+    },
+    "dj_controller": {
+      "width": 1.2,
+      "depth": 0.673
+    },
+    "sampler": {
+      "width": 0.484,
+      "depth": 0.461
+    },
+    "drum_machine": {
+      "width": 0.66,
+      "depth": 0.46
     },
     "vocal_mic": {
       "width": 0.533,
@@ -53,10 +377,6 @@
       "width": 0.57,
       "depth": 0.53
     },
-    "power_socket": {
-      "width": 0.534,
-      "depth": 0.161
-    },
     "par_can": {
       "width": 0.3,
       "depth": 0.365
@@ -68,6 +388,10 @@
     "strobe": {
       "width": 0.392,
       "depth": 0.2
+    },
+    "power_socket": {
+      "width": 0.534,
+      "depth": 0.161
     },
     "riser": {
       "width": 1,
