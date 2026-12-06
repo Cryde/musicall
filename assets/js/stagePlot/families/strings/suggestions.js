@@ -1,6 +1,13 @@
 import { backline, input } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
+  violin: {
+    group: 'brass_strings',
+    items: [
+      input('vln', 'VLN', 'DPA 4099', { stand: 'Pince', phantom: true }),
+      input('di', 'VLN DI', 'DI active', { phantom: true, checked: false })
+    ]
+  },
   viola: {
     group: 'brass_strings',
     items: [

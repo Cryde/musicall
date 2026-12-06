@@ -13,4 +13,14 @@ enum TechRiderStagePlotLabelSide: string
     case Above = 'above';
     case Left = 'left';
     case Right = 'right';
+
+    public function opposite(): self
+    {
+        return match ($this) {
+            self::Below => self::Above,
+            self::Above => self::Below,
+            self::Left => self::Right,
+            self::Right => self::Left,
+        };
+    }
 }

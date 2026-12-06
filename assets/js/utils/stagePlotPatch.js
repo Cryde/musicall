@@ -1,0 +1,369 @@
+import { SUGGESTIONS } from '../stagePlot/suggestions.js'
+import { blankPatchRow, MAX_CHANNEL, nextChannel } from './patchGrid.js'
+import { PATCH_DIRECTIONS } from './patchListTabs.js'
+import { elementName } from './stagePlotNames.js'
+import { toMetres } from './stagePlotScale.js'
+
+/**
+ * The patch list a stage plot proposes, and the rules of the stage around each element (#1466).
+ *
+ * A plot is read as `{ elements, stage, rows: { inputs, outputs }, iconsBySlug }`: the elements in the
+ * order placed, the patch list's rows, and the catalogue by slug.
+ */
+
+/** The usual order of a patch list: drums first, then the rhythm section, the melody, the voices. */
+export const GROUP_ORDER = [
+  'drums',
+  'percussion',
+  'bass',
+  'guitars',
+  'keys',
+  'brass_strings',
+  'machines',
+  'vocals',
+  'monitors',
+  'other'
+]
+
+/** The rows each role must suggest, because the rules below look them up by key. */
+export const ROLE_KEYS = {
+  'electric-guitar': ['inputs:di'],
+  'guitar-amp': [],
+  bass: ['inputs:di'],
+  'bass-amp': ['inputs:di'],
+  kit: ['backline:throne'],
+  'kit-part': [],
+  'extra-input': ['inputs:line']
+}
+
+// A DI or a mic this close to a source is probably that source's; an amp this close to a guitar is that guitar's.
+const NEAR = 1.5
+const BESIDE = 3
+
+/** The groups a DI or a mic standing beside one of their sources joins. */
+const SOURCE_GROUPS = ['drums', 'percussion', 'bass', 'guitars', 'keys', 'brass_strings']
+
+/** What an element is to the rules, whatever its model: every guitar body is an `electric-guitar`. */
+function roleOf(element) {
+  return SUGGESTIONS[element.icon]?.role ?? null
+}
+
+/** The rows an element made, or only the one its suggestion `key` made. Rows carry the API's field names. */
+export function rowMatcher(elementId, key = null) {
+  return (row) => row.element_id === elementId && (key === null || row.suggestion === key)
+}
+
+/** The row an element's suggestion `key` made in one list, or null. */
+export function linkedRow(rows, elementId, key) {
+  return rows.find(rowMatcher(elementId, key)) ?? null
+}
+
+export function rowsOfElement(rows, elementId) {
+  return [...rows.inputs, ...rows.outputs].filter(rowMatcher(elementId))
+}
+
+/** A label the band typed, not the catalogue name every element starts with. */
+function ownLabel(element, iconsBySlug) {
+  const label = element.label?.trim() ?? ''
+
+  return label && label !== iconsBySlug[element.icon]?.label ? label : null
+}
+
+/**
+ * How an element's own label names its rows, by the `naming` of its suggestions. Without a label
+ * of its own, a row keeps the suggestion's name.
+ */
+export const NAMING_RULES = {
+  // « LEAD VOX » from « Chant lead », « BACK VOX » from « Chœurs », else the label.
+  vocal: (label, upper) => {
+    if (/lead|principal/i.test(label)) return 'LEAD VOX'
+    if (/ch(œ|oe)ur|back/i.test(label)) return 'BACK VOX'
+    return upper
+  },
+  // « RETOUR 2 » from « Retour 2 ».
+  label: (_label, upper) => upper,
+  // « IEM BATTERIE » from « In-ear batterie ».
+  'in-ear': (_label, upper) => `IEM ${upper.replace(/^IN-?EAR\s*/, '')}`.trim()
+}
+
+function suggestedName(element, suggestion, iconsBySlug) {
+  const rule = NAMING_RULES[SUGGESTIONS[element.icon]?.naming]
+  const label = ownLabel(element, iconsBySlug)
+
+  return rule && label ? rule(label, label.toLocaleUpperCase('fr-FR')) : suggestion.name
+}
+
+/** The inputs and outputs an element suggests, named after it, each with its rank among its suggestions. */
+export function suggestionsFor(element, iconsBySlug = {}) {
+  return (SUGGESTIONS[element.icon]?.items ?? [])
+    .map((suggestion, index) => ({
+      ...suggestion,
+      index,
+      name: suggestedName(element, suggestion, iconsBySlug)
+    }))
+    .filter((suggestion) => PATCH_DIRECTIONS.includes(suggestion.list))
+}
+
+function distanceBetween(a, b, stage) {
+  const [from, to] = [toMetres(a, stage), toMetres(b, stage)]
+
+  return Math.hypot(from.x - to.x, from.y - to.y)
+}
+
+function nearestElement(element, plot, test, within) {
+  let best = null
+  for (const other of plot.elements) {
+    if (other.id === element.id || !test(other)) continue
+    const distance = distanceBetween(element, other, plot.stage)
+    if (distance <= within && (!best || distance < best.distance)) best = { other, distance }
+  }
+
+  return best?.other ?? null
+}
+
+const hasRow = (plot, element, list, key) =>
+  linkedRow(plot.rows[list] ?? [], element.id, key) !== null
+
+const hasInputs = (plot, element) => plot.rows.inputs.some(rowMatcher(element.id))
+
+// Whole keys, written out, so the catalogue tests find each one in use.
+function hint(key, params, remove = null) {
+  return { key, params, remove }
+}
+
+const removal = (element, key) => ({ elementId: element.id, list: 'inputs', key })
+
+/**
+ * An input a neighbour most likely gives already: unchecked when placed beside it, and a hint that
+ * says why, or that the row doubles the neighbour's once ticked anyway.
+ */
+function neighbourRule(element, plot, context, rule) {
+  const neighbour = nearestElement(element, plot, rule.test, rule.within)
+  if (!neighbour) return
+
+  context.unchecked.add(`inputs:${rule.key}`)
+  const params = { [rule.param]: elementName(neighbour, plot.iconsBySlug) }
+  context.hints.push(
+    hasRow(plot, element, 'inputs', rule.key)
+      ? hint(rule.doubled, params, rule.removable ? removal(element, rule.key) : null)
+      : hint(rule.unchecked, params)
+  )
+}
+
+function guitarRule(element, plot, context) {
+  neighbourRule(element, plot, context, {
+    test: (other) => roleOf(other) === 'guitar-amp',
+    within: BESIDE,
+    key: 'di',
+    param: 'amp',
+    removable: true,
+    doubled: 'band_space_tech_rider.patch_suggestions.guitar_beside_amp_doubled',
+    unchecked: 'band_space_tech_rider.patch_suggestions.guitar_beside_amp_unchecked'
+  })
+}
+
+function guitarAmpRule(element, plot, context) {
+  const guitar = nearestElement(
+    element,
+    plot,
+    (other) => roleOf(other) === 'electric-guitar' && hasRow(plot, other, 'inputs', 'di'),
+    BESIDE
+  )
+  if (!guitar) return
+
+  context.hints.push(
+    hint(
+      'band_space_tech_rider.patch_suggestions.amp_beside_guitar_with_di',
+      { guitar: elementName(guitar, plot.iconsBySlug) },
+      removal(guitar, 'di')
+    )
+  )
+}
+
+/** A bass and its amp share one DI, whichever of the two has it. */
+function bassRule(element, plot, context) {
+  const partner = roleOf(element) === 'bass-amp' ? 'bass' : 'bass-amp'
+  neighbourRule(element, plot, context, {
+    test: (other) => roleOf(other) === partner && hasRow(plot, other, 'inputs', 'di'),
+    within: BESIDE,
+    key: 'di',
+    param: 'other',
+    removable: true,
+    doubled: 'band_space_tech_rider.patch_suggestions.bass_di_doubled',
+    unchecked: 'band_space_tech_rider.patch_suggestions.bass_di_unchecked'
+  })
+}
+
+/** A DI or a mic beside a source that already has its inputs is most likely that same source. */
+function extraInputRule(element, plot, context) {
+  neighbourRule(element, plot, context, {
+    test: (other) => roleOf(other) !== 'extra-input' && hasInputs(plot, other),
+    within: NEAR,
+    key: 'line',
+    param: 'source',
+    // A mic is not a DI: the only fix offered is « Retirer la DI en double ».
+    removable: false,
+    doubled: 'band_space_tech_rider.patch_suggestions.extra_input_doubled',
+    unchecked: 'band_space_tech_rider.patch_suggestions.extra_input_unchecked'
+  })
+}
+
+/** A kick, a snare or a stool beside a kit that already counts them: the same keys, so the same gear. */
+function kitPartRule(element, plot, context) {
+  const kit = nearestElement(element, plot, (other) => roleOf(other) === 'kit', NEAR)
+  if (!kit) return
+
+  const shared = (SUGGESTIONS[element.icon]?.items ?? []).filter((item) =>
+    hasRow(plot, kit, item.list, item.key)
+  )
+  if (shared.length === 0) return
+
+  for (const item of shared) context.unchecked.add(`${item.list}:${item.key}`)
+  const doubled = shared.filter((item) => hasRow(plot, element, item.list, item.key))
+  const named = (items) => items.map((item) => item.name).join(', ')
+  const kitName = elementName(kit, plot.iconsBySlug)
+  context.hints.push(
+    doubled.length > 0
+      ? hint('band_space_tech_rider.patch_suggestions.kit_part_doubled', {
+          kit: kitName,
+          rows: named(doubled)
+        })
+      : hint('band_space_tech_rider.patch_suggestions.kit_part_unchecked', {
+          kit: kitName,
+          rows: named(shared)
+        })
+  )
+}
+
+const RULES = {
+  'electric-guitar': guitarRule,
+  'guitar-amp': guitarAmpRule,
+  bass: bassRule,
+  'bass-amp': bassRule,
+  'kit-part': kitPartRule,
+  'extra-input': extraInputRule
+}
+
+/**
+ * What the stage around an element says about its suggestions: which start unchecked when it is
+ * placed (as `list:key`), and what to tell the band about the rows already there. A rule only
+ * changes what starts checked or offers a fix: nothing is removed behind the band's back.
+ *
+ * @returns {{ unchecked: Set<string>, hints: Array<{ key: string, params: object, remove: {elementId: string, list: string, key: string}|null }> }}
+ */
+export function contextFor(element, plot) {
+  const context = { unchecked: new Set(), hints: [] }
+  RULES[roleOf(element)]?.(element, plot, context)
+
+  return context
+}
+
+/** The suggestions placing an element adds: those checked by default that the stage does not uncheck. */
+export function placedSuggestions(element, plot) {
+  const { unchecked } = contextFor(element, plot)
+
+  return suggestionsFor(element, plot.iconsBySlug).filter(
+    (suggestion) => suggestion.checked && !unchecked.has(`${suggestion.list}:${suggestion.key}`)
+  )
+}
+
+/**
+ * The suggestions placing `elements` one after the other adds. Each sees the rows of those before
+ * it, so a bass amp placed after its bass does not get a second DI.
+ *
+ * @returns {Array<{ element: object, suggestion: object }>}
+ */
+export function placedEntries(elements, plot) {
+  const rows = { inputs: [...plot.rows.inputs], outputs: [...plot.rows.outputs] }
+  const entries = []
+  for (const element of elements) {
+    for (const suggestion of placedSuggestions(element, { ...plot, rows })) {
+      entries.push({ element, suggestion })
+      rows[suggestion.list].push({ element_id: element.id, suggestion: suggestion.key })
+    }
+  }
+
+  return entries
+}
+
+/** A DI or a mic joins the group of the source it stands next to. */
+function groupFor(element, plot) {
+  const own = SUGGESTIONS[element.icon]?.group
+  if (own) return own
+  const source = nearestElement(
+    element,
+    plot,
+    (other) => SOURCE_GROUPS.includes(SUGGESTIONS[other.icon]?.group),
+    NEAR
+  )
+
+  return source ? SUGGESTIONS[source.icon].group : 'machines'
+}
+
+/** Where a new row goes among the others added with it: its group, its element in the order placed, its rank. */
+function orderOf({ element, suggestion }, plot) {
+  const group = suggestion.list === 'outputs' ? 'monitors' : groupFor(element, plot)
+
+  return [
+    GROUP_ORDER.indexOf(group),
+    plot.elements.findIndex((other) => other.id === element.id),
+    suggestion.index
+  ]
+}
+
+function compareOrder(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+  return 0
+}
+
+/** Two « BACK VOX » become « BACK VOX » and « BACK VOX 2 », so the console's scribble strips tell them apart. */
+function uniqueName(name, rows) {
+  const taken = new Set(rows.map((row) => (row.name ?? '').toLocaleUpperCase('fr-FR')))
+  if (!taken.has(name.toLocaleUpperCase('fr-FR'))) return name
+  let n = 2
+  while (taken.has(`${name} ${n}`.toLocaleUpperCase('fr-FR'))) n++
+
+  return `${name} ${n}`
+}
+
+/** An input suggests its microphone, stand and 48V, an output its monitor type. */
+function rowFrom(element, suggestion) {
+  return {
+    ...blankPatchRow(),
+    stereo: suggestion.stereo,
+    microphone: suggestion.microphone ?? '',
+    element_id: element.id,
+    suggestion: suggestion.key,
+    stand: suggestion.stand ?? '',
+    phantom_power: suggestion.phantom ?? false,
+    monitor_type: suggestion.type ?? ''
+  }
+}
+
+/**
+ * The rows for `entries` (`{ element, suggestion }`), by list, in the order of GROUP_ORDER, each on
+ * the next free channel after the plot's rows and those before it, as patchGrid.js numbers a new row.
+ *
+ * @returns {{ inputs: object[], outputs: object[] }}
+ */
+export function suggestedRows(entries, plot) {
+  const added = { inputs: [], outputs: [] }
+  const ordered = entries
+    .map((entry) => ({ entry, order: orderOf(entry, plot) }))
+    .sort((a, b) => compareOrder(a.order, b.order))
+
+  for (const { entry } of ordered) {
+    const { element, suggestion } = entry
+    const taken = [...plot.rows[suggestion.list], ...added[suggestion.list]]
+    const row = rowFrom(element, suggestion)
+    const channel = nextChannel(taken)
+    added[suggestion.list].push({
+      ...row,
+      name: uniqueName(suggestion.name, taken),
+      // A stereo row also takes the channel after it: on the last one, the grid asks for a number.
+      channel: row.stereo && channel === MAX_CHANNEL ? null : channel
+    })
+  }
+
+  return added
+}

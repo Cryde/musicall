@@ -63,6 +63,40 @@ class TechRiderPatchRow
     #[ORM\Column(type: Types::STRING, length: 10, nullable: true, enumType: TechRiderColour::class)]
     public ?TechRiderColour $colour = null;
 
+    /**
+     * The stage plot element this row came from (#1466), so the plot can point at it and print its
+     * channels. An id inside the plot's JSON, hence a plain string with no foreign key: a row whose
+     * element is gone simply points at nothing.
+     */
+    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    public ?string $elementId = null;
+
+    /** The key of the element's suggestion that made the row, so the plot shows it ticked. */
+    #[ORM\Column(type: Types::STRING, length: 40, nullable: true)]
+    public ?string $suggestion = null;
+
+    /** An input's microphone stand, typed or picked from the editor's list. */
+    #[ORM\Column(type: Types::STRING, length: 60, nullable: true)]
+    public ?string $stand = null;
+
+    /** An input that needs 48V from the console: a condenser or an active DI. */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $phantomPower = false;
+
+    /** An output's monitor, typed or picked from the editor's list: « Wedge 15" », « In-ear HF stéréo ». */
+    #[ORM\Column(type: Types::STRING, length: 60, nullable: true)]
+    public ?string $monitorType = null;
+
     #[ORM\Column(type: Types::INTEGER)]
     public int $position = 0;
+
+    /**
+     * The console channels the row takes: a stereo row its own and the next.
+     *
+     * @return list<int>
+     */
+    public function channels(): array
+    {
+        return $this->stereo ? [$this->channel, $this->channel + 1] : [$this->channel];
+    }
 }

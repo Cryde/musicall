@@ -1,14 +1,14 @@
 import { backline, input, output } from '../../suggestionRows.js'
 
+const djRows = () => [
+  input('dj', 'DJ', 'DI stéréo', { stereo: true }),
+  output('monitor', 'RETOUR DJ', 'Wedge 15"'),
+  backline('table', 'Table DJ')
+]
+
 export const SUGGESTIONS = {
-  dj_controller: {
-    group: 'machines',
-    items: [
-      input('dj', 'DJ', 'DI stéréo', { stereo: true }),
-      output('monitor', 'RETOUR DJ', 'Wedge 15"'),
-      backline('table', 'Table DJ')
-    ]
-  },
+  dj_decks: { group: 'machines', items: djRows() },
+  dj_controller: { group: 'machines', items: djRows() },
   sampler: {
     group: 'machines',
     items: [

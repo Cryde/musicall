@@ -223,6 +223,7 @@ band_space.tech_rider.item.stage_plot_dedicated_endpoint: "A stage plot is edite
 band_space.tech_rider.item.stage_plot_wrong_type: "Only a stage plot item can hold a stage plot"
 band_space.tech_rider.not_archived: "This tech rider is not archived"
 band_space.tech_rider.not_found: "Tech rider not found"
+band_space.tech_rider.patch_list.stale: "The patch list was changed by another member. It has just been reloaded: make your last change again."
 band_space.tech_rider.stage_plot.icon_not_found: "Icon not found"
 comment.not_found: "Comment not found"
 comment.vote.not_found: "Comment not found"

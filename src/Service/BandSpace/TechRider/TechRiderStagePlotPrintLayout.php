@@ -42,12 +42,13 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * @param array<array-key, mixed> $document  the plot as stored, validated on the way in
-     * @param string                  $workspace the export's own directory, deleted once it is printed
+     * @param array<array-key, mixed>   $document           the plot as stored, validated on the way in
+     * @param string                    $workspace          the export's own directory, deleted once it is printed
+     * @param array<string, list<int>>  $channelsByElement  the input channels the patch list gives each element, by its id
      *
      * @return array{view: array<string, mixed>, assets: list<string>}
      */
-    public function layout(array $document, string $workspace): array
+    public function layout(array $document, string $workspace, array $channelsByElement): array
     {
         $stage = is_array($document['stage'] ?? null) ? $document['stage'] : [];
         $aspectRatio = is_numeric($stage['aspect_ratio'] ?? null) ? (float) $stage['aspect_ratio'] : TechRiderStagePlot::DEFAULT_ASPECT_RATIO;
@@ -67,7 +68,8 @@ readonly class TechRiderStagePlotPrintLayout
                 continue;
             }
 
-            $elements[] = $this->element($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $workspace, $uploads);
+            $channels = is_string($element['id'] ?? null) ? ($channelsByElement[$element['id']] ?? []) : [];
+            $elements[] = $this->element($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $workspace, $uploads, $channels);
         }
 
         usort($elements, static fn (array $a, array $b): int => $b['floor'] <=> $a['floor']);
@@ -107,6 +109,7 @@ readonly class TechRiderStagePlotPrintLayout
     /**
      * @param array<array-key, mixed> $element
      * @param array<string, string> $uploads
+     * @param list<int>             $channels
      *
      * @return array<string, mixed>
      */
@@ -119,6 +122,7 @@ readonly class TechRiderStagePlotPrintLayout
         float $millimetresPerMetre,
         string $workspace,
         array &$uploads,
+        array $channels,
     ): array {
         $isResizable = $icon->isResizable();
         $footprint = $this->footprint($element, $icon, $stageWidth);
@@ -133,6 +137,9 @@ readonly class TechRiderStagePlotPrintLayout
         $side = TechRiderStagePlotLabelSide::tryFrom(is_string($element['label_side'] ?? null) ? $element['label_side'] : '')
             ?? TechRiderStagePlotLabelSide::Below;
         [$labelLeft, $labelTop] = $this->labelAnchor($side, $centreX, $centreY, $footprintWidth, $footprintDepth, $rotation);
+        // The stored side was measured for the label alone, so the opposite one is free of it.
+        $channelsSide = $side->opposite();
+        [$channelsLeft, $channelsTop] = $this->labelAnchor($channelsSide, $centreX, $centreY, $footprintWidth, $footprintDepth, $rotation);
         $ink = $colour ?? self::DEFAULT_INK;
 
         return [
@@ -155,7 +162,42 @@ readonly class TechRiderStagePlotPrintLayout
             'label_side' => $side->value,
             'label_left' => round($labelLeft, 3),
             'label_top' => round($labelTop, 3),
+            'channels' => self::channelRanges($channels),
+            'channels_side' => $channelsSide->value,
+            'channels_left' => round($channelsLeft, 3),
+            'channels_top' => round($channelsTop, 3),
         ];
+    }
+
+    /**
+     * The channels as a console reads them: « 1-8 », or « 1-8, 12 » around a gap. Null for none.
+     *
+     * @param list<int> $channels
+     */
+    private static function channelRanges(array $channels): ?string
+    {
+        $channels = array_values(array_unique($channels));
+        sort($channels);
+
+        /** @var list<array{int, int}> $ranges */
+        $ranges = [];
+        foreach ($channels as $channel) {
+            $last = array_key_last($ranges);
+            if ($last !== null && $channel === $ranges[$last][1] + 1) {
+                $ranges[$last][1] = $channel;
+            } else {
+                $ranges[] = [$channel, $channel];
+            }
+        }
+
+        if ($ranges === []) {
+            return null;
+        }
+
+        return implode(', ', array_map(
+            static fn (array $range): string => $range[0] === $range[1] ? (string) $range[0] : $range[0] . '-' . $range[1],
+            $ranges,
+        ));
     }
 
     /**

@@ -69,6 +69,7 @@
           :stage="stage"
           :icons-by-slug="iconsBySlug"
           :selected-element="selectedElement"
+          :pointed-element="pointedElement"
           :read-only="readOnly"
           @select="(id) => (selectedId = id)"
           @place="placeAt"
@@ -104,6 +105,16 @@
           @duplicate="duplicateElement"
           @delete="removeElement"
         />
+        <StagePlotElementPatch
+          v-if="selectedElement"
+          :element-label="elementNames[selectedElement.id]"
+          :suggestions="selectedSuggestions"
+          :hints="selectedHints"
+          :has-patch-list="patchRows !== null"
+          :read-only="readOnly"
+          @toggle="toggleSuggestion"
+          @remove="removeHintRow"
+        />
         <StagePlotLegendEditor
           :legend="legend"
           :icons="icons"
@@ -114,6 +125,18 @@
         />
       </div>
     </div>
+
+    <StagePlotPatchDock
+      v-if="!isLoadingIcons"
+      ref="dockRef"
+      :band-space-id="bandSpaceId"
+      :rider-id="riderId"
+      :read-only="readOnly"
+      :element-names="elementNames"
+      :highlighted-element-id="selectedId"
+      @row-hover="(id) => (pointedId = id)"
+      @created="proposeRows([...elements])"
+    />
   </div>
 </template>
 
@@ -121,6 +144,7 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
+import { useConfirm } from 'primevue/useconfirm'
 import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
@@ -138,12 +162,24 @@ import {
 } from '../../../constants/stagePlot.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
+import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
+import {
+  contextFor,
+  linkedRow,
+  placedEntries,
+  rowMatcher,
+  rowsOfElement,
+  suggestedRows,
+  suggestionsFor
+} from '../../../utils/stagePlotPatch.js'
 import { pdfPlotWidth, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
 import { isWebglAvailable } from '../../../utils/webglSupport.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
+import StagePlotElementPatch from './StagePlot/StagePlotElementPatch.vue'
 import StagePlotIconPicker from './StagePlot/StagePlotIconPicker.vue'
 import StagePlotLegendEditor from './StagePlot/StagePlotLegendEditor.vue'
+import StagePlotPatchDock from './StagePlot/StagePlotPatchDock.vue'
 
 /**
  * Three.js and the models ship in a chunk of their own, fetched the first time « 3D » or « Public » is
@@ -180,12 +216,16 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const confirm = useConfirm()
 
 const techRidersStore = useBandTechRidersStore()
 
 const inspectorRef = ref(null)
 const canvasRef = ref(null)
 const stage3dRef = ref(null)
+const dockRef = ref(null)
+/** The element of the patch list row under the pointer. */
+const pointedId = ref(null)
 
 const elements = reactive([])
 const legend = reactive([])
@@ -208,10 +248,99 @@ const loadError = ref(null)
 let elementCounter = 0
 
 const icons = computed(() => techRidersStore.stagePlotIcons)
-const iconsBySlug = computed(() => Object.fromEntries(icons.value.map((icon) => [icon.slug, icon])))
+const iconsBySlug = computed(() => techRidersStore.stagePlotIconsBySlug)
 const selectedElement = computed(
   () => elements.find((element) => element.id === selectedId.value) ?? null
 )
+const pointedElement = computed(
+  () => elements.find((element) => element.id === pointedId.value) ?? null
+)
+
+// The patch list built from the plot (#1466) -------------------------------------------------
+
+const elementNames = computed(() => elementNamesOf(elements, iconsBySlug.value))
+
+/** The rows of the patch list the dock writes, or null while the rider has none. */
+const patchRows = computed(() => dockRef.value?.rows ?? null)
+
+function plotWith(rows) {
+  return { elements, stage, rows, iconsBySlug: iconsBySlug.value }
+}
+
+const selectedSuggestions = computed(() => {
+  const element = selectedElement.value
+  if (!element) return []
+  const rows = patchRows.value
+
+  return suggestionsFor(element, iconsBySlug.value).map((suggestion) => ({
+    ...suggestion,
+    row: rows ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
+  }))
+})
+
+// A drag moves the plot on every pointer move: the previous array is kept while the hints read the
+// same, so the panel below does not render again for nothing.
+const selectedHints = computed((previous) => {
+  const hints =
+    selectedElement.value && patchRows.value
+      ? contextFor(selectedElement.value, plotWith(patchRows.value)).hints
+      : []
+
+  return previous && JSON.stringify(previous) === JSON.stringify(hints) ? previous : hints
+})
+
+/** The rows `placed` brings, in the usual order of a patch list, after the channels already taken. */
+function proposeRows(placed) {
+  const rows = patchRows.value
+  if (!rows || props.readOnly || placed.length === 0) return
+
+  const plot = plotWith(rows)
+  dockRef.value.addRows(suggestedRows(placedEntries(placed, plot), plot))
+}
+
+/** Removes the rows of one list that `matches` accepts. */
+function removeRowsOf(list, matches) {
+  dockRef.value?.removeRows((row, direction) => direction === list && matches(row))
+}
+
+function toggleSuggestion({ suggestion, checked }) {
+  const element = selectedElement.value
+  const rows = patchRows.value
+  if (!element || !rows) return
+
+  if (checked) {
+    dockRef.value.addRows(suggestedRows([{ element, suggestion }], plotWith(rows)))
+  } else {
+    removeRowsOf(suggestion.list, rowMatcher(element.id, suggestion.key))
+  }
+}
+
+function removeHintRow({ elementId, list, key }) {
+  removeRowsOf(list, rowMatcher(elementId, key))
+}
+
+/**
+ * The element is gone at once, its rows only when the band says so: they may have been edited
+ * since, and a patch list can stand without its plot.
+ */
+function offerToRemoveRows(element) {
+  const linked = patchRows.value ? rowsOfElement(patchRows.value, element.id) : []
+  if (linked.length === 0 || props.readOnly) return
+
+  confirm.require({
+    header: t('band_space_tech_rider.patch_dock.remove_rows_header'),
+    message: t(
+      'band_space_tech_rider.patch_dock.remove_rows_message',
+      { element: elementName(element, iconsBySlug.value), count: linked.length },
+      linked.length
+    ),
+    icon: 'pi pi-question-circle',
+    acceptLabel: t('band_space_tech_rider.patch_dock.remove_rows_accept'),
+    rejectLabel: t('band_space_tech_rider.patch_dock.remove_rows_reject'),
+    acceptProps: { severity: 'danger' },
+    accept: () => dockRef.value?.removeRows(rowMatcher(element.id))
+  })
+}
 
 /**
  * The catalogue as the document reads it, to know which elements keep a size. A plain variable, out
@@ -311,10 +440,8 @@ function seedPlot() {
 }
 
 function describeElement(element) {
-  const name = element.label || iconsBySlug.value[element.icon]?.label || element.icon
-
   return t('band_space_tech_rider.stage_plot.element_description', {
-    name,
+    name: elementName(element, iconsBySlug.value),
     position: describePosition(element.x, element.y)
   })
 }
@@ -359,7 +486,9 @@ function addElement(slug, x, y) {
 
 function placeAt({ slug, x, y }) {
   const element = addElement(slug, x, y)
-  if (element) focusElement(element.id)
+  if (!element) return
+  focusElement(element.id)
+  proposeRows([element])
 }
 
 /**
@@ -368,7 +497,9 @@ function placeAt({ slug, x, y }) {
  */
 function placeInMiddle(slug) {
   const element = addElement(slug, snapFraction(0.5), snapFraction(0.5))
-  if (element) focusElement(element.id)
+  if (!element) return
+  focusElement(element.id)
+  proposeRows([element])
 }
 
 function focusElement(id) {
@@ -404,14 +535,18 @@ function duplicateElement(id) {
     ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
   })
   focusElement(copy.id)
+  // After the label is copied, since a vocal's row is named after it.
+  proposeRows([copy])
 }
 
 function removeElement(id) {
   const index = elements.findIndex((element) => element.id === id)
   if (index === -1) return
 
-  elements.splice(index, 1)
+  const [removed] = elements.splice(index, 1)
   if (selectedId.value === id) selectedId.value = null
+  if (pointedId.value === id) pointedId.value = null
+  offerToRemoveRows(removed)
 }
 
 /** A double click or Enter on the canvas sends the user to the label field rather than editing inline. */

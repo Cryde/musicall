@@ -223,6 +223,7 @@ band_space.tech_rider.item.stage_plot_dedicated_endpoint: "Un plan de scène se 
 band_space.tech_rider.item.stage_plot_wrong_type: "Seul un élément de type plan de scène peut contenir un plan de scène"
 band_space.tech_rider.not_archived: "Ce tech rider n'est pas archivé"
 band_space.tech_rider.not_found: "Tech rider introuvable"
+band_space.tech_rider.patch_list.stale: "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification."
 band_space.tech_rider.stage_plot.icon_not_found: "Icône introuvable"
 comment.not_found: "Commentaire introuvable"
 comment.vote.not_found: "Commentaire inexistant"
