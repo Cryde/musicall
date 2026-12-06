@@ -1,89 +1,75 @@
 <template>
-  <section class="flex flex-col gap-2 min-w-0" :aria-label="label">
-    <!-- No heading: the tab above names the direction. -->
-    <div class="flex flex-wrap items-center gap-2 min-h-9">
-      <template v-if="selectedRows.length > 0">
-        <div
-          role="toolbar"
-          :aria-label="t('band_space_tech_rider.patch_grid.selection_actions', { direction: label.toLowerCase() })"
-          class="flex flex-wrap items-center gap-1 rounded-lg px-2 py-1 bg-primary-50 dark:bg-primary-950/40 text-sm"
-        >
-          <span class="font-medium px-1" role="status">{{ selectionLabel }}</span>
-          <Button
-            :label="t('band_space_tech_rider.common.colour')"
-            icon="pi pi-palette"
-            severity="secondary"
-            text
-            size="small"
-            aria-haspopup="menu"
-            @click="(event) => selectionColourMenuRef.toggle(event)"
-          />
-          <Button
-            :label="t('band_space_tech_rider.patch_grid.renumber')"
-            icon="pi pi-sort-numeric-down"
-            severity="secondary"
-            text
-            size="small"
-            @click="renumberSelection"
-          />
-          <Button
-            :label="t('band_space_tech_rider.common.delete')"
-            icon="pi pi-trash"
-            severity="danger"
-            text
-            size="small"
-            @click="removeSelection"
-          />
-          <Button
-            icon="pi pi-times"
-            severity="secondary"
-            text
-            rounded
-            size="small"
-            :aria-label="t('band_space_tech_rider.patch_grid.deselect')"
-            @click="clearSelection"
-          />
-        </div>
-      </template>
-      <template v-else>
-        <span
-          class="text-xs px-2 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-200"
-          :class="isFull ? 'text-red-700 dark:text-red-300' : ''"
-        >
-          {{ rows.length }} / {{ maxRows }}
-        </span>
-        <span class="flex-1" />
+  <!-- No heading: the tab above names the direction. -->
+  <RiderGridFrame
+    :label="label"
+    :count="rows.length"
+    :max-rows="maxRows"
+    :read-only="readOnly"
+    :list-errors="errors.list ?? []"
+  >
+    <template v-if="selectedRows.length > 0" #toolbar>
+      <div
+        role="toolbar"
+        :aria-label="t('band_space_tech_rider.patch_grid.selection_actions', { direction: label.toLowerCase() })"
+        class="flex flex-wrap items-center gap-1 rounded-lg px-2 py-1 bg-primary-50 dark:bg-primary-950/40 text-sm"
+      >
+        <span class="font-medium px-1" role="status">{{ selectionLabel }}</span>
         <Button
-          v-if="!readOnly"
+          :label="t('band_space_tech_rider.common.colour')"
+          icon="pi pi-palette"
+          severity="secondary"
+          text
+          size="small"
+          aria-haspopup="menu"
+          @click="(event) => selectionColourMenuRef.toggle(event)"
+        />
+        <Button
           :label="t('band_space_tech_rider.patch_grid.renumber')"
           icon="pi pi-sort-numeric-down"
           severity="secondary"
           text
           size="small"
-          :disabled="rows.length === 0"
-          v-tooltip.top="t('band_space_tech_rider.patch_grid.renumber_tooltip')"
-          :aria-label="t('band_space_tech_rider.patch_grid.renumber_label', { direction: label.toLowerCase() })"
-          @click="renumberAll"
+          @click="renumberSelection"
         />
-      </template>
-    </div>
-
-    <Message v-if="isFull && !readOnly" severity="warn" :closable="false" size="small">
-      {{ t('band_space_tech_rider.patch_grid.limit_reached', { max: maxRows }) }}
-    </Message>
-
-    <Message v-for="(message, index) in listErrors" :key="index" severity="error" :closable="false" size="small">
-      {{ message }}
-    </Message>
-
-    <p v-if="readOnly && rows.length === 0" class="text-sm text-surface-600 dark:text-surface-300 py-3">
-      {{ t('band_space_tech_rider.patch_grid.no_rows') }}
-    </p>
+        <Button
+          :label="t('band_space_tech_rider.common.delete')"
+          icon="pi pi-trash"
+          severity="danger"
+          text
+          size="small"
+          @click="removeSelection"
+        />
+        <Button
+          icon="pi pi-times"
+          severity="secondary"
+          text
+          rounded
+          size="small"
+          :aria-label="t('band_space_tech_rider.patch_grid.deselect')"
+          @click="clearSelection"
+        />
+      </div>
+    </template>
+    <template #actions>
+      <span class="flex-1" />
+      <Button
+        v-if="!readOnly"
+        :label="t('band_space_tech_rider.patch_grid.renumber')"
+        icon="pi pi-sort-numeric-down"
+        severity="secondary"
+        text
+        size="small"
+        :disabled="rows.length === 0"
+        v-tooltip.top="t('band_space_tech_rider.patch_grid.renumber_tooltip')"
+        :aria-label="t('band_space_tech_rider.patch_grid.renumber_label', { direction: label.toLowerCase() })"
+        @click="renumberAll"
+      />
+    </template>
 
     <!-- A table you type into, as in a spreadsheet: no form per row. It scrolls sideways inside its
          own box on a phone rather than squeezing every cell to nothing. Relative, so the sr-only
          labels inside, which are absolutely positioned, are clipped with it and do not widen the page. -->
-    <div v-else ref="tableBoxRef" class="relative overflow-x-auto" @focusout="handleTableFocusOut">
+    <div ref="tableBoxRef" class="relative overflow-x-auto" @focusout="handleTableFocusOut">
       <table class="w-full table-fixed border-collapse text-sm" :class="layout.minWidth">
         <caption class="sr-only">{{ label }}</caption>
         <colgroup>
@@ -172,7 +158,7 @@
                     :readonly="readOnly"
                     :class="[CELL_INPUT, 'tabular-nums', clashes(row) ? CELL_INPUT_CLASH : '']"
                     :aria-label="cellLabel('channel', index, row.stereo)"
-                    @input="(event) => (row.channel = parseChannel(event.target.value))"
+                    @input="(event) => (row.channel = parseDigits(event.target.value))"
                   />
                   <span v-if="row.stereo" class="shrink-0 pr-1 tabular-nums text-surface-600 dark:text-surface-300">
                     -{{ row.channel === null ? '' : row.channel + 1 }}
@@ -181,15 +167,7 @@
               </td>
               <td :data-cell="`${index}:name`" v-bind="cellHandlers(index, 'name')">
                 <div class="flex items-center">
-                  <!-- The plot element this row came from, so both screens show the link (#1466). -->
-                  <span
-                    v-if="linkedName(row)"
-                    class="shrink-0 pl-1 text-primary-600 dark:text-primary-300"
-                    :title="t('band_space_tech_rider.patch_grid.linked_to', { element: linkedName(row) })"
-                  >
-                    <i class="pi pi-link text-xs" aria-hidden="true" />
-                    <span class="sr-only">{{ t('band_space_tech_rider.patch_grid.linked_to', { element: linkedName(row) }) }}</span>
-                  </span>
+                  <RiderRowLink :element-name="linkedName(row)" />
                   <input
                     v-model="row.name"
                     :readonly="readOnly"
@@ -279,11 +257,7 @@
                   size="small"
                   :class="ROW_TOOL_VISIBILITY"
                   aria-haspopup="menu"
-                  :aria-label="
-                    row.name
-                      ? t('band_space_tech_rider.patch_grid.row_actions_named', { line: index + 1, name: row.name })
-                      : t('band_space_tech_rider.patch_grid.row_actions', { line: index + 1 })
-                  "
+                  :aria-label="rowActionsLabel(row, index)"
                   @click="(event) => openRowMenu(event, index)"
                 />
               </td>
@@ -307,8 +281,8 @@
                 :placeholder="String(nextChannel(rows) ?? '')"
                 :class="[CELL_INPUT, PLACEHOLDER_STYLE, 'tabular-nums']"
                 :aria-label="t('band_space_tech_rider.patch_grid.new_entry_cell', { column: patchColumnLabel('channel') })"
-                @input="(event) => promote(event, 'channel', parseChannel(event.target.value))"
-                @compositionend="(event) => promote(event, 'channel', parseChannel(event.target.value))"
+                @input="(event) => promote(event, 'channel', parseDigits(event.target.value))"
+                @compositionend="(event) => promote(event, 'channel', parseDigits(event.target.value))"
               />
             </td>
             <template v-for="field in layout.fields" :key="field">
@@ -363,17 +337,18 @@
         </a>
       </template>
     </Menu>
-  </section>
+  </RiderGridFrame>
 </template>
 
 <script setup>
 import AutoComplete from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import Message from 'primevue/message'
 import TieredMenu from 'primevue/tieredmenu'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRiderGridRows } from '../../../composables/useRiderGridRows.js'
+import { CELL_INPUT, PLACEHOLDER_STYLE, ROW_TOOL_VISIBILITY } from '../../../constants/riderGrid.js'
 import { TECH_RIDER_COLOURS, techRiderColourLabel } from '../../../constants/techRiderColours.js'
 import {
   patchColumnLabel,
@@ -385,12 +360,14 @@ import {
   duplicateChannels,
   microphoneSuggestionGroups,
   nextChannel,
-  parseChannel,
   queryMatcher,
   renumberedChannels,
   rowClashes,
   selectionAfterClick
 } from '../../../utils/patchGrid.js'
+import { parseDigits } from '../../../utils/riderGridRows.js'
+import RiderGridFrame from './RiderGridFrame.vue'
+import RiderRowLink from './RiderRowLink.vue'
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -456,22 +433,10 @@ const hasPhantomPower = computed(() => layout.value.fields.includes('phantom_pow
  */
 const FIELD_LIMITS = { name: 120, microphone: 120, routing: 180, stand: 60, monitor_type: 60 }
 
-// A cell reads as text until hovered or focused, the way a spreadsheet does.
-const CELL_INPUT =
-  'w-full min-w-0 bg-transparent rounded px-2 py-1.5 border border-transparent hover:border-surface-300 dark:hover:border-surface-600 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30'
 // PrimeVue paints its own input box and focus shadow, which would make this one cell look like a form.
 const CELL_AUTOCOMPLETE =
   '!w-full !bg-transparent !shadow-none !rounded !px-2 !py-1.5 !border !border-transparent hover:!border-surface-300 dark:hover:!border-surface-600 focus:!border-primary-500 focus:!ring-2 focus:!ring-primary-500/30'
 const CELL_INPUT_CLASH = '!border-red-500 text-red-700 dark:text-red-300'
-
-// Italic and lighter than a value, so an example is never read as one, yet still at a readable
-// contrast: surface-500 on white, surface-400 on the dark background.
-const PLACEHOLDER_STYLE =
-  'placeholder:italic placeholder:text-surface-500 dark:placeholder:text-surface-400'
-
-// Shown on hover or focus within the row, and always where there is no hover to reveal them.
-const ROW_TOOL_VISIBILITY =
-  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 
 // PrimeVue fills in its own {0} with the number of suggestions, so the braces go in as a value.
 const PRIMEVUE_COUNT = { count: '{0}' }
@@ -483,21 +448,13 @@ const COLOUR_OPTIONS = [
 
 let keyCounter = 0
 
-const tableBoxRef = ref(null)
-const rowMenuRef = ref(null)
 const selectionColourMenuRef = ref(null)
-const menuRowKey = ref(null)
 const microphoneQuery = ref('')
 const listQuery = ref('')
 const draggedKey = ref(null)
 const dropTargetKey = ref(null)
 const selectedKeys = ref(new Set())
 const selectionAnchor = ref(null)
-// What a cell held when it took focus, for Échap.
-let focusedCell = null
-
-const isFull = computed(() => props.rows.length >= props.maxRows)
-const listErrors = computed(() => props.errors.list ?? [])
 
 /**
  * Flagged as you type rather than only on a rejected save. A duplicate channel is the mistake
@@ -526,14 +483,6 @@ watch(
   }
 )
 
-function linkedName(row) {
-  return row.element_id ? (props.elementNames[row.element_id] ?? null) : null
-}
-
-function isHighlighted(row) {
-  return props.highlightedElementId !== null && row.element_id === props.highlightedElementId
-}
-
 function clashes(row) {
   return rowClashes(row, duplicates.value)
 }
@@ -553,14 +502,6 @@ function cellLabel(field, index, isStereo = false) {
     : t('band_space_tech_rider.patch_grid.cell', params)
 }
 
-function rowHasError(index) {
-  return (props.errors.rows?.[index]?.length ?? 0) > 0
-}
-
-function rowErrorText(index) {
-  return (props.errors.rows?.[index] ?? []).join('. ')
-}
-
 /** A picked suggestion arrives as its option, a typed one as text. */
 function microphoneValue(value) {
   return typeof value === 'string' ? value : (value?.name ?? '')
@@ -577,114 +518,9 @@ function newRow(values = {}) {
   }
 }
 
-// Keyboard and focus, per cell -------------------------------------------------------------
-
-function cellHandlers(index, field) {
-  return {
-    onFocusin: () => rememberCell(index, field),
-    onKeydown: (event) => handleCellKeydown(event, index, field),
-    // Caught on the way down: the suggestion list cancels every Échap before it bubbles here.
-    onKeydownCapture: (event) => handleCellEscape(event, index, field)
-  }
-}
-
-/**
- * Saves as soon as focus leaves the table, which says the editing is over. Moving between cells
- * leaves it to the autosave's debounce: a save replaces the whole list, one per cell is churn. A
- * suggestion list lives outside the table, so clicking an option is not leaving it.
- */
-function handleTableFocusOut(event) {
-  const next = event.relatedTarget
-  if (next && (tableBoxRef.value?.contains(next) || next.closest?.('.p-autocomplete-overlay')))
-    return
-  emit('cell-left')
-}
-
-/** An Entrée that confirms an input method's composition is not one of ours. */
-function isComposing(event) {
-  return event.isComposing || event.keyCode === 229
-}
-
-function rememberCell(index, field) {
-  const row = index === 'blank' ? null : props.rows[index]
-  focusedCell = row ? { key: row.key, field, value: row[field] } : null
-}
-
-async function focusCell(index, field) {
-  await nextTick()
-  const input = tableBoxRef.value?.querySelector(`[data-cell="${index}:${field}"] input`)
-  if (!input) return
-  input.focus()
-  input.setSelectionRange?.(input.value.length, input.value.length)
-}
-
-/**
- * Entrée goes down a row in the same column, onto the empty row after the last. Échap puts back
- * what the cell held when it was entered. Both step aside when the suggestion list used the key.
- */
-function handleCellKeydown(event, index, field) {
-  if (event.defaultPrevented || props.readOnly || event.key !== 'Enter' || isComposing(event))
-    return
-
-  event.preventDefault()
-  const below = index === 'blank' ? 'blank' : index + 1 < props.rows.length ? index + 1 : 'blank'
-  focusCell(below, field)
-}
-
-function handleCellEscape(event, index, field) {
-  if (event.key !== 'Escape' || props.readOnly || !focusedCell || index === 'blank') return
-  const row = props.rows[index]
-  if (row?.key !== focusedCell.key) return
-  row[field] = focusedCell.value
-}
-
-/**
- * The first keystroke in the empty row makes it a real entry, and the cursor moves with it. The
- * empty row is never bound to anything, so its input is cleared by hand for the next one.
- */
-function promote(event, field, value) {
-  // Mid-composition the text is not final, and clearing it would break the word being typed.
-  if (event.isComposing) return
-  event.target.value = ''
-  if (isFull.value || value === null || value === '') return
-  props.rows.push(newRow({ [field]: value }))
-  focusCell(props.rows.length - 1, field)
-}
-
-// Row actions -------------------------------------------------------------------------------
-
-function openRowMenu(event, index) {
-  menuRowKey.value = props.rows[index]?.key ?? null
-  rowMenuRef.value.toggle(event)
-}
-
-// By key, the index found again on click: rows can move while the menu is open.
-const rowMenuItems = computed(() => {
-  const key = menuRowKey.value
-  const row = props.rows.find((candidate) => candidate.key === key)
-  if (!row) return []
-  const index = props.rows.indexOf(row)
-  const at = () => props.rows.findIndex((candidate) => candidate.key === key)
-
+// The patch list's own row items, between « Dupliquer » and the moves.
+function stereoAndColourItems(row) {
   return [
-    {
-      label: t('band_space_tech_rider.patch_grid.insert_above'),
-      icon: 'pi pi-arrow-up',
-      disabled: isFull.value,
-      command: () => insertAt(at())
-    },
-    {
-      label: t('band_space_tech_rider.patch_grid.insert_below'),
-      icon: 'pi pi-arrow-down',
-      disabled: isFull.value,
-      command: () => insertAt(at() + 1)
-    },
-    {
-      label: t('band_space_tech_rider.common.duplicate'),
-      icon: 'pi pi-copy',
-      disabled: isFull.value,
-      command: () => duplicateRow(at())
-    },
     {
       // Says what it will do, as the check mark alone is not read out.
       label: row.stereo
@@ -706,47 +542,34 @@ const rowMenuItems = computed(() => {
           row.colour = option.value
         }
       }))
-    },
-    { separator: true },
-    // Drag is not an accessible reorder, so the same move is here too.
-    {
-      label: t('band_space_tech_rider.common.move_up'),
-      icon: 'pi pi-chevron-up',
-      disabled: index === 0,
-      command: () => move(at(), at() - 1)
-    },
-    {
-      label: t('band_space_tech_rider.common.move_down'),
-      icon: 'pi pi-chevron-down',
-      disabled: index === props.rows.length - 1,
-      command: () => move(at(), at() + 1)
-    },
-    { separator: true },
-    {
-      label: t('band_space_tech_rider.patch_grid.delete_entry'),
-      icon: 'pi pi-trash',
-      danger: true,
-      command: () => props.rows.splice(at(), 1)
     }
   ]
+}
+
+const {
+  tableBoxRef,
+  cellHandlers,
+  handleTableFocusOut,
+  promote,
+  isFull,
+  linkedName,
+  isHighlighted,
+  rowHasError,
+  rowErrorText,
+  rowActionsLabel,
+  move,
+  rowMenuRef,
+  openRowMenu,
+  rowMenuItems
+} = useRiderGridRows({
+  props,
+  newRow,
+  // A copy follows on from the last channel rather than taking its original's.
+  renewedFields: ['channel'],
+  deleteLabel: () => t('band_space_tech_rider.patch_grid.delete_entry'),
+  ownMenuItems: stereoAndColourItems,
+  onLeave: () => emit('cell-left')
 })
-
-function insertAt(index) {
-  props.rows.splice(index, 0, newRow())
-  focusCell(index, 'name')
-}
-
-/** The copy keeps its element but is no suggestion's row: the element's own stays the ticked one. */
-function duplicateRow(index) {
-  const { key: _key, channel: _channel, ...values } = props.rows[index]
-  props.rows.splice(index + 1, 0, newRow({ ...values, suggestion: null }))
-}
-
-function move(fromIndex, toIndex) {
-  if (toIndex < 0 || toIndex >= props.rows.length) return
-  const [moved] = props.rows.splice(fromIndex, 1)
-  props.rows.splice(toIndex, 0, moved)
-}
 
 /** Rewrites channels to follow on in the order shown. Local only, written on the next save. */
 function renumberAll() {

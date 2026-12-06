@@ -265,6 +265,8 @@
             {% include 'pdf/tech_rider/_text.html.twig' %}
         {% elseif item.type == 'patch_list' %}
             {% include 'pdf/tech_rider/_patch_list.html.twig' %}
+        {% elseif item.type == 'backline' %}
+            {% include 'pdf/tech_rider/_backline.html.twig' %}
         {% elseif item.type == 'stage_plot' %}
             {% include 'pdf/tech_rider/_stage_plot.html.twig' %}
         {% elseif item.type == 'contacts' %}

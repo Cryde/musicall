@@ -368,3 +368,22 @@ describe('task activity sentences', () => {
     assert.equal(deleted({}), 'a supprimé des tâches')
   })
 })
+
+describe('rider activity sentences', () => {
+  it('count the lines of a backline save, singular and plural (#1467)', () => {
+    const backline = (count) =>
+      activitySentence({
+        module: 'rider',
+        type: 'rider_backline_updated',
+        payload: { title: 'Backline', rider_name: 'Tournée', row_count: count }
+      })
+    assert.equal(
+      backline(1),
+      'a mis à jour le backline « Backline » du tech rider « Tournée » (1 ligne)'
+    )
+    assert.equal(
+      backline(3),
+      'a mis à jour le backline « Backline » du tech rider « Tournée » (3 lignes)'
+    )
+  })
+})

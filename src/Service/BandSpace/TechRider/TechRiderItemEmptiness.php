@@ -28,6 +28,7 @@ readonly class TechRiderItemEmptiness
             TechRiderItemType::Text => !self::hasText($item->content),
             TechRiderItemType::StagePlot => !self::hasDrawableElement($item->content),
             TechRiderItemType::PatchList => $item->patchRows->isEmpty(),
+            TechRiderItemType::Backline => $item->backlineRows->isEmpty(),
             // A file moved to the trash is not empty: the PDF still names it, with a warning, so the
             // band sees the reference is broken instead of a page silently missing.
             TechRiderItemType::Document => $item->file === null,

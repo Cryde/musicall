@@ -139,6 +139,16 @@ class TechRiderItemResource
     public ?array $patchList = null;
 
     /**
+     * The rows of a Backline item as `{rows: [...]}`, null on every other type (#1467). An object,
+     * as `patch_list` is, so a later field never has to change this key's type. Written through its
+     * own PUT, for the same reason.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[Groups([self::READ])]
+    public ?array $backline = null;
+
+    /**
      * The member lines a Contacts item prints, null on every other type. Rendered from the band's
      * current roster on each read rather than stored, so the block cannot go stale when somebody
      * joins or leaves. Read only: the item's `content` holds the choices that drive it.

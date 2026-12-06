@@ -4,20 +4,14 @@ namespace App\State\Processor\BandSpace\TechRider;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\Entity\BandSpace\TechRider;
-use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
-use App\Repository\BandSpace\TechRiderRepository;
-use App\Repository\BandSpace\TechRiderItemRepository;
-use App\Security\BandSpace\BandSpaceMemberChecker;
-use App\Security\BandSpace\TechRiderWriteGuard;
+use App\Security\BandSpace\TechRiderItemWriteChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @implements ProcessorInterface<mixed, void>
@@ -30,10 +24,7 @@ readonly class TechRiderItemDeleteProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private BandSpaceMemberChecker $memberChecker,
-        private TechRiderWriteGuard $writeGuard,
-        private TechRiderRepository $techRiderRepository,
-        private TechRiderItemRepository $itemRepository,
+        private TechRiderItemWriteChecker $itemWriteChecker,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
     ) {
@@ -46,19 +37,12 @@ readonly class TechRiderItemDeleteProcessor implements ProcessorInterface
             throw new AccessDeniedHttpException();
         }
 
-        [$bandSpace] = $this->memberChecker->checkMemberForWrite((string) $uriVariables['bandSpaceId'], $user);
-
-        $techRider = $this->techRiderRepository->findOneByIdAndBandSpace((string) $uriVariables['riderId'], $bandSpace);
-        if (!$techRider instanceof TechRider) {
-            throw new NotFoundHttpException('band_space.tech_rider.not_found');
-        }
-
-        $this->writeGuard->assertWritable($techRider);
-
-        $item = $this->itemRepository->findOneByIdAndRider((string) $uriVariables['id'], $techRider);
-        if (!$item instanceof TechRiderItem) {
-            throw new NotFoundHttpException('band_space.tech_rider.item.not_found');
-        }
+        [$bandSpace, $techRider, $item] = $this->itemWriteChecker->checkItemForWrite(
+            (string) $uriVariables['bandSpaceId'],
+            (string) $uriVariables['riderId'],
+            (string) $uriVariables['id'],
+            $user,
+        );
 
         // Read before remove(): the activity outlives the row it points at, and relying on
         // the entity still being readable after removal is a bet on Doctrine internals.

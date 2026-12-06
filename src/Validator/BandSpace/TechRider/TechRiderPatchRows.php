@@ -45,8 +45,6 @@ class TechRiderPatchRows extends Constraint
     public string $duplicateChannelMessage = 'band_space.tech_rider.patch_list.channel_duplicate';
     public string $stereoOutOfRangeMessage = 'band_space.tech_rider.patch_list.stereo_out_of_range';
     public string $invalidBooleanMessage = 'band_space.tech_rider.patch_list.field_not_boolean';
-    public string $tooLongMessage = 'band_space.tech_rider.patch_list.field_too_long';
-    public string $invalidTextMessage = 'band_space.tech_rider.patch_list.field_not_text';
     public string $unknownColourMessage = 'band_space.tech_rider.patch_list.colour_unknown';
 
     public function getTargets(): string

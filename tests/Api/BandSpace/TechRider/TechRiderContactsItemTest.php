@@ -90,6 +90,7 @@ class TechRiderContactsItemTest extends ApiTestCase
             'content' => null,
             'file' => null,
             'patch_list' => null,
+            'backline' => null,
             'contacts' => [
                 'show_emails' => false,
                 'lines' => [
@@ -130,6 +131,7 @@ class TechRiderContactsItemTest extends ApiTestCase
             'content' => null,
             'file' => null,
             'patch_list' => null,
+            'backline' => null,
             'contacts' => [
                 'show_emails' => false,
                 'lines' => [

@@ -110,7 +110,7 @@
           :element-label="elementNames[selectedElement.id]"
           :suggestions="selectedSuggestions"
           :hints="selectedHints"
-          :has-patch-list="patchRows !== null"
+          :available-lists="availableLists"
           :read-only="readOnly"
           @toggle="toggleSuggestion"
           @remove="removeHintRow"
@@ -135,7 +135,7 @@
       :element-names="elementNames"
       :highlighted-element-id="selectedId"
       @row-hover="(id) => (pointedId = id)"
-      @created="proposeRows([...elements])"
+      @created="(lists) => proposeRows([...elements], lists)"
     />
   </div>
 </template>
@@ -148,6 +148,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
+import { PLOT_ROW_SECTIONS } from '../../../constants/plotRowSections.js'
 import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_RISER_SIZE,
@@ -160,15 +161,17 @@ import {
   STAGE_PLOT_SCHEMA_VERSION,
   snapFraction
 } from '../../../constants/stagePlot.js'
+import { intlLocale } from '../../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
 import {
   contextFor,
   linkedRow,
+  linkedRowCounts,
   placedEntries,
+  ROW_LISTS,
   rowMatcher,
-  rowsOfElement,
   suggestedRows,
   suggestionsFor
 } from '../../../utils/stagePlotPatch.js'
@@ -256,12 +259,14 @@ const pointedElement = computed(
   () => elements.find((element) => element.id === pointedId.value) ?? null
 )
 
-// The patch list built from the plot (#1466) -------------------------------------------------
+// The patch list and the backline built from the plot (#1466, #1467) ------------------------
 
 const elementNames = computed(() => elementNamesOf(elements, iconsBySlug.value))
 
-/** The rows of the patch list the dock writes, or null while the rider has none. */
-const patchRows = computed(() => dockRef.value?.rows ?? null)
+/** The rows of the lists the dock writes, a list left out while the rider has no section for it. */
+const plotRows = computed(() => dockRef.value?.rows ?? {})
+
+const availableLists = computed(() => Object.keys(plotRows.value))
 
 function plotWith(rows) {
   return { elements, stage, rows, iconsBySlug: iconsBySlug.value }
@@ -270,43 +275,44 @@ function plotWith(rows) {
 const selectedSuggestions = computed(() => {
   const element = selectedElement.value
   if (!element) return []
-  const rows = patchRows.value
+  const rows = plotRows.value
 
   return suggestionsFor(element, iconsBySlug.value).map((suggestion) => ({
     ...suggestion,
-    row: rows ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
+    row: rows[suggestion.list] ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
   }))
 })
 
 // A drag moves the plot on every pointer move: the previous array is kept while the hints read the
 // same, so the panel below does not render again for nothing.
 const selectedHints = computed((previous) => {
-  const hints =
-    selectedElement.value && patchRows.value
-      ? contextFor(selectedElement.value, plotWith(patchRows.value)).hints
-      : []
+  const hints = selectedElement.value
+    ? contextFor(selectedElement.value, plotWith(plotRows.value)).hints
+    : []
 
   return previous && JSON.stringify(previous) === JSON.stringify(hints) ? previous : hints
 })
 
-/** The rows `placed` brings, in the usual order of a patch list, after the channels already taken. */
-function proposeRows(placed) {
-  const rows = patchRows.value
-  if (!rows || props.readOnly || placed.length === 0) return
+/**
+ * The rows `placed` brings to `lists`, in the usual order of a patch list, after the channels
+ * already taken.
+ */
+function proposeRows(placed, lists = ROW_LISTS) {
+  if (availableLists.value.length === 0 || props.readOnly || placed.length === 0) return
 
-  const plot = plotWith(rows)
-  dockRef.value.addRows(suggestedRows(placedEntries(placed, plot), plot))
+  const plot = plotWith(plotRows.value)
+  dockRef.value.addRows(suggestedRows(placedEntries(placed, plot, lists), plot))
 }
 
 /** Removes the rows of one list that `matches` accepts. */
 function removeRowsOf(list, matches) {
-  dockRef.value?.removeRows((row, direction) => direction === list && matches(row))
+  dockRef.value?.removeRows((row, rowList) => rowList === list && matches(row))
 }
 
 function toggleSuggestion({ suggestion, checked }) {
   const element = selectedElement.value
-  const rows = patchRows.value
-  if (!element || !rows) return
+  const rows = plotRows.value
+  if (!element || !rows[suggestion.list]) return
 
   if (checked) {
     dockRef.value.addRows(suggestedRows([{ element, suggestion }], plotWith(rows)))
@@ -321,18 +327,28 @@ function removeHintRow({ elementId, list, key }) {
 
 /**
  * The element is gone at once, its rows only when the band says so: they may have been edited
- * since, and a patch list can stand without its plot.
+ * since, and a patch list or a backline can stand without its plot. One question, naming each
+ * section that had rows.
  */
 function offerToRemoveRows(element) {
-  const linked = patchRows.value ? rowsOfElement(patchRows.value, element.id) : []
-  if (linked.length === 0 || props.readOnly) return
+  const counts = linkedRowCounts(plotRows.value, element.id)
+  const sectionCounts = PLOT_ROW_SECTIONS.map((section) => ({
+    section,
+    count: section.lists.reduce((sum, list) => sum + (counts[list] ?? 0), 0)
+  })).filter(({ count }) => count > 0)
+  const total = sectionCounts.reduce((sum, { count }) => sum + count, 0)
+  if (total === 0 || props.readOnly) return
+
+  const rows = new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
+    sectionCounts.map(({ section, count }) => t(section.rowsKey, count))
+  )
 
   confirm.require({
     header: t('band_space_tech_rider.patch_dock.remove_rows_header'),
     message: t(
       'band_space_tech_rider.patch_dock.remove_rows_message',
-      { element: elementName(element, iconsBySlug.value), count: linked.length },
-      linked.length
+      { element: elementName(element, iconsBySlug.value), rows },
+      total
     ),
     icon: 'pi pi-question-circle',
     acceptLabel: t('band_space_tech_rider.patch_dock.remove_rows_accept'),

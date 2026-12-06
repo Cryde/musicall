@@ -1,0 +1,20 @@
+{# Never empty here: an item with no rows is left out of the document. #}
+<table class="patch">
+    <thead>
+        <tr>
+            {% for column in item.columns %}
+                <th{% if loop.first %} class="num"{% endif %}>{{ column }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in item.rows %}
+            <tr>
+                <td class="num">{{ row.quantity }}</td>
+                <td>{{ row.name }}</td>
+                <td>{{ row.provided_by }}</td>
+                <td>{{ row.note }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

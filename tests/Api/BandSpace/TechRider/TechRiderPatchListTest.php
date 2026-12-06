@@ -116,6 +116,7 @@ class TechRiderPatchListTest extends ApiTestCase
             'title' => 'Patch list',
             'content' => null,
             'file' => null,
+            'backline' => null,
             'patch_list' => [
                 'inputs' => [
                     [
@@ -189,6 +190,7 @@ class TechRiderPatchListTest extends ApiTestCase
             'title' => 'Patch list',
             'content' => null,
             'file' => null,
+            'backline' => null,
             'patch_list' => [
                 'inputs' => [
                     [

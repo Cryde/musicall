@@ -22,6 +22,7 @@ enum BandSpaceRiderActivityType: string
 
     case RiderPatchListUpdated = 'rider_patch_list_updated';
     case RiderStagePlotUpdated = 'rider_stage_plot_updated';
+    case RiderBacklineUpdated = 'rider_backline_updated';
 
     /** The kind of item a line of this type names, which a screen can open (#1354); null when it names none. */
     public function resourceKind(): ?BandSpaceActivityResourceKind
@@ -38,7 +39,8 @@ enum BandSpaceRiderActivityType: string
             self::RiderItemUpdated,
             self::RiderItemRemoved,
             self::RiderPatchListUpdated,
-            self::RiderStagePlotUpdated => null,
+            self::RiderStagePlotUpdated,
+            self::RiderBacklineUpdated => null,
         };
     }
 }
