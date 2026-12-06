@@ -31,29 +31,14 @@
               })
             }}
           </span>
-          <span class="flex-1" />
-          <label :for="`${uid}-ratio`" class="text-xs">{{
-            t('band_space_tech_rider.stage_plot.ratio_label')
-          }}</label>
-          <Select
-            :id="`${uid}-ratio`"
-            :model-value="aspectRatio"
-            :options="aspectRatioOptions"
-            option-label="label"
-            option-value="value"
-            :disabled="readOnly"
-            size="small"
-            class="w-40"
-            @update:model-value="setAspectRatio"
-          />
         </div>
 
         <StagePlotCanvas
           ref="canvasRef"
           :elements="elements"
-          :aspect-ratio="aspectRatio"
-          :icons="icons"
-          :selected-id="selectedId"
+          :stage="stage"
+          :icons-by-slug="iconsBySlug"
+          :selected-element="selectedElement"
           :read-only="readOnly"
           @select="(id) => (selectedId = id)"
           @place="placeAt"
@@ -80,9 +65,11 @@
         <StagePlotIconPicker :icons="icons" :read-only="readOnly" @place="placeInMiddle" />
         <StagePlotElementInspector
           :element="selectedElement"
-          :icons="icons"
+          :icon="selectedElement ? (iconsBySlug[selectedElement.icon] ?? null) : null"
+          :stage="stage"
           :read-only="readOnly"
           @update="updateElement"
+          @update-stage="updateStage"
           @duplicate="duplicateElement"
           @delete="removeElement"
         />
@@ -103,22 +90,31 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import Select from 'primevue/select'
 import { computed, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
 import {
   DEFAULT_ASPECT_RATIO,
+  DEFAULT_RISER_SIZE,
+  DEFAULT_STAGE_WIDTH,
   describePosition,
   MAX_ELEMENTS,
+  PDF_FRONT_BAR_MM,
+  PDF_LABEL_FONT_SIZE_MM,
+  PDF_LABEL_GAP_MM,
   STAGE_PLOT_SCHEMA_VERSION,
   snapFraction
 } from '../../../constants/stagePlot.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import { labelSides } from '../../../utils/stagePlotLabels.js'
+import { pdfPlotWidth, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
 import StagePlotIconPicker from './StagePlot/StagePlotIconPicker.vue'
 import StagePlotLegendEditor from './StagePlot/StagePlotLegendEditor.vue'
+
+/** What a new resizable element measures, before anyone sizes it. */
+const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAULT_RISER_SIZE })
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
@@ -131,14 +127,6 @@ const props = defineProps({
 
 const { t } = useI18n()
 
-// One entry per line, `{ value: …, label: …`: TechRiderStagePlotLimitsTest reads the values from here.
-const aspectRatioOptions = computed(() => [
-  { value: 1.0, label: t('band_space_tech_rider.stage_plot.ratio_square') },
-  { value: 1.4, label: t('band_space_tech_rider.stage_plot.ratio_standard') },
-  { value: 1.78, label: t('band_space_tech_rider.stage_plot.ratio_wide') },
-  { value: 2.4, label: t('band_space_tech_rider.stage_plot.ratio_extra_wide') }
-])
-
 const techRidersStore = useBandTechRidersStore()
 
 const uid = useId()
@@ -146,7 +134,7 @@ const canvasRef = ref(null)
 
 const elements = reactive([])
 const legend = reactive([])
-const aspectRatio = ref(DEFAULT_ASPECT_RATIO)
+const stage = reactive({ width: DEFAULT_STAGE_WIDTH, aspect_ratio: DEFAULT_ASPECT_RATIO })
 const selectedId = ref(null)
 
 const isLoadingIcons = ref(true)
@@ -156,37 +144,70 @@ const loadError = ref(null)
 let elementCounter = 0
 
 const icons = computed(() => techRidersStore.stagePlotIcons)
+const iconsBySlug = computed(() => Object.fromEntries(icons.value.map((icon) => [icon.slug, icon])))
 const selectedElement = computed(
   () => elements.find((element) => element.id === selectedId.value) ?? null
 )
+
+/**
+ * The catalogue as the document reads it, to know which elements keep a size. A plain variable, out
+ * of reactivity: the catalogue arriving is not an edit, so it must not wake the autosave.
+ */
+let documentIcons = iconsBySlug.value
 
 /**
  * The document as it will be stored. Keys are snake_case and coordinates are fractions, matching
  * what the validator accepts; `undefined` never appears because JSON would drop it silently.
  */
 function toPlot() {
-  return plotDocument(elements, legend, aspectRatio.value)
+  return plotDocument(elements, legend, stage)
 }
 
-/** Shared by the editor's own state and the server's, so the two compare as equal when they are. */
-function plotDocument(plotElements, plotLegend, plotAspectRatio) {
+/**
+ * Shared by the editor's own state and the server's, so the two compare as equal when they are. A
+ * plot saved before #1463 reads here as it is drawn: 8 m wide, and its risers as the squares their
+ * `scale` drew, so opening one does not save it.
+ */
+function plotDocument(plotElements, plotLegend, plotStage) {
+  const stageWidth = stageWidthOf(plotStage)
+
   return {
     version: STAGE_PLOT_SCHEMA_VERSION,
-    stage: { aspect_ratio: plotAspectRatio },
+    stage: { aspect_ratio: plotStage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO, width: stageWidth },
     elements: plotElements.map((element) => ({
       id: element.id,
       icon: element.icon,
       x: element.x,
       y: element.y,
-      scale: element.scale ?? 1,
       rotation: element.rotation ?? 0,
       label: element.label?.trim() ? element.label.trim() : null,
-      colour: element.colour ?? null
+      colour: element.colour ?? null,
+      ...storedSize(element, documentIcons[element.icon], stageWidth)
     })),
     legend: plotLegend.map((entry) => ({
       icon: entry.icon,
       label: entry.label?.trim() ? entry.label.trim() : null
     }))
+  }
+}
+
+/**
+ * Each label's side, decided at the PDF's size so it holds on paper. Added on the way out, not kept
+ * in the snapshot: it follows from the rest of the plot, so it never needs a save of its own.
+ */
+function withLabelSides(plot) {
+  const sides = labelSides(plot.elements, iconsBySlug.value, plot.stage, {
+    width: pdfPlotWidth(plot.stage.aspect_ratio),
+    fontSize: PDF_LABEL_FONT_SIZE_MM,
+    gap: PDF_LABEL_GAP_MM,
+    frontBar: PDF_FRONT_BAR_MM
+  })
+
+  return {
+    ...plot,
+    elements: plot.elements.map((element) =>
+      sides[element.id] ? { ...element, label_side: sides[element.id] } : element
+    )
   }
 }
 
@@ -196,22 +217,23 @@ function serialise() {
 
 function seedPlot() {
   const plot = props.content ?? {}
+  const stageWidth = stageWidthOf(plot.stage)
   elements.splice(
     0,
     elements.length,
     ...(plot.elements ?? []).map((element) => ({
-      id: element.id,
-      icon: element.icon,
-      x: element.x,
-      y: element.y,
-      scale: element.scale ?? 1,
+      // Whole, so a riser keeps its size, or its old scale, before the catalogue says it is one.
+      ...element,
       rotation: element.rotation ?? 0,
       label: element.label ?? '',
       colour: element.colour ?? null
     }))
   )
   legend.splice(0, legend.length, ...(plot.legend ?? []).map((entry) => ({ ...entry })))
-  aspectRatio.value = plot.stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO
+  Object.assign(stage, {
+    width: stageWidth,
+    aspect_ratio: plot.stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO
+  })
 
   // The selection survives a reseed when its element does. Clearing it unconditionally desynced
   // selection from focus: the canvas only selects on a focus *event*, so an element that keeps
@@ -225,8 +247,7 @@ function seedPlot() {
 }
 
 function describeElement(element) {
-  const name =
-    element.label || icons.value.find((icon) => icon.slug === element.icon)?.label || element.icon
+  const name = element.label || iconsBySlug.value[element.icon]?.label || element.icon
 
   return t('band_space_tech_rider.stage_plot.element_description', {
     name,
@@ -252,17 +273,18 @@ function addElement(slug, x, y) {
     return null
   }
 
+  const icon = iconsBySlug.value[slug]
   const element = {
     id: nextElementId(),
     icon: slug,
     x,
     y,
-    scale: 1,
     rotation: 0,
     // Defaulted to the icon's French name so an unlabelled plot still reads, rather than a
     // placeholder that says nothing on a printed page.
-    label: icons.value.find((icon) => icon.slug === slug)?.label ?? '',
-    colour: null
+    label: icon?.label ?? '',
+    colour: null,
+    ...storedSize(NEW_ELEMENT_SIZE, icon, stage.width)
   }
   elements.push(element)
   selectedId.value = element.id
@@ -304,10 +326,10 @@ function duplicateElement(id) {
   if (!copy) return
 
   Object.assign(copy, {
-    scale: source.scale,
     rotation: source.rotation,
     label: source.label,
-    colour: source.colour
+    colour: source.colour,
+    ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
   })
   focusElement(copy.id)
 }
@@ -328,8 +350,8 @@ function focusLabelFor(id) {
   })
 }
 
-function setAspectRatio(value) {
-  aspectRatio.value = value
+function updateStage(size) {
+  Object.assign(stage, size)
 }
 
 function addLegendEntry(entry) {
@@ -367,7 +389,12 @@ const { markSaved, shouldReseed } = useSnapshotAutosave({
   serialise,
   save: async (plot) => {
     globalError.value = null
-    await techRidersStore.saveStagePlot(props.bandSpaceId, props.riderId, props.itemId, plot)
+    await techRidersStore.saveStagePlot(
+      props.bandSpaceId,
+      props.riderId,
+      props.itemId,
+      withLabelSides(plot)
+    )
   },
   // The server's own message, so a rule the editor does not mirror still reaches the user.
   onError: (e) => {
@@ -386,13 +413,7 @@ function seed() {
 /** The server's plot in the shape `serialise` produces, to compare without reseeding. */
 function serialiseServerPlot() {
   const plot = props.content ?? {}
-  return JSON.stringify(
-    plotDocument(
-      plot.elements ?? [],
-      plot.legend ?? [],
-      plot.stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO
-    )
-  )
+  return JSON.stringify(plotDocument(plot.elements ?? [], plot.legend ?? [], plot.stage))
 }
 
 // Reseeds when a save elsewhere replaces the rider. Never over an edit still on its way, and never
@@ -405,6 +426,14 @@ watch(
 )
 
 watch(() => props.itemId, seed)
+
+// A catalogue arriving after the seed changes how the document reads: unless the plot was edited
+// meanwhile, what is on screen is still the server's plot, so it is still saved.
+watch(iconsBySlug, (bySlug) => {
+  const untouched = serialise() === serialiseServerPlot()
+  documentIcons = bySlug
+  if (untouched) markSaved()
+})
 
 loadIcons()
 </script>

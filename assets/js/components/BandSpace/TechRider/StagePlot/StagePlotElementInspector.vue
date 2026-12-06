@@ -2,9 +2,59 @@
   <section class="flex flex-col gap-2 min-w-0" :aria-label="t('band_space_tech_rider.inspector.label')">
     <h4 class="font-semibold text-sm">{{ t('band_space_tech_rider.inspector.title') }}</h4>
 
-    <p v-if="!element" class="text-xs text-surface-600 dark:text-surface-300 py-2">
-      {{ t('band_space_tech_rider.inspector.empty') }}
-    </p>
+    <template v-if="!element">
+      <p class="text-xs text-surface-600 dark:text-surface-300">
+        {{ t('band_space_tech_rider.inspector.empty') }}
+      </p>
+
+      <!-- The stage's own size while nothing is selected: it is what every element is drawn
+           against, at real scale. -->
+      <fieldset class="flex flex-col gap-2 min-w-0">
+        <legend class="text-xs font-semibold mb-1">{{ t('band_space_tech_rider.stage_size.title') }}</legend>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="min-w-0">
+            <label :for="`${uid}-stage-width`" class="block text-xs font-medium mb-1">{{
+              t('band_space_tech_rider.stage_size.width')
+            }}</label>
+            <InputNumber
+              v-bind="metreField"
+              :input-id="`${uid}-stage-width`"
+              :model-value="stageWidth"
+              :min="MIN_STAGE_WIDTH"
+              :max="MAX_STAGE_WIDTH"
+              @update:model-value="updateStageWidth"
+            />
+          </div>
+          <div class="min-w-0">
+            <label :for="`${uid}-stage-depth`" class="block text-xs font-medium mb-1">{{
+              t('band_space_tech_rider.stage_size.depth')
+            }}</label>
+            <InputNumber
+              v-bind="metreField"
+              :input-id="`${uid}-stage-depth`"
+              :model-value="stageDepth"
+              :min="SIZE_STEP"
+              :max="MAX_STAGE_WIDTH / MIN_ASPECT_RATIO"
+              @update:model-value="(value) => updateStage(stageWidth, value)"
+            />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1" role="group" :aria-label="t('band_space_tech_rider.stage_size.presets')">
+          <Button
+            v-for="preset in STAGE_PRESETS"
+            :key="preset.labelKey"
+            :label="t(preset.labelKey)"
+            size="small"
+            :severity="isCurrentPreset(preset) ? 'primary' : 'secondary'"
+            :outlined="!isCurrentPreset(preset)"
+            text
+            :disabled="readOnly"
+            :aria-pressed="isCurrentPreset(preset)"
+            @click="updateStage(preset.width, preset.depth)"
+          />
+        </div>
+      </fieldset>
+    </template>
 
     <template v-else>
       <p class="text-xs text-surface-600 dark:text-surface-300">
@@ -66,21 +116,19 @@
         </Select>
       </div>
 
-      <div>
-        <label :for="`${uid}-scale`" class="block text-xs font-medium mb-1">
-          {{ t('band_space_tech_rider.inspector.scale', { scale: (element.scale ?? 1).toFixed(2) }) }}
-        </label>
-        <Slider
-          :id="`${uid}-scale`"
-          :model-value="element.scale ?? 1"
-          :min="MIN_SCALE"
-          :max="MAX_SCALE"
-          :step="SCALE_STEP"
-          :disabled="readOnly"
-          class="w-full"
-          :aria-label="t('band_space_tech_rider.inspector.scale_aria', { icon: iconLabel })"
-          @update:model-value="(value) => update({ scale: value })"
-        />
+      <!-- Only a resizable element is sized by the plot: every other one has its model's real size. -->
+      <div v-if="icon?.is_resizable" class="grid grid-cols-2 gap-2">
+        <div v-for="{ axis, labelKey } in SIZE_FIELDS" :key="axis" class="min-w-0">
+          <label :for="`${uid}-element-${axis}`" class="block text-xs font-medium mb-1">{{ t(labelKey) }}</label>
+          <InputNumber
+            v-bind="metreField"
+            :input-id="`${uid}-element-${axis}`"
+            :model-value="elementSize[axis]"
+            :min="MIN_RISER_SIZE"
+            :max="MAX_RISER_SIZE"
+            @update:model-value="(value) => value !== null && update({ [axis]: riserSide(value) })"
+          />
+        </div>
       </div>
 
       <div>
@@ -146,6 +194,7 @@
 
 <script setup>
 import Button from 'primevue/button'
+import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Slider from 'primevue/slider'
@@ -155,27 +204,83 @@ import {
   describePosition,
   FINE_ROTATION_STEP,
   MAX_LABEL_LENGTH,
+  MAX_RISER_SIZE,
   MAX_ROTATION,
-  MAX_SCALE,
+  MAX_STAGE_WIDTH,
+  MIN_ASPECT_RATIO,
+  MIN_RISER_SIZE,
   MIN_ROTATION,
-  MIN_SCALE,
+  MIN_STAGE_WIDTH,
   ROTATIONS,
-  SCALE_STEP
+  SIZE_STEP,
+  STAGE_PRESETS
 } from '../../../../constants/stagePlot.js'
 import { TECH_RIDER_COLOURS, techRiderColourLabel } from '../../../../constants/techRiderColours.js'
-import { separator } from '../../../../i18n/formatLocale.js'
+import { intlLocale, separator } from '../../../../i18n/formatLocale.js'
+import {
+  riserSide,
+  stageDepthOf,
+  stageSizeFrom,
+  stageWidthOf,
+  storedSize,
+  withStageWidth
+} from '../../../../utils/stagePlotScale.js'
+
+const SIZE_FIELDS = [
+  { axis: 'width', labelKey: 'band_space_tech_rider.stage_size.width' },
+  { axis: 'depth', labelKey: 'band_space_tech_rider.stage_size.depth' }
+]
 
 const props = defineProps({
   element: { type: Object, default: null },
-  icons: { type: Array, default: () => [] },
+  /** The selected element's catalogue entry. */
+  icon: { type: Object, default: null },
+  /** `{ width, aspect_ratio }`, sized here while no element is selected. */
+  stage: { type: Object, required: true },
   readOnly: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['update', 'duplicate', 'delete'])
+const emit = defineEmits(['update', 'update-stage', 'duplicate', 'delete'])
 
 const { t } = useI18n()
 
 const uid = useId()
+
+/** What every field in metres shares: the size step, shown in the reader's own decimals. */
+const metreField = computed(() => ({
+  step: SIZE_STEP,
+  minFractionDigits: 0,
+  maxFractionDigits: 1,
+  locale: intlLocale(),
+  disabled: props.readOnly,
+  size: 'small',
+  fluid: true
+}))
+
+const stageWidth = computed(() => stageWidthOf(props.stage))
+
+/** A riser saved with only its scale shows the size it is drawn at. */
+const elementSize = computed(() => storedSize(props.element ?? {}, props.icon, stageWidth.value))
+/** Shown to the step the field offers; the document keeps the exact ratio. */
+const stageDepth = computed(() => Math.round(stageDepthOf(props.stage) * 10) / 10)
+
+function updateStage(width, depth) {
+  if (width === null || depth === null) return
+
+  emit('update-stage', stageSizeFrom(width, depth))
+}
+
+function updateStageWidth(width) {
+  if (width === null) return
+
+  emit('update-stage', withStageWidth(props.stage, width))
+}
+
+function isCurrentPreset(preset) {
+  const size = stageSizeFrom(preset.width, preset.depth)
+
+  return size.width === stageWidth.value && size.aspect_ratio === props.stage.aspect_ratio
+}
 
 const colourOptions = computed(() => [
   { value: null, label: labelFor(null), hex: null },
@@ -186,10 +291,7 @@ const colourOptions = computed(() => [
   }))
 ])
 
-const iconLabel = computed(() => {
-  const slug = props.element?.icon
-  return props.icons.find((icon) => icon.slug === slug)?.label ?? slug ?? ''
-})
+const iconLabel = computed(() => props.icon?.label ?? props.element?.icon ?? '')
 
 function hexFor(value) {
   return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex ?? null

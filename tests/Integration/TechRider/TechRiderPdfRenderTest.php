@@ -4,11 +4,10 @@ namespace App\Tests\Integration\TechRider;
 
 use App\Entity\BandSpace\TechRider;
 use App\Enum\BandSpace\TechRiderColour;
-use App\Enum\BandSpace\TechRiderStagePlotIcon;
-use App\Enum\BandSpace\TechRiderStagePlotIconCategory;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Repository\BandSpace\TechRiderRepository;
 use App\Service\BandSpace\TechRider\TechRiderPdfRenderer;
+use App\Service\BandSpace\TechRider\TechRiderStagePlotPrintLayout;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingGotenbergClient;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
@@ -128,7 +127,7 @@ class TechRiderPdfRenderTest extends ApiTestCase
         );
     }
 
-    /** The drawing itself: fractional coordinates, the icon assets, and the audience edge. */
+    /** The drawing itself: fractional coordinates, the pictures, the riser and the audience edge. */
     public function test_a_stage_plot_draws(): void
     {
         [$bandSpace, $rider] = $this->seed();
@@ -139,10 +138,11 @@ class TechRiderPdfRenderTest extends ApiTestCase
             'position' => 0,
             'content' => [
                 'version' => 1,
-                'stage' => ['aspect_ratio' => 1.4],
+                'stage' => ['aspect_ratio' => 1.4, 'width' => 8.4],
                 'elements' => [
-                    ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.3, 'scale' => 1.8, 'rotation' => 0, 'label' => 'Batterie'],
-                    ['id' => 'b', 'icon' => 'guitar_amp', 'x' => 0.22, 'y' => 0.35, 'scale' => 1.2, 'rotation' => 90, 'label' => 'Ampli guitare', 'colour' => TechRiderColour::Green->value],
+                    ['id' => 'r', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.3, 'rotation' => 0, 'width' => 2.4, 'depth' => 2],
+                    ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.3, 'rotation' => 0, 'label' => 'Batterie', 'label_side' => 'above'],
+                    ['id' => 'b', 'icon' => 'guitar_amp', 'x' => 0.22, 'y' => 0.35, 'rotation' => 90, 'label' => 'Ampli guitare', 'colour' => TechRiderColour::Green->value],
                 ],
                 'legend' => [['icon' => 'drum_kit', 'label' => 'Batterie']],
             ],
@@ -152,25 +152,26 @@ class TechRiderPdfRenderTest extends ApiTestCase
 
         $this->assertStringStartsWith('%PDF-', $pdf);
         $this->assertCount(1, $this->pageSizes($pdf), 'The plot under the compact header, no cover page (#1090)');
+        $this->assertMatchesRegularExpression('#/Subtype\s*/Image#', $pdf, 'The pictures must be embedded');
     }
 
     /**
-     * That a drawn symbol reaches the page in the right colour, which is the whole point of inlining
-     * it rather than referencing it: an SVG behind an <img> cannot see the page's colour at all.
+     * That the ink reaches the page in the right colour, which is the whole point of tinting it: the
+     * light fill alone is grey on white. The ink is a picture, so its colour is in the image data,
+     * as a run of identical pixels, and not a fill operator.
      *
-     * The plot carries one element with no label and no legend, so the symbol is the only coloured
-     * thing on the page. An earlier version of this asserted against a plot that had both, and the
-     * colours it was matching turned out to be the label's and the legend's: Chromium emits a colour
-     * for text as readily as for a path, so the assertion passed with the symbol drawing black.
+     * The plot carries one element with no label and no legend, so its ink is the only picture in a
+     * colour. Chromium emits a colour for text as readily as for a drawing, so a label or a legend
+     * would have made the assertion about something else.
      */
-    #[DataProvider('symbolColourProvider')]
-    public function test_a_symbol_draws_in_the_colour_the_element_resolves_to(
+    #[DataProvider('inkColourProvider')]
+    public function test_the_ink_draws_in_the_colour_the_element_resolves_to(
         ?TechRiderColour $elementColour,
         string $expectedHex,
         string $unexpectedHex,
     ): void {
         [$bandSpace, $rider] = $this->seed();
-        $element = ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'scale' => 2.0, 'rotation' => 0];
+        $element = ['id' => 'a', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'rotation' => 0];
         if ($elementColour instanceof TechRiderColour) {
             $element['colour'] = $elementColour->value;
         }
@@ -180,61 +181,31 @@ class TechRiderPdfRenderTest extends ApiTestCase
             'type' => TechRiderItemType::StagePlot,
             'title' => 'Plan de scène',
             'position' => 0,
-            'content' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4], 'elements' => [$element]],
+            'content' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 6], 'elements' => [$element]],
         ])->create();
 
-        $streams = $this->contentStreams($this->render($bandSpace, $rider));
+        $streams = $this->inflatedStreams($this->render($bandSpace, $rider));
 
-        $this->assertMatchesRegularExpression($this->strokeColourPattern($expectedHex), $streams);
-        $this->assertDoesNotMatchRegularExpression($this->strokeColourPattern($unexpectedHex), $streams);
+        $this->assertStringContainsString($this->pixelRun($expectedHex), $streams);
+        $this->assertStringNotContainsString($this->pixelRun($unexpectedHex), $streams);
     }
 
     /**
      * @return iterable<string, array{TechRiderColour|null, string, string}>
      */
-    public static function symbolColourProvider(): iterable
+    public static function inkColourProvider(): iterable
     {
-        yield 'no colour of its own falls back to the category' => [
+        yield 'no colour of its own takes the light Plan ink' => [
             null,
-            TechRiderStagePlotIconCategory::Instrument->hex(),
+            TechRiderStagePlotPrintLayout::DEFAULT_INK,
             TechRiderColour::Green->hex(),
         ];
 
-        yield 'its own colour overrides the category' => [
+        yield 'its own colour' => [
             TechRiderColour::Green,
             TechRiderColour::Green->hex(),
-            TechRiderStagePlotIconCategory::Instrument->hex(),
+            TechRiderStagePlotPrintLayout::DEFAULT_INK,
         ];
-    }
-
-    /** The other half of the set is still placeholder PNGs, and they have to keep working. */
-    public function test_a_plot_using_an_icon_with_no_symbol_still_embeds_its_png(): void
-    {
-        [$bandSpace, $rider] = $this->seed();
-        $icon = TechRiderStagePlotIcon::Keyboard;
-        self::assertNull($icon->symbolPath(), 'This test needs an icon that has no drawn symbol yet');
-
-        TechRiderItemFactory::new([
-            'techRider' => $rider,
-            'type' => TechRiderItemType::StagePlot,
-            'title' => 'Plan de scène',
-            'position' => 0,
-            'content' => [
-                'version' => 1,
-                'stage' => ['aspect_ratio' => 1.4],
-                'elements' => [
-                    ['id' => 'a', 'icon' => $icon->value, 'x' => 0.5, 'y' => 0.3, 'scale' => 1.0, 'rotation' => 0, 'label' => 'Clavier'],
-                ],
-            ],
-        ])->create();
-
-        $pdf = $this->render($bandSpace, $rider);
-
-        $this->assertMatchesRegularExpression(
-            '#/Subtype\s*/Image#',
-            $pdf,
-            'An icon with no drawn symbol must still be uploaded and embedded as its PNG',
-        );
     }
 
     // ------------------------------------------------------------------ helpers
@@ -355,11 +326,10 @@ class TechRiderPdfRenderTest extends ApiTestCase
     }
 
     /**
-     * The page content, inflated. Chromium compresses it, so vector drawing is invisible in the raw
-     * bytes: an assertion made on those would pass or fail on whether the text happened to compress
-     * the same way, which is not what it claims to test.
+     * Every stream of the file inflated, page content and image data alike. Chromium compresses them,
+     * so an assertion made on the raw bytes would pass or fail on how the data happened to compress.
      */
-    private function contentStreams(string $pdf): string
+    private function inflatedStreams(string $pdf): string
     {
         // Cut by /Length rather than trimming line breaks: compressed data can end on a 0x0a byte of its
         // own, and trimming it silently dropped the page's stream from what was searched.
@@ -379,19 +349,14 @@ class TechRiderPdfRenderTest extends ApiTestCase
     }
 
     /**
-     * How a PDF writes this colour as a stroke. Derived from the hex rather than pinned, so changing
-     * a colour moves the test with it. Chromium drops the leading zero and keeps 4 decimals.
+     * Eight pixels of this colour in a row, as RGB image data stores them. Derived from the hex rather
+     * than pinned, so changing a colour moves the test with it.
      */
-    private function strokeColourPattern(string $hex): string
+    private function pixelRun(string $hex): string
     {
         [$r, $g, $b] = sscanf($hex, '#%02x%02x%02x');
 
-        $component = static fn (int $value): string => preg_quote(
-            substr(sprintf('%.4f', $value / 255), 1),
-            '#',
-        );
-
-        return sprintf('#0?%s\s+0?%s\s+0?%s\s+RG#', $component($r), $component($g), $component($b));
+        return str_repeat(pack('C3', $r, $g, $b), 8);
     }
 
     private function requireGotenberg(): void

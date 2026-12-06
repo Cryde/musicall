@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  footprintCorners,
+  footprintsOverlap,
+  gapBetween,
+  measurements
+} from './stagePlotMeasurements.js'
+
+const STAGE = { width: 8, depth: 6 }
+
+function square(x, y, side = 1, rotation = 0) {
+  return { centre: { x, y }, size: { width: side, depth: side }, rotation }
+}
+
+function rounded(point) {
+  return { x: Math.round(point.x * 1000) / 1000, y: Math.round(point.y * 1000) / 1000 }
+}
+
+function linesBySide(lines) {
+  return Object.fromEntries(
+    lines.map((line) => [
+      line.side,
+      {
+        from: rounded(line.from),
+        to: rounded(line.to),
+        length: Math.round(line.length * 1000) / 1000
+      }
+    ])
+  )
+}
+
+describe('footprintCorners', () => {
+  it('puts the corners of an unrotated footprint around its centre', () => {
+    assert.deepEqual(
+      footprintCorners({ centre: { x: 2, y: 1 }, size: { width: 2, depth: 1 }, rotation: 0 }),
+      [
+        { x: 1, y: 0.5 },
+        { x: 3, y: 0.5 },
+        { x: 3, y: 1.5 },
+        { x: 1, y: 1.5 }
+      ]
+    )
+  })
+
+  it('turns them clockwise on screen, as CSS rotate() does', () => {
+    const corners = footprintCorners({
+      centre: { x: 0, y: 0 },
+      size: { width: 2, depth: 1 },
+      rotation: 90
+    })
+
+    assert.deepEqual(corners.map(rounded), [
+      { x: 0.5, y: -1 },
+      { x: 0.5, y: 1 },
+      { x: -0.5, y: 1 },
+      { x: -0.5, y: -1 }
+    ])
+  })
+})
+
+describe('footprintsOverlap', () => {
+  it('sees two footprints sharing ground', () => {
+    assert.equal(
+      footprintsOverlap(footprintCorners(square(0, 0, 2)), footprintCorners(square(1.5, 0, 2))),
+      true
+    )
+  })
+
+  it('sees two footprints apart', () => {
+    assert.equal(
+      footprintsOverlap(footprintCorners(square(0, 0, 2)), footprintCorners(square(3, 0, 2))),
+      false
+    )
+  })
+
+  it('counts touching as overlapping', () => {
+    assert.equal(
+      footprintsOverlap(footprintCorners(square(0, 0, 2)), footprintCorners(square(2, 0, 2))),
+      true
+    )
+  })
+
+  it('separates a turned footprint whose box alone would overlap', () => {
+    const diamond = footprintCorners(square(2.3, 2.3, 2, 45))
+
+    assert.equal(footprintsOverlap(footprintCorners(square(0, 0, 2)), diamond), false)
+  })
+})
+
+describe('gapBetween', () => {
+  it('joins the nearest points of two footprints', () => {
+    const gap = gapBetween(footprintCorners(square(0, 0)), footprintCorners(square(3, 0)))
+
+    assert.equal(gap.length, 2)
+    assert.equal(gap.from.x, 0.5)
+    assert.equal(gap.to.x, 2.5)
+    assert.equal(gap.from.y, gap.to.y)
+  })
+
+  it('measures to a turned footprint from its nearest corner', () => {
+    const gap = gapBetween(
+      footprintCorners(square(0, 0)),
+      footprintCorners(square(3, 0, Math.SQRT2, 45))
+    )
+
+    assert.deepEqual(rounded(gap.to), { x: 2, y: 0 })
+    assert.equal(Math.round(gap.length * 1000) / 1000, 1.5)
+  })
+})
+
+describe('measurements', () => {
+  it('measures to each edge of the stage from the middle of the element', () => {
+    assert.deepEqual(linesBySide(measurements(square(2, 3), [], STAGE)), {
+      left: { from: { x: 0, y: 3 }, to: { x: 1.5, y: 3 }, length: 1.5 },
+      right: { from: { x: 2.5, y: 3 }, to: { x: 8, y: 3 }, length: 5.5 },
+      back: { from: { x: 2, y: 0 }, to: { x: 2, y: 2.5 }, length: 2.5 },
+      front: { from: { x: 2, y: 3.5 }, to: { x: 2, y: 6 }, length: 2.5 }
+    })
+  })
+
+  it('measures from the box a turned element fills', () => {
+    const lines = linesBySide(
+      measurements(
+        { centre: { x: 4, y: 3 }, size: { width: 2, depth: 1 }, rotation: 90 },
+        [],
+        STAGE
+      )
+    )
+
+    assert.equal(lines.left.length, 3.5)
+    assert.equal(lines.back.length, 2)
+  })
+
+  it('measures to the nearest neighbour', () => {
+    const lines = linesBySide(measurements(square(2, 3), [square(4, 3), square(5.5, 3)], STAGE))
+
+    // Between two parallel faces any level line is as short; the proof of concept draws it from a corner.
+    assert.equal(lines.neighbour.length, 1)
+    assert.equal(lines.neighbour.from.x, 2.5)
+    assert.equal(lines.neighbour.to.x, 3.5)
+    assert.equal(lines.neighbour.from.y, lines.neighbour.to.y)
+  })
+
+  it('skips a neighbour it stands on, and measures to the next one', () => {
+    const riser = { centre: { x: 2, y: 3 }, size: { width: 3, depth: 2 }, rotation: 0 }
+    const lines = linesBySide(measurements(square(2, 3), [riser, square(5, 3)], STAGE))
+
+    assert.equal(lines.neighbour.length, 2)
+  })
+
+  it('leaves out a neighbour further than 4 m', () => {
+    const lines = linesBySide(measurements(square(1, 3), [square(6.6, 3)], STAGE))
+
+    assert.equal(lines.neighbour, undefined)
+  })
+
+  it('leaves out a line too short to read', () => {
+    const lines = linesBySide(measurements(square(0.52, 3), [], STAGE))
+
+    assert.equal(lines.left, undefined)
+    assert.equal(lines.right.length, 6.98)
+  })
+})

@@ -15,12 +15,8 @@
 
     <ul v-else class="flex flex-col gap-1">
       <li v-for="(entry, index) in legend" :key="`${entry.icon}-${index}`" class="flex items-center gap-1">
-        <StagePlotIcon
-          :slug="entry.icon"
-          :image-url="iconImage(entry.icon)"
-          :colour="iconFor(entry.icon)?.category_colour"
-          class="w-6 h-6 shrink-0"
-        />
+        <!-- The plan picture, as the printed legend shows it next to the plot. -->
+        <StagePlotIcon :icon="iconFor(entry.icon)" class="w-7 h-7 shrink-0" />
         <InputText
           :model-value="entry.label ?? ''"
           :disabled="readOnly"
@@ -59,12 +55,7 @@
       >
         <template #option="{ option }">
           <span class="flex items-center gap-2">
-            <StagePlotIcon
-              :slug="option.slug"
-              :image-url="option.image_url"
-              :colour="option.category_colour"
-              class="w-5 h-5"
-            />
+            <img :src="option.thumbnail_url" alt="" class="w-6 h-6 object-contain" />
             <span>{{ option.label }}</span>
           </span>
         </template>
@@ -105,10 +96,6 @@ const pendingIcon = ref(null)
 
 function iconFor(slug) {
   return props.icons.find((icon) => icon.slug === slug) ?? null
-}
-
-function iconImage(slug) {
-  return iconFor(slug)?.image_url ?? ''
 }
 
 function iconLabel(slug) {

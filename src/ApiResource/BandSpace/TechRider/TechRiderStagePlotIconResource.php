@@ -57,6 +57,32 @@ class TechRiderStagePlotIconResource
     /** Served rather than mapped in the browser so the four values live in one place. */
     public string $categoryColour;
 
-    /** Unhashed and under public/, so this URL is stable across builds. */
+    /**
+     * The light Plan's fill picture. Unhashed and under public/, so this URL is stable across builds,
+     * as are the other three pictures.
+     */
     public string $imageUrl;
+
+    public string $darkImageUrl;
+
+    /** An alpha mask, filled with the element's colour, or the theme's ink, where it is drawn. */
+    public string $inkMaskUrl;
+
+    public string $thumbnailUrl;
+
+    /** The real size of the thing, in metres, so the Plan and the PDF draw it to scale. */
+    public float $footprintWidth;
+
+    public float $footprintDepth;
+
+    /** The plan pictures' size in metres, centred on the footprint and wider than it by their shadow. */
+    public float $pictureWidth;
+
+    public float $pictureDepth;
+
+    /** Sized by the plot: the element stores `width` and `depth`. */
+    public bool $isResizable;
+
+    /** Drawn under every other element. */
+    public bool $isFloor;
 }

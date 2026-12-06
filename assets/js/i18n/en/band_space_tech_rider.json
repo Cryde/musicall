@@ -229,16 +229,12 @@
   },
   "stage_plot": {
     "element_count": "{count} / {max} items",
-    "ratio_label": "Stage shape",
-    "ratio_square": "Square (1:1)",
-    "ratio_standard": "Standard (1.4:1)",
-    "ratio_wide": "Wide (16:9)",
-    "ratio_extra_wide": "Extra wide (2.4:1)",
     "text_description": "Text description of the plot ({count})",
     "empty_stage": "The stage is empty.",
     "too_many_elements": "A stage plot cannot have more than {max} items.",
     "icons_failed": "The icons could not be loaded: {message}",
-    "element_description": "{name}, {position}"
+    "element_description": "{name}, {position}",
+    "metres": "{value} m"
   },
   "stage_position": {
     "back_left": "back left",
@@ -256,15 +252,23 @@
     "rotate": "Rotate {element}, currently {degrees} degrees",
     "rotate_tooltip": "Snap to the next quarter turn",
     "audience": "Audience",
-    "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove. On the selected item, the bottom right handle sets the size, the top left one sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn."
+    "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove. On the selected item, the top left handle sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn. A riser is sized with the handles on its right and bottom edges."
+  },
+  "stage_size": {
+    "title": "Stage",
+    "width": "Width (m)",
+    "depth": "Depth (m)",
+    "presets": "Common sizes",
+    "preset_bar": "Bar 4 × 3",
+    "preset_club": "Club 6 × 4",
+    "preset_hall": "Hall 8.4 × 6",
+    "preset_festival": "Festival 12 × 8"
   },
   "inspector": {
     "label": "Selected item",
     "title": "Item",
     "empty": "Select an item on the stage to edit it.",
     "label_field": "Label",
-    "scale": "Size ({scale})",
-    "scale_aria": "Size of {icon}",
     "rotation": "Rotation ({degrees}°)",
     "rotation_aria": "Rotation of {icon}",
     "quarter_turns": "Quarter turns",

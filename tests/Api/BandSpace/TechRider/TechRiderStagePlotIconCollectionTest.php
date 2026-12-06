@@ -37,7 +37,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
     }
 
     /** The full shape of one entry, so a renamed field shows up here. */
-    public function test_an_entry_carries_its_label_category_and_image(): void
+    public function test_an_entry_carries_its_label_category_pictures_and_size(): void
     {
         $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
         $this->client->request('GET', self::URL, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
@@ -57,15 +57,25 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'label' => 'Batterie',
             'category' => 'instrument',
             'category_colour' => '#059669',
-            'image_url' => '/images/band_space/stage_plot/drum_kit.png',
+            'image_url' => '/images/band_space/stage_plot/plan/light/drum_kit.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.png',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_kit.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.png',
+            // The kit's real size, from the manifest, and its pictures' size, shadow included.
+            'footprint_width' => 2,
+            'footprint_depth' => 1.8,
+            'picture_width' => 3.313,
+            'picture_depth' => 3.113,
+            'is_resizable' => false,
+            'is_floor' => false,
         ], $drumKit[0]);
     }
 
     /**
-     * Every advertised image resolves to a file that exists. A slug added without artwork would
+     * Every advertised picture resolves to a file that exists. A slug added without artwork would
      * otherwise reach the picker as a broken image and nothing would fail.
      */
-    public function test_every_advertised_image_exists_on_disk(): void
+    public function test_every_advertised_picture_exists_on_disk(): void
     {
         $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
         $this->client->request('GET', self::URL, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
@@ -77,9 +87,11 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
 
         $missing = [];
         foreach ($body['member'] as $entry) {
-            // tests/Api/BandSpace/TechRider -> project root
-            if (!is_file(\dirname(__DIR__, 4) . '/public' . $entry['image_url'])) {
-                $missing[] = $entry['image_url'];
+            foreach (['image_url', 'dark_image_url', 'ink_mask_url', 'thumbnail_url'] as $field) {
+                // tests/Api/BandSpace/TechRider -> project root
+                if (!is_file(\dirname(__DIR__, 4) . '/public' . $entry[$field])) {
+                    $missing[] = $entry[$field];
+                }
             }
         }
 
@@ -129,7 +141,44 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'label' => 'Batterie',
             'category' => 'instrument',
             'category_colour' => '#059669',
-            'image_url' => '/images/band_space/stage_plot/drum_kit.png',
+            'image_url' => '/images/band_space/stage_plot/plan/light/drum_kit.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.png',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_kit.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.png',
+            'footprint_width' => 2,
+            'footprint_depth' => 1.8,
+            'picture_width' => 3.313,
+            'picture_depth' => 3.113,
+            'is_resizable' => false,
+            'is_floor' => false,
+        ]);
+    }
+
+    /** The riser is sized by the plot and lies under everything else: the Plan and the PDF read both here. */
+    public function test_the_riser_is_resizable_and_on_the_floor(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/riser', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/riser',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'riser',
+            'label' => 'Praticable',
+            'category' => 'other',
+            'category_colour' => '#64748b',
+            'image_url' => '/images/band_space/stage_plot/plan/light/riser.png',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/riser.png',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/riser.png',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/riser.png',
+            'footprint_width' => 1,
+            'footprint_depth' => 1,
+            'picture_width' => 1.821,
+            'picture_depth' => 1.821,
+            'is_resizable' => true,
+            'is_floor' => true,
         ]);
     }
 
