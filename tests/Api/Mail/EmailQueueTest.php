@@ -9,8 +9,6 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
-use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 use Zenstruck\Messenger\Test\InteractsWithMessenger;
 
@@ -45,7 +43,7 @@ class EmailQueueTest extends ApiTestCase
             MessageReceivedEmailStamp::class,
             static fn (MessageReceivedEmailStamp $stamp): bool => $stamp->threadId === $threadId && $stamp->recipientId === $recipient->id,
         );
-        $this->assertSame([SendPushNotification::class], $this->classesQueuedOnAsync());
+        self::assertQueuedMessageCount(1, 'async', SendPushNotification::class);
     }
 
     public function test_a_password_reset_email_is_queued_on_the_email_transport_too(): void
@@ -63,15 +61,6 @@ class EmailQueueTest extends ApiTestCase
         $queue->assertCount(1);
         $queue->assertContains(SendEmailMessage::class, 1);
         $queue->first()->assertNotHasStamp(MessageReceivedEmailStamp::class);
-        $this->assertSame([], $this->classesQueuedOnAsync());
-    }
-
-    /** @return list<class-string> */
-    private function classesQueuedOnAsync(): array
-    {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): string => $envelope->getMessage()::class, $transport->getSent()));
+        self::assertQueuedMessageCount(0, 'async');
     }
 }

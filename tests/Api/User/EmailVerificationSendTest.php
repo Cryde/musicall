@@ -11,6 +11,7 @@ use App\Tests\Factory\User\EmailVerificationCodeFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -39,8 +40,8 @@ class EmailVerificationSendTest extends ApiTestCase
         // OTP email was sent
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailTextBodyContains($email, 'Ton code de vérification');
-        $this->assertEmailHeaderSame($email, 'templateId', '10');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('10', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'To', 'user@email.com');
     }
 

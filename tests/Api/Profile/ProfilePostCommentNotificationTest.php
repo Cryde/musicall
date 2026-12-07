@@ -22,7 +22,6 @@ use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /** The bell after a comment on a wall post, or a reply (#1316). */
@@ -107,7 +106,7 @@ class ProfilePostCommentNotificationTest extends ApiTestCase
         $this->comment($owner, (string) $post->id);
 
         $this->assertNotNotified($owner);
-        $this->assertSame([], $this->queuedPushes());
+        self::assertQueuedMessageCount(0, 'async');
     }
 
     public function test_nobody_blocked_either_way_with_the_commenter_hears_of_it(): void
@@ -227,10 +226,7 @@ class ProfilePostCommentNotificationTest extends ApiTestCase
     /** @return list<SendPushNotification> */
     private function queuedPushes(): array
     {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()));
+        return array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), self::getQueuedMessages('async'));
     }
 
     private function member(string $username): User

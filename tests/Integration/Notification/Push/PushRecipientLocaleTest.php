@@ -27,7 +27,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -129,9 +128,6 @@ class PushRecipientLocaleTest extends KernelTestCase
     /** @return list<SendPushNotification> */
     private function queuedPushes(): array
     {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()));
+        return array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), self::getQueuedMessages('async'));
     }
 }

@@ -6,8 +6,8 @@ namespace App\Service\Mail\Brevo\User;
 
 use App\Service\Mail\Brevo\BrevoTemplateId;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 class InactivityReminderEmail
 {
@@ -19,13 +19,10 @@ class InactivityReminderEmail
 
     public function send(string $recipientEmail, string $username, string $lastSeenDate, string $locale): void
     {
-        $email = new Email()
+        $email = new RemoteTemplateEmail()
             ->from(new Address('no-reply@musicall.com', 'MusicAll'))
             ->to(new Address($recipientEmail, $username))
-            ->text('Tu nous manques sur MusicAll !');
-        $email->getHeaders()
-            ->addTextHeader('templateId', BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale))
-            ->addParameterizedHeader('params', 'params', [
+            ->template(BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale), [
                 'username' => $username,
                 'last_login_date' => $lastSeenDate,
             ]);

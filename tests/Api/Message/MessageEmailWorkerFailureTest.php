@@ -13,9 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
-use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 use Zenstruck\Messenger\Test\InteractsWithMessenger;
 
@@ -61,7 +59,7 @@ class MessageEmailWorkerFailureTest extends ApiTestCase
         $email->process();
 
         $email->queue()->assertEmpty();
-        $this->assertSame([SendEmailMessage::class], $this->classesSentToFailed());
+        self::assertQueuedMessageCount(1, 'failed', SendEmailMessage::class);
         $this->assertFalse($this->recipientPendingNotificationSent($recipient->id));
     }
 
@@ -78,7 +76,7 @@ class MessageEmailWorkerFailureTest extends ApiTestCase
         $this->failEveryEmailSend();
         $email->disableRetries()->process();
 
-        $this->assertSame([SendEmailMessage::class], $this->classesSentToFailed());
+        self::assertQueuedMessageCount(1, 'failed', SendEmailMessage::class);
         $this->assertTrue($this->pendingNotificationSentOf($meta->id));
     }
 
@@ -106,14 +104,5 @@ class MessageEmailWorkerFailureTest extends ApiTestCase
         $entityManager->clear();
 
         return $entityManager->find(MessageThreadMeta::class, $metaId)->pendingNotificationSent;
-    }
-
-    /** @return list<class-string> */
-    private function classesSentToFailed(): array
-    {
-        $transport = self::getContainer()->get('messenger.transport.failed');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): string => $envelope->getMessage()::class, $transport->getSent()));
     }
 }

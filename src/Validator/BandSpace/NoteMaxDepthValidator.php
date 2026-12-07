@@ -8,6 +8,7 @@ use App\ApiResource\BandSpace\BandSpaceNoteCreate;
 use App\Repository\BandSpace\BandSpaceNoteRepository;
 use App\Repository\BandSpace\BandSpaceRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -37,7 +38,7 @@ class NoteMaxDepthValidator extends ConstraintValidator
             return;
         }
 
-        if (!uuid_is_valid($value->parentId)) {
+        if (!Uuid::isValid($value->parentId)) {
             return;
         }
 

@@ -19,11 +19,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Messenger\Envelope as MessengerEnvelope;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
-use Symfony\Component\Translation\IdentityTranslator;
 
 /** The Brevo template each email picks for its recipient's locale: the ids are the ones in the Brevo account. */
 class BrevoTemplateLocaleTest extends TestCase
@@ -74,7 +73,7 @@ class BrevoTemplateLocaleTest extends TestCase
             '13', '23',
         ];
         yield 'band space availability reminder' => [
-            static fn (MailerInterface $mailer, string $locale) => new AgendaAvailabilityReminderEmail($mailer, new IdentityTranslator())
+            static fn (MailerInterface $mailer, string $locale) => new AgendaAvailabilityReminderEmail($mailer)
                 ->send('to@example.com', 'jane', 'john', 'The Rockers', 'Gig', 'Tuesday, January 15, 2030', 'https://www.musicall.com/band/1/agenda', $locale),
             '25', '26',
         ];
@@ -122,8 +121,8 @@ class BrevoTemplateLocaleTest extends TestCase
             }
         };
         $send($mailer, $locale);
-        self::assertInstanceOf(Email::class, $mailer->sent);
+        self::assertInstanceOf(RemoteTemplateEmail::class, $mailer->sent);
 
-        return $mailer->sent->getHeaders()->get('templateId')?->getBodyAsString() ?? '';
+        return $mailer->sent->getRemoteTemplate()?->getReference() ?? '';
     }
 }

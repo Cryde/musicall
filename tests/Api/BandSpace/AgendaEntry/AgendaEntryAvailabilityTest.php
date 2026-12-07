@@ -17,7 +17,6 @@ use App\Enum\BandSpace\AvailabilityAnswer;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Enum\BandSpace\Role;
 use App\Enum\Notification\NotificationType;
-use App\Mercure\MercureTopic;
 use App\Messenger\SendPushNotification;
 use App\Messenger\SendPushNotificationHandler;
 use App\Service\Builder\BandSpace\AgendaEntryAvailabilityBuilder;
@@ -37,9 +36,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
-use Symfony\Component\Mime\Header\ParameterizedHeader;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -287,10 +285,8 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
         $this->assertEmailAddressContains($email, 'To', 'attente@example.com');
-        $this->assertEmailHeaderSame($email, 'templateId', '25');
-        $this->assertEmailTextBodyContains($email, 'auteur demande tes disponibilités pour Concert au Bota');
-        $params = $email->getHeaders()->get('params');
-        $this->assertInstanceOf(ParameterizedHeader::class, $params);
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('25', $email->getRemoteTemplate()?->getReference());
         $this->assertSame([
             'username' => 'attente',
             'actor_username' => 'auteur',
@@ -298,7 +294,7 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
             'entry_title' => 'Concert au Bota',
             'occurrence_label' => 'mardi 15 janvier 2030 à 21:00',
             'agenda_url' => 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-01-15',
-        ], $params->getParameters());
+        ], $email->getRemoteTemplate()?->getVariables());
     }
 
     /** The date reminded, not the start of the series, in the member's language and summer time. */
@@ -325,10 +321,8 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
         $this->assertEmailAddressContains($email, 'To', 'jane@example.com');
-        $this->assertEmailHeaderSame($email, 'templateId', '26');
-        $this->assertEmailTextBodyContains($email, 'auteur is asking whether you are free for Rehearsal');
-        $params = $email->getHeaders()->get('params');
-        $this->assertInstanceOf(ParameterizedHeader::class, $params);
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('26', $email->getRemoteTemplate()?->getReference());
         $this->assertSame([
             'username' => 'jane',
             'actor_username' => 'auteur',
@@ -336,7 +330,7 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
             'entry_title' => 'Rehearsal',
             'occurrence_label' => "Tuesday, July 16, 2030 at 8:00\u{202F}PM",
             'agenda_url' => 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-07-16',
-        ], $params->getParameters());
+        ], $email->getRemoteTemplate()?->getVariables());
     }
 
     public function test_a_failing_email_does_not_fail_the_reminder(): void
@@ -872,10 +866,7 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
     /** @return list<SendPushNotification> */
     private function queuedPushes(): array
     {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()));
+        return array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), self::getQueuedMessages('async'));
     }
 
     private function entry(BandSpace $space, User $author, string $day): AgendaEntry

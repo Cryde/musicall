@@ -7,6 +7,7 @@ use App\Enum\BandSpace\MembershipStatus;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Service\BandSpace\Song\ChordPro\ChordProParser;
 use App\Translation\DisplayNameTranslator;
+use Symfony\Component\Uid\Uuid;
 
 /** Who the lyrics name, by the name the band knows them by: a member who left keeps their name, marked as former. */
 readonly class LyricsSingerResolver
@@ -27,7 +28,7 @@ readonly class LyricsSingerResolver
     {
         $singerIds = array_values(array_filter(
             $this->parser->singerIds($content),
-            static fn (string $id): bool => $id !== ChordProParser::SINGER_ALL && uuid_is_valid($id),
+            static fn (string $id): bool => $id !== ChordProParser::SINGER_ALL && Uuid::isValid($id),
         ));
 
         $byUser = [];

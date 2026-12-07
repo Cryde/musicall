@@ -9,8 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Email;
-use Symfony\Component\Mime\Header\ParameterizedHeader;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\RawMessage;
 
 class UsernameChangedEmailTest extends TestCase
@@ -40,12 +39,10 @@ class UsernameChangedEmailTest extends TestCase
         new UsernameChangedEmail($mailer)
             ->send('to@example.com', 'jane', 'jane_doe', new \DateTimeImmutable('2026-10-17 21:05'), $locale);
 
-        self::assertInstanceOf(Email::class, $mailer->sent);
-        $params = $mailer->sent->getHeaders()->get('params');
-        self::assertInstanceOf(ParameterizedHeader::class, $params);
+        self::assertInstanceOf(RemoteTemplateEmail::class, $mailer->sent);
         self::assertSame(
             ['old_username' => 'jane', 'new_username' => 'jane_doe', 'changed_at' => $changedAt],
-            $params->getParameters(),
+            $mailer->sent->getRemoteTemplate()?->getVariables(),
         );
     }
 }

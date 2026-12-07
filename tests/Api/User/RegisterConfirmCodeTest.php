@@ -24,6 +24,7 @@ use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mercure\Update;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -73,8 +74,8 @@ class RegisterConfirmCodeTest extends ApiTestCase
         // welcome email was sent
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailTextBodyContains($email, 'Bienvenue sur MusicAll');
-        $this->assertEmailHeaderSame($email, 'templateId', '6');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('6', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'user@email.com');
     }

@@ -5,8 +5,8 @@ namespace App\Service\Mail\Brevo\Contact;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 class ContactUsEmail
 {
@@ -23,13 +23,10 @@ class ContactUsEmail
 
     public function send(string $name, string $emailAddress, string $message): void
     {
-        $email = (new Email())
+        $email = new RemoteTemplateEmail()
             ->from(new Address('no-reply@musicall.com', 'MusicAll'))
             ->to($this->email)
-            ->text('[ADMIN] Contact reçu depuis MusicAll');
-        $email->getHeaders()
-            ->addTextHeader('templateId', self::TEMPLATE_ID)
-            ->addParameterizedHeader('params', 'params', [
+            ->template(self::TEMPLATE_ID, [
                 'name'    => $name,
                 'email'   => $emailAddress,
                 'message' => $this->sanitizer->sanitize(nl2br($message)),

@@ -10,7 +10,6 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -26,7 +25,7 @@ class SendTestPushCommandTest extends KernelTestCase
         $tester->assertCommandIsSuccessful();
         $this->assertStringContainsString('Queued a push for jeanne_accordion', $tester->getDisplay());
 
-        $sent = $this->asyncTransport()->getSent();
+        $sent = self::getQueuedMessages('async');
         $this->assertCount(1, $sent);
         $this->assertEquals(
             new SendPushNotification((string) $user->id, 'MusicAll', 'Notification de test', ['route' => '/band/12/tasks/34']),
@@ -40,19 +39,11 @@ class SendTestPushCommandTest extends KernelTestCase
 
         $this->assertSame(Command::FAILURE, $tester->execute(['username' => 'nobody_here']));
         $this->assertStringContainsString('No user named "nobody_here"', $tester->getDisplay());
-        $this->assertSame([], $this->asyncTransport()->getSent());
+        self::assertQueuedMessageCount(0, 'async');
     }
 
     private function tester(): CommandTester
     {
         return new CommandTester((new Application(self::bootKernel()))->find('app:push:test'));
-    }
-
-    private function asyncTransport(): InMemoryTransport
-    {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return $transport;
     }
 }

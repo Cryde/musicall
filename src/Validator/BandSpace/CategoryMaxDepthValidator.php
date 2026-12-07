@@ -6,6 +6,7 @@ use App\ApiResource\BandSpace\Finance\FinanceCategoryCreate;
 use App\Repository\BandSpace\BandSpaceRepository;
 use App\Repository\BandSpace\FinanceCategoryRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -35,7 +36,7 @@ class CategoryMaxDepthValidator extends ConstraintValidator
             return;
         }
 
-        if (!uuid_is_valid($value->parentId)) {
+        if (!Uuid::isValid($value->parentId)) {
             return;
         }
 

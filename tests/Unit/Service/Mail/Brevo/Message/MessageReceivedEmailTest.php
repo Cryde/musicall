@@ -6,9 +6,9 @@ use App\Messenger\MessageReceivedEmailStamp;
 use App\Service\Mail\Brevo\Message\MessageReceivedEmail;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Mime\Email;
 
 class MessageReceivedEmailTest extends TestCase
 {
@@ -31,8 +31,8 @@ class MessageReceivedEmailTest extends TestCase
         $message = $bus->dispatched?->getMessage();
         $this->assertInstanceOf(SendEmailMessage::class, $message);
         $email = $message->getMessage();
-        $this->assertInstanceOf(Email::class, $email);
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
         // Brevo forwards every header it does not consume, so the recipient id must not ride one.
-        $this->assertSame(['from', 'to', 'templateid', 'params'], $email->getHeaders()->getNames());
+        $this->assertSame(['from', 'to'], $email->getHeaders()->getNames());
     }
 }
