@@ -8,22 +8,47 @@ export function hasReacted(reactions, emojiKey) {
 }
 
 /**
+ * The viewer as a pill lists them, from `/users/self`, or null until it has loaded. The name is a
+ * placeholder: the viewer always reads « Toi », see reactorNames().
+ */
+export function reactorFromProfile(profile) {
+  return profile?.id ? { id: profile.id, display_name: profile.username } : null
+}
+
+/** The people behind a pill without the viewer, who the toggle is about to add or take off. */
+function othersThan(viewer, users) {
+  return (users ?? []).filter((user) => user.id !== viewer?.id)
+}
+
+/**
  * The reaction row as it will look once the tap lands, so the pill answers straight away instead of
  * waiting for the round trip. The store rolls back to the previous row if the request fails.
  *
- * It applies the same two rules the server does, because the optimistic row and the one that comes
- * back have to look identical or the pills would visibly jump: the order is the palette's, and an
- * emoji nobody uses is absent rather than present with a zero.
+ * It applies the same rules the server does, because the optimistic row and the one that comes back
+ * have to look identical or the pills would visibly jump: the order is the palette's, an emoji nobody
+ * uses is absent rather than present with a zero, and the viewer is first among the people behind a
+ * pill (#1476), so a list opened while the request is in flight is already right.
+ *
+ * @param {object[]|undefined} reactions
+ * @param {string} emojiKey
+ * @param {{id: string, display_name: string}|null} viewer null while the profile is loading, which
+ *   leaves the people as they are and only moves the count
  */
-export function toggledReactions(reactions, emojiKey) {
+export function toggledReactions(reactions, emojiKey, viewer = null) {
   const current = reactions ?? []
   const held = current.find((reaction) => reaction.key === emojiKey)
+  const withViewer = (users) => (viewer ? [viewer, ...othersThan(viewer, users)] : (users ?? []))
 
   if (held?.has_reacted) {
     return current
       .map((reaction) =>
         reaction.key === emojiKey
-          ? { ...reaction, count: reaction.count - 1, has_reacted: false }
+          ? {
+              ...reaction,
+              count: reaction.count - 1,
+              has_reacted: false,
+              users: othersThan(viewer, reaction.users)
+            }
           : reaction
       )
       .filter((reaction) => reaction.count > 0)
@@ -32,7 +57,12 @@ export function toggledReactions(reactions, emojiKey) {
   if (held) {
     return current.map((reaction) =>
       reaction.key === emojiKey
-        ? { ...reaction, count: reaction.count + 1, has_reacted: true }
+        ? {
+            ...reaction,
+            count: reaction.count + 1,
+            has_reacted: true,
+            users: withViewer(reaction.users)
+          }
         : reaction
     )
   }
@@ -42,9 +72,10 @@ export function toggledReactions(reactions, emojiKey) {
     return current
   }
 
-  return [...current, { key: added.key, emoji: added.emoji, count: 1, has_reacted: true }].sort(
-    (left, right) => DISPLAY_ORDER.indexOf(left.key) - DISPLAY_ORDER.indexOf(right.key)
-  )
+  return [
+    ...current,
+    { key: added.key, emoji: added.emoji, count: 1, has_reacted: true, users: withViewer([]) }
+  ].sort((left, right) => DISPLAY_ORDER.indexOf(left.key) - DISPLAY_ORDER.indexOf(right.key))
 }
 
 /**
@@ -60,12 +91,12 @@ export function toggledReactions(reactions, emojiKey) {
  * `has_reacted` having fallen back to where it started says. Toggling then would invent a state
  * nobody is in.
  */
-export function rolledBackReactions(reactions, emojiKey, wasReacted) {
+export function rolledBackReactions(reactions, emojiKey, wasReacted, viewer = null) {
   if (hasReacted(reactions, emojiKey) === wasReacted) {
     return reactions
   }
 
-  return toggledReactions(reactions, emojiKey)
+  return toggledReactions(reactions, emojiKey, viewer)
 }
 
 /**
@@ -82,13 +113,22 @@ export function rolledBackReactions(reactions, emojiKey, wasReacted) {
  *
  * @param {object} options
  * @param {(messageId: string) => object | undefined} options.findMessage the held message, if any
+ * @param {() => ({id: string, display_name: string} | null)} options.viewer who is tapping, read at
+ *   each tap since the profile arrives after the store is built
  * @param {(messageId: string, reactions: object[]) => void} options.patchReactions
  * @param {(messageId: string, emojiKey: string, context: unknown) => Promise<object>} options.add
  *   answers with the whole message, so counts others left meanwhile land too
  * @param {(messageId: string, emojiKey: string, context: unknown) => Promise<unknown>} options.remove
  * @param {(error: unknown) => void} options.onError
  */
-export function createReactionToggle({ findMessage, patchReactions, add, remove, onError }) {
+export function createReactionToggle({
+  findMessage,
+  viewer,
+  patchReactions,
+  add,
+  remove,
+  onError
+}) {
   const pendingKeys = new Set()
 
   async function toggle(messageId, emojiKey, context = null) {
@@ -99,8 +139,9 @@ export function createReactionToggle({ findMessage, patchReactions, add, remove,
     }
 
     const wasReacted = hasReacted(held.reactions, emojiKey)
+    const tapper = viewer()
     pendingKeys.add(pendingKey)
-    patchReactions(messageId, toggledReactions(held.reactions, emojiKey))
+    patchReactions(messageId, toggledReactions(held.reactions, emojiKey, tapper))
 
     try {
       if (wasReacted) {
@@ -113,7 +154,7 @@ export function createReactionToggle({ findMessage, patchReactions, add, remove,
     } catch (e) {
       const live = findMessage(messageId)
       if (live) {
-        patchReactions(messageId, rolledBackReactions(live.reactions, emojiKey, wasReacted))
+        patchReactions(messageId, rolledBackReactions(live.reactions, emojiKey, wasReacted, tapper))
         onError(e)
       }
     } finally {

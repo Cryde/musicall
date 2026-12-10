@@ -99,10 +99,13 @@ class ChatMessageResource
      * One entry per emoji somebody used, in MessageReactionEmoji declaration order, an emoji nobody
      * used being absent rather than present with a zero (#968).
      *
+     * `users` says who is behind `count` (#1476), the viewer first and then by band name, a closed
+     * account as « Utilisateur supprimé »; `count` is the size of that list.
+     *
      * Snake_case inside the array on purpose: the name converter renames properties, not the keys of
      * an array a property holds, so these are written the way they go out.
      *
-     * @var list<array{key: string, emoji: string, count: int, has_reacted: bool}>
+     * @var list<array{key: string, emoji: string, count: int, has_reacted: bool, users: list<array{id: string, display_name: string}>}>
      */
     public array $reactions = [];
 

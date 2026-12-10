@@ -3,18 +3,36 @@ import { describe, it } from 'node:test'
 import {
   createReactionToggle,
   hasReacted,
+  reactorFromProfile,
   rolledBackReactions,
   toggledReactions
 } from './chatReactionToggle.js'
 
-const thumbsUp = (count, mine) => ({ key: 'thumbs_up', emoji: '👍', count, has_reacted: mine })
-const heart = (count, mine) => ({ key: 'heart', emoji: '❤️', count, has_reacted: mine })
+const you = { id: 'u-viewer', display_name: 'Jérémy' }
+const lou = { id: 'u-lou', display_name: 'Lou' }
+const marc = { id: 'u-marc', display_name: 'Marc' }
+
+// The count is the size of the list, as the server builds it (#1476).
+const thumbsUp = (users, mine) => ({
+  key: 'thumbs_up',
+  emoji: '👍',
+  count: users.length,
+  has_reacted: mine,
+  users
+})
+const heart = (users, mine) => ({
+  key: 'heart',
+  emoji: '❤️',
+  count: users.length,
+  has_reacted: mine,
+  users
+})
 
 describe('hasReacted', () => {
   it('is true only for an emoji the viewer is counted under', () => {
-    assert.equal(hasReacted([thumbsUp(2, true)], 'thumbs_up'), true)
-    assert.equal(hasReacted([thumbsUp(2, false)], 'thumbs_up'), false)
-    assert.equal(hasReacted([thumbsUp(2, true)], 'heart'), false)
+    assert.equal(hasReacted([thumbsUp([you, lou], true)], 'thumbs_up'), true)
+    assert.equal(hasReacted([thumbsUp([lou, marc], false)], 'thumbs_up'), false)
+    assert.equal(hasReacted([thumbsUp([you, lou], true)], 'heart'), false)
   })
 
   it('tolerates a message whose reactions have not arrived yet', () => {
@@ -22,84 +40,120 @@ describe('hasReacted', () => {
   })
 })
 
+describe('reactorFromProfile', () => {
+  it('is the viewer as a pill lists them', () => {
+    assert.deepEqual(reactorFromProfile({ id: 'u-viewer', username: 'jeremy', email: 'x@y.z' }), {
+      id: 'u-viewer',
+      display_name: 'jeremy'
+    })
+  })
+
+  it('is nobody while the profile is loading', () => {
+    assert.equal(reactorFromProfile(null), null)
+  })
+})
+
 describe('toggledReactions', () => {
-  it('adds a pill nobody had used yet', () => {
-    assert.deepEqual(toggledReactions([], 'thumbs_up'), [thumbsUp(1, true)])
+  it('adds a pill nobody had used yet, with the viewer behind it', () => {
+    assert.deepEqual(toggledReactions([], 'thumbs_up', you), [thumbsUp([you], true)])
   })
 
   it('keeps the palette order when it inserts a pill', () => {
     // Inserted before the heart although it arrives after it, because the palette declares the thumb
     // first and the server orders the same way.
-    assert.deepEqual(toggledReactions([heart(1, false)], 'thumbs_up'), [
-      thumbsUp(1, true),
-      heart(1, false)
+    assert.deepEqual(toggledReactions([heart([lou], false)], 'thumbs_up', you), [
+      thumbsUp([you], true),
+      heart([lou], false)
     ])
   })
 
-  it('joins an emoji somebody else already used', () => {
-    assert.deepEqual(toggledReactions([thumbsUp(2, false)], 'thumbs_up'), [thumbsUp(3, true)])
+  it('joins an emoji somebody else already used, the viewer first', () => {
+    assert.deepEqual(toggledReactions([thumbsUp([lou, marc], false)], 'thumbs_up', you), [
+      thumbsUp([you, lou, marc], true)
+    ])
   })
 
-  it('leaves the pill behind with a smaller count when others still hold it', () => {
-    assert.deepEqual(toggledReactions([thumbsUp(3, true)], 'thumbs_up'), [thumbsUp(2, false)])
+  it('leaves the pill behind with a smaller count and without the viewer when others still hold it', () => {
+    assert.deepEqual(toggledReactions([thumbsUp([you, lou, marc], true)], 'thumbs_up', you), [
+      thumbsUp([lou, marc], false)
+    ])
   })
 
   it('drops the pill entirely when the viewer was the only one', () => {
-    assert.deepEqual(toggledReactions([thumbsUp(1, true), heart(1, false)], 'thumbs_up'), [
-      heart(1, false)
+    assert.deepEqual(
+      toggledReactions([thumbsUp([you], true), heart([lou], false)], 'thumbs_up', you),
+      [heart([lou], false)]
+    )
+  })
+
+  it('only moves the count while the viewer is not known yet', () => {
+    // The profile loads after the page: a tap that early still answers, and the next refetch brings
+    // the names.
+    assert.deepEqual(toggledReactions([thumbsUp([lou], false)], 'thumbs_up', null), [
+      { ...thumbsUp([lou], true), count: 2 }
     ])
   })
 
   it('leaves the row alone for an emoji outside the palette', () => {
     // Nothing in the interface can produce one, but the row must not gain a pill the server would
     // refuse with a 422.
-    assert.deepEqual(toggledReactions([thumbsUp(1, true)], 'aubergine'), [thumbsUp(1, true)])
+    assert.deepEqual(toggledReactions([thumbsUp([you], true)], 'aubergine', you), [
+      thumbsUp([you], true)
+    ])
   })
 
   it('does not mutate the row it was given', () => {
-    const before = [thumbsUp(1, true)]
-    toggledReactions(before, 'heart')
-    assert.deepEqual(before, [thumbsUp(1, true)])
+    const before = [thumbsUp([lou], false)]
+    toggledReactions(before, 'thumbs_up', you)
+    toggledReactions(before, 'heart', you)
+    assert.deepEqual(before, [thumbsUp([lou], false)])
   })
 })
 
 describe('rolledBackReactions', () => {
   it('undoes an add that failed', () => {
     // The row on screen is the optimistic one, so the viewer's own pill has to come back off it.
-    assert.deepEqual(rolledBackReactions([thumbsUp(1, true)], 'thumbs_up', false), [])
+    assert.deepEqual(rolledBackReactions([thumbsUp([you], true)], 'thumbs_up', false, you), [])
   })
 
-  it('undoes a removal that failed', () => {
-    assert.deepEqual(rolledBackReactions([], 'thumbs_up', true), [thumbsUp(1, true)])
+  it('undoes a removal that failed, the viewer back in first', () => {
+    assert.deepEqual(rolledBackReactions([thumbsUp([lou], false)], 'thumbs_up', true, you), [
+      thumbsUp([you, lou], true)
+    ])
   })
 
   it('keeps a reaction another member left while the request was in flight', () => {
     // A refetch landed mid-flight and brought a second person in on the thumb. Rolling back has to
-    // take one off that count, not paste back the row as it stood before either of them.
+    // take the viewer off that pill, not paste back the row as it stood before either of them.
     assert.deepEqual(
-      rolledBackReactions([thumbsUp(2, true), heart(1, false)], 'thumbs_up', false),
-      [thumbsUp(1, false), heart(1, false)]
+      rolledBackReactions(
+        [thumbsUp([you, lou], true), heart([marc], false)],
+        'thumbs_up',
+        false,
+        you
+      ),
+      [thumbsUp([lou], false), heart([marc], false)]
     )
   })
 
   it('keeps a reaction another member left while a removal was in flight', () => {
     // The mirror of the case above: the pill is gone from the viewer's side, somebody else joined it
-    // meanwhile, and putting the viewer back on has to add to that count rather than replace it.
-    assert.deepEqual(rolledBackReactions([thumbsUp(1, false)], 'thumbs_up', true), [
-      thumbsUp(2, true)
+    // meanwhile, and putting the viewer back on has to add to them rather than replace them.
+    assert.deepEqual(rolledBackReactions([thumbsUp([marc], false)], 'thumbs_up', true, you), [
+      thumbsUp([you, marc], true)
     ])
   })
 
   it('changes nothing when a refetch already put the real row back', () => {
     // has_reacted is where it started, so the server's own answer is already on screen and there is
     // nothing left to undo.
-    const live = [thumbsUp(3, false)]
-    assert.equal(rolledBackReactions(live, 'thumbs_up', false), live)
+    const live = [thumbsUp([lou, marc], false)]
+    assert.equal(rolledBackReactions(live, 'thumbs_up', false, you), live)
   })
 
   it('changes nothing when a refetch already restored a reaction whose removal failed', () => {
-    const live = [thumbsUp(2, true)]
-    assert.equal(rolledBackReactions(live, 'thumbs_up', true), live)
+    const live = [thumbsUp([you, lou], true)]
+    assert.equal(rolledBackReactions(live, 'thumbs_up', true, you), live)
   })
 })
 
@@ -109,8 +163,9 @@ describe('createReactionToggle', () => {
     const errors = []
     const toggle = createReactionToggle({
       findMessage: (id) => held.get(id),
+      viewer: () => you,
       patchReactions: (id, next) => held.set(id, { ...held.get(id), reactions: next }),
-      add: add ?? (async () => ({ reactions: [thumbsUp(3, true)] })),
+      add: add ?? (async () => ({ reactions: [thumbsUp([you, lou, marc], true)] })),
       remove: remove ?? (async () => {}),
       onError: (e) => errors.push(e)
     })
@@ -128,25 +183,25 @@ describe('createReactionToggle', () => {
     })
 
     const done = toggle.toggle('m1', 'thumbs_up')
-    assert.deepEqual(held.get('m1').reactions, [thumbsUp(1, true)])
+    assert.deepEqual(held.get('m1').reactions, [thumbsUp([you], true)])
     assert.deepEqual(toggle.pendingMessageIds(), new Set(['m1']))
 
-    answer({ reactions: [thumbsUp(3, true)] })
+    answer({ reactions: [thumbsUp([you, lou, marc], true)] })
     await done
-    assert.deepEqual(held.get('m1').reactions, [thumbsUp(3, true)])
+    assert.deepEqual(held.get('m1').reactions, [thumbsUp([you, lou, marc], true)])
     assert.deepEqual(toggle.pendingMessageIds(), new Set())
   })
 
   it('removes a reaction the viewer holds', async () => {
     const removed = []
     const { held, toggle } = setup({
-      reactions: [thumbsUp(2, true)],
+      reactions: [thumbsUp([you, lou], true)],
       remove: async (id, key, context) => removed.push([id, key, context])
     })
 
     await toggle.toggle('m1', 'thumbs_up', 'thread-1')
 
-    assert.deepEqual(held.get('m1').reactions, [thumbsUp(1, false)])
+    assert.deepEqual(held.get('m1').reactions, [thumbsUp([lou], false)])
     assert.deepEqual(removed, [['m1', 'thumbs_up', 'thread-1']])
   })
 
@@ -155,7 +210,7 @@ describe('createReactionToggle', () => {
     const { toggle } = setup({
       add: async () => {
         calls += 1
-        return { reactions: [thumbsUp(1, true)] }
+        return { reactions: [thumbsUp([you], true)] }
       }
     })
 
@@ -176,6 +231,25 @@ describe('createReactionToggle', () => {
 
     assert.deepEqual(held.get('m1').reactions, [])
     assert.deepEqual(errors, [refusal])
+  })
+
+  it('takes the viewer back off a pill others hold when the tap is refused', async () => {
+    let fail
+    const { held, toggle } = setup({
+      reactions: [thumbsUp([lou], false)],
+      add: () =>
+        new Promise((_resolve, reject) => {
+          fail = reject
+        })
+    })
+
+    const done = toggle.toggle('m1', 'thumbs_up')
+    // A list opened while the request is in flight already has the viewer in it, first.
+    assert.deepEqual(held.get('m1').reactions, [thumbsUp([you, lou], true)])
+
+    fail(new Error('refusé'))
+    await done
+    assert.deepEqual(held.get('m1').reactions, [thumbsUp([lou], false)])
   })
 
   it('reports nothing once the message is no longer held', async () => {

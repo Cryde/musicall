@@ -314,7 +314,13 @@ class ChatMessageReadReceiptTest extends ApiTestCase
             '@context' => '/api/contexts/ChatMessage',
             ...$this->expectedMessage($message, $space, $author, 'on répète mardi', ['batteur'], 1),
             'reactions' => [
-                ['key' => 'thumbs_up', 'emoji' => '👍', 'count' => 1, 'has_reacted' => true],
+                [
+                    'key' => 'thumbs_up',
+                    'emoji' => '👍',
+                    'count' => 1,
+                    'has_reacted' => true,
+                    'users' => [['id' => (string) $reactor->id, 'display_name' => 'batteur']],
+                ],
             ],
         ]);
     }

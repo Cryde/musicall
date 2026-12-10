@@ -23,6 +23,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 /**
  * @phpstan-import-type AnsweredMessage from ReplyQuoteBuilder
  * @phpstan-import-type ReplyQuote from ReplyQuoteBuilder
+ * @phpstan-import-type Reactor from MessageReactionRepository
  */
 readonly class ChatMessageBuilder
 {
@@ -51,7 +52,7 @@ readonly class ChatMessageBuilder
      * reason this builder does not simply take Message entities.
      *
      * @param array<int, array{id: string, content: string, creationDatetime: \DateTimeInterface, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}> $rows
-     * @param BandSpaceMembership $viewer who is reading: it decides the reaction tallies marked as theirs,
+     * @param BandSpaceMembership $viewer who is reading: it decides the reactions marked as theirs,
      *                                   the attachment titles they may see (#1048), and which rows
      *                                   carry their editable content.
      * @param MessageThread $channel the thread these rows come from, which is what the read positions
@@ -75,9 +76,9 @@ readonly class ChatMessageBuilder
             $this->withAnsweredIds($messageIds, $answeredByMessage),
             $this->displayNames->deletedUser(),
         );
-        // Same rule, same reason (#968): one grouped query for the page, here rather than in the
-        // caller so no entry point can forget it and silently drop every reaction.
-        $reactionsByMessage = $this->messageReactionRepository->findAggregatedByMessageIds($messageIds, $viewer->user);
+        // Same rule, same reason (#968): one query for the page, here rather than in the caller so no
+        // entry point can forget it and silently drop every reaction.
+        $reactorsByMessage = $this->messageReactionRepository->findReactorsByMessageIds($messageIds);
         // Same rule, and the same reason it lives here: one query for the page's rows plus one per
         // kind of target present, never one per message (#970).
         $attachmentsByMessage = $this->messageAttachmentResolver->resolveForMessages($messageIds, $bandSpaceId, $viewer);
@@ -107,7 +108,8 @@ readonly class ChatMessageBuilder
                 (string) $row['content'],
                 $row['creationDatetime'],
                 $mentionsByMessage[(string) $row['id']] ?? [],
-                $reactionsByMessage[(string) $row['id']] ?? [],
+                $reactorsByMessage[(string) $row['id']] ?? [],
+                $viewerId,
                 $attachmentsByMessage[(string) $row['id']] ?? [],
                 $row['updateDatetime'],
                 $this->editableContentFor((string) $row['authorId'], $viewerId, (string) $row['content'], $row['deletionDatetime'] !== null || $row['voiceNoteFileId'] !== null),
@@ -136,6 +138,7 @@ readonly class ChatMessageBuilder
     public function buildItem(Message $entity, string $bandSpaceId, BandSpaceMembership $viewer): ChatMessageResource
     {
         $messageId = (string) $entity->id;
+        $viewerId = (string) $viewer->user->id;
         $imageFileId = $entity->imageFileId !== null ? (string) $entity->imageFileId : null;
         $voiceNoteFileId = $entity->voiceNoteFileId !== null ? (string) $entity->voiceNoteFileId : null;
         $liveMediaFileIds = $this->bandSpaceFileRepository->findLiveIdsAmong(
@@ -158,10 +161,11 @@ readonly class ChatMessageBuilder
             $entity->content,
             $entity->creationDatetime,
             $mentionsByMessage[$messageId] ?? [],
-            $this->messageReactionRepository->findAggregatedByMessageIds([$messageId], $viewer->user)[$messageId] ?? [],
+            $this->messageReactionRepository->findReactorsByMessageIds([$messageId])[$messageId] ?? [],
+            $viewerId,
             $this->messageAttachmentResolver->resolveForMessages([$messageId], $bandSpaceId, $viewer)[$messageId] ?? [],
             $entity->updateDatetime,
-            $this->editableContentFor((string) $entity->author->id, (string) $viewer->user->id, $entity->content, $entity->isDeleted() || $entity->isVoiceNote()),
+            $this->editableContentFor((string) $entity->author->id, $viewerId, $entity->content, $entity->isDeleted() || $entity->isVoiceNote()),
             $entity->isDeleted(),
             $entity->pinnedDatetime,
             $entity->pinnedBy?->id,
@@ -326,7 +330,7 @@ readonly class ChatMessageBuilder
 
     /**
      * @param array<string, string> $usernamesById user id => username, for the mentions this message carries
-     * @param array<string, array{count: int, hasReacted: bool}> $reactionTallies emoji slug => tally
+     * @param array<string, list<Reactor>> $reactorsByEmoji emoji slug => who left it
      * @param list<array{type: string, target_id: string, label: string, is_available: bool}> $attachments
      * @param list<array{userId: string, username: string}> $readers
      * @param array{file_id: string, is_available: bool}|null $image
@@ -343,7 +347,8 @@ readonly class ChatMessageBuilder
         string $content,
         \DateTimeInterface $creationDatetime,
         array $usernamesById,
-        array $reactionTallies,
+        array $reactorsByEmoji,
+        string $viewerId,
         array $attachments = [],
         ?\DateTimeInterface $updateDatetime = null,
         ?string $editableContent = null,
@@ -375,7 +380,13 @@ readonly class ChatMessageBuilder
             $usernamesById,
         );
         $dto->creationDatetime = $creationDatetime;
-        $dto->reactions = $this->reactionsBuilder->build($reactionTallies);
+        // Named like the author and the readers, by what the band calls them (#1115). A former member
+        // keeps their band name, since their membership row survives.
+        $dto->reactions = $this->reactionsBuilder->build(
+            $reactorsByEmoji,
+            $viewerId,
+            fn (array $reactor): string => $this->memberNames->nameById($bandSpaceId, $reactor['userId'], $reactor['username'], $reactor['isDeleted']),
+        );
         $dto->attachments = $attachments;
         $dto->updateDatetime = $updateDatetime;
         // Raw on purpose, where `content` above is rendered: MentionEditor round trips the stored

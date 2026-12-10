@@ -3,7 +3,7 @@ import { computed, readonly, ref } from 'vue'
 import messageApi from '../../api/message/message.js'
 import { handleApiError } from '../../api/utils/handleApiError.js'
 import { i18n } from '../../i18n/index.js'
-import { createReactionToggle } from '../../utils/chatReactionToggle.js'
+import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import {
   conversationAuthor,
   replyQuoteFromMessage,
@@ -463,6 +463,7 @@ export const useMessageStore = defineStore('message', () => {
 
   const reactionToggle = createReactionToggle({
     findMessage: (messageId) => messages.value.find((message) => message.id === messageId),
+    viewer: () => reactorFromProfile(useUserSecurityStore().userProfile),
     patchReactions,
     add: (messageId, emoji, threadId) => messageApi.addReaction({ threadId, messageId, emoji }),
     remove: (messageId, emoji, threadId) =>
