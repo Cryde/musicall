@@ -330,7 +330,7 @@ readonly class ChatMessageBuilder
 
     /**
      * @param array<string, string> $usernamesById user id => username, for the mentions this message carries
-     * @param array<string, list<Reactor>> $reactorsByEmoji emoji slug => who left it
+     * @param array<array-key, non-empty-list<Reactor>> $reactorsByEmoji emoji key => who left it
      * @param list<array{type: string, target_id: string, label: string, is_available: bool}> $attachments
      * @param list<array{userId: string, username: string}> $readers
      * @param array{file_id: string, is_available: bool}|null $image

@@ -9,12 +9,11 @@ use App\ApiResource\BandSpace\Chat\ChatMessageResource;
 use App\Entity\Message\Message;
 use App\Entity\User;
 use App\Enum\Message\MessageChange;
-use App\Enum\Message\MessageReactionEmoji;
 use App\Event\BandSpaceChatMessageChangedEvent;
-use App\Repository\Message\MessageReactionRepository;
 use App\Repository\Message\MessageRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\ChatMessageBuilder;
+use App\Service\Message\MessageReactionAdder;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -38,7 +37,7 @@ readonly class ChatMessageReactionPostProcessor implements ProcessorInterface
     public function __construct(
         private BandSpaceMemberChecker $memberChecker,
         private MessageRepository $messageRepository,
-        private MessageReactionRepository $messageReactionRepository,
+        private MessageReactionAdder $messageReactionAdder,
         private ChatMessageBuilder $chatMessageBuilder,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
@@ -63,9 +62,7 @@ readonly class ChatMessageReactionPostProcessor implements ProcessorInterface
             throw new NotFoundHttpException('band_space.chat.message_not_found');
         }
 
-        // from(), not tryFrom(): Assert\Choice on the input has already refused anything else with a
-        // 422 naming the field.
-        $added = $this->messageReactionRepository->add($message, $user, MessageReactionEmoji::from($data->emoji));
+        $added = $this->messageReactionAdder->add($message, $user, $data->emoji);
         $result = $this->chatMessageBuilder->buildItem($message, $bandSpaceId, $membership);
 
         // Only a reaction that was not there yet: the repeat is a no-op, and a no-op tells nobody.

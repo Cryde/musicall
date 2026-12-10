@@ -96,11 +96,12 @@ class ChatMessageResource
     public DateTimeInterface $creationDatetime;
 
     /**
-     * One entry per emoji somebody used, in MessageReactionEmoji declaration order, an emoji nobody
-     * used being absent rather than present with a zero (#968).
+     * One entry per emoji somebody used, in the order each first appeared on the message (#1477), an
+     * emoji nobody used being absent rather than present with a zero (#968). `key` is the slug of a
+     * quick pick or the code points of any other emoji, see ReactionEmoji.
      *
-     * `users` says who is behind `count` (#1476), the viewer first and then by band name, a closed
-     * account as « Utilisateur supprimé »; `count` is the size of that list.
+     * `users` says who is behind `count` (#1476), the viewer first and then in the order they reacted,
+     * a closed account as « Utilisateur supprimé »; `count` is the size of that list.
      *
      * Snake_case inside the array on purpose: the name converter renames properties, not the keys of
      * an array a property holds, so these are written the way they go out.

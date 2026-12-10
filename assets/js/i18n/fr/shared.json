@@ -227,5 +227,21 @@
     "band_space_agenda": "L'agenda en 1 minute",
     "band_space_tasks": "Les tâches en 1 minute",
     "band_space_settings": "Les paramètres en 1 minute"
+  },
+  "emoji_picker": {
+    "search": "Rechercher un emoji",
+    "categories_label": "Catégories d'emoji",
+    "no_results": "Aucun emoji trouvé",
+    "categories": {
+      "recent": "Récemment utilisés",
+      "smileys_people": "Smileys et personnes",
+      "animals_nature": "Animaux et nature",
+      "food_drink": "Nourriture et boissons",
+      "activities": "Activités",
+      "travel_places": "Voyages et lieux",
+      "objects": "Objets",
+      "symbols": "Symboles",
+      "flags": "Drapeaux"
+    }
   }
 }

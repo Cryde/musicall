@@ -7,15 +7,14 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Enum\Message\MessageReactionEmoji;
 use App\State\Processor\Message\MessageReactionDeleteProcessor;
 use App\State\Processor\Message\MessageReactionPostProcessor;
+use App\Validator\Message\ReactionEmojiKey;
 use Symfony\Component\Routing\Requirement\Requirement;
-use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Adding and removing one reaction in a direct conversation (#1245). Two operations rather than a
- * toggle, and the emoji as its slug both ways, for the reasons ChatMessageReaction gives.
+ * toggle, and the emoji as its ASCII key both ways, for the reasons ChatMessageReaction gives.
  */
 #[ApiResource(
     shortName: 'MessageReaction',
@@ -53,6 +52,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 class MessageReactionResource
 {
     /** One constraint, for the reason ChatMessageReaction::$emoji gives. */
-    #[Assert\Choice(callback: [MessageReactionEmoji::class, 'values'], message: 'band_space.chat.reaction_unknown')]
+    #[ReactionEmojiKey]
     public string $emoji = '';
 }

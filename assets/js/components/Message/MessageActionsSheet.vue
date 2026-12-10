@@ -12,11 +12,12 @@
 
     <template v-if="message">
       <div class="flex justify-between gap-1 px-4 pb-3" role="group" :aria-label="t('band_space_chat.reaction.choose')">
+        <!-- Nine buttons share the row, so they shrink on a narrow phone rather than overflow it. -->
         <button
-          v-for="choice in CHAT_REACTIONS"
+          v-for="choice in QUICK_REACTIONS"
           :key="choice.key"
           type="button"
-          class="inline-flex size-10 items-center justify-center rounded-full text-xl transition-colors"
+          class="inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full text-xl transition-colors"
           :class="hasReacted(message.reactions, choice.key) ? 'bg-primary-100 ring-2 ring-primary dark:bg-primary-950' : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700'"
           :aria-label="chatReactionLabel(choice.key)"
           :aria-pressed="hasReacted(message.reactions, choice.key)"
@@ -24,7 +25,23 @@
         >
           <span aria-hidden="true">{{ choice.emoji }}</span>
         </button>
+        <!-- Any other emoji (#1477): the full picker opens under the row. -->
+        <button
+          type="button"
+          class="inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full bg-surface-100 text-surface-700 transition-colors hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-200 dark:hover:bg-surface-700"
+          :aria-label="t('band_space_chat.reaction.more')"
+          :aria-expanded="isFullPickerOpen"
+          @click="isFullPickerOpen = !isFullPickerOpen"
+        >
+          <i class="pi pi-plus" aria-hidden="true" />
+        </button>
       </div>
+      <!-- The picker's own CSS is unlayered, so the utilities need their `!` to beat it. -->
+      <EmojiPickerPanel
+        v-if="isFullPickerOpen"
+        class="!mx-4 !mb-3 !w-auto !shadow-none"
+        @select="(character) => act(() => emit('react', reactionKeyFor(character)))"
+      />
 
       <ul class="m-0 list-none divide-y divide-surface-200 border-t border-surface-200 p-0 dark:divide-surface-700 dark:border-surface-700">
         <li v-if="canReply">
@@ -64,14 +81,21 @@
 
 <script setup>
 import { useToast } from 'primevue/usetoast'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CHAT_REACTIONS, chatReactionLabel } from '../../constants/chatReactions.js'
+import {
+  chatReactionLabel,
+  QUICK_REACTIONS,
+  reactionKeyFor
+} from '../../constants/chatReactions.js'
 import absoluteDate from '../../helper/date/absolute-date.js'
 import { hasReacted } from '../../utils/chatReactionToggle.js'
 import { htmlToText } from '../../utils/messageText.js'
 import BottomSheet from '../Global/BottomSheet.vue'
 import SheetAction from '../Global/SheetAction.vue'
+
+// Loaded on the first « + », not with every conversation: few reactions need more than the quick picks.
+const EmojiPickerPanel = defineAsyncComponent(() => import('../Global/EmojiPickerPanel.vue'))
 
 /**
  * What a long press on a message opens where there is no hover, in a direct conversation and in the
@@ -97,6 +121,12 @@ const visible = defineModel('visible', { type: Boolean, default: false })
 
 const { t } = useI18n()
 const toast = useToast()
+const isFullPickerOpen = ref(false)
+
+// The sheet opens on its row of actions each time, never on a picker left open.
+watch(visible, (isVisible) => {
+  if (!isVisible) isFullPickerOpen.value = false
+})
 
 // The rendered text, mentions as names: the band chat's `editable_content` keeps its `@[uuid]` tokens.
 const text = computed(() => {

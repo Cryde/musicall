@@ -5,12 +5,12 @@ namespace App\Repository\Message;
 use App\Entity\Message\Message;
 use App\Entity\Message\MessageReaction;
 use App\Entity\User;
-use App\Enum\Message\MessageReactionEmoji;
+use App\Service\Message\ReactionEmoji;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * @phpstan-type Reactor array{userId: string, username: string, isDeleted: bool, profileName: ?string, profileIsPublic: bool}
+ * @phpstan-type Reactor array{userId: string, username: string, isDeleted: bool, profileName: ?string, profileIsPublic: bool, reactedAt: \DateTimeImmutable}
  *
  * @extends ServiceEntityRepository<MessageReaction>
  */
@@ -33,9 +33,11 @@ class MessageReactionRepository extends ServiceEntityRepository
      * A message with no reactions is absent from the result, not present with an empty list, so
      * callers read it with `?? []`. Within an emoji the reactors come in no particular order.
      *
+     * An all digit key such as ☔'s `2614` comes back as an int array key: PHP casts it.
+     *
      * @param string[] $messageIds
      *
-     * @return array<string, array<string, list<Reactor>>> message id => (emoji slug => who left it)
+     * @return array<string, array<array-key, non-empty-list<Reactor>>> message id => (emoji key => who left it)
      */
     public function findReactorsByMessageIds(array $messageIds): array
     {
@@ -52,6 +54,7 @@ class MessageReactionRepository extends ServiceEntityRepository
                 'reactor.deletionDatetime AS deletionDatetime',
                 'profile.displayName AS profileName',
                 'profile.isPublic AS profileIsPublic',
+                'reaction.creationDatetime AS reactedAt',
             )
             ->join('reaction.user', 'reactor')
             ->join('reactor.profile', 'profile')
@@ -62,18 +65,35 @@ class MessageReactionRepository extends ServiceEntityRepository
 
         $byMessage = [];
         foreach ($rows as $row) {
-            // The enum comes back built, not as its backing value: Doctrine applies enumType to a
-            // scalar projection too.
-            $byMessage[(string) $row['messageId']][$row['emoji']->value][] = [
+            $byMessage[(string) $row['messageId']][(string) $row['emoji']][] = [
                 'userId' => (string) $row['userId'],
                 'username' => (string) $row['username'],
                 'isDeleted' => $row['deletionDatetime'] !== null,
                 'profileName' => $row['profileName'],
                 'profileIsPublic' => (bool) $row['profileIsPublic'],
+                'reactedAt' => $row['reactedAt'],
             ];
         }
 
         return $byMessage;
+    }
+
+    /**
+     * The emojis already on a message, each once, for the cap on distinct emojis (#1477).
+     *
+     * @return list<string>
+     */
+    public function findEmojiKeysOn(Message $message): array
+    {
+        return array_values(array_map(
+            strval(...),
+            $this->createQueryBuilder('reaction')
+                ->select('DISTINCT reaction.emoji')
+                ->where('reaction.message = :message')
+                ->setParameter('message', $message)
+                ->getQuery()
+                ->getSingleColumnResult(),
+        ));
     }
 
     /**
@@ -94,18 +114,18 @@ class MessageReactionRepository extends ServiceEntityRepository
      * Answers whether a row was written: the duplicate path changes nothing and reports no affected
      * row, which is how a repeated tap stays silent on the live channel (#1056).
      */
-    public function add(Message $message, User $user, MessageReactionEmoji $emoji): bool
+    public function add(Message $message, User $user, ReactionEmoji $emoji): bool
     {
         return $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
-                INSERT INTO message_reaction (id, message_id, user_id, emoji)
-                VALUES (UUID(), :message, :user, :emoji)
+                INSERT INTO message_reaction (id, message_id, user_id, emoji, creation_datetime)
+                VALUES (UUID(), :message, :user, :emoji, NOW())
                 ON DUPLICATE KEY UPDATE emoji = emoji
                 SQL,
             [
                 'message' => (string) $message->id,
                 'user' => (string) $user->id,
-                'emoji' => $emoji->value,
+                'emoji' => $emoji->key,
             ],
         ) > 0;
     }

@@ -18,7 +18,8 @@
     "you_in_list": "you",
     "who_reacted": "See who reacted",
     "add": "Add a reaction",
-    "choose": "Choose a reaction"
+    "choose": "Choose a reaction",
+    "more": "More reactions"
   },
   "draft": {
     "duplicate": "This item is already attached to this message.",

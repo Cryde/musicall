@@ -3,17 +3,14 @@
 namespace App\Enum\Message;
 
 /**
- * The reactions a chat message accepts (#968).
+ * The eight quick picks of a chat reaction (#968): the one-tap row, before the full picker (#1477).
  *
- * A closed list rather than free input. Free input would mean arbitrary user text stored and
- * rendered on every message, and it would defeat the point of a reaction, which is that five people
- * pick the *same* one and it collapses into a single count.
+ * A message takes any single emoji now, see ReactionEmoji, but these keep their slug, so their rows
+ * and the installed apps that only know the slugs stay valid. A slug keeps the column plain ascii
+ * and a multi-byte emoji out of the URL the remove endpoint takes it in.
  *
- * The stored value is the slug, never the character. That keeps the column plain short ascii, keeps
- * a multi-byte emoji out of the URL the remove endpoint takes it in, and makes re-skinning a
- * reaction a code change rather than an UPDATE over every row.
- *
- * Declaration order is display order, and it is the order the aggregate comes back in.
+ * Declaration order still breaks a tie between chips that appeared at the same time, which is how
+ * every message older than #1477 keeps the order it had.
  *
  * Kept in step with assets/js/constants/chatReactions.js by
  * tests/Unit/Enum/Message/ChatReactionPaletteTest.php, which fails if either side drifts.
@@ -29,7 +26,7 @@ enum MessageReactionEmoji: string
     case Guitar = 'guitar';
     case Check = 'check';
 
-    /** @return list<string> for Assert\Choice, which cannot take an enum directly here. */
+    /** @return list<string> */
     public static function values(): array
     {
         return array_map(static fn (self $case): string => $case->value, self::cases());

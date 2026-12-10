@@ -1,6 +1,4 @@
-import { CHAT_REACTIONS } from '../constants/chatReactions.js'
-
-const DISPLAY_ORDER = CHAT_REACTIONS.map((reaction) => reaction.key)
+import { reactionCharacterFor } from '../constants/chatReactions.js'
 
 /** Whether the viewer is one of the people counted under this emoji. */
 export function hasReacted(reactions, emojiKey) {
@@ -25,9 +23,10 @@ function othersThan(viewer, users) {
  * waiting for the round trip. The store rolls back to the previous row if the request fails.
  *
  * It applies the same rules the server does, because the optimistic row and the one that comes back
- * have to look identical or the pills would visibly jump: the order is the palette's, an emoji nobody
- * uses is absent rather than present with a zero, and the viewer is first among the people behind a
- * pill (#1476), so a list opened while the request is in flight is already right.
+ * have to look identical or the pills would visibly jump: a new emoji goes at the end, since the
+ * server orders by first appearance (#1477), an emoji nobody uses is absent rather than present with
+ * a zero, and the viewer is first among the people behind a pill (#1476), so a list opened while the
+ * request is in flight is already right.
  *
  * @param {object[]|undefined} reactions
  * @param {string} emojiKey
@@ -67,15 +66,13 @@ export function toggledReactions(reactions, emojiKey, viewer = null) {
     )
   }
 
-  const added = CHAT_REACTIONS.find((reaction) => reaction.key === emojiKey)
-  if (!added) {
+  // Drawn from the key, as the server does, so a full picker's 👍 already shows as the quick pick's.
+  const emoji = reactionCharacterFor(emojiKey)
+  if (!emoji) {
     return current
   }
 
-  return [
-    ...current,
-    { key: added.key, emoji: added.emoji, count: 1, has_reacted: true, users: withViewer([]) }
-  ].sort((left, right) => DISPLAY_ORDER.indexOf(left.key) - DISPLAY_ORDER.indexOf(right.key))
+  return [...current, { key: emojiKey, emoji, count: 1, has_reacted: true, users: withViewer([]) }]
 }
 
 /**

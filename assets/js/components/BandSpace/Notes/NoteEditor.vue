@@ -12,14 +12,7 @@
               {{ note.emoji || '📄' }}
             </button>
             <div v-if="showEmojiPicker" class="absolute top-12 left-0 z-50">
-              <EmojiPicker
-                set="native"
-                skin-tone-position="none"
-                recent="recent"
-                :theme="emojiPickerTheme"
-                :i18n="emojiPickerTexts"
-                @select="handleEmojiSelect"
-              />
+              <EmojiPickerPanel skin-tone-position="none" @select="handleEmojiSelect" />
             </div>
           </div>
           <InputText
@@ -374,23 +367,21 @@ import Image from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { EditorContent } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
+import { onClickOutside } from '@vueuse/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Popover from 'primevue/popover'
 import { useToast } from 'primevue/usetoast'
-import EmojiPicker from 'vue3-emoji-picker'
-import UserName from '../../User/UserName.vue'
-import NoteSaveStatus from './NoteSaveStatus.vue'
-import 'vue3-emoji-picker/css'
-import { onClickOutside } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceNoteImagesApi from '../../../api/bandSpace/band-space-note-images.js'
-import { useDarkMode } from '../../../composables/useDarkMode.js'
 import { useRichTextEditor } from '../../../composables/useRichTextEditor.js'
 import { useBandSpaceNotesStore } from '../../../store/bandSpace/bandSpaceNotes.js'
 import { checkLinkAddress } from '../../../utils/noteLinkAddress.js'
+import EmojiPickerPanel from '../../Global/EmojiPickerPanel.vue'
+import UserName from '../../User/UserName.vue'
+import NoteSaveStatus from './NoteSaveStatus.vue'
 
 const props = defineProps({
   note: { type: Object, required: true },
@@ -407,27 +398,6 @@ const notesStore = useBandSpaceNotesStore()
 
 const showEmojiPicker = ref(false)
 const emojiPickerRef = ref(null)
-const { isDarkMode } = useDarkMode()
-
-// The picker's own `auto` theme follows the system setting, not the site's dark mode toggle.
-const emojiPickerTheme = computed(() => (isDarkMode.value ? 'dark' : 'light'))
-const emojiPickerTexts = computed(() => ({
-  search: t('band_space_notes.editor.emoji_picker.search'),
-  searchLabel: t('band_space_notes.editor.emoji_picker.search'),
-  categoriesLabel: t('band_space_notes.editor.emoji_picker.categories_label'),
-  noResults: t('band_space_notes.editor.emoji_picker.no_results'),
-  categories: {
-    recent: t('band_space_notes.editor.emoji_picker.categories.recent'),
-    smileys_people: t('band_space_notes.editor.emoji_picker.categories.smileys_people'),
-    animals_nature: t('band_space_notes.editor.emoji_picker.categories.animals_nature'),
-    food_drink: t('band_space_notes.editor.emoji_picker.categories.food_drink'),
-    activities: t('band_space_notes.editor.emoji_picker.categories.activities'),
-    travel_places: t('band_space_notes.editor.emoji_picker.categories.travel_places'),
-    objects: t('band_space_notes.editor.emoji_picker.categories.objects'),
-    symbols: t('band_space_notes.editor.emoji_picker.categories.symbols'),
-    flags: t('band_space_notes.editor.emoji_picker.categories.flags')
-  }
-}))
 
 onClickOutside(emojiPickerRef, () => {
   showEmojiPicker.value = false
@@ -648,7 +618,7 @@ function shouldShowTableMenu({ editor }) {
 
 function handleEmojiSelect(emoji) {
   showEmojiPicker.value = false
-  emit('update-emoji', emoji.native)
+  emit('update-emoji', emoji)
 }
 
 function handleTitleBlur() {

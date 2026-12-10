@@ -7,10 +7,9 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Enum\Message\MessageReactionEmoji;
 use App\State\Processor\BandSpace\Chat\ChatMessageReactionDeleteProcessor;
 use App\State\Processor\BandSpace\Chat\ChatMessageReactionPostProcessor;
-use Symfony\Component\Validator\Constraints as Assert;
+use App\Validator\Message\ReactionEmojiKey;
 
 /**
  * Adding and removing one member's reaction to one chat message (#968).
@@ -19,8 +18,8 @@ use Symfony\Component\Validator\Constraints as Assert;
  * a flaky connection, must not silently flip the state back to where it started. Adding a reaction
  * already held is therefore a no-op that answers with the message as it stands, not a 409.
  *
- * The emoji travels as its slug both ways, in the body on the way in and in the path on the way out,
- * so no multi-byte character ever has to survive a URL. See MessageReactionEmoji.
+ * The emoji travels as its ASCII key both ways, in the body on the way in and in the path on the way
+ * out, so no multi-byte character ever has to survive a URL. See ReactionEmoji (#1477).
  */
 #[ApiResource(
     shortName: 'ChatMessageReaction',
@@ -57,13 +56,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 class ChatMessageReaction
 {
     /**
-     * A slug from the allow list, validated here rather than checked in the processor so an unknown
+     * A key naming exactly one emoji, validated here rather than checked in the processor so a bad
      * one is a 422 naming the field like every other bad input.
      *
      * One constraint rather than NotBlank as well: the default covers a body that omits the field
-     * entirely, and Choice already refuses it, so adding NotBlank would only answer an empty string
-     * with two violations saying the same thing.
+     * entirely, and ReactionEmojiKey already refuses it, so adding NotBlank would only answer an empty
+     * string with two violations saying the same thing.
      */
-    #[Assert\Choice(callback: [MessageReactionEmoji::class, 'values'], message: 'band_space.chat.reaction_unknown')]
+    #[ReactionEmojiKey]
     public string $emoji = '';
 }
