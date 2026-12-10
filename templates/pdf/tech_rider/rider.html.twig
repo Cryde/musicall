@@ -149,41 +149,63 @@
         .stage-block { break-inside: avoid; }
         .stage {
             position: relative;
-            width: 100%;
+            margin: 0 auto;
             border: 1px solid var(--rule);
-            border-radius: 3mm;
-            background: var(--wash);
+            background: #fff;
             overflow: hidden;
         }
-        .stage-item { position: absolute; transform: translate(-50%, -50%); }
-        {# The rotation sits on the image so the label underneath stays level whatever the icon does. #}
-        .stage-item img { display: block; width: 100%; }
-        {# The symbol is inlined, not an <img>, so that currentColor can reach it. #}
-        .stage-item .stage-symbol { display: block; margin: 0 auto; }
-        .stage-item .stage-symbol svg { display: block; width: 100%; height: auto; }
+        {# The footprint, at real scale. The pictures overflow it by their shadow. #}
+        .stage-item { position: absolute; }
+        .stage-picture {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+        {# The fill and its ink share one size, so they lie exactly on each other. #}
+        .stage-picture img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+        .stage-outline { position: absolute; inset: 0; }
+        {# Anchored just past the element's box on its side, which the editor chose so no two labels meet. #}
+        {# On white, as the Plan's labels are, so an outline or a shadow behind one never crosses its text. #}
         .stage-label {
             position: absolute;
-            top: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            margin-top: 0.8mm;
-            font-size: 6pt;
+            line-height: 1.25;
             white-space: nowrap;
             color: var(--muted);
+            background: #fff;
         }
+        .stage-label-below { transform: translateX(-50%); }
+        .stage-label-above { transform: translate(-50%, -100%); }
+        .stage-label-right { transform: translateY(-50%); }
+        .stage-label-left { transform: translate(-100%, -50%); }
         .stage-front {
             position: absolute;
             bottom: 0;
             left: 0;
             right: 0;
             margin: 0;
-            padding: 1.2mm 0;
             text-align: center;
             font-size: 7pt;
             letter-spacing: 0.3em;
             text-transform: uppercase;
             color: #fff;
             background: rgba(26, 26, 26, 0.75);
+        }
+        .stage-scale {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4mm;
+            margin-top: 2mm;
+            font-size: 8pt;
+            color: var(--muted);
+        }
+        .scale-bar { display: flex; align-items: center; gap: 1.5mm; }
+        {# Ticks at both ends, like a dimension line, so the length read off the paper is unambiguous. #}
+        .scale-bar-line {
+            height: 1.6mm;
+            border: 0.3mm solid var(--ink);
+            border-top: 0;
         }
         .legend {
             display: grid;
@@ -194,9 +216,8 @@
             list-style: none;
         }
         .legend li { display: flex; align-items: center; gap: 2mm; font-size: 8pt; }
-        .legend img { width: 5mm; }
-        .legend .legend-symbol { display: block; flex: none; width: 5mm; }
-        .legend .legend-symbol svg { display: block; width: 100%; height: auto; }
+        .legend-picture { position: relative; flex: none; width: 7mm; height: 7mm; }
+        .legend-picture img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 
         .contact-lines { margin: 0 0 3mm; padding: 0; list-style: none; }
         .contact-lines li { padding: 1.2mm 0; border-bottom: 1px solid var(--rule); }

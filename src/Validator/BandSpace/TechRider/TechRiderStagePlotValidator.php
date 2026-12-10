@@ -5,6 +5,7 @@ namespace App\Validator\BandSpace\TechRider;
 use App\ApiResource\BandSpace\TechRider\TechRiderStagePlotInput;
 use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderStagePlotIcon;
+use App\Enum\BandSpace\TechRiderStagePlotLabelSide;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -13,9 +14,12 @@ use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
     private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend'];
-    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour'];
+    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side'];
+
+    /** Only a resizable element is sized by the plot; every other one takes its size from its model. */
+    private const array SIZE_KEYS = ['width', 'depth'];
     private const array LEGEND_KEYS = ['icon', 'label'];
-    private const array STAGE_KEYS = ['aspect_ratio'];
+    private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
     public function validate(mixed $value, Constraint $constraint): void
     {
@@ -72,20 +76,27 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             return;
         }
 
-        if (!array_key_exists('aspect_ratio', $stage)) {
-            return;
-        }
+        $this->validateRange(
+            $stage,
+            'aspect_ratio',
+            TechRiderStagePlot::MIN_ASPECT_RATIO,
+            TechRiderStagePlot::MAX_ASPECT_RATIO,
+            $constraint->aspectRatioOutOfRangeMessage,
+            'plot.stage',
+            $constraint,
+        );
 
-        $ratio = $this->toFloat($stage['aspect_ratio']);
-        if ($ratio === null
-            || $ratio < TechRiderStagePlot::MIN_ASPECT_RATIO
-            || $ratio > TechRiderStagePlot::MAX_ASPECT_RATIO
-        ) {
-            $this->violation($constraint->aspectRatioOutOfRangeMessage, 'plot.stage.aspect_ratio', $constraint)
-                ->setParameter('{{ min }}', (string) TechRiderStagePlot::MIN_ASPECT_RATIO)
-                ->setParameter('{{ max }}', (string) TechRiderStagePlot::MAX_ASPECT_RATIO)
-                ->addViolation();
-        }
+        // Optional, so a plot saved before it existed still validates: it then reads as
+        // DEFAULT_STAGE_WIDTH wide.
+        $this->validateRange(
+            $stage,
+            'width',
+            TechRiderStagePlot::MIN_STAGE_WIDTH,
+            TechRiderStagePlot::MAX_STAGE_WIDTH,
+            $constraint->stageWidthOutOfRangeMessage,
+            'plot.stage',
+            $constraint,
+        );
     }
 
     private function validateElements(mixed $elements, TechRiderStagePlot $constraint): void
@@ -132,7 +143,9 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             return;
         }
 
-        if (!$this->rejectUnknownKeys($element, self::ELEMENT_KEYS, $path, $constraint)) {
+        $isResizable = TechRiderStagePlotIcon::tryFrom(is_string($element['icon'] ?? null) ? $element['icon'] : '')?->isResizable() ?? false;
+        $allowedKeys = $isResizable ? [...self::ELEMENT_KEYS, ...self::SIZE_KEYS] : self::ELEMENT_KEYS;
+        if (!$this->rejectUnknownKeys($element, $allowedKeys, $path, $constraint)) {
             return;
         }
 
@@ -154,16 +167,27 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             }
         }
 
-        if (array_key_exists('scale', $element)) {
-            $scale = $this->toFloat($element['scale']);
-            if ($scale === null
-                || $scale < TechRiderStagePlot::MIN_SCALE
-                || $scale > TechRiderStagePlot::MAX_SCALE
-            ) {
-                $this->violation($constraint->scaleOutOfRangeMessage, "$path.scale", $constraint)
-                    ->setParameter('{{ min }}', (string) TechRiderStagePlot::MIN_SCALE)
-                    ->setParameter('{{ max }}', (string) TechRiderStagePlot::MAX_SCALE)
-                    ->addViolation();
+        $this->validateRange(
+            $element,
+            'scale',
+            TechRiderStagePlot::MIN_SCALE,
+            TechRiderStagePlot::MAX_SCALE,
+            $constraint->scaleOutOfRangeMessage,
+            $path,
+            $constraint,
+        );
+
+        if ($isResizable) {
+            foreach (self::SIZE_KEYS as $key) {
+                $this->validateRange(
+                    $element,
+                    $key,
+                    TechRiderStagePlot::MIN_RISER_SIZE,
+                    TechRiderStagePlot::MAX_RISER_SIZE,
+                    $constraint->riserSizeOutOfRangeMessage,
+                    $path,
+                    $constraint,
+                );
             }
         }
 
@@ -181,6 +205,11 @@ class TechRiderStagePlotValidator extends ConstraintValidator
 
         $this->validateLabel($element['label'] ?? null, "$path.label", $constraint);
         $this->validateColour($element['colour'] ?? null, "$path.colour", $constraint);
+
+        $labelSide = $element['label_side'] ?? null;
+        if ($labelSide !== null && (!is_string($labelSide) || TechRiderStagePlotLabelSide::tryFrom($labelSide) === null)) {
+            $this->violation($constraint->unknownLabelSideMessage, "$path.label_side", $constraint)->addViolation();
+        }
     }
 
     private function validateLegend(mixed $legend, TechRiderStagePlot $constraint): void
@@ -256,6 +285,34 @@ class TechRiderStagePlotValidator extends ConstraintValidator
 
         if (!is_string($colour) || TechRiderColour::tryFrom($colour) === null) {
             $this->violation($constraint->unknownColourMessage, $path, $constraint)->addViolation();
+        }
+    }
+
+    /**
+     * A number from min to max, when the key is present at all: every bounded key of the plot is
+     * optional.
+     *
+     * @param array<array-key, mixed> $subject
+     */
+    private function validateRange(
+        array $subject,
+        string $key,
+        float $min,
+        float $max,
+        string $message,
+        string $path,
+        TechRiderStagePlot $constraint,
+    ): void {
+        if (!array_key_exists($key, $subject)) {
+            return;
+        }
+
+        $value = $this->toFloat($subject[$key]);
+        if ($value === null || $value < $min || $value > $max) {
+            $this->violation($message, "$path.$key", $constraint)
+                ->setParameter('{{ min }}', (string) $min)
+                ->setParameter('{{ max }}', (string) $max)
+                ->addViolation();
         }
     }
 

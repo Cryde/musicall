@@ -229,16 +229,12 @@
   },
   "stage_plot": {
     "element_count": "{count} / {max} éléments",
-    "ratio_label": "Format de scène",
-    "ratio_square": "Carrée (1:1)",
-    "ratio_standard": "Standard (1.4:1)",
-    "ratio_wide": "Large (16:9)",
-    "ratio_extra_wide": "Très large (2.4:1)",
     "text_description": "Description textuelle du plan ({count})",
     "empty_stage": "La scène est vide.",
     "too_many_elements": "Un plan de scène ne peut pas dépasser {max} éléments.",
     "icons_failed": "Les icônes n'ont pas pu être chargées : {message}",
-    "element_description": "{name}, {position}"
+    "element_description": "{name}, {position}",
+    "metres": "{value} m"
   },
   "stage_position": {
     "back_left": "au fond à gauche",
@@ -256,15 +252,23 @@
     "rotate": "Faire pivoter {element}, actuellement {degrees} degrés",
     "rotate_tooltip": "Aligner sur le prochain quart de tour",
     "audience": "Face public",
-    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer. Sur l'élément sélectionné, la poignée en bas à droite règle la taille, celle en haut à gauche l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour."
+    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable se dimensionne avec les poignées de ses bords droit et bas."
+  },
+  "stage_size": {
+    "title": "Scène",
+    "width": "Largeur (m)",
+    "depth": "Profondeur (m)",
+    "presets": "Formats courants",
+    "preset_bar": "Bar 4 × 3",
+    "preset_club": "Club 6 × 4",
+    "preset_hall": "Salle 8,4 × 6",
+    "preset_festival": "Festival 12 × 8"
   },
   "inspector": {
     "label": "Élément sélectionné",
     "title": "Élément",
     "empty": "Sélectionne un élément sur la scène pour le modifier.",
     "label_field": "Libellé",
-    "scale": "Taille ({scale})",
-    "scale_aria": "Taille de {icon}",
     "rotation": "Rotation ({degrees}°)",
     "rotation_aria": "Rotation de {icon}",
     "quarter_turns": "Quarts de tour",

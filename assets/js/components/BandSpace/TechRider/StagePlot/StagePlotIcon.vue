@@ -1,52 +1,64 @@
 <template>
-  <span class="stage-plot-icon" :style="style" aria-hidden="true">
-    <span v-if="symbol" v-html="symbol" />
-    <img v-else :src="imageUrl" :alt="''" />
+  <!-- The plan picture: the theme's fill, and over it the ink mask filled with one colour, so a
+       single mask serves every colour an element can take. Sized by whatever class the caller puts
+       on it; both layers fit inside without stretching. -->
+  <span class="stage-plot-icon" aria-hidden="true">
+    <template v-if="icon">
+      <img :src="isDarkMode ? icon.dark_image_url : icon.image_url" alt="" draggable="false" />
+      <span class="stage-plot-icon-ink" :style="inkStyle" />
+    </template>
   </span>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { SYMBOL_STROKE_WIDTH } from '../../../../constants/stagePlot.js'
-
-/**
- * Inlined at build time rather than fetched. An SVG behind an <img> is an isolated document that
- * the page's colour cannot reach, so a referenced symbol would render black on every surface.
- *
- * Icons still on their placeholder PNG have no entry here and fall through to imageUrl.
- */
-const SYMBOL_DIRECTORY = '../../../../../icons/stage_plot'
-const symbols = import.meta.glob('../../../../../icons/stage_plot/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true
-})
+import { useDarkMode } from '../../../../composables/useDarkMode.js'
+import { inkColour } from '../../../../utils/stagePlotInk.js'
 
 const props = defineProps({
-  slug: { type: String, required: true },
-  imageUrl: { type: String, default: '' },
-  // Resolved by the caller, since only the canvas has an element to take a colour from.
+  /** The catalogue entry, null while the catalogue is loading. */
+  icon: { type: Object, default: null },
+  /** The element's own colour, as hex; without one the picture takes the theme's ink. */
   colour: { type: String, default: null }
 })
 
-const symbol = computed(() => symbols[`${SYMBOL_DIRECTORY}/${props.slug}.svg`] ?? null)
+const { isDarkMode } = useDarkMode()
 
-const style = computed(() => ({
-  color: props.colour ?? undefined,
-  '--sp-stroke': SYMBOL_STROKE_WIDTH
-}))
+const inkStyle = computed(() => {
+  const mask = `url("${props.icon.ink_mask_url}")`
+
+  return {
+    backgroundColor: inkColour(props.colour, isDarkMode.value),
+    maskImage: mask,
+    WebkitMaskImage: mask
+  }
+})
 </script>
 
 <style scoped>
-/* Width comes from whatever class the caller puts on this component, and the symbol fills it. */
 .stage-plot-icon {
+  position: relative;
   display: block;
 }
 
-.stage-plot-icon > *,
-.stage-plot-icon :deep(svg) {
-  display: block;
+.stage-plot-icon > img,
+.stage-plot-icon-ink {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+}
+
+.stage-plot-icon > img {
+  object-fit: contain;
+}
+
+.stage-plot-icon-ink {
+  mask-size: contain;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
 }
 </style>
