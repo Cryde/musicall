@@ -14,6 +14,9 @@ use PHPUnit\Framework\TestCase;
  */
 class TechRiderStagePlotIconArtworkTest extends TestCase
 {
+    /** The pictures `npm run stage-plot-artwork` renders from the 3D models, and where they go. */
+    private const array RENDERED_DIRECTORIES = ['plan/light', 'plan/dark', 'plan/ink', 'thumb'];
+
     public function test_every_icon_has_a_file_on_disk(): void
     {
         $missing = [];
@@ -32,7 +35,7 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     /** The other direction: a file with no case is unreachable and should be deleted or declared. */
     public function test_every_file_on_disk_has_an_icon(): void
     {
-        $directory = \dirname(__DIR__, 4) . '/public/' . TechRiderStagePlotIcon::IMAGE_DIRECTORY;
+        $directory = $this->imageDirectory();
         self::assertDirectoryExists($directory);
 
         $files = glob($directory . '/*.png');
@@ -173,6 +176,58 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         }
     }
 
+    public function test_every_icon_has_its_rendered_pictures(): void
+    {
+        $missing = [];
+        foreach (TechRiderStagePlotIcon::cases() as $icon) {
+            foreach (self::RENDERED_DIRECTORIES as $directory) {
+                $path = sprintf('%s/%s/%s.png', $this->imageDirectory(), $directory, $icon->value);
+                $size = is_file($path) ? getimagesize($path) : false;
+                if ($size === false || $size[2] !== IMAGETYPE_PNG) {
+                    $missing[] = sprintf('%s/%s.png', $directory, $icon->value);
+                }
+            }
+        }
+
+        self::assertSame([], $missing, 'These pictures are missing or not PNGs. Add the model to assets/js/stagePlot/registry.js and run npm run stage-plot-artwork.');
+    }
+
+    /** The other direction: a picture with no case is rendered from a model nothing can place. */
+    public function test_every_rendered_picture_has_an_icon(): void
+    {
+        $slugs = TechRiderStagePlotIcon::values();
+        $orphans = [];
+        foreach (self::RENDERED_DIRECTORIES as $directory) {
+            $files = glob(sprintf('%s/%s/*', $this->imageDirectory(), $directory));
+            self::assertIsArray($files);
+            // Guards against the glob matching nothing, which would make this pass vacuously.
+            self::assertNotEmpty($files, sprintf('%s holds no picture.', $directory));
+
+            foreach ($files as $file) {
+                if (!in_array(pathinfo($file, PATHINFO_FILENAME), $slugs, true)) {
+                    $orphans[] = sprintf('%s/%s', $directory, basename($file));
+                }
+            }
+        }
+
+        self::assertSame([], $orphans, 'These pictures have no matching TechRiderStagePlotIcon case.');
+    }
+
+    /** The manifest gives each picture its real size: an icon missing from it cannot be drawn to scale. */
+    public function test_the_manifest_has_an_entry_for_every_icon_and_an_icon_for_every_entry(): void
+    {
+        $json = file_get_contents($this->imageDirectory() . '/manifest.json');
+        self::assertIsString($json);
+        $manifest = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($manifest);
+        self::assertIsArray($manifest['footprints']);
+
+        $slugs = TechRiderStagePlotIcon::values();
+        $entries = array_keys($manifest['footprints']);
+        self::assertSame([], array_values(array_diff($slugs, $entries)), 'These icons have no manifest entry. Run npm run stage-plot-artwork.');
+        self::assertSame([], array_values(array_diff($entries, $slugs)), 'These manifest entries have no matching TechRiderStagePlotIcon case.');
+    }
+
     public function test_every_icon_has_a_distinct_label(): void
     {
         $labels = array_map(
@@ -182,6 +237,11 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
 
         // Two icons sharing a label are indistinguishable in the picker's list.
         self::assertSame(array_unique($labels), $labels);
+    }
+
+    private function imageDirectory(): string
+    {
+        return $this->projectPath('public/' . TechRiderStagePlotIcon::IMAGE_DIRECTORY);
     }
 
     private function publicPath(string $imagePath): string

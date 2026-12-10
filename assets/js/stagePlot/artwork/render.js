@@ -1,0 +1,114 @@
+// `npm run stage-plot-artwork`: renders every model of the registry into the stage plot's pictures
+// and their manifest, through the local Chrome. A developer runs it and commits the output; CI never
+// does. The output is deterministic, so a second run changes no file unless a model changed.
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
+const OUTPUT = join(ROOT, 'public/images/band_space/stage_plot')
+
+const SETTINGS = {
+  // An A4 print, 300 dpi, a 4 m stage across the page: about 530 pixels per metre stays sharp.
+  pixelsPerMetre: 530,
+  // About 0.25 mm on that print, the weight the stage plot's symbols were calibrated to.
+  inkWidth: 3,
+  thumbnailSize: 168
+}
+// Past this, the plan pictures should move to WebP or a lower density: every rider's PDF uploads them.
+const SIZE_BUDGET_BYTES = 5 * 1024 * 1024
+
+// The page only reaches three.js and the engine, both read from this checkout.
+const ORIGIN = 'http://stage-plot-artwork.test'
+const SERVED = ['node_modules/three/', 'assets/js/stagePlot/']
+const PAGE = `<!doctype html>
+<meta charset="utf-8">
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module">
+  import { renderPictures, SLUGS } from '/assets/js/stagePlot/artwork/pictures.js'
+  window.stagePlotArtwork = { renderPictures, SLUGS }
+</script>`
+
+async function serve(route) {
+  const path = normalize(decodeURIComponent(new URL(route.request().url()).pathname)).slice(1)
+  if (path === '') return route.fulfill({ contentType: 'text/html', body: PAGE })
+  if (!SERVED.some((prefix) => path.startsWith(prefix))) return route.fulfill({ status: 404 })
+  const contentType = extname(path) === '.js' ? 'text/javascript' : 'application/octet-stream'
+  return route.fulfill({ contentType, body: await readFile(join(ROOT, path)) })
+}
+
+/** Writes only what changed, so an unchanged model keeps its file untouched. */
+async function writeIfChanged(path, bytes) {
+  const current = await readFile(path).catch(() => null)
+  if (current?.equals(bytes)) return false
+  await writeFile(path, bytes)
+  return true
+}
+
+/** A picture of a model the registry no longer builds would be served for nothing. */
+async function removeStale(written) {
+  for (const directory of new Set([...written].map(dirname))) {
+    for (const file of await readdir(join(OUTPUT, directory))) {
+      const path = `${directory}/${file}`
+      if (!written.has(path)) await rm(join(OUTPUT, path))
+    }
+  }
+}
+
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+})
+try {
+  const page = await browser.newPage()
+  // An error the page throws outside a render would still let the run end green.
+  page.on('pageerror', (error) => {
+    console.error(error)
+    process.exitCode = 1
+  })
+  await page.route(`${ORIGIN}/**`, serve)
+  await page.goto(`${ORIGIN}/`)
+  await page.waitForFunction(() => window.stagePlotArtwork !== undefined)
+  const slugs = await page.evaluate(() => window.stagePlotArtwork.SLUGS)
+
+  const footprints = {}
+  const written = new Set()
+  let totalBytes = 0
+  let changed = 0
+  for (const slug of slugs) {
+    const { files, footprint } = await page.evaluate(
+      ([name, settings]) => window.stagePlotArtwork.renderPictures(name, settings),
+      [slug, SETTINGS]
+    )
+    for (const [path, base64] of Object.entries(files)) {
+      const bytes = Buffer.from(base64, 'base64')
+      await mkdir(dirname(join(OUTPUT, path)), { recursive: true })
+      if (await writeIfChanged(join(OUTPUT, path), bytes)) changed++
+      written.add(path)
+      totalBytes += bytes.length
+    }
+    footprints[slug] = { width: round(footprint.width), depth: round(footprint.depth) }
+  }
+  await removeStale(written)
+
+  const manifest = { pixels_per_metre: SETTINGS.pixelsPerMetre, footprints }
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)
+  if (await writeIfChanged(join(OUTPUT, 'manifest.json'), manifestBytes)) changed++
+  totalBytes += manifestBytes.length
+
+  console.log(
+    `${slugs.length} models, ${written.size + 1} files, ${(totalBytes / 1024 / 1024).toFixed(2)} MB, ${changed} changed.`
+  )
+  if (totalBytes > SIZE_BUDGET_BYTES)
+    console.warn('Over 5 MB: switch the plan pictures to WebP or lower the density.')
+} finally {
+  await browser.close()
+}
+
+/** To the millimetre, so the manifest reads as sizes rather than float noise. */
+function round(metres) {
+  return Math.round(metres * 1000) / 1000
+}
