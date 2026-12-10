@@ -11,7 +11,6 @@ use App\Service\Notification\NotificationCreator;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /** Everything the bell shows also goes to the recipients' phones, queued rather than sent (#1110). */
@@ -45,15 +44,12 @@ class NotificationPushTest extends KernelTestCase
 
         self::getContainer()->get(NotificationCreator::class)->create($reporter, NotificationType::ReportReceived, ['target_type' => 'user', 'target_label' => 'bob']);
 
-        $this->assertSame([], $this->queuedPushes());
+        self::assertQueuedMessageCount(0, 'async');
     }
 
     /** @return list<SendPushNotification> */
     private function queuedPushes(): array
     {
-        $transport = self::getContainer()->get('messenger.transport.async');
-        \assert($transport instanceof InMemoryTransport);
-
-        return array_values(array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $transport->getSent()));
+        return array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), self::getQueuedMessages('async'));
     }
 }

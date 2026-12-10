@@ -23,8 +23,6 @@ framework:
 
         # Namespaced pools use the above "app" backend by default
         pools:
-            rate_limiter.cache:
-                adapter: cache.app
             # The recently-consumed refresh token trail (#1021). Diagnostics only: losing it costs
             # the ability to tell a race from an unknown token, and nothing else.
             auth.consumed_tokens:
@@ -44,8 +42,3 @@ when@test:
     framework:
         cache:
             app: cache.adapter.array
-            pools:
-                rate_limiter.cache:
-                    adapter: cache.adapter.array
-                auth.consumed_tokens:
-                    adapter: cache.adapter.array

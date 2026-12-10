@@ -5,6 +5,7 @@ namespace App\Tests\Api\Contact;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 
 class ContactPostTest extends ApiTestCase
 {
@@ -29,7 +30,13 @@ class ContactPostTest extends ApiTestCase
 
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailTextBodyContains($email, '[ADMIN] Contact reçu depuis MusicAll');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('3', $email->getRemoteTemplate()?->getReference());
+        $this->assertSame([
+            'name' => 'Name test',
+            'email' => 'test@email.com',
+            'message' => 'this is the message',
+        ], $email->getRemoteTemplate()?->getVariables());
     }
 
     public function test_with_errors(): void

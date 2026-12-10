@@ -21,6 +21,7 @@ use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -562,8 +563,12 @@ class BandSpaceInvitationCreateTest extends ApiTestCase
 
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailHeaderSame($email, 'templateId', '22');
-        $this->assertEmailTextBodyContains($email, 'Tu as été invité à rejoindre The Rockers sur MusicAll');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('22', $email->getRemoteTemplate()?->getReference());
+        $this->assertSame([
+            'band_space_name' => 'The Rockers',
+            'register_url' => 'http://musicall.test/register?invitation_token=' . $invitation->token,
+        ], $email->getRemoteTemplate()?->getVariables());
         $this->assertEmailAddressContains($email, 'To', 'newuser@example.com');
     }
 

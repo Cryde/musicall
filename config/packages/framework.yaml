@@ -29,7 +29,6 @@ when@test:
     framework:
         test: true
         session:
-            # CI runs no Valkey. mock_file storage ignores the handler anyway, so this only
-            # makes it impossible for a test to reach for the connection by accident.
+            # CI runs no Valkey. The mock_file storage framework.test picks ignores the handler anyway,
+            # so this only makes it impossible for a test to reach for the connection by accident.
             handler_id: null
-            storage_factory_id: session.storage.factory.mock_file

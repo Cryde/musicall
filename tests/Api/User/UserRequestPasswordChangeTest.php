@@ -7,7 +7,7 @@ use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mime\Header\ParameterizedHeader;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -30,8 +30,8 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $this->assertNotNull($user->resetRequestDatetime);
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailHeaderSame($email, 'templateId', '2');
-        $this->assertEmailTextBodyContains($email, 'Réinitialisation du mot de passe');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('2', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'base_user1@email.com');
     }
@@ -50,8 +50,8 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $this->assertNotNull($user->resetRequestDatetime);
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailHeaderSame($email, 'templateId', '2');
-        $this->assertEmailTextBodyContains($email, 'Réinitialisation du mot de passe');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('2', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'base_user1@email.com');
     }
@@ -67,8 +67,8 @@ class UserRequestPasswordChangeTest extends ApiTestCase
 
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailHeaderSame($email, 'templateId', '17');
-        $this->assertEmailTextBodyContains($email, 'Réinitialisation du mot de passe');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('17', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'To', 'base_user1@email.com');
     }
 
@@ -137,10 +137,10 @@ class UserRequestPasswordChangeTest extends ApiTestCase
     private function sentResetLink(): mixed
     {
         $this->assertEmailCount(1);
-        $params = $this->getMailerMessage()?->getHeaders()->get('params');
-        $this->assertInstanceOf(ParameterizedHeader::class, $params);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
 
-        return $params->getParameters()['change_password_link'] ?? null;
+        return $email->getRemoteTemplate()?->getVariables()['change_password_link'] ?? null;
     }
 
     public function test_request_password_change_with_account_not_found(): void

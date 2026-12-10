@@ -5,9 +5,9 @@ namespace App\Service\Mail\Brevo\Message;
 use App\Messenger\MessageReceivedEmailStamp;
 use App\Service\Mail\Brevo\BrevoTemplateId;
 use Symfony\Component\Mailer\Messenger\SendEmailMessage;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 /**
  * Dispatched on the bus rather than through the mailer, which has no way to add a stamp, so the email
@@ -30,13 +30,10 @@ class MessageReceivedEmail
         string $threadId,
         string $recipientId,
     ): void {
-        $email = (new Email())
+        $email = new RemoteTemplateEmail()
             ->from(new Address('no-reply@musicall.com', 'MusicAll'))
             ->to(new Address($recipientEmail, $username))
-            ->text('Tu as reçu un message privé');
-        $email->getHeaders()
-            ->addTextHeader('templateId', BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale))
-            ->addParameterizedHeader('params', 'params', [
+            ->template(BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale), [
                 'username'        => $username,
                 'sender_username' => $senderUsername,
                 'message_url'     => $messageUrl,

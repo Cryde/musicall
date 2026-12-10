@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\EventSubscriber\Observability;
 
 use App\Enum\Security\AuthEvent;
+use App\Security\Native\NativeCredentialsInBodyListener;
 use App\Security\Observability\AuthContextBuilder;
 use App\Security\Observability\AuthLogger;
 use App\Security\Observability\ConsumedRefreshTokenRegistry;
@@ -21,18 +22,14 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * (#1021). `AuthenticationSuccessEvent` fires for a login and a refresh alike and carries neither
  * token nor request, so `gesdinet.refresh_token` marks the request first; it is dispatched before
  * gesdinet delegates to Lexik, so the mark is always in place.
+ *
+ * Runs after NativeCredentialsInBodyListener so the rotated token is read from the cookie or the
+ * body, wherever it ended up.
  */
 #[AsEventListener(event: 'gesdinet.refresh_token', method: 'onRefreshTokenConsumed')]
-#[AsEventListener(event: Events::AUTHENTICATION_SUCCESS, method: 'onAuthenticationSuccess', priority: self::PRIORITY)]
+#[AsEventListener(event: Events::AUTHENTICATION_SUCCESS, method: 'onAuthenticationSuccess', after: NativeCredentialsInBodyListener::class)]
 final readonly class AuthSuccessObservabilityListener
 {
-    /**
-     * After gesdinet's AttachRefreshTokenOnSuccessListener (0) has rotated the token and after
-     * NativeCredentialsInBodyListener (-100) has moved it, so the replacement can be read off
-     * whichever of the response cookies or the body it ended up in.
-     */
-    public const int PRIORITY = -200;
-
     private const string IS_REFRESH_ATTRIBUTE = '_auth_is_refresh';
 
     public function __construct(

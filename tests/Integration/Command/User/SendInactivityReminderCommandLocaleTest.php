@@ -8,6 +8,7 @@ use App\Tests\Factory\User\UserFactory;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /** Kept apart from SendInactivityReminderCommandTest, which stubs the email out: here it has to reach the mailer. */
@@ -30,8 +31,8 @@ class SendInactivityReminderCommandLocaleTest extends KernelTestCase
         $commandTester->assertCommandIsSuccessful();
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailHeaderSame($email, 'templateId', '20');
-        $this->assertEmailTextBodyContains($email, 'Tu nous manques sur MusicAll !');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('20', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'To', 'inactive@example.com');
     }
 }

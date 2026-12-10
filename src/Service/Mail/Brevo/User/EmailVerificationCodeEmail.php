@@ -4,8 +4,8 @@ namespace App\Service\Mail\Brevo\User;
 
 use App\Service\Mail\Brevo\BrevoTemplateId;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 class EmailVerificationCodeEmail
 {
@@ -17,13 +17,10 @@ class EmailVerificationCodeEmail
 
     public function send(string $recipientEmail, string $username, string $code, string $locale): void
     {
-        $email = new Email()
+        $email = new RemoteTemplateEmail()
             ->from(new Address('no-reply@musicall.com', 'MusicAll'))
             ->to(new Address($recipientEmail, $username))
-            ->text('Ton code de vérification');
-        $email->getHeaders()
-            ->addTextHeader('templateId', BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale))
-            ->addParameterizedHeader('params', 'params', [
+            ->template(BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale), [
                 'code'     => $code,
                 'username' => $username,
             ]);

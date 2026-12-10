@@ -4,8 +4,8 @@ namespace App\Service\Mail\Brevo\BandSpace;
 
 use App\Service\Mail\Brevo\BrevoTemplateId;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
 
 readonly class BandSpaceInvitationExistingUserEmail
 {
@@ -22,13 +22,10 @@ readonly class BandSpaceInvitationExistingUserEmail
         string $invitationUrl,
         string $locale,
     ): void {
-        $email = new Email()
+        $email = new RemoteTemplateEmail()
             ->from(new Address('no-reply@musicall.com', 'MusicAll'))
             ->to(new Address($recipientEmail, $username))
-            ->text('Tu as été invité à rejoindre ' . $bandSpaceName . ' sur MusicAll');
-        $email->getHeaders()
-            ->addTextHeader('templateId', BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale))
-            ->addParameterizedHeader('params', 'params', [
+            ->template(BrevoTemplateId::forLocale(self::TEMPLATE_IDS, $locale), [
                 'username' => $username,
                 'band_space_name' => $bandSpaceName,
                 'invitation_url' => $invitationUrl,

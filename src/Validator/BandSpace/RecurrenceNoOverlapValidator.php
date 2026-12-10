@@ -8,6 +8,7 @@ use App\Repository\BandSpace\BandSpaceRepository;
 use App\Repository\BandSpace\FinanceCategoryRepository;
 use App\Repository\BandSpace\FinanceRecurrenceRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -38,7 +39,7 @@ class RecurrenceNoOverlapValidator extends ConstraintValidator
             return;
         }
 
-        if (!uuid_is_valid($value->categoryId)) {
+        if (!Uuid::isValid($value->categoryId)) {
             return;
         }
 

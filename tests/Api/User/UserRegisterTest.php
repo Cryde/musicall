@@ -18,6 +18,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -59,8 +60,8 @@ class UserRegisterTest extends ApiTestCase
         // OTP email was sent
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertEmailTextBodyContains($email, 'Ton code de vérification');
-        $this->assertEmailHeaderSame($email, 'templateId', '10');
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('10', $email->getRemoteTemplate()?->getReference());
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'super_email@mail.com');
     }
@@ -78,7 +79,9 @@ class UserRegisterTest extends ApiTestCase
         $this->assertSame(['en', 'en'], [$user?->locale, $user?->registrationLocale]);
         // The verification code goes out in the stored locale's template.
         $this->assertEmailCount(1);
-        $this->assertEmailHeaderSame($this->getMailerMessage(), 'templateId', '19');
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame('19', $email->getRemoteTemplate()?->getReference());
     }
 
     /** The site sends the page's language as X-Locale, whatever the browser asks for (#1371). */

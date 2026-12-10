@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Security\Native;
 
+use App\EventListener\MercureSubscriberCookieListener;
+use Gesdinet\JWTRefreshTokenBundle\EventListener\AttachRefreshTokenOnSuccessListener;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
+use Lexik\Bundle\JWTAuthenticationBundle\Events;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -23,16 +26,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * re-implements JWTSplitter in reverse and hard-codes today's `split:` configuration, and it would
  * leave the credentials sitting in Set-Cookie for the whole of the meantime.
  */
-#[AsEventListener(event: 'lexik_jwt_authentication.on_authentication_success', priority: self::PRIORITY)]
+#[AsEventListener(
+    event: Events::AUTHENTICATION_SUCCESS,
+    after: [AttachRefreshTokenOnSuccessListener::class, MercureSubscriberCookieListener::class],
+)]
 final readonly class NativeCredentialsInBodyListener
 {
-    /**
-     * Below gesdinet's AttachRefreshTokenOnSuccessListener and our own
-     * MercureSubscriberCookieListener, which are both tagged with no priority and so sit at 0. This
-     * has to see the cookies they set, so it cannot share their priority.
-     */
-    public const int PRIORITY = -100;
-
     /**
      * The credential cookies a session is made of, and the body field that carries each one instead.
      */
