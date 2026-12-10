@@ -48,19 +48,34 @@
       <i class="pi pi-face-smile text-sm" aria-hidden="true" />
     </button>
 
-    <Popover v-if="canAdd" ref="pickerRef" @show="isPickerOpen = true" @hide="isPickerOpen = false">
-      <div class="flex gap-1" role="group" :aria-label="t('band_space_chat.reaction.choose')">
-        <button
-          v-for="choice in CHAT_REACTIONS"
-          :key="choice.key"
-          type="button"
-          class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-lg transition-colors hover:bg-surface-100 dark:hover:bg-surface-700"
-          :aria-label="chatReactionLabel(choice.key)"
-          :aria-pressed="isHeld(choice.key)"
-          @click="handlePick(choice.key)"
-        >
-          <span aria-hidden="true">{{ choice.emoji }}</span>
-        </button>
+    <Popover v-if="canAdd" ref="pickerRef" @show="isPickerOpen = true" @hide="handlePickerHidden">
+      <!-- Watched for size: the popover is placed again whenever the full picker grows it. -->
+      <div ref="pickerContent">
+        <div class="flex gap-1" role="group" :aria-label="t('band_space_chat.reaction.choose')">
+          <button
+            v-for="choice in QUICK_REACTIONS"
+            :key="choice.key"
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-lg transition-colors hover:bg-surface-100 dark:hover:bg-surface-700"
+            :aria-label="chatReactionLabel(choice.key)"
+            :aria-pressed="isHeld(choice.key)"
+            @click="handlePick(choice.key)"
+          >
+            <span aria-hidden="true">{{ choice.emoji }}</span>
+          </button>
+          <!-- Any other emoji (#1477): the full picker opens under the row, in the same popover. -->
+          <button
+            type="button"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-surface-600 transition-colors hover:bg-surface-100 dark:text-surface-300 dark:hover:bg-surface-700"
+            :aria-label="t('band_space_chat.reaction.more')"
+            :aria-expanded="isFullPickerOpen"
+            @click="isFullPickerOpen = !isFullPickerOpen"
+          >
+            <i class="pi pi-plus text-sm" aria-hidden="true" />
+          </button>
+        </div>
+        <!-- The picker's own CSS is unlayered, so the utilities need their `!` to beat it. -->
+        <EmojiPickerPanel v-if="isFullPickerOpen" class="!mt-2 !shadow-none" @select="handlePickCharacter" />
       </div>
     </Popover>
 
@@ -74,15 +89,23 @@
 </template>
 
 <script setup>
+import { useResizeObserver } from '@vueuse/core'
 import Popover from 'primevue/popover'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLongPress } from '../../../composables/useLongPress.js'
-import { CHAT_REACTIONS, chatReactionLabel } from '../../../constants/chatReactions.js'
+import {
+  chatReactionLabel,
+  QUICK_REACTIONS,
+  reactionKeyFor
+} from '../../../constants/chatReactions.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { hasReacted } from '../../../utils/chatReactionToggle.js'
 import { reactionPillLabel, reactorNames } from '../../../utils/chatReactors.js'
 import ChatReactorsSheet from './ChatReactorsSheet.vue'
+
+// Loaded on the first « + », not with every conversation: few reactions need more than the quick picks.
+const EmojiPickerPanel = defineAsyncComponent(() => import('../../Global/EmojiPickerPanel.vue'))
 
 const props = defineProps({
   reactions: { type: Array, default: () => [] },
@@ -99,6 +122,7 @@ const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
 const pickerRef = ref(null)
 const isPickerOpen = ref(false)
+const isFullPickerOpen = ref(false)
 
 // Who is reading, named « Toi » among the people behind a pill (#1476).
 const viewerId = computed(() => userSecurityStore.userProfile?.id ?? null)
@@ -155,5 +179,16 @@ function handleToggle(emojiKey) {
 function handlePick(emojiKey) {
   handleToggle(emojiKey)
   pickerRef.value?.hide()
+}
+
+function handlePickCharacter(character) {
+  handlePick(reactionKeyFor(character))
+}
+
+useResizeObserver(useTemplateRef('pickerContent'), () => pickerRef.value?.alignOverlay())
+
+function handlePickerHidden() {
+  isPickerOpen.value = false
+  isFullPickerOpen.value = false
 }
 </script>

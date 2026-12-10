@@ -8,11 +8,10 @@ use App\ApiResource\Message\MessageReactionResource;
 use App\ApiResource\Message\MessageResource;
 use App\Entity\User;
 use App\Enum\Message\MessageChange;
-use App\Enum\Message\MessageReactionEmoji;
 use App\Event\MessageChangedEvent;
-use App\Repository\Message\MessageReactionRepository;
 use App\Security\Message\DirectThreadChecker;
 use App\Service\Builder\Message\MessageBuilder;
+use App\Service\Message\MessageReactionAdder;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -27,7 +26,7 @@ readonly class MessageReactionPostProcessor implements ProcessorInterface
 {
     public function __construct(
         private DirectThreadChecker $directThreadChecker,
-        private MessageReactionRepository $messageReactionRepository,
+        private MessageReactionAdder $messageReactionAdder,
         private MessageBuilder $messageBuilder,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
@@ -50,8 +49,7 @@ readonly class MessageReactionPostProcessor implements ProcessorInterface
             $user,
         );
 
-        // from(), not tryFrom(): Assert\Choice on the input has already refused anything else.
-        $added = $this->messageReactionRepository->add($message, $user, MessageReactionEmoji::from($data->emoji));
+        $added = $this->messageReactionAdder->add($message, $user, $data->emoji);
         $result = $this->messageBuilder->buildForViewer([$message], $thread, $user)[0];
 
         // The repeat is a no-op, and a no-op tells nobody.

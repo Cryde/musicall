@@ -1,0 +1,46 @@
+<template>
+  <EmojiPicker
+    set="native"
+    recent="recent"
+    :theme="theme"
+    :i18n="texts"
+    @select="(emoji) => emit('select', emoji.native)"
+  />
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import EmojiPicker from 'vue3-emoji-picker'
+import 'vue3-emoji-picker/css'
+import { useDarkMode } from '../../composables/useDarkMode.js'
+
+/**
+ * The full emoji picker, the same wherever one is offered: a note's icon, a chat reaction (#1477).
+ * Emits the character picked. Other attributes fall through to vue3-emoji-picker.
+ */
+const emit = defineEmits(['select'])
+
+const { t } = useI18n()
+const { isDarkMode } = useDarkMode()
+
+// The picker's own `auto` theme follows the system setting, not the site's dark mode toggle.
+const theme = computed(() => (isDarkMode.value ? 'dark' : 'light'))
+const texts = computed(() => ({
+  search: t('shared.emoji_picker.search'),
+  searchLabel: t('shared.emoji_picker.search'),
+  categoriesLabel: t('shared.emoji_picker.categories_label'),
+  noResults: t('shared.emoji_picker.no_results'),
+  categories: {
+    recent: t('shared.emoji_picker.categories.recent'),
+    smileys_people: t('shared.emoji_picker.categories.smileys_people'),
+    animals_nature: t('shared.emoji_picker.categories.animals_nature'),
+    food_drink: t('shared.emoji_picker.categories.food_drink'),
+    activities: t('shared.emoji_picker.categories.activities'),
+    travel_places: t('shared.emoji_picker.categories.travel_places'),
+    objects: t('shared.emoji_picker.categories.objects'),
+    symbols: t('shared.emoji_picker.categories.symbols'),
+    flags: t('shared.emoji_picker.categories.flags')
+  }
+}))
+</script>

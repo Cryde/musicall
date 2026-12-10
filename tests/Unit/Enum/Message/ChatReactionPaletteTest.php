@@ -6,10 +6,11 @@ use App\Enum\Message\MessageReactionEmoji;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The reaction palette is defined twice: once as a PHP enum, because it is the allow list the API
- * validates against and the source of the character it hands out, and once in
- * assets/js/constants/chatReactions.js, because the picker has to offer every reaction including the
- * ones nobody has used yet, which the aggregate by definition never mentions.
+ * The eight quick picks are defined twice: once as a PHP enum, because their slugs are keys the API
+ * stores and the source of the character it hands out, and once in
+ * assets/js/constants/chatReactions.js, because the one-tap row has to offer them whether or not
+ * anybody has used them yet, which the aggregate by definition never mentions. Any other emoji needs
+ * no list: its key is its code points (#1477).
  *
  * Serving the palette from an endpoint would buy nothing: the enum is PHP, so changing it is a
  * deploy, and the frontend bundle rebuilds in the same deploy. So the two definitions stay, and this
@@ -22,7 +23,7 @@ class ChatReactionPaletteTest extends TestCase
 {
     private const string PALETTE_PATH = 'assets/js/constants/chatReactions.js';
 
-    public function test_the_php_enum_and_the_javascript_palette_hold_the_same_reactions(): void
+    public function test_the_php_enum_and_the_javascript_quick_picks_hold_the_same_reactions(): void
     {
         $this->assertSame(
             array_map(
@@ -34,7 +35,7 @@ class ChatReactionPaletteTest extends TestCase
             ),
             $this->paletteFromJavaScript(),
             sprintf(
-                'The reaction palette has drifted. Update %s and %s together, in the same order.',
+                'The quick picks have drifted. Update %s and %s together, in the same order.',
                 self::PALETTE_PATH,
                 MessageReactionEmoji::class,
             ),

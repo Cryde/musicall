@@ -8,11 +8,11 @@ use App\Entity\Message\Message;
 use App\Entity\Message\MessageReaction;
 use App\Entity\User;
 use App\Enum\Message\MessageChange;
-use App\Enum\Message\MessageReactionEmoji;
 use App\Event\BandSpaceChatMessageChangedEvent;
 use App\Repository\Message\MessageReactionRepository;
 use App\Repository\Message\MessageRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
+use App\Service\Message\ReactionEmoji;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -23,8 +23,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * Takes back one reaction the member left (#968).
  *
- * The emoji arrives as a path segment, so there is nothing for the validator to hold: a slug outside
- * the allow list names a reaction that cannot exist, which is the same 404 as one the member never
+ * The emoji arrives as a path segment, so there is nothing for the validator to hold: a key that
+ * reads as no emoji names a reaction that cannot exist, which is the same 404 as one the member never
  * left. Both answers are identical on purpose, since neither tells the caller anything.
  *
  * @implements ProcessorInterface<mixed, void>
@@ -56,14 +56,14 @@ readonly class ChatMessageReactionDeleteProcessor implements ProcessorInterface
             throw new NotFoundHttpException('band_space.chat.message_not_found');
         }
 
-        // Off the request rather than out of $uriVariables: the slug is not one of the resource's
+        // Off the request rather than out of $uriVariables: the key is not one of the resource's
         // identifiers, and API Platform only hands over the variables a Link declares. Same shape as
         // AgendaEntryOccurrenceDeleteProcessor.
-        $slug = (string) ($this->requestStack->getCurrentRequest()?->attributes->get('emoji') ?? '');
-        $emoji = MessageReactionEmoji::tryFrom($slug);
+        $key = (string) ($this->requestStack->getCurrentRequest()?->attributes->get('emoji') ?? '');
+        $emoji = ReactionEmoji::fromKey($key);
         $reaction = $emoji === null
             ? null
-            : $this->messageReactionRepository->findOneBy(['message' => $message, 'user' => $user, 'emoji' => $emoji]);
+            : $this->messageReactionRepository->findOneBy(['message' => $message, 'user' => $user, 'emoji' => $emoji->key]);
 
         if (!$reaction instanceof MessageReaction) {
             throw new NotFoundHttpException('band_space.chat.reaction_not_found');

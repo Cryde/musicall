@@ -19,7 +19,9 @@ final class MessageReactionFactory extends PersistentObjectFactory
         return [
             'message' => MessageFactory::new(),
             'user' => UserFactory::new(),
-            'emoji' => MessageReactionEmoji::ThumbsUp,
+            'emoji' => MessageReactionEmoji::ThumbsUp->value,
+            // Fixed rather than now, which orders the chips: two rows straddling a second would flip.
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ];
     }
 

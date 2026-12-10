@@ -58,12 +58,19 @@ describe('toggledReactions', () => {
     assert.deepEqual(toggledReactions([], 'thumbs_up', you), [thumbsUp([you], true)])
   })
 
-  it('keeps the palette order when it inserts a pill', () => {
-    // Inserted before the heart although it arrives after it, because the palette declares the thumb
-    // first and the server orders the same way.
+  it('puts a new pill at the end, where the server puts a new emoji', () => {
+    // After the heart although the thumb is the first quick pick: the server orders by first
+    // appearance (#1477), so nothing jumps when its copy lands.
     assert.deepEqual(toggledReactions([heart([lou], false)], 'thumbs_up', you), [
-      thumbsUp([you], true),
-      heart([lou], false)
+      heart([lou], false),
+      thumbsUp([you], true)
+    ])
+  })
+
+  it('adds any emoji, drawn from its key', () => {
+    assert.deepEqual(toggledReactions([heart([lou], false)], '1f3b9', you), [
+      heart([lou], false),
+      { key: '1f3b9', emoji: '🎹', count: 1, has_reacted: true, users: [you] }
     ])
   })
 
@@ -94,9 +101,8 @@ describe('toggledReactions', () => {
     ])
   })
 
-  it('leaves the row alone for an emoji outside the palette', () => {
-    // Nothing in the interface can produce one, but the row must not gain a pill the server would
-    // refuse with a 422.
+  it('leaves the row alone for a key that names no emoji', () => {
+    // Nothing in the interface can produce one, but the row must not gain a pill it cannot draw.
     assert.deepEqual(toggledReactions([thumbsUp([you], true)], 'aubergine', you), [
       thumbsUp([you], true)
     ])

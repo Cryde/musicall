@@ -115,7 +115,7 @@ readonly class MessageBuilder
      *                                                    channel has any; a direct message cannot be
      *                                                    written with a mention at all.
      * @param User|null $viewer who reads it, which decides whether it comes with its editable content
-     * @param array<string, list<Reactor>> $reactorsByEmoji emoji slug => who left it; marked as the
+     * @param array<array-key, non-empty-list<Reactor>> $reactorsByEmoji emoji key => who left it; marked as the
      *                                                     viewer's only when there is a viewer
      * @param list<string>|null $liveMediaIds the media files that still exist; null when the message
      *                                        was just sent, and so are its files

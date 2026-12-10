@@ -58,7 +58,7 @@ class ChatMessageChangedSignalTest extends ApiTestCase
     {
         [$space, $channel, $actor, $author] = $this->band();
         $message = $this->message($channel, $author);
-        MessageReactionFactory::new(['message' => $message, 'user' => $actor, 'emoji' => MessageReactionEmoji::ThumbsUp])->create();
+        MessageReactionFactory::new(['message' => $message, 'user' => $actor, 'emoji' => MessageReactionEmoji::ThumbsUp->value])->create();
         $hub = self::getContainer()->get(RecordingHub::class);
 
         $this->client->loginUser($actor);
@@ -72,7 +72,7 @@ class ChatMessageChangedSignalTest extends ApiTestCase
     {
         [$space, $channel, $actor, $author] = $this->band();
         $message = $this->message($channel, $author);
-        MessageReactionFactory::new(['message' => $message, 'user' => $actor, 'emoji' => MessageReactionEmoji::Heart])->create();
+        MessageReactionFactory::new(['message' => $message, 'user' => $actor, 'emoji' => MessageReactionEmoji::Heart->value])->create();
         $hub = self::getContainer()->get(RecordingHub::class);
 
         $this->client->loginUser($actor);
