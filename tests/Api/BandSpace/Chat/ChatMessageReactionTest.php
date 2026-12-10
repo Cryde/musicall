@@ -78,7 +78,13 @@ class ChatMessageReactionTest extends ApiTestCase
             'editable_content' => 'on répète mardi',
             'attachments' => [],
             'reactions' => [
-                ['key' => 'thumbs_up', 'emoji' => '👍', 'count' => 1, 'has_reacted' => true],
+                [
+                    'key' => 'thumbs_up',
+                    'emoji' => '👍',
+                    'count' => 1,
+                    'has_reacted' => true,
+                    'users' => [['id' => (string) $member->id, 'display_name' => 'batteur']],
+                ],
             ],
         ]);
         $this->assertSame(1, $this->countReactions());
@@ -126,7 +132,13 @@ class ChatMessageReactionTest extends ApiTestCase
             'editable_content' => 'on répète mardi',
             'attachments' => [],
             'reactions' => [
-                ['key' => 'thumbs_up', 'emoji' => '👍', 'count' => 1, 'has_reacted' => true],
+                [
+                    'key' => 'thumbs_up',
+                    'emoji' => '👍',
+                    'count' => 1,
+                    'has_reacted' => true,
+                    'users' => [['id' => (string) $member->id, 'display_name' => 'batteur']],
+                ],
             ],
         ]);
         $this->assertSame(1, $this->countReactions());
@@ -436,8 +448,23 @@ class ChatMessageReactionTest extends ApiTestCase
                     // Two members on the thumb, one on the heart, and every other emoji absent rather
                     // than present with a zero.
                     'reactions' => [
-                        ['key' => 'thumbs_up', 'emoji' => '👍', 'count' => 2, 'has_reacted' => true],
-                        ['key' => 'heart', 'emoji' => '❤️', 'count' => 1, 'has_reacted' => false],
+                        [
+                            'key' => 'thumbs_up',
+                            'emoji' => '👍',
+                            'count' => 2,
+                            'has_reacted' => true,
+                            'users' => [
+                                ['id' => (string) $viewer->id, 'display_name' => 'batteur'],
+                                ['id' => (string) $second->id, 'display_name' => 'bassiste'],
+                            ],
+                        ],
+                        [
+                            'key' => 'heart',
+                            'emoji' => '❤️',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => (string) $third->id, 'display_name' => 'chanteur']],
+                        ],
                     ],
                 ],
             ],
@@ -456,6 +483,7 @@ class ChatMessageReactionTest extends ApiTestCase
         foreach ([MessageReactionEmoji::Check, MessageReactionEmoji::Guitar, MessageReactionEmoji::ThumbsDown] as $emoji) {
             MessageReactionFactory::new(['message' => $message, 'user' => $viewer, 'emoji' => $emoji])->create();
         }
+        $viewerEntry = ['id' => (string) $viewer->id, 'display_name' => 'batteur'];
 
         $this->client->loginUser($viewer);
         $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
@@ -494,19 +522,20 @@ class ChatMessageReactionTest extends ApiTestCase
                     'editable_content' => 'on répète mardi',
                     'attachments' => [],
                     'reactions' => [
-                        ['key' => 'thumbs_down', 'emoji' => '👎', 'count' => 1, 'has_reacted' => true],
-                        ['key' => 'guitar', 'emoji' => '🎸', 'count' => 1, 'has_reacted' => true],
-                        ['key' => 'check', 'emoji' => '✅', 'count' => 1, 'has_reacted' => true],
+                        ['key' => 'thumbs_down', 'emoji' => '👎', 'count' => 1, 'has_reacted' => true, 'users' => [$viewerEntry]],
+                        ['key' => 'guitar', 'emoji' => '🎸', 'count' => 1, 'has_reacted' => true, 'users' => [$viewerEntry]],
+                        ['key' => 'check', 'emoji' => '✅', 'count' => 1, 'has_reacted' => true, 'users' => [$viewerEntry]],
                     ],
                 ],
             ],
         ]);
     }
 
-    public function test_a_former_members_reaction_still_counts(): void
+    public function test_a_former_members_reaction_still_counts_under_their_band_name(): void
     {
         // Their messages stay, so their reactions stay: the count on an old message records what the
         // band thought at the time, and rewriting it when somebody walks away would falsify history.
+        // Their membership row stays too, so they keep the name the band knew them by (#1476).
         $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
         $gone = UserFactory::new()->asBaseUser()->create(['username' => 'parti', 'email' => 'parti@test.com']);
         $space = BandSpaceFactory::new()->create();
@@ -516,6 +545,7 @@ class ChatMessageReactionTest extends ApiTestCase
             'user' => $gone,
             'status' => MembershipStatus::Left,
             'leftDatetime' => new \DateTime('2026-09-11 09:00:00'),
+            'stageName' => 'Le Parti',
         ])->create();
         $message = $this->messageIn($this->channelOf($space), $viewer);
         MessageReactionFactory::new(['message' => $message, 'user' => $gone, 'emoji' => MessageReactionEmoji::Party])->create();
@@ -557,19 +587,25 @@ class ChatMessageReactionTest extends ApiTestCase
                     'editable_content' => 'on répète mardi',
                     'attachments' => [],
                     'reactions' => [
-                        ['key' => 'party', 'emoji' => '🎉', 'count' => 1, 'has_reacted' => false],
+                        [
+                            'key' => 'party',
+                            'emoji' => '🎉',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => (string) $gone->id, 'display_name' => 'Le Parti']],
+                        ],
                     ],
                 ],
             ],
         ]);
     }
 
-    public function test_the_reaction_aggregate_costs_one_query_for_the_whole_page(): void
+    public function test_the_reactions_cost_one_query_for_the_whole_page(): void
     {
-        // The trap the issue names: a page counting its own reactions message by message is the same
+        // The trap the issue names: a page asking for its own reactions message by message is the same
         // N+1 class the author projection exists to avoid. Twelve messages carrying three reactions
-        // each would be twelve extra queries, and hydrating the reacting users on top would be far
-        // more, since User force-loads three profile tables (#730).
+        // each would be twelve extra queries, and hydrating the reacting users to name them (#1476)
+        // would be far more, since User force-loads three profile tables (#730).
         $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $viewer])->create();
@@ -609,7 +645,9 @@ class ChatMessageReactionTest extends ApiTestCase
         $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
 
         $this->assertResponseIsSuccessful();
-        $this->assertCount(3, $this->getResponseAsArray()['member'][0]['reactions']);
+        $reactions = $this->getResponseAsArray()['member'][0]['reactions'];
+        $this->assertCount(3, $reactions);
+        $this->assertSame([['id' => (string) $reactors[0]->id, 'display_name' => 'reacteur_1']], $reactions[0]['users']);
 
         foreach (['user_musician_profile', 'user_notification_preference'] as $profileTable) {
             // At most one, and it is the authenticated viewer the firewall loads before the provider
@@ -617,19 +655,229 @@ class ChatMessageReactionTest extends ApiTestCase
             $this->assertLessThanOrEqual(
                 1,
                 count($this->queriesMatching($profileTable)),
-                sprintf('Aggregating reactions must not hydrate who left them, and %s says it did', $profileTable),
+                sprintf('Naming who reacted must not hydrate them, and %s says it did', $profileTable),
             );
         }
 
-        // Measured at 12 for this page, the grouped aggregate and the read positions (#977) included.
+        // Measured at 12 for this page, the reactors and the read positions (#977) included.
         // A measurement rather than a sum: the breakdown this comment used to carry had drifted, so
         // re-measure rather than reason about it. The margin is for a change to the firewall, not for a
         // per-message query, which would put this past twenty.
         $this->assertLessThanOrEqual(
             13,
             $this->client->getProfile()->getCollector('db')->getQueryCount(),
-            'The reaction aggregate must cost a fixed number of queries whatever the page holds',
+            'The reactions must cost a fixed number of queries whatever the page holds',
         );
+    }
+
+    public function test_the_people_behind_a_reaction_come_viewer_first_then_by_band_name(): void
+    {
+        // « Samedi 20h ? » answered with thumbs: who said yes (#1476). Each one under what the band
+        // calls them, not their handle: sorted by handle these would read Zoé, Élodie, Agathe. And
+        // the viewer first although « zorro » sorts last by any name.
+        $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'zorro', 'email' => 'zorro@test.com']);
+        $zoe = UserFactory::new()->asBaseUser()->create(['username' => 'aaa_guitare', 'email' => 'aaa@test.com']);
+        $elodie = UserFactory::new()->asBaseUser()->create(['username' => 'mmm_chant', 'email' => 'mmm@test.com']);
+        $agathe = UserFactory::new()->asBaseUser()->create(['username' => 'zzz_basse', 'email' => 'zzz@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $viewer])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $zoe, 'stageName' => 'Zoé'])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $elodie, 'stageName' => 'Élodie'])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $agathe, 'stageName' => 'Agathe'])->create();
+        $message = $this->messageIn($this->channelOf($space), $viewer);
+        foreach ([$zoe, $elodie, $viewer, $agathe] as $user) {
+            MessageReactionFactory::new(['message' => $message, 'user' => $user, 'emoji' => MessageReactionEmoji::ThumbsUp])->create();
+        }
+
+        $this->client->loginUser($viewer);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => '/api/band_spaces/' . $space->id . '/chat/messages',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
+                    '@type' => 'ChatMessage',
+                    'id' => (string) $message->id,
+                    'band_space_id' => (string) $space->id,
+                    'author_id' => (string) $viewer->id,
+                    'author_username' => 'zorro',
+                    'author_display_name' => 'zorro',
+                    'author_is_deleted' => false,
+                    'author_profile_picture_url' => null,
+                    'content' => 'on répète mardi',
+                    'creation_datetime' => '2026-09-10T20:00:00+00:00',
+                    'is_pinned' => false,
+                    'pinned_datetime' => null,
+                    'pinned_by_username' => null,
+                    'pinned_by_display_name' => null,
+                    'read_by_usernames' => [],
+                    'read_by_display_names' => [],
+                    'read_count' => 0,
+                    'reply_to' => null,
+                    'image' => null,
+                    'voice_note' => null,
+                    'is_deleted' => false,
+                    'update_datetime' => null,
+                    'editable_content' => 'on répète mardi',
+                    'attachments' => [],
+                    'reactions' => [
+                        [
+                            'key' => 'thumbs_up',
+                            'emoji' => '👍',
+                            'count' => 4,
+                            'has_reacted' => true,
+                            'users' => [
+                                ['id' => (string) $viewer->id, 'display_name' => 'zorro'],
+                                ['id' => (string) $agathe->id, 'display_name' => 'Agathe'],
+                                ['id' => (string) $elodie->id, 'display_name' => 'Élodie'],
+                                ['id' => (string) $zoe->id, 'display_name' => 'Zoé'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_a_closed_account_that_reacted_is_not_named(): void
+    {
+        // DeleteAccountProcedure leaves the stage name and rewrites the handle, and neither may show.
+        $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $gone = UserFactory::new()->asBaseUser()->create([
+            'username' => 'deleted_3f2504e0',
+            'email' => 'gone@test.com',
+            'deletionDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
+        ]);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $viewer])->create();
+        BandSpaceMembershipFactory::new([
+            'bandSpace' => $space,
+            'user' => $gone,
+            'status' => MembershipStatus::Left,
+            'stageName' => 'Le Bassiste',
+        ])->create();
+        $message = $this->messageIn($this->channelOf($space), $viewer);
+        MessageReactionFactory::new(['message' => $message, 'user' => $gone, 'emoji' => MessageReactionEmoji::Heart])->create();
+
+        $this->client->loginUser($viewer);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => '/api/band_spaces/' . $space->id . '/chat/messages',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
+                    '@type' => 'ChatMessage',
+                    'id' => (string) $message->id,
+                    'band_space_id' => (string) $space->id,
+                    'author_id' => (string) $viewer->id,
+                    'author_username' => 'batteur',
+                    'author_display_name' => 'batteur',
+                    'author_is_deleted' => false,
+                    'author_profile_picture_url' => null,
+                    'content' => 'on répète mardi',
+                    'creation_datetime' => '2026-09-10T20:00:00+00:00',
+                    'is_pinned' => false,
+                    'pinned_datetime' => null,
+                    'pinned_by_username' => null,
+                    'pinned_by_display_name' => null,
+                    'read_by_usernames' => [],
+                    'read_by_display_names' => [],
+                    'read_count' => 0,
+                    'reply_to' => null,
+                    'image' => null,
+                    'voice_note' => null,
+                    'is_deleted' => false,
+                    'update_datetime' => null,
+                    'editable_content' => 'on répète mardi',
+                    'attachments' => [],
+                    'reactions' => [
+                        [
+                            'key' => 'heart',
+                            'emoji' => '❤️',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => (string) $gone->id, 'display_name' => 'Utilisateur supprimé']],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_a_deleted_message_keeps_the_people_behind_its_reactions(): void
+    {
+        $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $guitarist = UserFactory::new()->asBaseUser()->create(['username' => 'lou_g', 'email' => 'lou@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $viewer])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $guitarist, 'stageName' => 'Lou'])->create();
+        $message = MessageFactory::new([
+            'thread' => $this->channelOf($space),
+            'author' => $viewer,
+            'content' => '',
+            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'deletionDatetime' => new \DateTimeImmutable('2026-09-11 08:00:00'),
+        ])->create();
+        MessageReactionFactory::new(['message' => $message, 'user' => $guitarist, 'emoji' => MessageReactionEmoji::ThumbsUp])->create();
+
+        $this->client->loginUser($viewer);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => '/api/band_spaces/' . $space->id . '/chat/messages',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
+                    '@type' => 'ChatMessage',
+                    'id' => (string) $message->id,
+                    'band_space_id' => (string) $space->id,
+                    'author_id' => (string) $viewer->id,
+                    'author_username' => 'batteur',
+                    'author_display_name' => 'batteur',
+                    'author_is_deleted' => false,
+                    'author_profile_picture_url' => null,
+                    'content' => '',
+                    'creation_datetime' => '2026-09-10T20:00:00+00:00',
+                    'is_pinned' => false,
+                    'pinned_datetime' => null,
+                    'pinned_by_username' => null,
+                    'pinned_by_display_name' => null,
+                    'read_by_usernames' => [],
+                    'read_by_display_names' => [],
+                    'read_count' => 0,
+                    'reply_to' => null,
+                    'image' => null,
+                    'voice_note' => null,
+                    'is_deleted' => true,
+                    'update_datetime' => null,
+                    'editable_content' => null,
+                    'attachments' => [],
+                    'reactions' => [
+                        [
+                            'key' => 'thumbs_up',
+                            'emoji' => '👍',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => (string) $guitarist->id, 'display_name' => 'Lou']],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
     }
 
     private function channelOf(BandSpace $bandSpace): MessageThread

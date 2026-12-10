@@ -120,9 +120,10 @@ class MessageResource
     public bool $isDeleted = false;
 
     /**
-     * Same shape as the band chat's, see MessageReactionsBuilder (#1245).
+     * Same shape as the band chat's, see MessageReactionsBuilder (#1245), with each person named by
+     * their public name (#1476).
      *
-     * @var list<array{key: string, emoji: string, count: int, has_reacted: bool}>
+     * @var list<array{key: string, emoji: string, count: int, has_reacted: bool, users: list<array{id: string, display_name: string}>}>
      */
     #[Groups([MessageResource::LIST, MessageResource::ITEM])]
     public array $reactions = [];

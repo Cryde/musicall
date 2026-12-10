@@ -12,8 +12,11 @@
     "guitar": "Guitare",
     "check": "Validé",
     "fallback": "Réaction",
-    "pill_remove": "{name}, {count} : retirer ma réaction",
-    "pill_add": "{name}, {count} : réagir",
+    "pill_remove": "{name}, {count} : {people}. Retirer ma réaction",
+    "pill_add": "{name}, {count} : {people}. Réagir",
+    "you": "Toi",
+    "you_in_list": "toi",
+    "who_reacted": "Voir qui a réagi",
     "add": "Ajouter une réaction",
     "choose": "Choisir une réaction"
   },
@@ -38,9 +41,11 @@
     "position": "Position dans la note vocale"
   },
   "read_receipt": {
-    "one": "Vu par {name}",
-    "several": "Vu par {names} et {last}",
-    "many": "Vu par {names} et {count} autres"
+    "label": "Vu par {names}"
+  },
+  "name_list": {
+    "several": "{names} et {last}",
+    "many": "{names} et {count} autres"
   },
   "typing": {
     "unknown_member": "Un membre"

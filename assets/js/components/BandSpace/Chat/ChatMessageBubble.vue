@@ -35,9 +35,6 @@
             cornerClasses,
             { 'select-none [-webkit-touch-callout:none]': actionsInSheet }
           ]"
-          @contextmenu="openActionsFromMenu"
-          @pointerdown="forgetLongPress"
-          @click.capture="swallowClickAfterLongPress"
         >
           <ChatReplyQuote
             v-if="message.reply_to"
@@ -184,9 +181,9 @@
 </template>
 
 <script setup>
-import { onLongPress } from '@vueuse/core'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useLongPress } from '../../../composables/useLongPress.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { autoLink } from '../../../utils/autoLink.js'
 import MusicLinkPreview from '../../Message/MusicLinkPreview.vue'
@@ -242,38 +239,9 @@ const emit = defineEmits([
 
 const { t } = useI18n()
 
-const LONG_PRESS_MS = 500
-
-const bubble = useTemplateRef('bubble')
-let longPressed = false
-
-onLongPress(
-  bubble,
-  () => {
-    if (!props.actionsInSheet || props.message.is_deleted) return
-    longPressed = true
-    emit('open-actions')
-  },
-  { delay: LONG_PRESS_MS, distanceThreshold: 10 }
-)
-
-function openActionsFromMenu(event) {
-  if (!props.actionsInSheet || props.message.is_deleted) return
-  event.preventDefault()
+useLongPress(useTemplateRef('bubble'), () => {
+  if (!props.actionsInSheet || props.message.is_deleted) return false
   emit('open-actions')
-}
-
-// A long press does not always end in a click (Android shows its context menu instead), so each new
-// press starts clean, or the next real tap on the bubble would be swallowed.
-function forgetLongPress() {
-  longPressed = false
-}
-
-// The finger lifting after a long press is a click too: it would also open an image's preview.
-function swallowClickAfterLongPress(event) {
-  if (!longPressed) return
-  longPressed = false
-  event.preventDefault()
-  event.stopPropagation()
-}
+  return true
+})
 </script>

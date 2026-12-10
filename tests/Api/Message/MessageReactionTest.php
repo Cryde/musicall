@@ -71,7 +71,16 @@ class MessageReactionTest extends ApiTestCase
             'is_seen' => false,
             'is_deleted' => false,
             'reactions' => [
-                ['key' => 'heart', 'emoji' => '❤️', 'count' => 2, 'has_reacted' => true],
+                [
+                    'key' => 'heart',
+                    'emoji' => '❤️',
+                    'count' => 2,
+                    'has_reacted' => true,
+                    'users' => [
+                        ['id' => $reader->id, 'display_name' => 'bob_bass'],
+                        ['id' => $author->id, 'display_name' => 'alice_drums'],
+                    ],
+                ],
             ],
         ]);
         $this->assertSame(2, $this->countReactions());
@@ -108,7 +117,13 @@ class MessageReactionTest extends ApiTestCase
             'is_seen' => false,
             'is_deleted' => false,
             'reactions' => [
-                ['key' => 'heart', 'emoji' => '❤️', 'count' => 1, 'has_reacted' => true],
+                [
+                    'key' => 'heart',
+                    'emoji' => '❤️',
+                    'count' => 1,
+                    'has_reacted' => true,
+                    'users' => [['id' => $reader->id, 'display_name' => 'bob_bass']],
+                ],
             ],
         ]);
         $this->assertSame(1, $this->countReactions());
@@ -335,10 +350,181 @@ class MessageReactionTest extends ApiTestCase
                     'is_deleted' => false,
                     // In the palette's order, whatever order they were left in.
                     'reactions' => [
-                        ['key' => 'thumbs_up', 'emoji' => '👍', 'count' => 1, 'has_reacted' => false],
-                        ['key' => 'guitar', 'emoji' => '🎸', 'count' => 1, 'has_reacted' => true],
+                        [
+                            'key' => 'thumbs_up',
+                            'emoji' => '👍',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => $reader->id, 'display_name' => 'bob_bass']],
+                        ],
+                        [
+                            'key' => 'guitar',
+                            'emoji' => '🎸',
+                            'count' => 1,
+                            'has_reacted' => true,
+                            'users' => [['id' => $author->id, 'display_name' => 'alice_drums']],
+                        ],
                     ],
                     'editable_content' => 'on répète mardi',
+                ],
+            ],
+            'totalItems' => 1,
+            'search' => [
+                '@type' => 'IriTemplate',
+                'template' => '/api/messages/' . $thread->id . '{?order[creation_datetime],order[id]}',
+                'variableRepresentation' => 'BasicRepresentation',
+                'mapping' => [
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[creation_datetime]',
+                        'property' => 'creation_datetime',
+                        'required' => false,
+                    ],
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[id]',
+                        'property' => 'id',
+                        'required' => false,
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_the_people_behind_a_reaction_carry_their_public_name(): void
+    {
+        // Outside a band, people go by their public name, as the author does (#1476): the profile's
+        // name when it is public, the handle when it is not, and never a closed account's old handle.
+        $author = $this->user('alice_drums');
+        $author->profile->displayName = 'Alice Martin';
+        $author->profile->isPublic = false;
+        \Zenstruck\Foundry\Persistence\save($author);
+        $reader = $this->user('bob_bass');
+        $reader->profile->displayName = 'Bob Dupont';
+        \Zenstruck\Foundry\Persistence\save($reader);
+        $gone = UserFactory::new()->asBaseUser()->create([
+            'username' => 'deleted_3f2504e0',
+            'email' => 'gone@test.com',
+            'deletionDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
+        ]);
+        $thread = $this->directThread($author, $reader);
+        $message = $this->message($thread, $author);
+        foreach ([$gone, $reader, $author] as $user) {
+            MessageReactionFactory::new(['message' => $message, 'user' => $user, 'emoji' => MessageReactionEmoji::Fire])->create();
+        }
+        $messageId = (string) $message->id;
+
+        $this->client->loginUser($reader);
+        $this->client->request('GET', '/api/messages/' . $thread->id);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Message',
+            '@id' => '/api/messages/' . $thread->id,
+            '@type' => 'Collection',
+            'member' => [
+                [
+                    '@id' => '/api/messages/' . $messageId,
+                    '@type' => 'Message',
+                    'id' => $messageId,
+                    'creation_datetime' => '2026-10-20T20:00:00+00:00',
+                    'author' => [
+                        '@id' => '/api/users/' . $author->id,
+                        '@type' => 'User',
+                        'id' => $author->id,
+                        'username' => 'alice_drums',
+                        'display_name' => 'alice_drums',
+                    ],
+                    'content' => 'on répète mardi',
+                    'is_seen' => false,
+                    'is_deleted' => false,
+                    // The viewer first, then the others by name.
+                    'reactions' => [
+                        [
+                            'key' => 'fire',
+                            'emoji' => '🔥',
+                            'count' => 3,
+                            'has_reacted' => true,
+                            'users' => [
+                                ['id' => $reader->id, 'display_name' => 'Bob Dupont'],
+                                ['id' => $author->id, 'display_name' => 'alice_drums'],
+                                ['id' => $gone->id, 'display_name' => 'Utilisateur supprimé'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'totalItems' => 1,
+            'search' => [
+                '@type' => 'IriTemplate',
+                'template' => '/api/messages/' . $thread->id . '{?order[creation_datetime],order[id]}',
+                'variableRepresentation' => 'BasicRepresentation',
+                'mapping' => [
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[creation_datetime]',
+                        'property' => 'creation_datetime',
+                        'required' => false,
+                    ],
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[id]',
+                        'property' => 'id',
+                        'required' => false,
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_a_deleted_message_keeps_the_people_behind_its_reactions(): void
+    {
+        $author = $this->user('alice_drums');
+        $reader = $this->user('bob_bass');
+        $thread = $this->directThread($author, $reader);
+        $message = MessageFactory::new([
+            'thread' => $thread,
+            'author' => $author,
+            'content' => '',
+            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'deletionDatetime' => new \DateTimeImmutable('2026-10-21 08:00:00'),
+        ])->create();
+        MessageReactionFactory::new(['message' => $message, 'user' => $reader, 'emoji' => MessageReactionEmoji::Heart])->create();
+        $messageId = (string) $message->id;
+
+        $this->client->loginUser($author);
+        $this->client->request('GET', '/api/messages/' . $thread->id);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Message',
+            '@id' => '/api/messages/' . $thread->id,
+            '@type' => 'Collection',
+            'member' => [
+                [
+                    '@id' => '/api/messages/' . $messageId,
+                    '@type' => 'Message',
+                    'id' => $messageId,
+                    'creation_datetime' => '2026-10-20T20:00:00+00:00',
+                    'author' => [
+                        '@id' => '/api/users/' . $author->id,
+                        '@type' => 'User',
+                        'id' => $author->id,
+                        'username' => 'alice_drums',
+                        'display_name' => 'alice_drums',
+                    ],
+                    'content' => '',
+                    'is_seen' => false,
+                    'is_deleted' => true,
+                    'reactions' => [
+                        [
+                            'key' => 'heart',
+                            'emoji' => '❤️',
+                            'count' => 1,
+                            'has_reacted' => false,
+                            'users' => [['id' => $reader->id, 'display_name' => 'bob_bass']],
+                        ],
+                    ],
                 ],
             ],
             'totalItems' => 1,

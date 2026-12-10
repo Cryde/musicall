@@ -22,6 +22,9 @@ use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+/**
+ * @phpstan-import-type Reactor from MessageReactionRepository
+ */
 readonly class MessageBuilder
 {
     public function __construct(
@@ -54,7 +57,7 @@ readonly class MessageBuilder
     {
         $messageIds = array_map(static fn (Message $message): string => (string) $message->id, $messages);
         $origins = $this->messageContactOriginRepository->findByMessageIds($messageIds);
-        $reactions = $this->messageReactionRepository->findAggregatedByMessageIds($messageIds, $viewer);
+        $reactors = $this->messageReactionRepository->findReactorsByMessageIds($messageIds);
         $seenUntil = $this->threadSeenPosition->of($thread, $viewer);
         $liveMediaIds = $this->messageFileRepository->findLiveIdsAmong(self::mediaIdsOf($messages));
 
@@ -67,7 +70,7 @@ readonly class MessageBuilder
                     && !$message->isDeleted()
                     && $message->creationDatetime <= $seenUntil,
                 viewer: $viewer,
-                reactionTallies: $reactions[(string) $message->id] ?? [],
+                reactorsByEmoji: $reactors[(string) $message->id] ?? [],
                 liveMediaIds: $liveMediaIds,
             ),
             $messages,
@@ -112,7 +115,8 @@ readonly class MessageBuilder
      *                                                    channel has any; a direct message cannot be
      *                                                    written with a mention at all.
      * @param User|null $viewer who reads it, which decides whether it comes with its editable content
-     * @param array<string, array{count: int, hasReacted: bool}> $reactionTallies emoji slug => tally
+     * @param array<string, list<Reactor>> $reactorsByEmoji emoji slug => who left it; marked as the
+     *                                                     viewer's only when there is a viewer
      * @param list<string>|null $liveMediaIds the media files that still exist; null when the message
      *                                        was just sent, and so are its files
      * @param bool $withReplyQuote false for an inbox preview, which shows no quote and would otherwise
@@ -124,7 +128,7 @@ readonly class MessageBuilder
         ?MessageContactOrigin $contactOrigin = null,
         bool $isSeen = false,
         ?User $viewer = null,
-        array $reactionTallies = [],
+        array $reactorsByEmoji = [],
         ?array $liveMediaIds = null,
         bool $withReplyQuote = true,
     ): MessageResource
@@ -149,7 +153,19 @@ readonly class MessageBuilder
         $dto->isSeen = $isSeen;
         $dto->updateDatetime = $entity->updateDatetime;
         $dto->isDeleted = $entity->isDeleted();
-        $dto->reactions = $this->reactionsBuilder->build($reactionTallies);
+        // The public name, as the author's is: a conversation is outside any band.
+        $deletedName = $this->displayNames->deletedUser();
+        $dto->reactions = $this->reactionsBuilder->build(
+            $reactorsByEmoji,
+            (string) $viewer?->id,
+            static fn (array $reactor): string => User::publicNameFor(
+                $reactor['username'],
+                $reactor['isDeleted'],
+                $reactor['profileName'],
+                $reactor['profileIsPublic'],
+                $deletedName,
+            ),
+        );
         $dto->editableContent = $viewer instanceof User && $entity->author->id === $viewer->id && !$entity->isDeleted() && !$entity->isVoiceNote()
             ? $entity->content
             : null;

@@ -10,6 +10,8 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * @phpstan-type Reactor array{userId: string, username: string, isDeleted: bool, profileName: ?string, profileIsPublic: bool}
+ *
  * @extends ServiceEntityRepository<MessageReaction>
  */
 class MessageReactionRepository extends ServiceEntityRepository
@@ -20,25 +22,22 @@ class MessageReactionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Every reaction a page of messages carries, counted, in one grouped query.
+     * Who left each reaction on a page of messages, in one scalar query (#1476).
      *
-     * One query for the whole page and never one per message: a fifty message page counting its own
+     * One query for the whole page and never one per message: a fifty message page asking for its own
      * reactions is the same N+1 the projection in MessageRepository::findForThread() exists to avoid.
-     * Nothing is hydrated either, for the same reason: reading the reacting user as an entity would
-     * drag the three profile tables of #730 along with it, and the aggregate only needs to know
-     * whether one of the rows is the viewer's.
-     *
-     * The viewer flag is folded into the same GROUP BY rather than fetched separately, so adding
-     * « have I reacted » costs no extra round trip.
+     * Nothing is hydrated either: reading the reacting user as an entity would drag the three profile
+     * tables of #730 along with it. The profile row is an owning one-to-one, so its name rides the same
+     * join, for a conversation, which names people by their public name.
      *
      * A message with no reactions is absent from the result, not present with an empty list, so
-     * callers read it with `?? []`.
+     * callers read it with `?? []`. Within an emoji the reactors come in no particular order.
      *
      * @param string[] $messageIds
      *
-     * @return array<string, array<string, array{count: int, hasReacted: bool}>> message id => (emoji slug => tally)
+     * @return array<string, array<string, list<Reactor>>> message id => (emoji slug => who left it)
      */
-    public function findAggregatedByMessageIds(array $messageIds, User $viewer): array
+    public function findReactorsByMessageIds(array $messageIds): array
     {
         if ($messageIds === []) {
             return [];
@@ -48,14 +47,16 @@ class MessageReactionRepository extends ServiceEntityRepository
             ->select(
                 'IDENTITY(reaction.message) AS messageId',
                 'reaction.emoji AS emoji',
-                'COUNT(reaction.id) AS total',
-                'SUM(CASE WHEN reaction.user = :viewer THEN 1 ELSE 0 END) AS viewerTotal',
+                'reactor.id AS userId',
+                'reactor.username AS username',
+                'reactor.deletionDatetime AS deletionDatetime',
+                'profile.displayName AS profileName',
+                'profile.isPublic AS profileIsPublic',
             )
+            ->join('reaction.user', 'reactor')
+            ->join('reactor.profile', 'profile')
             ->where('reaction.message IN (:messageIds)')
-            ->groupBy('reaction.message')
-            ->addGroupBy('reaction.emoji')
             ->setParameter('messageIds', $messageIds)
-            ->setParameter('viewer', $viewer)
             ->getQuery()
             ->getArrayResult();
 
@@ -63,9 +64,12 @@ class MessageReactionRepository extends ServiceEntityRepository
         foreach ($rows as $row) {
             // The enum comes back built, not as its backing value: Doctrine applies enumType to a
             // scalar projection too.
-            $byMessage[(string) $row['messageId']][$row['emoji']->value] = [
-                'count' => (int) $row['total'],
-                'hasReacted' => ((int) $row['viewerTotal']) > 0,
+            $byMessage[(string) $row['messageId']][$row['emoji']->value][] = [
+                'userId' => (string) $row['userId'],
+                'username' => (string) $row['username'],
+                'isDeleted' => $row['deletionDatetime'] !== null,
+                'profileName' => $row['profileName'],
+                'profileIsPublic' => (bool) $row['profileIsPublic'],
             ];
         }
 
@@ -82,7 +86,7 @@ class MessageReactionRepository extends ServiceEntityRepository
      * against `UNIQUE (message_id, user_id, emoji)` lets the database settle it in one statement.
      *
      * Nothing is lost by going round the ORM here: a reaction has no lifecycle listener, and the row
-     * is read back through the aggregate rather than from the identity map.
+     * is read back through findReactorsByMessageIds() rather than from the identity map.
      *
      * UUID() is MariaDB's version 1 where the ORM mints version 7. Nothing reads the version, and the
      * same trade was already made for the channel backfill in #959.

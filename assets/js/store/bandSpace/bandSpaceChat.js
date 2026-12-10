@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, readonly, ref } from 'vue'
 import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
 import { i18n } from '../../i18n/index.js'
-import { createReactionToggle } from '../../utils/chatReactionToggle.js'
+import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import { replyQuoteFromMessage, withQuotesRefreshed } from '../../utils/chatReply.js'
 import { createTypingNotifier, createTypistTracker } from '../../utils/chatTyping.js'
 import {
@@ -20,6 +20,7 @@ import {
 } from '../../utils/messagePagination.js'
 import { isForTheOpenConversation } from '../../utils/messageSignal.js'
 import { useNotificationStore } from '../notification/notification.js'
+import { useUserSecurityStore } from '../user/security.js'
 
 /**
  * How long read signals are gathered before « Vu par » is refetched (#977). One message makes every
@@ -416,6 +417,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   // The tap itself is shared with a direct conversation (#1245), see createReactionToggle().
   const reactionToggle = createReactionToggle({
     findMessage: (messageId) => messages.value.find((message) => message.id === messageId),
+    viewer: () => reactorFromProfile(useUserSecurityStore().userProfile),
     patchReactions,
     add: (messageId, emojiKey, bandSpaceId) =>
       bandSpaceChatApi.addReaction(bandSpaceId, messageId, emojiKey),
