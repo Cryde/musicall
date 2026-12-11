@@ -220,6 +220,20 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     return saved
   }
 
+  /** As savePatchList, for a backline section (#1467). */
+  async function saveBackline(bandSpaceId, riderId, itemId, rows, updateDatetime) {
+    const saved = await bandSpaceTechRidersApi.saveBackline(
+      bandSpaceId,
+      riderId,
+      itemId,
+      rows,
+      updateDatetime
+    )
+    replaceItem(saved)
+
+    return saved
+  }
+
   /** One section read again, without the page's loading state that would unmount every editor. */
   async function reloadItem(bandSpaceId, riderId, itemId) {
     const item = await bandSpaceTechRidersApi.getItem(bandSpaceId, riderId, itemId)
@@ -431,6 +445,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     renameItem,
     saveItemContent,
     savePatchList,
+    saveBackline,
     reloadItem,
     saveStagePlot,
     loadStagePlotIcons,

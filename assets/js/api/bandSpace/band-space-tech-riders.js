@@ -155,6 +155,26 @@ export default {
   },
 
   /**
+   * PUT, the whole backline at once, with the date of the rows edited, as savePatchList (#1467).
+   *
+   * Returns the updated item, which carries the saved rows with their new ids.
+   */
+  saveBackline(bandSpaceId, riderId, itemId, rows, updateDatetime) {
+    return axios
+      .put(
+        Routing.generate('api_band_space_tech_rider_backline_put', {
+          bandSpaceId,
+          riderId,
+          itemId
+        }),
+        { rows, update_datetime: updateDatetime },
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /**
    * PUT, because the plot is replaced wholesale. Coordinates inside it are fractions of the stage
    * box, never pixels, so the same numbers place the same items on any surface.
    *

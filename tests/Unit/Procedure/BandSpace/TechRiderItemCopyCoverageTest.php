@@ -48,8 +48,9 @@ class TechRiderItemCopyCoverageTest extends TestCase
         'file' => 'the reference is shared, never the file: duplicating a rider must not duplicate '
             . 'a 40MB PDF, touch the quota, or leave two copies of a diagram to keep current',
 
-        // The one part that genuinely has to be recreated.
+        // The parts that genuinely have to be recreated.
         'patchRows' => 'recreated as new rows in their own table',
+        'backlineRows' => 'recreated as new rows in their own table',
     ];
 
     public function test_every_property_of_an_item_has_a_duplication_decision(): void

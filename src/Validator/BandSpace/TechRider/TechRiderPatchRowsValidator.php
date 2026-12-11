@@ -101,7 +101,7 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
                 $this->addViolation($constraint->invalidBooleanMessage, "{$path}[{$index}].phantom_power", $constraint)->addViolation();
             }
 
-            $this->validateTextFields($row, "{$path}[{$index}]", $constraint);
+            TechRiderRowTextFields::validate($this->context, $row, "{$path}[{$index}]", self::TEXT_FIELD_LIMITS, TechRiderPatchRows::ERROR_CODE);
             $this->validateColour($row, "{$path}[{$index}]", $constraint);
         }
 
@@ -129,32 +129,6 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
             $this->addViolation($constraint->duplicateChannelMessage, $path, $constraint)
                 ->setParameter('{{ channel }}', (string) $duplicates[0])
                 ->addViolation();
-        }
-    }
-
-    /**
-     * @param array<mixed> $row
-     */
-    private function validateTextFields(array $row, string $rowPath, TechRiderPatchRows $constraint): void
-    {
-        foreach (self::TEXT_FIELD_LIMITS as $field => $limit) {
-            if (!array_key_exists($field, $row) || $row[$field] === null) {
-                continue;
-            }
-
-            if (!is_string($row[$field])) {
-                $this->addViolation($constraint->invalidTextMessage, "{$rowPath}.{$field}", $constraint)->addViolation();
-
-                continue;
-            }
-
-            // mb_strlen, not strlen: a routing note reading « Retour côté batterie » must be
-            // measured in characters or its accents would each cost two of the limit.
-            if (mb_strlen($row[$field]) > $limit) {
-                $this->addViolation($constraint->tooLongMessage, "{$rowPath}.{$field}", $constraint)
-                    ->setParameter('{{ limit }}', (string) $limit)
-                    ->addViolation();
-            }
         }
     }
 

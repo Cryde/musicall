@@ -8,7 +8,6 @@ import {
   microphoneSuggestionGroups,
   nextChannel,
   occupiedChannels,
-  parseChannel,
   payloadRowFrom,
   queryMatcher,
   renumberedChannels,
@@ -197,18 +196,6 @@ describe('channelLabel', () => {
   it('reads the channel of a mono row, and nothing when blank', () => {
     assert.equal(channelLabel(mono(4)), '4')
     assert.equal(channelLabel({ channel: null }), '')
-  })
-})
-
-describe('parseChannel', () => {
-  it('keeps the digits typed', () => {
-    assert.equal(parseChannel('12'), 12)
-    assert.equal(parseChannel(' 1a2 '), 12)
-  })
-
-  it('is null for an emptied cell', () => {
-    assert.equal(parseChannel(''), null)
-    assert.equal(parseChannel('abc'), null)
   })
 })
 

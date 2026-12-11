@@ -3,6 +3,7 @@
 namespace App\Procedure\BandSpace;
 
 use App\Entity\BandSpace\TechRider;
+use App\Entity\BandSpace\TechRiderBacklineRow;
 use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\BandSpace\TechRiderPatchRow;
 use App\Entity\User;
@@ -80,8 +81,8 @@ readonly class TechRiderDuplicateProcedure
      *   something already in the band's files, so duplicating a rider must not duplicate a 40MB
      *   PDF, must not touch the storage quota, and must leave one copy of the diagram to keep
      *   current.
-     * - `patchRows` are real rows in their own table, so they are the one part that genuinely has
-     *   to be recreated.
+     * - `patchRows` and `backlineRows` are real rows in their own tables, so they are the one part
+     *   that genuinely has to be recreated.
      *
      * A Contacts item needs nothing beyond its content: it holds no member data at all and renders
      * from the roster on every read, so the copy is correct the moment it exists.
@@ -119,6 +120,21 @@ readonly class TechRiderDuplicateProcedure
 
             $this->entityManager->persist($rowCopy);
             $copy->patchRows->add($rowCopy);
+        }
+
+        foreach ($source->backlineRows as $sourceRow) {
+            $rowCopy = new TechRiderBacklineRow();
+            $rowCopy->item = $copy;
+            $rowCopy->name = $sourceRow->name;
+            $rowCopy->quantity = $sourceRow->quantity;
+            $rowCopy->providedBy = $sourceRow->providedBy;
+            $rowCopy->note = $sourceRow->note;
+            $rowCopy->elementId = $sourceRow->elementId;
+            $rowCopy->suggestion = $sourceRow->suggestion;
+            $rowCopy->position = $sourceRow->position;
+
+            $this->entityManager->persist($rowCopy);
+            $copy->backlineRows->add($rowCopy);
         }
 
         return $copy;

@@ -5,6 +5,7 @@ namespace App\Tests\Unit\Service\BandSpace\TechRider;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceFile;
 use App\Entity\BandSpace\TechRider;
+use App\Entity\BandSpace\TechRiderBacklineRow;
 use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\BandSpace\TechRiderPatchRow;
 use App\Enum\BandSpace\TechRiderItemType;
@@ -79,6 +80,15 @@ class TechRiderItemEmptinessTest extends TestCase
         $this->assertTrue($this->emptiness()->isEmpty($item));
 
         $item->patchRows->add(new TechRiderPatchRow());
+        $this->assertFalse($this->emptiness()->isEmpty($item));
+    }
+
+    public function test_a_backline_is_empty_without_a_row(): void
+    {
+        $item = $this->item(TechRiderItemType::Backline, null);
+        $this->assertTrue($this->emptiness()->isEmpty($item));
+
+        $item->backlineRows->add(new TechRiderBacklineRow());
         $this->assertFalse($this->emptiness()->isEmpty($item));
     }
 

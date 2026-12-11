@@ -119,6 +119,7 @@
     "rider_item_removed": null,
     "rider_item_reordered": "rider",
     "rider_patch_list_updated": null,
+    "rider_backline_updated": null,
     "rider_stage_plot_updated": null
   },
   "settings": {

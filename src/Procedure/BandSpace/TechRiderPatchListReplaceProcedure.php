@@ -11,6 +11,7 @@ use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Repository\BandSpace\TechRiderPatchRowRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
+use App\Service\BandSpace\TechRider\TechRiderGridCell;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -100,35 +101,20 @@ readonly class TechRiderPatchListReplaceProcedure
             $row->direction = $direction;
             $row->channel = $payloadRow['channel'];
             $row->stereo = $payloadRow['stereo'] ?? false;
-            $row->name = $this->trimToNull($payloadRow['name'] ?? null);
-            $row->microphone = $this->trimToNull($payloadRow['microphone'] ?? null);
-            $row->routing = $this->trimToNull($payloadRow['routing'] ?? null);
+            $row->name = TechRiderGridCell::trimToNull($payloadRow['name'] ?? null);
+            $row->microphone = TechRiderGridCell::trimToNull($payloadRow['microphone'] ?? null);
+            $row->routing = TechRiderGridCell::trimToNull($payloadRow['routing'] ?? null);
             $row->colour = isset($payloadRow['colour']) ? TechRiderColour::from($payloadRow['colour']) : null;
-            $row->elementId = $this->trimToNull($payloadRow['element_id'] ?? null);
-            $row->suggestion = $this->trimToNull($payloadRow['suggestion'] ?? null);
-            $row->stand = $this->trimToNull($payloadRow['stand'] ?? null);
+            $row->elementId = TechRiderGridCell::trimToNull($payloadRow['element_id'] ?? null);
+            $row->suggestion = TechRiderGridCell::trimToNull($payloadRow['suggestion'] ?? null);
+            $row->stand = TechRiderGridCell::trimToNull($payloadRow['stand'] ?? null);
             $row->phantomPower = $payloadRow['phantom_power'] ?? false;
-            $row->monitorType = $this->trimToNull($payloadRow['monitor_type'] ?? null);
+            $row->monitorType = TechRiderGridCell::trimToNull($payloadRow['monitor_type'] ?? null);
             $row->position = $position;
 
             $rows[] = $row;
         }
 
         return $rows;
-    }
-
-    /**
-     * An empty cell in the grid arrives as "" and means the field was left blank, which is the
-     * same thing as null. Storing both would make "has a microphone" two checks.
-     */
-    private function trimToNull(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        return $trimmed === '' ? null : $trimmed;
     }
 }

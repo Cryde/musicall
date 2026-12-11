@@ -76,11 +76,13 @@
   },
   "section_type": {
     "text": "Texte libre",
-    "text_description": "Backline, catering, loges, horaires",
+    "text_description": "Catering, loges, horaires",
     "stage_plot": "Plan de scène",
     "stage_plot_description": "La disposition sur scène",
     "patch_list": "Patch list",
     "patch_list_description": "Entrées et retours",
+    "backline": "Backline",
+    "backline_description": "Le matériel à fournir, et qui l'apporte",
     "contacts": "Membres et contacts",
     "contacts_description": "Repris de la liste des membres",
     "document": "Document",
@@ -234,12 +236,14 @@
     "linked_to": "Lié à « {element} » sur le plan de scène"
   },
   "patch_suggestions": {
-    "title": "Patch list",
-    "label": "Lignes de patch list de {element}",
+    "title": "Patch list et backline",
+    "label": "Lignes de patch list et de backline de {element}",
     "no_patch_list": "Crée la patch list sous la scène pour y ajouter les lignes de cet élément.",
-    "nothing": "Cet élément n'ajoute rien à la patch list.",
+    "no_backline": "Crée le backline sous la scène pour y ajouter le matériel de cet élément.",
+    "nothing": "Cet élément n'ajoute rien à la patch list ni au backline.",
     "stereo": "stéréo",
-    "note": "Cochée, une suggestion est une ligne de la patch list, liée à cet élément. La décocher retire cette ligne seulement.",
+    "quantity": "{count} ×",
+    "note": "Cochée, une suggestion est une ligne de la patch list ou du backline, liée à cet élément. La décocher retire cette ligne seulement.",
     "remove_duplicate": "Retirer la DI en double",
     "guitar_beside_amp_unchecked": "DI décochée : {amp} est juste à côté, la guitare passe sans doute par son micro.",
     "guitar_beside_amp_doubled": "{amp} est juste à côté : cette DI double sans doute le micro de l'ampli.",
@@ -248,20 +252,46 @@
     "bass_di_doubled": "{other} a déjà une DI : une seule suffit pour la basse.",
     "extra_input_unchecked": "Entrée décochée : {source} est juste à côté et a déjà ses entrées.",
     "extra_input_doubled": "{source} est juste à côté et a déjà ses entrées : cette ligne les double peut-être.",
-    "kit_part_unchecked": "Décoché, déjà compté par {kit} juste à côté : {rows}.",
-    "kit_part_doubled": "En double avec {kit} juste à côté : {rows}."
+    "shared_gear_unchecked": "Décoché, déjà compté par {neighbours} juste à côté : {rows}.",
+    "shared_gear_doubled": "En double avec {neighbours} juste à côté : {rows}."
   },
   "patch_dock": {
-    "label": "Patch list du plan de scène",
-    "title": "Patch list",
+    "label": "Patch list et backline du plan de scène",
+    "title": "Patch list et backline",
     "section": "Section",
     "none": "Ce rider n'a pas encore de patch list. Crée-la : chaque élément posé y ajoutera ses lignes.",
     "create": "Créer la patch list",
     "limit": "La limite de {max} lignes est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes est atteinte : {count} lignes n'ont pas été ajoutées.",
-    "remove_rows_header": "Lignes de patch list",
-    "remove_rows_message": "« {element} » avait {count} ligne dans la patch list. La retirer aussi ? | « {element} » avait {count} lignes dans la patch list. Les retirer aussi ?",
+    "remove_rows_header": "Lignes liées à cet élément",
+    "remove_rows_message": "« {element} » avait {rows}. La retirer aussi ? | « {element} » avait {rows}. Les retirer aussi ?",
+    "rows_in_patch_list": "{count} ligne dans la patch list | {count} lignes dans la patch list",
+    "rows_in_backline": "{count} ligne dans le backline | {count} lignes dans le backline",
     "remove_rows_accept": "Retirer",
     "remove_rows_reject": "Garder"
+  },
+  "backline_column": {
+    "quantity": "Qté",
+    "name": "Désignation",
+    "provided_by": "Fourni par",
+    "note": "Note"
+  },
+  "backline_provider": {
+    "venue": "L'organisateur",
+    "band": "Le groupe"
+  },
+  "backline": {
+    "quantity_range": "{field} : un nombre entier de {min} à {max}"
+  },
+  "backline_grid": {
+    "new_row_cell": "{column}, nouvelle ligne",
+    "new_row_placeholder": "Ajouter une ligne…",
+    "note_placeholder": "ex. Ampeg SVT ou équivalent",
+    "delete_row": "Supprimer la ligne"
+  },
+  "backline_dock": {
+    "none": "Ce rider n'a pas encore de backline. Crée-le : chaque élément posé y ajoutera son matériel.",
+    "create": "Créer le backline",
+    "limit": "La limite de {max} lignes du backline est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes du backline est atteinte : {count} lignes n'ont pas été ajoutées."
   },
   "stage_plot": {
     "element_count": "{count} / {max} éléments",

@@ -6,24 +6,17 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\BandSpace\TechRider\TechRiderItemResource;
 use App\ApiResource\BandSpace\TechRider\TechRiderStagePlotInput;
-use App\Entity\BandSpace\TechRider;
-use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
 use App\Enum\BandSpace\TechRiderItemType;
-use App\Repository\BandSpace\TechRiderItemRepository;
-use App\Repository\BandSpace\TechRiderRepository;
-use App\Security\BandSpace\BandSpaceMemberChecker;
-use App\Security\BandSpace\TechRiderWriteGuard;
+use App\Security\BandSpace\TechRiderItemWriteChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\TechRider\TechRiderItemBuilder;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
  * @implements ProcessorInterface<TechRiderStagePlotInput, TechRiderItemResource>
@@ -32,10 +25,7 @@ readonly class TechRiderStagePlotUpdateProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private BandSpaceMemberChecker $memberChecker,
-        private TechRiderWriteGuard $writeGuard,
-        private TechRiderRepository $techRiderRepository,
-        private TechRiderItemRepository $itemRepository,
+        private TechRiderItemWriteChecker $itemWriteChecker,
         private BandSpaceActivityRecorder $activityRecorder,
         private TechRiderItemBuilder $itemBuilder,
         private Security $security,
@@ -52,25 +42,13 @@ readonly class TechRiderStagePlotUpdateProcessor implements ProcessorInterface
             throw new AccessDeniedHttpException();
         }
 
-        [$bandSpace] = $this->memberChecker->checkMemberForWrite((string) $uriVariables['bandSpaceId'], $user);
-
-        $techRider = $this->techRiderRepository->findOneByIdAndBandSpace((string) $uriVariables['riderId'], $bandSpace);
-        if (!$techRider instanceof TechRider) {
-            throw new NotFoundHttpException('band_space.tech_rider.not_found');
-        }
-
-        $this->writeGuard->assertWritable($techRider);
-
-        $item = $this->itemRepository->findOneByIdAndRider((string) $uriVariables['itemId'], $techRider);
-        if (!$item instanceof TechRiderItem) {
-            throw new NotFoundHttpException('band_space.tech_rider.item.not_found');
-        }
-
-        if ($item->type !== TechRiderItemType::StagePlot) {
-            throw new UnprocessableEntityHttpException(
-                'band_space.tech_rider.item.stage_plot_wrong_type',
-            );
-        }
+        [$bandSpace, $techRider, $item] = $this->itemWriteChecker->checkItemForWrite(
+            (string) $uriVariables['bandSpaceId'],
+            (string) $uriVariables['riderId'],
+            (string) $uriVariables['itemId'],
+            $user,
+            TechRiderItemType::StagePlot,
+        );
 
         // The plot is the item's content. Writing it through this endpoint rather than the generic
         // item PATCH is what gives it a validator of its own; the PATCH would only see an opaque

@@ -124,7 +124,8 @@
     "rider_item_reordered_count": "a réordonné les {count} éléments du tech rider « {rider} »",
     "rider_item_reordered": "a réordonné les éléments du tech rider « {rider} »",
     "rider_stage_plot_updated": "a mis à jour le plan de scène « {title} » du tech rider « {rider} » ({count} éléments)",
-    "rider_patch_list_updated": "a mis à jour la patch list « {title} » du tech rider « {rider} » ({inputs} entrées, {outputs} retours)"
+    "rider_patch_list_updated": "a mis à jour la patch list « {title} » du tech rider « {rider} » ({inputs} entrées, {outputs} retours)",
+    "rider_backline_updated": "a mis à jour le backline « {title} » du tech rider « {rider} » ({count} ligne) | a mis à jour le backline « {title} » du tech rider « {rider} » ({count} lignes)"
   },
   "settings": {
     "band_created": "a créé le Band Space « {name} »",
