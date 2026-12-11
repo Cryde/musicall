@@ -29,11 +29,14 @@ const PUSHED_BACK = {
 }
 
 /**
- * Every picture of one slug, as base64 PNGs keyed by their path under the output directory, and the
- * footprint the manifest records. The plan pictures are centred on the model's footprint, which
- * buildModel() puts on the origin, and they are `pixelsPerMetre` dense.
+ * Every picture of one slug, keyed by its path under the output directory, and the footprint the
+ * manifest records. The plan pictures are centred on the model's footprint, which buildModel() puts
+ * on the origin, and they are `pixelsPerMetre` dense.
  */
-export function renderPictures(slug, { pixelsPerMetre, inkWidth, thumbnailSize }) {
+export function renderPictures(
+  slug,
+  { pixelsPerMetre, inkWidth, thumbnailSize, webpQuality, darkScale }
+) {
   const model = buildModel(slug)
   const shadow = planShadow(model)
   const frame = {
@@ -42,15 +45,22 @@ export function renderPictures(slug, { pixelsPerMetre, inkWidth, thumbnailSize }
   }
   const camera = planCamera(frame.width / pixelsPerMetre, frame.height / pixelsPerMetre)
   const files = {
-    [`plan/light/${slug}.png`]: planFill(model, shadow, 'light', frame, camera),
-    [`plan/dark/${slug}.png`]: planFill(model, shadow, 'dark', frame, camera),
-    [`plan/ink/${slug}.png`]: planInk(model, inkWidth, frame, camera),
-    [`thumb/${slug}.png`]: thumbnail(model, thumbnailSize)
+    [`plan/light/${slug}.png`]: greyAlpha(planFill(model, shadow, 'light', frame, camera)),
+    [`plan/dark/${slug}.webp`]: webp(
+      planFill(model, shadow, 'dark', scaled(frame, darkScale), camera),
+      webpQuality
+    ),
+    [`plan/ink/${slug}.png`]: greyAlpha(planInk(model, inkWidth, frame, camera)),
+    [`thumb/${slug}.webp`]: webp(thumbnail(model, thumbnailSize), webpQuality)
   }
   shadow.texture.dispose()
   model.traverse((object) => object.geometry?.dispose())
   const { size } = model.userData
   return { files, footprint: { width: size.x, depth: size.z } }
+}
+
+function scaled({ width, height }, scale) {
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
 }
 
 /** Seen from straight above, the back of the stage at the top of the picture as in the editor. */
@@ -260,8 +270,36 @@ function thumbnail(model, size) {
   return tile
 }
 
+/** Renders into the renderer's canvas, which the picture is then read from before the next render. */
 function snapshot(scene, camera, { width, height }) {
   renderer.setSize(width, height, false)
   renderer.render(scene, camera)
-  return renderer.domElement.toDataURL('image/png').split(',')[1]
+  return renderer.domElement
+}
+
+function webp(canvas, quality) {
+  return { webp: canvas.toDataURL('image/webp', quality).split(',')[1] }
+}
+
+/**
+ * Two bytes a pixel, base64: the luma and the alpha. The light fill is grey within a few levels (only
+ * the floor's bounce light tints it), and the ink is black.
+ */
+function greyAlpha(canvas) {
+  const { width, height } = canvas
+  const copy = document.createElement('canvas')
+  copy.width = width
+  copy.height = height
+  const context = copy.getContext('2d')
+  context.drawImage(canvas, 0, 0)
+  const rgba = context.getImageData(0, 0, width, height).data
+  const pixels = new Uint8Array(width * height * 2)
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 2) {
+    pixels[j] = Math.round(0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2])
+    pixels[j + 1] = rgba[i + 3]
+  }
+  let binary = ''
+  for (let i = 0; i < pixels.length; i += 0x8000)
+    binary += String.fromCharCode(...pixels.subarray(i, i + 0x8000))
+  return { greyAlpha: btoa(binary), width, height }
 }

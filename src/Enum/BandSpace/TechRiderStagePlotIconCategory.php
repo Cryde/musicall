@@ -3,10 +3,8 @@
 namespace App\Enum\BandSpace;
 
 /**
- * How the icon picker groups its catalogue.
- *
- * Twenty-one icons in one flat list is a scroll; grouped, a guitarist looking for a cabinet
- * knows which third of the list to read.
+ * The icon picker's filter chips. The catalogue lists its icons by family, and each family
+ * (TechRiderStagePlotFamily) is under one of these.
  */
 enum TechRiderStagePlotIconCategory: string
 {
