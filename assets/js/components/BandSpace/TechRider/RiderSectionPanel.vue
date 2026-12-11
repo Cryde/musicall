@@ -94,6 +94,7 @@
       :rider-id="riderId"
       :item-id="item.id"
       :patch-list="item.patch_list"
+      :update-datetime="item.update_datetime"
       :read-only="readOnly"
     />
 
@@ -134,15 +135,17 @@ import InputText from 'primevue/inputtext'
 import Menu from 'primevue/menu'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { computed, onBeforeUnmount, ref, useId } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { riderSectionTypeIcon } from '../../../constants/techRider.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import RiderContactsItemEditor from './RiderContactsItemEditor.vue'
 import RiderDocumentItemEditor from './RiderDocumentItemEditor.vue'
 import RiderPatchListEditor from './RiderPatchListEditor.vue'
-import RiderStagePlotEditor from './RiderStagePlotEditor.vue'
 import RiderTextItemEditor from './RiderTextItemEditor.vue'
+
+// The plot carries the suggestions catalogue, so a rider opened on another section does not load it.
+const RiderStagePlotEditor = defineAsyncComponent(() => import('./RiderStagePlotEditor.vue'))
 
 /**
  * The selected section of a tech rider (#1091): its header (title, visibility, actions), then the

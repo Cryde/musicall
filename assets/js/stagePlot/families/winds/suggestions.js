@@ -1,6 +1,14 @@
 import { backline, input } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
+  brass: {
+    group: 'brass_strings',
+    items: [
+      input('trp', 'TRP', 'MD 421', { stand: 'Grand pied perche' }),
+      input('sax', 'SAX', 'Beta 98', { stand: 'Pince', phantom: true, checked: false }),
+      input('tbn', 'TBN', 'MD 421', { stand: 'Grand pied perche', checked: false })
+    ]
+  },
   trumpet: {
     group: 'brass_strings',
     items: [

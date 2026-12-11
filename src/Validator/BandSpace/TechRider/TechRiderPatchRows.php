@@ -33,13 +33,18 @@ class TechRiderPatchRows extends Constraint
     public const int MAX_NAME_LENGTH = 120;
     public const int MAX_MICROPHONE_LENGTH = 120;
     public const int MAX_ROUTING_LENGTH = 180;
+    /** As long as the plot lets an element id be, so every element can be linked. */
+    public const int MAX_ELEMENT_ID_LENGTH = TechRiderStagePlot::MAX_ELEMENT_ID_LENGTH;
+    public const int MAX_SUGGESTION_LENGTH = 40;
+    public const int MAX_STAND_LENGTH = 60;
+    public const int MAX_MONITOR_TYPE_LENGTH = 60;
 
     public string $tooManyRowsMessage = 'band_space.tech_rider.patch_list.too_many_rows';
     public string $invalidRowMessage = 'band_space.tech_rider.patch_list.row_invalid';
     public string $channelOutOfRangeMessage = 'band_space.tech_rider.patch_list.channel_out_of_range';
     public string $duplicateChannelMessage = 'band_space.tech_rider.patch_list.channel_duplicate';
     public string $stereoOutOfRangeMessage = 'band_space.tech_rider.patch_list.stereo_out_of_range';
-    public string $invalidStereoMessage = 'band_space.tech_rider.patch_list.stereo_invalid';
+    public string $invalidBooleanMessage = 'band_space.tech_rider.patch_list.field_not_boolean';
     public string $tooLongMessage = 'band_space.tech_rider.patch_list.field_too_long';
     public string $invalidTextMessage = 'band_space.tech_rider.patch_list.field_not_text';
     public string $unknownColourMessage = 'band_space.tech_rider.patch_list.colour_unknown';

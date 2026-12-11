@@ -16,12 +16,19 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
      * the `id` or `position` it read would believe it controls values that a full replace
      * regenerates.
      */
-    private const array ALLOWED_FIELDS = ['channel', 'stereo', 'name', 'microphone', 'routing', 'colour'];
+    private const array ALLOWED_FIELDS = [
+        'channel', 'stereo', 'name', 'microphone', 'routing', 'colour',
+        'element_id', 'suggestion', 'stand', 'phantom_power', 'monitor_type',
+    ];
 
     private const array TEXT_FIELD_LIMITS = [
         'name' => TechRiderPatchRows::MAX_NAME_LENGTH,
         'microphone' => TechRiderPatchRows::MAX_MICROPHONE_LENGTH,
         'routing' => TechRiderPatchRows::MAX_ROUTING_LENGTH,
+        'element_id' => TechRiderPatchRows::MAX_ELEMENT_ID_LENGTH,
+        'suggestion' => TechRiderPatchRows::MAX_SUGGESTION_LENGTH,
+        'stand' => TechRiderPatchRows::MAX_STAND_LENGTH,
+        'monitor_type' => TechRiderPatchRows::MAX_MONITOR_TYPE_LENGTH,
     ];
 
     public function validate(mixed $value, Constraint $constraint): void
@@ -79,7 +86,7 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
             }
 
             if (array_key_exists('stereo', $row) && !is_bool($row['stereo'])) {
-                $this->addViolation($constraint->invalidStereoMessage, "{$path}[{$index}].stereo", $constraint)->addViolation();
+                $this->addViolation($constraint->invalidBooleanMessage, "{$path}[{$index}].stereo", $constraint)->addViolation();
                 $channelsUsable = false;
                 continue;
             }
@@ -88,6 +95,10 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
                 $this->addViolation($constraint->stereoOutOfRangeMessage, "{$path}[{$index}].channel", $constraint)
                     ->setParameter('{{ max }}', (string) (TechRiderPatchRows::MAX_CHANNEL - 1))
                     ->addViolation();
+            }
+
+            if (array_key_exists('phantom_power', $row) && !is_bool($row['phantom_power'])) {
+                $this->addViolation($constraint->invalidBooleanMessage, "{$path}[{$index}].phantom_power", $constraint)->addViolation();
             }
 
             $this->validateTextFields($row, "{$path}[{$index}]", $constraint);
