@@ -77,6 +77,12 @@ export const beamMaterial = (hex) =>
       })
   )
 
+/** Disposes the tinted materials and forgets them. */
+export function releaseTintedMaterials() {
+  for (const material of tintedMaterials.values()) material.dispose()
+  tintedMaterials.clear()
+}
+
 export const personMaterial = (hex) =>
   tinted('person', hex ?? '#a7b0bb', (colour) =>
     std(new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.18), 0.7)

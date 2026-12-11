@@ -8,6 +8,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PLAN_EDGE_ANGLE, PLAN_LOOKS } from '../constants.js'
+import { stageLights } from '../lights.js'
 import { BUILDERS, buildModel } from '../registry.js'
 
 export const SLUGS = Object.keys(BUILDERS)
@@ -82,9 +83,8 @@ function planCamera(width, depth) {
 /** The stage's lights: the fill is lit, so its tops and sides read apart. */
 function planScene() {
   const scene = new THREE.Scene()
-  const sun = new THREE.DirectionalLight('#ffffff', 2.3)
-  sun.position.set(-5, 12, 8)
-  scene.add(new THREE.HemisphereLight('#ffffff', '#7d838c', 1.4), sun)
+  const { sky, sun } = stageLights()
+  scene.add(sky, sun)
   return scene
 }
 

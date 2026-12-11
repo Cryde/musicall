@@ -44,7 +44,7 @@
         <StagePlotIcon
           v-else
           :icon="iconsBySlug[element.icon] ?? null"
-          :colour="colourHex(element.colour)"
+          :colour="techRiderColourHex(element.colour)"
           class="stage-plot-picture pointer-events-none"
           :style="pictureStyle(element)"
         />
@@ -176,23 +176,20 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDarkMode } from '../../../../composables/useDarkMode.js'
+import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.js'
 import {
-  COARSE_NUDGE_STEP,
   describePosition,
-  FINE_NUDGE_STEP,
   findAlignmentGuides,
-  NUDGE_STEP,
   nextQuarterTurn,
   RISER_OUTLINE_METRES,
   SNAP_STEP,
-  snapFraction,
   toFraction
 } from '../../../../constants/stagePlot.js'
-import { TECH_RIDER_COLOURS } from '../../../../constants/techRiderColours.js'
-import { intlLocale } from '../../../../i18n/formatLocale.js'
+import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
 import {
+  dropPlacement,
+  elementKeyAction,
   moveDraggedElement,
-  placeFraction,
   resizeDraggedElement,
   rotateDraggedElement,
   startMoveDrag,
@@ -201,14 +198,13 @@ import {
 } from '../../../../utils/stagePlotDrag.js'
 import { inkColour } from '../../../../utils/stagePlotInk.js'
 import { labelAnchor, labelSides } from '../../../../utils/stagePlotLabels.js'
-import { measurements } from '../../../../utils/stagePlotMeasurements.js'
+import { endTicks, measurementsFor } from '../../../../utils/stagePlotMeasurements.js'
 import {
   footprintOf,
   percentOfStageWidth,
   rotatedHalfExtent,
   stageDepthOf,
-  stageWidthOf,
-  toMetres
+  stageWidthOf
 } from '../../../../utils/stagePlotScale.js'
 import StagePlotIcon from './StagePlotIcon.vue'
 
@@ -228,9 +224,6 @@ const LABEL_HANG = {
   left: 'translate(-100%, -50%)'
 }
 
-/** The end ticks of a dimension line, in metres, as the proof of concept draws them. */
-const MEASUREMENT_TICK_METRES = 0.09
-
 /** A grip under this is too small to hit, so a footprint never draws smaller. */
 const MIN_HIT_PIXELS = 20
 
@@ -249,6 +242,7 @@ const emit = defineEmits(['select', 'place', 'edit-label', 'delete'])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
+const metres = useStagePlotMetres()
 
 const stageRef = ref(null)
 const elementRefs = new Map()
@@ -340,12 +334,8 @@ function slicedFillStyle(icon) {
 
 function outlineStyle(element) {
   return {
-    border: `max(1px, ${cqw(RISER_OUTLINE_METRES)}) solid ${inkColour(colourHex(element.colour), isDarkMode.value)}`
+    border: `max(1px, ${cqw(RISER_OUTLINE_METRES)}) solid ${inkColour(techRiderColourHex(element.colour), isDarkMode.value)}`
   }
-}
-
-function colourHex(value) {
-  return TECH_RIDER_COLOURS.find((colour) => colour.value === value)?.hex ?? null
 }
 
 const labelSideById = computed(() => {
@@ -373,7 +363,7 @@ function labelStyle(element, side) {
     { x: halfExtent.x * pixelsPerMetre, y: halfExtent.y * pixelsPerMetre },
     LABEL_GAP_PX
   )
-  const hex = colourHex(element.colour)
+  const hex = techRiderColourHex(element.colour)
 
   return {
     left: `calc(${element.x * 100}% + ${offset.x}px)`,
@@ -396,44 +386,24 @@ const labels = computed(() => {
     }))
 })
 
-function onFloor(element) {
-  return {
-    centre: toMetres(element, props.stage),
-    size: footprint(element),
-    rotation: element.rotation ?? 0
-  }
-}
-
-const metresFormat = computed(
-  () => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 })
-)
-
 /** A dimension line with a tick across each end, in metres. */
-function dimensionPath({ from, to, length }) {
-  const across = {
-    x: (-(to.y - from.y) / length) * (MEASUREMENT_TICK_METRES / 2),
-    y: ((to.x - from.x) / length) * (MEASUREMENT_TICK_METRES / 2)
-  }
-  const tick = (point) =>
-    `M${point.x - across.x} ${point.y - across.y}L${point.x + across.x} ${point.y + across.y}`
-
-  return `M${from.x} ${from.y}L${to.x} ${to.y}${tick(from)}${tick(to)}`
+function dimensionPath(line) {
+  return [line, ...endTicks(line)]
+    .map(({ from, to }) => `M${from.x} ${from.y}L${to.x} ${to.y}`)
+    .join('')
 }
 
 const measurementLines = computed(() => {
   const selected = props.selectedElement
   if (!selected) return []
 
-  const others = props.elements.filter((element) => element !== selected).map(onFloor)
-  const stage = { width: stageWidth.value, depth: stageDepth.value }
+  const { lines } = measurementsFor(selected, props.elements, props.iconsBySlug, props.stage)
 
-  return measurements(onFloor(selected), others, stage).map((line) => ({
+  return lines.map((line) => ({
     side: line.side,
     path: dimensionPath(line),
     middle: { x: (line.from.x + line.to.x) / 2, y: (line.from.y + line.to.y) / 2 },
-    text: t('band_space_tech_rider.stage_plot.metres', {
-      value: metresFormat.value.format(line.length)
-    })
+    text: metres(line.length)
   }))
 })
 
@@ -644,12 +614,7 @@ function handleDrop(event) {
   const slug = event.dataTransfer?.getData('text/plain')
   if (!slug) return
 
-  const position = stageFractions(event)
-  emit('place', {
-    slug,
-    x: placeFraction(position.x, event.altKey),
-    y: placeFraction(position.y, event.altKey)
-  })
+  emit('place', dropPlacement(slug, stageFractions(event), event.altKey))
 }
 
 /**
@@ -659,37 +624,13 @@ function handleDrop(event) {
 function handleElementKeydown(event, element) {
   if (props.readOnly) return
 
-  if (event.key === 'Delete' || event.key === 'Backspace') {
-    event.preventDefault()
-    emit('delete', element.id)
-
-    return
-  }
-
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    emit('edit-label', element.id)
-
-    return
-  }
-
-  // Alt for fine, Shift for coarse, plain for one grid step: the same three modes the pointer has.
-  const step = event.altKey ? FINE_NUDGE_STEP : event.shiftKey ? COARSE_NUDGE_STEP : NUDGE_STEP
-  const moves = {
-    ArrowLeft: [-step, 0],
-    ArrowRight: [step, 0],
-    ArrowUp: [0, -step],
-    ArrowDown: [0, step]
-  }
-  const move = moves[event.key]
-  if (!move) return
+  const action = elementKeyAction(event, element)
+  if (!action) return
 
   event.preventDefault()
-  // Re-snapped on the grid steps, so repeated presses cannot accumulate a fractional offset that
-  // leaves the element permanently a hair off the line.
-  const place = event.altKey ? toFraction : snapFraction
-  element.x = place(element.x + move[0])
-  element.y = place(element.y + move[1])
+  // 'delete' and 'edit-label' are the events the editor listens for.
+  if (action.type === 'moved') Object.assign(element, action.position)
+  else emit(action.type, element.id)
 }
 
 defineExpose({

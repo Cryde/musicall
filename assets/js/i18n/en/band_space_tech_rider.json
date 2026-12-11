@@ -254,6 +254,15 @@
     "audience": "Audience",
     "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove. On the selected item, the top left handle sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn. A riser is sized with the handles on its right and bottom edges."
   },
+  "stage_3d": {
+    "view_switch": "Stage plot view",
+    "view_plan": "Plan",
+    "view_3d": "3D",
+    "view_front": "Audience",
+    "label": "Stage plot in 3D, {count} items. Select an item, then use the arrow keys to move it.",
+    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. Arrow keys move the selected item, Enter edits its label, Delete removes it.",
+    "load_failed": "The 3D view could not be loaded. The plan is still available."
+  },
   "stage_size": {
     "title": "Stage",
     "width": "Width (m)",

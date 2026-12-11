@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  endTicks,
   footprintCorners,
   footprintsOverlap,
   gapBetween,
-  measurements
+  measurements,
+  measurementsFor
 } from './stagePlotMeasurements.js'
 
 const STAGE = { width: 8, depth: 6 }
@@ -160,5 +162,78 @@ describe('measurements', () => {
 
     assert.equal(lines.left, undefined)
     assert.equal(lines.right.length, 6.98)
+  })
+})
+
+describe('measurementsFor', () => {
+  const icons = {
+    guitar_amp: { is_resizable: false, footprint_width: 0.6, footprint_depth: 0.4 },
+    riser: { is_resizable: true }
+  }
+
+  it('reads the plot in metres, each element with its model’s footprint', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.25, y: 0.5, rotation: 0 }
+    const riser = { id: 'riser', icon: 'riser', x: 0.75, y: 0.5, width: 2, depth: 2 }
+
+    const { lines, outline } = measurementsFor(amp, [amp, riser], icons, {
+      width: 8,
+      aspect_ratio: 2
+    })
+
+    assert.deepEqual(outline.map(rounded), [
+      { x: 1.7, y: 1.8 },
+      { x: 2.3, y: 1.8 },
+      { x: 2.3, y: 2.2 },
+      { x: 1.7, y: 2.2 }
+    ])
+    assert.deepEqual(linesBySide(lines), {
+      left: { from: { x: 0, y: 2 }, to: { x: 1.7, y: 2 }, length: 1.7 },
+      right: { from: { x: 2.3, y: 2 }, to: { x: 8, y: 2 }, length: 5.7 },
+      back: { from: { x: 2, y: 0 }, to: { x: 2, y: 1.8 }, length: 1.8 },
+      front: { from: { x: 2, y: 2.2 }, to: { x: 2, y: 4 }, length: 1.8 },
+      neighbour: { from: { x: 2.3, y: 1.8 }, to: { x: 5, y: 1.8 }, length: 2.7 }
+    })
+  })
+
+  it('reads a riser at the size the plot gives it, on a stage saved without a width', () => {
+    const riser = { id: 'riser', icon: 'riser', x: 0.5, y: 0.5, width: 3, depth: 2 }
+
+    assert.deepEqual(measurementsFor(riser, [riser], icons, { aspect_ratio: 2 }).outline, [
+      { x: 2.5, y: 1 },
+      { x: 5.5, y: 1 },
+      { x: 5.5, y: 3 },
+      { x: 2.5, y: 3 }
+    ])
+  })
+
+  it('never measures an element against itself', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5 }
+
+    const { lines } = measurementsFor(amp, [amp], icons, { width: 8, aspect_ratio: 2 })
+
+    assert.deepEqual(
+      lines.map((line) => line.side),
+      ['left', 'right', 'back', 'front']
+    )
+  })
+})
+
+describe('endTicks', () => {
+  it('crosses each end of a dimension line, 9 cm long', () => {
+    const line = { from: { x: 0, y: 1 }, to: { x: 2, y: 1 }, length: 2 }
+
+    assert.deepEqual(
+      endTicks(line).map(({ from, to }) => [rounded(from), rounded(to)]),
+      [
+        [
+          { x: 0, y: 0.955 },
+          { x: 0, y: 1.045 }
+        ],
+        [
+          { x: 2, y: 0.955 },
+          { x: 2, y: 1.045 }
+        ]
+      ]
+    )
   })
 })
