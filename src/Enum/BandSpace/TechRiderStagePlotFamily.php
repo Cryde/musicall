@@ -2,11 +2,14 @@
 
 namespace App\Enum\BandSpace;
 
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
 /**
  * The stage plot catalogue's sections: the instruments by family, then one section per other
  * category. Declared in the catalogue's order, which position() serves.
  */
-enum TechRiderStagePlotFamily: string
+enum TechRiderStagePlotFamily: string implements TranslatableInterface
 {
     case Drums = 'drums';
     case Percussion = 'percussion';
@@ -20,21 +23,21 @@ enum TechRiderStagePlotFamily: string
     case Lighting = 'lighting';
     case Other = 'other';
 
-    public function label(): string
+    public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
-        return match ($this) {
-            self::Drums => 'Batterie',
-            self::Percussion => 'Percussions',
-            self::Guitars => 'Guitares et basses',
-            self::Strings => 'Cordes',
-            self::Keys => 'Claviers',
-            self::Winds => 'Vents',
-            self::Amps => 'Amplis et effets',
-            self::Machines => 'Machines et DJ',
-            self::Audio => 'Son',
-            self::Lighting => 'Lumière',
-            self::Other => 'Divers',
-        };
+        return $translator->trans(match ($this) {
+            self::Drums => 'tech_rider_stage_plot_family.drums',
+            self::Percussion => 'tech_rider_stage_plot_family.percussion',
+            self::Guitars => 'tech_rider_stage_plot_family.guitars',
+            self::Strings => 'tech_rider_stage_plot_family.strings',
+            self::Keys => 'tech_rider_stage_plot_family.keys',
+            self::Winds => 'tech_rider_stage_plot_family.winds',
+            self::Amps => 'tech_rider_stage_plot_family.amps',
+            self::Machines => 'tech_rider_stage_plot_family.machines',
+            self::Audio => 'tech_rider_stage_plot_family.audio',
+            self::Lighting => 'tech_rider_stage_plot_family.lighting',
+            self::Other => 'tech_rider_stage_plot_family.other',
+        }, [], 'reference', $locale);
     }
 
     /** Where the section comes in the catalogue, from 0: its declaration order. */

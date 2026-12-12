@@ -97,8 +97,8 @@ three.js, and `suggestions.js`, when the family has one, the rows each element s
 patch list.
 
 1. Add a case to `TechRiderStagePlotIcon`, in its family's place: the catalogue lists the icons in
-   the order the enum declares them. Give it its `family()` and French `label()`; its `category()`
-   comes from the family.
+   the order the enum declares them. Give it its `family()` and its `trans()` key, named in both
+   `translations/reference+intl-icu.{fr,en}.yaml`; its `category()` comes from the family.
 2. Add its builder to `BUILDERS` in its family's `models.js` and its tags to its `catalogue.js`, then
    run `npm run stage-plot-artwork`.
 

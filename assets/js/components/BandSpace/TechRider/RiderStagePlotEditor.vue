@@ -670,7 +670,7 @@ function addElement(slug, x, y) {
     x,
     y,
     rotation: 0,
-    // Defaulted to the icon's French name so an unlabelled plot still reads, rather than a
+    // Defaulted to the icon's catalogue name so an unlabelled plot still reads, rather than a
     // placeholder that says nothing on a printed page.
     label: icon?.label ?? '',
     colour: null,

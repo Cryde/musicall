@@ -1,9 +1,30 @@
 export const TAGS = {
-  vocal_mic: 'chant voix micro sm58 pied lead choeurs',
-  instrument_mic: 'micro instrument ampli sm57 prise de son',
-  di_box: 'di boitier de direct ligne',
-  wedge_monitor: 'retour wedge enceinte bain de pied',
-  in_ear_pack: 'in-ear iem oreillettes retour hf',
-  mixing_desk: 'console table de mixage regie facade',
-  io_rack: 'stagebox rack boitier de scene multipaire'
+  vocal_mic: {
+    fr: 'chant voix micro sm58 pied lead choeurs',
+    en: 'vocal mic microphone voice sm58 stand boom lead backing vocals'
+  },
+  instrument_mic: {
+    fr: 'micro instrument ampli sm57 prise de son',
+    en: 'instrument mic microphone amp sm57 miking'
+  },
+  di_box: {
+    fr: 'di boitier de direct ligne',
+    en: 'di box direct input injection line'
+  },
+  wedge_monitor: {
+    fr: 'retour de scene wedge enceinte bain de pied',
+    en: 'wedge monitor floor monitor speaker foldback'
+  },
+  in_ear_pack: {
+    fr: 'in-ear iem oreillettes retour hf',
+    en: 'in-ear iem in ear monitors earpieces beltpack wireless rf'
+  },
+  mixing_desk: {
+    fr: 'console table de mixage regie facade',
+    en: 'mixing desk console mixer foh front of house'
+  },
+  io_rack: {
+    fr: 'stagebox rack boitier de scene multipaire',
+    en: 'stagebox stage box io rack multicore snake'
+  }
 }

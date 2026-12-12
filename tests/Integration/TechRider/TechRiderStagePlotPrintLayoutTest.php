@@ -5,6 +5,7 @@ namespace App\Tests\Integration\TechRider;
 use App\Service\BandSpace\TechRider\TechRiderStagePlotPrintLayout;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Translation\LocaleSwitcher;
 
 /**
  * The channels an element prints beside it on the PDF (#1466): how they read, and on which side,
@@ -141,6 +142,21 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         ], ['kit' => [1, 2, 3, 4, 5, 6, 7, 8]], stageWidth: 2);
 
         $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => -17.7], $this->channelsPlacement($kit));
+    }
+
+    /** The PDF is French whatever the language of the member exporting it, until a rider has its own (#1498). */
+    public function test_a_legend_entry_without_a_label_prints_the_french_name(): void
+    {
+        self::getContainer()->get(LocaleSwitcher::class)->setLocale('en');
+        $layout = self::getContainer()->get(TechRiderStagePlotPrintLayout::class);
+
+        $result = $layout->layout(
+            ['version' => 1, 'legend' => [['icon' => 'kick_drum', 'label' => ''], ['icon' => 'wedge_monitor', 'label' => 'Retours']]],
+            sys_get_temp_dir(),
+            [],
+        );
+
+        $this->assertSame(['Grosse caisse', 'Retours'], array_column($result['view']['legend'], 'label'));
     }
 
     /**
