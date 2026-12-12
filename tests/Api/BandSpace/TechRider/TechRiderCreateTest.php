@@ -55,6 +55,8 @@ class TechRiderCreateTest extends ApiTestCase
             ],
             'stage_plot' => ['is_empty' => true],
             'patch_list' => ['is_empty' => true, 'patch_list' => ['inputs' => [], 'outputs' => []]],
+            // A grid from the start, so the stage plot fills it rather than offering a second one (#1491).
+            'backline' => ['is_empty' => true, 'backline' => ['rows' => []]],
             'text' => ['is_empty' => true],
         ];
         $expectedItems = array_map(
@@ -104,7 +106,7 @@ class TechRiderCreateTest extends ApiTestCase
                 ['Membres et contacts', 'contacts'],
                 ['Plan de scène', 'stage_plot'],
                 ['Patch list', 'patch_list'],
-                ['Backline et instruments', 'text'],
+                ['Backline et instruments', 'backline'],
                 ['Catering', 'text'],
             ],
             array_map(static fn (TechRiderItem $item): array => [$item->title, $item->type->value], $items),

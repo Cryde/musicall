@@ -2,11 +2,13 @@
 
 namespace App\Tests\Api\BandSpace\TechRider;
 
+use App\Enum\BandSpace\TechRiderItemType;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
+use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTime;
 use DateTimeImmutable;
@@ -87,6 +89,77 @@ class TechRiderGetItemTest extends ApiTestCase
             'update_datetime' => null,
             'items' => [],
             'item_count' => 0,
+        ]);
+    }
+
+    /**
+     * New riders start with a backline grid since #1491, with no migration: a rider seeded before
+     * keeps its « Backline et instruments » as the text section it was, along with what was written in it.
+     */
+    public function test_rider_seeded_with_the_old_text_backline_keeps_it(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+
+        $rider = TechRiderFactory::new([
+            'bandSpace' => $bandSpace,
+            'name' => 'Technical rider 2026',
+            'createdBy' => $user,
+            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+        ])->create();
+        $content = [
+            'type' => 'doc',
+            'content' => [
+                ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Ampli basse fourni par la salle.']]],
+            ],
+        ];
+        $item = TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::Text,
+            'title' => 'Backline et instruments',
+            'content' => $content,
+            'position' => 3,
+            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+        ])->create();
+
+        $this->client->loginUser($user);
+        $this->client->request('GET', '/api/band_spaces/' . $bandSpace->id . '/tech_riders/' . $rider->id);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRider',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/tech_riders/' . $rider->id,
+            '@type' => 'TechRider',
+            'id' => $rider->id,
+            'band_space_id' => $bandSpace->id,
+            'name' => 'Technical rider 2026',
+            'created_by_username' => $user->username,
+            'archive_datetime' => null,
+            'creation_datetime' => '2026-01-15T10:00:00+00:00',
+            'update_datetime' => null,
+            'items' => [
+                [
+                    '@id' => '/api/band_spaces/' . $bandSpace->id . '/tech_riders/' . $rider->id . '/items/' . $item->id,
+                    '@type' => 'TechRiderItem',
+                    'id' => $item->id,
+                    'band_space_id' => $bandSpace->id,
+                    'rider_id' => $rider->id,
+                    'type' => 'text',
+                    'is_included' => true,
+                    'title' => 'Backline et instruments',
+                    'content' => $content,
+                    'position' => 3,
+                    'creation_datetime' => '2026-01-15T10:00:00+00:00',
+                    'update_datetime' => null,
+                    'file' => null,
+                    'patch_list' => null,
+                    'backline' => null,
+                    'contacts' => null,
+                    'is_empty' => false,
+                ],
+            ],
+            'item_count' => 1,
         ]);
     }
 
