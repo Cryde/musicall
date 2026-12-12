@@ -1,5 +1,5 @@
 import { i18n } from '../i18n/index.js'
-import { channelLabel } from '../utils/patchGrid.js'
+import { channelCount, channelLabel } from '../utils/patchGrid.js'
 import { PATCH_DIRECTIONS } from '../utils/patchListTabs.js'
 import { backlineProviderLabel, DEFAULT_BACKLINE_PROVIDER } from './techRiderBacklineColumns.js'
 import { patchDirectionLabel } from './techRiderPatchColumns.js'
@@ -19,6 +19,8 @@ export const PLOT_ROW_SECTIONS = Object.freeze([
     limitKey: 'band_space_tech_rider.patch_dock.limit',
     missingKey: 'band_space_tech_rider.patch_suggestions.no_patch_list',
     rowsKey: 'band_space_tech_rider.patch_dock.rows_in_patch_list',
+    /** What a list's tab counts: channels, as a console uses them, a stereo row taking two. */
+    tabCount: channelCount,
     /** The row's channel, once it is in the list. */
     rowPosition: (suggestion) => (suggestion.row ? channelLabel(suggestion.row) : ''),
     /** The microphone or the monitor as the row has it now, else as suggested. */
@@ -43,6 +45,7 @@ export const PLOT_ROW_SECTIONS = Object.freeze([
     limitKey: 'band_space_tech_rider.backline_dock.limit',
     missingKey: 'band_space_tech_rider.patch_suggestions.no_backline',
     rowsKey: 'band_space_tech_rider.patch_dock.rows_in_backline',
+    tabCount: (rows) => rows.length,
     rowPosition: (suggestion) =>
       i18n.global.t('band_space_tech_rider.patch_suggestions.quantity', {
         count: suggestion.row?.quantity ?? suggestion.qty

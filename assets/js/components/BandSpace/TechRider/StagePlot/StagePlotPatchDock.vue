@@ -12,7 +12,7 @@
           <Tab v-for="list in section.lists" :key="list" :value="list">
             <RiderTabLabel
               :label="section.listLabel(list)"
-              :count="editors[section.type]?.rowsByList[list].length ?? 0"
+              :count="section.tabCount(editors[section.type]?.rowsByList[list] ?? [])"
               :error-count="editors[section.type]?.errorCounts[list] ?? 0"
             />
           </Tab>

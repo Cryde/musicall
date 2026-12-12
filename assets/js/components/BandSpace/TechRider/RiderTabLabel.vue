@@ -12,7 +12,7 @@
 import { useI18n } from 'vue-i18n'
 import { separator } from '../../../i18n/formatLocale.js'
 
-/** A tab over a list of rows: its name, how many rows, and whether one of them is wrong. */
+/** A tab over a list of rows: its name, how many rows or channels, and whether one of them is wrong. */
 defineProps({
   label: { type: String, required: true },
   count: { type: Number, required: true },
