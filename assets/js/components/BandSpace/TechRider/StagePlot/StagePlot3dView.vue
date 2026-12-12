@@ -170,9 +170,10 @@ watch(
 )
 
 defineExpose({
-  // The keys act on the selected element, so focusing the scene is enough.
+  // The keys act on the selected element, so focusing the scene is enough. It scrolls into view:
+  // below lg the catalogue that placed the element sits under it.
   focusElement() {
-    containerRef.value?.focus({ preventScroll: true })
+    containerRef.value?.focus()
   },
   isGestureRunning: () => gesture !== null
 })

@@ -55,10 +55,13 @@ export function createEditHistory() {
   }
 }
 
-/** A field whose own undo comes first, and a dialog open over the editor, which is not the editor. */
-const NOT_THE_EDITOR =
-  'textarea, select, [contenteditable]:not([contenteditable="false"]), [aria-modal="true"], ' +
+/** A field that keeps its own keys: Ctrl+Z undoes its typing, Échap belongs to it. */
+export const TEXT_FIELD =
+  'textarea, select, [contenteditable]:not([contenteditable="false"]), ' +
   'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"])'
+
+/** A field whose own undo comes first, and a dialog open over the editor, which is not the editor. */
+const NOT_THE_EDITOR = `${TEXT_FIELD}, [aria-modal="true"]`
 
 /**
  * « undo » for Ctrl+Z, « redo » for Ctrl+Shift+Z and Ctrl+Y, Cmd for Ctrl on macOS, null for any other

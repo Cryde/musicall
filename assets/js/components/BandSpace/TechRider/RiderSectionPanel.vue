@@ -3,7 +3,8 @@
     class="flex flex-col gap-4 min-w-0"
     :aria-label="t('band_space_tech_rider.section_panel.label', { title: item.title })"
   >
-    <div class="flex flex-wrap items-center gap-3">
+    <!-- The stage plot's « Plein écran » bar names the section instead. -->
+    <div v-if="!isFullScreen" class="flex flex-wrap items-center gap-3">
       <i :class="['pi', riderSectionTypeIcon(item.type), 'text-surface-600 dark:text-surface-300']" aria-hidden="true" />
       <!-- Focusable from script only: after adding or deleting a section, focus lands here so it is
            not left on a control that just vanished. -->
@@ -84,6 +85,7 @@
       :band-space-id="bandSpaceId"
       :rider-id="riderId"
       :item-id="item.id"
+      :title="item.title"
       :content="item.content"
       :read-only="readOnly"
     />
@@ -143,6 +145,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useBandLayoutFocus } from '../../../composables/useBandLayoutFocus.js'
 import { riderSectionTypeIcon } from '../../../constants/techRider.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import RiderBacklineEditor from './RiderBacklineEditor.vue'
@@ -174,6 +177,7 @@ const { t } = useI18n()
 const techRidersStore = useBandTechRidersStore()
 const toast = useToast()
 const visibilityId = useId()
+const { focused: isFullScreen } = useBandLayoutFocus()
 
 const menuRef = ref(null)
 const renameDialogOpen = ref(false)

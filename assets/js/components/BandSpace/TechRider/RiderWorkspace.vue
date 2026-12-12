@@ -1,49 +1,52 @@
 <template>
-  <div ref="rootRef" class="grid md:grid-cols-[18rem_minmax(0,1fr)] gap-6">
-    <!-- Below md the outline would squeeze the editor, so it becomes a picker above it. -->
-    <div class="md:hidden flex flex-col gap-2">
-      <label for="rider-section-picker" class="text-sm font-medium">{{
-        t('band_space_tech_rider.workspace.section_label')
-      }}</label>
-      <Select
-        input-id="rider-section-picker"
-        :model-value="selectedId"
-        :options="pickerOptions"
-        option-label="label"
-        option-value="id"
-        class="w-full"
-        @update:model-value="selectItem"
-      />
-      <RiderAddSectionButton
-        v-if="!readOnly"
-        :present-types="presentTypes"
-        :adding="isAdding"
-        :can-copy="canCopy"
-        @add="handleAdd"
-        @copy="isCopyDialogVisible = true"
-      />
-      <RiderReadinessCard :items="items" @select="selectItem" />
-    </div>
-
-    <!-- The column carries the separator at full height, the outline sticks inside it. -->
-    <div class="hidden md:block md:border-r md:pr-6 border-surface-200 dark:border-surface-700">
-      <!-- Padded inside the scroll box, which clips both axes, so focus rings are not cut at the edges. -->
-      <div class="md:sticky md:top-4 md:max-h-[calc(100vh-2rem)] md:overflow-y-auto -mx-1 px-1 py-1">
-        <RiderOutline
-          :items="items"
-          :selected-id="selectedId"
-          :read-only="readOnly"
+  <div ref="rootRef" class="grid gap-6" :class="{ 'md:grid-cols-[18rem_minmax(0,1fr)]': !isFullScreen }">
+    <!-- Neither shows in the stage plot's « Plein écran ». -->
+    <template v-if="!isFullScreen">
+      <!-- Below md the outline would squeeze the editor, so it becomes a picker above it. -->
+      <div class="md:hidden flex flex-col gap-2">
+        <label for="rider-section-picker" class="text-sm font-medium">{{
+          t('band_space_tech_rider.workspace.section_label')
+        }}</label>
+        <Select
+          input-id="rider-section-picker"
+          :model-value="selectedId"
+          :options="pickerOptions"
+          option-label="label"
+          option-value="id"
+          class="w-full"
+          @update:model-value="selectItem"
+        />
+        <RiderAddSectionButton
+          v-if="!readOnly"
+          :present-types="presentTypes"
           :adding="isAdding"
           :can-copy="canCopy"
-          @select="selectItem"
-          @reorder="handleReorder"
-          @toggle-included="handleToggleIncluded"
           @add="handleAdd"
           @copy="isCopyDialogVisible = true"
         />
-        <RiderReadinessCard class="mt-4" :items="items" @select="selectItem" />
+        <RiderReadinessCard :items="items" @select="selectItem" />
       </div>
-    </div>
+
+      <!-- The column carries the separator at full height, the outline sticks inside it. -->
+      <div class="hidden md:block md:border-r md:pr-6 border-surface-200 dark:border-surface-700">
+        <!-- Padded inside the scroll box, which clips both axes, so focus rings are not cut at the edges. -->
+        <div class="md:sticky md:top-4 md:max-h-[calc(100vh-2rem)] md:overflow-y-auto -mx-1 px-1 py-1">
+          <RiderOutline
+            :items="items"
+            :selected-id="selectedId"
+            :read-only="readOnly"
+            :adding="isAdding"
+            :can-copy="canCopy"
+            @select="selectItem"
+            @reorder="handleReorder"
+            @toggle-included="handleToggleIncluded"
+            @add="handleAdd"
+            @copy="isCopyDialogVisible = true"
+          />
+          <RiderReadinessCard class="mt-4" :items="items" @select="selectItem" />
+        </div>
+      </div>
+    </template>
 
     <RiderSectionPanel
       v-if="selectedItem"
@@ -85,6 +88,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useBandLayoutFocus } from '../../../composables/useBandLayoutFocus.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { movedIds } from '../../../utils/listOrder.js'
 import {
@@ -115,6 +119,7 @@ const route = useRoute()
 const router = useRouter()
 const confirm = useConfirm()
 const toast = useToast()
+const { focused: isFullScreen } = useBandLayoutFocus()
 
 const isAdding = ref(false)
 const isCopyDialogVisible = ref(false)
