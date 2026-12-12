@@ -1,4 +1,4 @@
-import { LABEL_SIDES } from '../constants/stagePlot.js'
+import { LABEL_CHARACTER_EM, LABEL_LINE_HEIGHT, LABEL_SIDES } from '../constants/stagePlot.js'
 import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './stagePlotScale.js'
 
 /**
@@ -6,10 +6,6 @@ import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './st
  * of concept's declutterLabels(). Pure, and measured on an estimate rather than the DOM, so the
  * editor can run it at the PDF's size as easily as at the Plan's.
  */
-
-/** A character's average advance, in ems: a little wide for Inter, so the estimate errs roomy. */
-const LABEL_CHARACTER_EM = 0.6
-const LABEL_LINE_HEIGHT = 1.25
 
 const DEFAULT_LABEL_SIDE = LABEL_SIDES[0]
 

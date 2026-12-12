@@ -28,14 +28,14 @@
             {% for element in item.elements|filter(element => element.label) %}
                 <span
                     class="stage-label stage-label-{{ element.label_side }}"
-                    style="left:{{ element.label_left }}mm;top:{{ element.label_top }}mm;font-size:{{ item.label_font_size }}mm{% if element.label_colour %};color:{{ element.label_colour }}{% endif %}"
+                    style="left:{{ element.label_left }}mm;top:{{ element.label_top }}mm;font-size:{{ item.label_font_size }}mm;line-height:{{ item.label_line_height }}{% if element.label_colour %};color:{{ element.label_colour }}{% endif %}"
                 >{{ element.label }}</span>
             {% endfor %}
-            {# The element's input channels, on the side its label leaves free. #}
+            {# The element's input channels, on the side the layout found free, boxed as it measured them. #}
             {% for element in item.elements|filter(element => element.channels) %}
                 <span
                     class="stage-channels stage-label-{{ element.channels_side }}"
-                    style="left:{{ element.channels_left }}mm;top:{{ element.channels_top }}mm;font-size:{{ item.label_font_size }}mm"
+                    style="left:{{ element.channels_left }}mm;top:{{ element.channels_top }}mm;font-size:{{ item.label_font_size }}mm;line-height:{{ item.label_line_height }};padding:0 {{ item.channels_padding }}mm;border:{{ item.channels_border }}mm solid currentColor"
                 >{{ element.channels }}</span>
             {% endfor %}
             <p class="stage-front" style="height:{{ item.front_bar_height }}mm;line-height:{{ item.front_bar_height }}mm">Face public</p>

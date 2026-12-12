@@ -167,9 +167,9 @@
         .stage-outline { position: absolute; inset: 0; }
         {# Anchored just past the element's box on its side, which the editor chose so no two labels meet. #}
         {# On white, as the Plan's labels are, so an outline or a shadow behind one never crosses its text. #}
+        {# The line height, and a channel box's padding and border, come from TechRiderStagePlotPrintLayout, which measures the boxes with them. #}
         .stage-label {
             position: absolute;
-            line-height: 1.25;
             white-space: nowrap;
             color: var(--muted);
             background: #fff;
@@ -177,11 +177,8 @@
         {# Bold and boxed, so a channel number never reads as part of a label. #}
         .stage-channels {
             position: absolute;
-            line-height: 1.25;
             white-space: nowrap;
             font-weight: bold;
-            padding: 0 0.6mm;
-            border: 0.2mm solid currentColor;
             border-radius: 0.6mm;
             background: #fff;
         }

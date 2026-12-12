@@ -48,6 +48,9 @@ class TechRiderStagePlotLimitsTest extends TestCase
             'PDF_LABEL_GAP_MM' => TechRiderStagePlotPrintLayout::LABEL_GAP_MM,
             'PDF_FRONT_BAR_MM' => TechRiderStagePlotPrintLayout::FRONT_BAR_MM,
             'RISER_OUTLINE_METRES' => TechRiderStagePlotPrintLayout::RISER_OUTLINE_METRES,
+            // The editor measures a label with these to choose its side, the PDF its channel boxes.
+            'LABEL_CHARACTER_EM' => TechRiderStagePlotPrintLayout::LABEL_CHARACTER_EM,
+            'LABEL_LINE_HEIGHT' => TechRiderStagePlotPrintLayout::LABEL_LINE_HEIGHT,
         ];
     }
 
@@ -142,7 +145,10 @@ class TechRiderStagePlotLimitsTest extends TestCase
         $this->assertSame(TechRiderStagePlotPrintLayout::DEFAULT_INK, $matches[1]);
     }
 
-    /** A side the editor stores has to be one the server accepts, and the PDF can place. */
+    /**
+     * A side the editor stores has to be one the server accepts, and the PDF can place. In the same
+     * order too: the PDF tries the sides in the enum's order to place the channels.
+     */
     public function test_the_label_sides_match_the_enum(): void
     {
         preg_match('/export const LABEL_SIDES = Object\.freeze\(\[([^\]]+)]\)/', $this->read(), $matches);
@@ -153,8 +159,6 @@ class TechRiderStagePlotLimitsTest extends TestCase
             static fn (TechRiderStagePlotLabelSide $side): string => $side->value,
             TechRiderStagePlotLabelSide::cases(),
         );
-        sort($sides);
-        sort($expected);
 
         $this->assertSame($expected, $sides);
     }

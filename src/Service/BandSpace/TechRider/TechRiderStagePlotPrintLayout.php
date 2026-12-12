@@ -12,6 +12,17 @@ use App\Validator\BandSpace\TechRider\TechRiderStagePlot;
  * Lays a stage plot out on the printed page, at real scale and in millimetres (#1463). The public
  * constants mirror stagePlot.js, pinned by TechRiderStagePlotLimitsTest, so the label sides the
  * editor stores hold on paper.
+ *
+ * @phpstan-type PrintedElement array{
+ *     icon: TechRiderStagePlotIcon,
+ *     colour: string|null,
+ *     footprint: array{width: float, depth: float},
+ *     rotation: int,
+ *     frame: TechRiderStagePlotPrintBox,
+ *     label: string|null,
+ *     label_side: TechRiderStagePlotLabelSide,
+ *     channels: string|null,
+ * }
  */
 readonly class TechRiderStagePlotPrintLayout
 {
@@ -24,7 +35,15 @@ readonly class TechRiderStagePlotPrintLayout
     public const float LABEL_FONT_SIZE_MM = 2.1;
     public const float LABEL_GAP_MM = 0.8;
 
-    /** The « Face public » bar across the bottom, which the editor keeps labels off. */
+    /** A character's average advance, in ems, and the line height: a label is measured as estimateLabelSize() does. */
+    public const float LABEL_CHARACTER_EM = 0.6;
+    public const float LABEL_LINE_HEIGHT = 1.25;
+
+    /** The box around an element's channels: its padding left and right, and its border. */
+    private const float CHANNELS_PADDING_MM = 0.6;
+    private const float CHANNELS_BORDER_MM = 0.2;
+
+    /** The « Face public » bar across the bottom, which the labels and the channels are kept off. */
     public const float FRONT_BAR_MM = 5.0;
 
     /** The light Plan's ink, for an element with no colour of its own. */
@@ -61,7 +80,7 @@ readonly class TechRiderStagePlotPrintLayout
         /** @var array<string, string> $uploads every picture the page prints, by the name Gotenberg serves it under */
         $uploads = [];
 
-        $elements = [];
+        $printedElements = [];
         foreach (is_array($document['elements'] ?? null) ? $document['elements'] : [] as $element) {
             $icon = is_array($element) ? $this->icon($element['icon'] ?? null) : null;
             if (!is_array($element) || $icon === null) {
@@ -69,7 +88,27 @@ readonly class TechRiderStagePlotPrintLayout
             }
 
             $channels = is_string($element['id'] ?? null) ? ($channelsByElement[$element['id']] ?? []) : [];
-            $elements[] = $this->element($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $workspace, $uploads, $channels);
+            $printedElements[] = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channels);
+        }
+
+        // Every label keeps the side the editor stored, so the channels are placed around all of them.
+        $taken = [];
+        foreach ($printedElements as $printedElement) {
+            if ($printedElement['label'] !== null) {
+                $taken[] = self::textBox($printedElement['frame'], $printedElement['label_side'], trim($printedElement['label']));
+            }
+        }
+
+        $elements = [];
+        foreach ($printedElements as $printedElement) {
+            ['frame' => $frame, 'label_side' => $labelSide, 'channels' => $channelsText] = $printedElement;
+            $channelsSide = $labelSide->opposite();
+            if ($channelsText !== null) {
+                [$channelsSide, $channelsBox] = self::placeChannels($frame, $channelsSide, $channelsText, $taken, $width, $height - self::FRONT_BAR_MM);
+                $taken[] = $channelsBox;
+            }
+
+            $elements[] = $this->element($printedElement, $channelsSide, $millimetresPerMetre, $workspace, $uploads);
         }
 
         usort($elements, static fn (array $a, array $b): int => $b['floor'] <=> $a['floor']);
@@ -98,6 +137,9 @@ readonly class TechRiderStagePlotPrintLayout
                 'stage_depth' => self::metres($stageWidth / $aspectRatio),
                 'scale_bar' => $this->scaleBar($millimetresPerMetre),
                 'label_font_size' => self::LABEL_FONT_SIZE_MM,
+                'label_line_height' => self::LABEL_LINE_HEIGHT,
+                'channels_padding' => self::CHANNELS_PADDING_MM,
+                'channels_border' => self::CHANNELS_BORDER_MM,
                 'front_bar_height' => self::FRONT_BAR_MM,
                 'elements' => $elements,
                 'legend' => $legend,
@@ -107,49 +149,77 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * @param array<array-key, mixed> $element
-     * @param array<string, string> $uploads
-     * @param list<int>             $channels
+     * What the page needs of an element before anything is printed: where it stands, and what it
+     * prints beside it.
      *
-     * @return array<string, mixed>
+     * @param array<array-key, mixed> $element
+     * @param list<int>               $channels
+     *
+     * @return PrintedElement
      */
-    private function element(
+    private function printedElement(
         array $element,
         TechRiderStagePlotIcon $icon,
         float $width,
         float $height,
         float $stageWidth,
         float $millimetresPerMetre,
-        string $workspace,
-        array &$uploads,
         array $channels,
     ): array {
-        $isResizable = $icon->isResizable();
         $footprint = $this->footprint($element, $icon, $stageWidth);
-        $picture = $isResizable ? $this->resizedPicture($icon, $footprint) : $this->artwork->pictureSize($icon);
         $rotation = is_int($element['rotation'] ?? null) ? $element['rotation'] : 0;
-        $centreX = (float) ($element['x'] ?? 0) * $width;
-        $centreY = (float) ($element['y'] ?? 0) * $height;
-        $footprintWidth = $footprint['width'] * $millimetresPerMetre;
-        $footprintDepth = $footprint['depth'] * $millimetresPerMetre;
-        $colour = $this->colourHex($element['colour'] ?? null);
         $label = is_string($element['label'] ?? null) && $element['label'] !== '' ? $element['label'] : null;
-        $side = TechRiderStagePlotLabelSide::tryFrom(is_string($element['label_side'] ?? null) ? $element['label_side'] : '')
-            ?? TechRiderStagePlotLabelSide::Below;
-        [$labelLeft, $labelTop] = $this->labelAnchor($side, $centreX, $centreY, $footprintWidth, $footprintDepth, $rotation);
-        // The stored side was measured for the label alone, so the opposite one is free of it.
-        $channelsSide = $side->opposite();
-        [$channelsLeft, $channelsTop] = $this->labelAnchor($channelsSide, $centreX, $centreY, $footprintWidth, $footprintDepth, $rotation);
+
+        return [
+            'icon' => $icon,
+            'colour' => $this->colourHex($element['colour'] ?? null),
+            'footprint' => $footprint,
+            'rotation' => $rotation,
+            'frame' => TechRiderStagePlotPrintBox::turned(
+                (float) ($element['x'] ?? 0) * $width,
+                (float) ($element['y'] ?? 0) * $height,
+                $footprint['width'] * $millimetresPerMetre,
+                $footprint['depth'] * $millimetresPerMetre,
+                $rotation,
+            ),
+            'label' => $label,
+            'label_side' => TechRiderStagePlotLabelSide::tryFrom(is_string($element['label_side'] ?? null) ? $element['label_side'] : '')
+                ?? TechRiderStagePlotLabelSide::Below,
+            'channels' => self::channelRanges($channels),
+        ];
+    }
+
+    /**
+     * @param PrintedElement        $printedElement
+     * @param array<string, string> $uploads
+     *
+     * @return array<string, mixed>
+     */
+    private function element(
+        array $printedElement,
+        TechRiderStagePlotLabelSide $channelsSide,
+        float $millimetresPerMetre,
+        string $workspace,
+        array &$uploads,
+    ): array {
+        $icon = $printedElement['icon'];
+        $footprint = $printedElement['footprint'];
+        $frame = $printedElement['frame'];
+        $isResizable = $icon->isResizable();
+        $picture = $isResizable ? $this->resizedPicture($icon, $footprint) : $this->artwork->pictureSize($icon);
+        $colour = $printedElement['colour'];
+        [$labelLeft, $labelTop] = $frame->anchor($printedElement['label_side'], self::LABEL_GAP_MM);
+        [$channelsLeft, $channelsTop] = $frame->anchor($channelsSide, self::LABEL_GAP_MM);
         $ink = $colour ?? self::DEFAULT_INK;
 
         return [
             'icon' => $icon->value,
             'image' => $isResizable ? $this->resizedFill($icon, $footprint, $workspace, $uploads) : $this->fill($icon, $uploads),
-            'left' => round($centreX, 3),
-            'top' => round($centreY, 3),
-            'width' => round($footprintWidth, 3),
-            'height' => round($footprintDepth, 3),
-            'rotation' => $rotation,
+            'left' => round($frame->centreX, 3),
+            'top' => round($frame->centreY, 3),
+            'width' => round($footprint['width'] * $millimetresPerMetre, 3),
+            'height' => round($footprint['depth'] * $millimetresPerMetre, 3),
+            'rotation' => $printedElement['rotation'],
             'picture_width' => round($picture['width'] * $millimetresPerMetre, 3),
             'picture_height' => round($picture['depth'] * $millimetresPerMetre, 3),
             'floor' => $icon->isFloor(),
@@ -157,16 +227,69 @@ readonly class TechRiderStagePlotPrintLayout
             'outline' => $isResizable ? round(self::RISER_OUTLINE_METRES * $millimetresPerMetre, 3) : null,
             'ink' => $ink,
             'ink_image' => $isResizable ? null : $this->ink($icon, $ink, $uploads),
-            'label' => $label,
+            'label' => $printedElement['label'],
             'label_colour' => $colour,
-            'label_side' => $side->value,
+            'label_side' => $printedElement['label_side']->value,
             'label_left' => round($labelLeft, 3),
             'label_top' => round($labelTop, 3),
-            'channels' => self::channelRanges($channels),
+            'channels' => $printedElement['channels'],
             'channels_side' => $channelsSide->value,
             'channels_left' => round($channelsLeft, 3),
             'channels_top' => round($channelsTop, 3),
         ];
+    }
+
+    /**
+     * The first side whose box stays on the stage and covers nothing already placed, the preferred one
+     * first and then LABEL_SIDES order, which the enum's cases follow. With none free, the preferred one.
+     *
+     * @param list<TechRiderStagePlotPrintBox> $taken
+     *
+     * @return array{TechRiderStagePlotLabelSide, TechRiderStagePlotPrintBox}
+     */
+    private static function placeChannels(
+        TechRiderStagePlotPrintBox $frame,
+        TechRiderStagePlotLabelSide $preferred,
+        string $channels,
+        array $taken,
+        float $width,
+        float $height,
+    ): array {
+        $sides = [$preferred, ...array_filter(
+            TechRiderStagePlotLabelSide::cases(),
+            static fn (TechRiderStagePlotLabelSide $side): bool => $side !== $preferred,
+        )];
+
+        foreach ($sides as $side) {
+            $box = self::textBox($frame, $side, $channels, self::CHANNELS_PADDING_MM, self::CHANNELS_BORDER_MM);
+            if ($box->isWithin($width, $height) && !array_any($taken, static fn (TechRiderStagePlotPrintBox $other): bool => $box->overlaps($other))) {
+                return [$side, $box];
+            }
+        }
+
+        return [$preferred, self::textBox($frame, $preferred, $channels, self::CHANNELS_PADDING_MM, self::CHANNELS_BORDER_MM)];
+    }
+
+    /** A text's box on that side of the frame, with its padding left and right and its border, as estimateLabelSize() measures it. */
+    private static function textBox(
+        TechRiderStagePlotPrintBox $frame,
+        TechRiderStagePlotLabelSide $side,
+        string $text,
+        float $padding = 0.0,
+        float $border = 0.0,
+    ): TechRiderStagePlotPrintBox {
+        return $frame->beside(
+            $side,
+            self::textWidth($text) + 2 * ($padding + $border),
+            self::LABEL_FONT_SIZE_MM * self::LABEL_LINE_HEIGHT + 2 * $border,
+            self::LABEL_GAP_MM,
+        );
+    }
+
+    /** Measured on an estimate rather than the printed font, as estimateLabelSize() measures. */
+    private static function textWidth(string $text): float
+    {
+        return mb_strlen($text) * self::LABEL_FONT_SIZE_MM * self::LABEL_CHARACTER_EM;
     }
 
     /**
@@ -246,32 +369,6 @@ readonly class TechRiderStagePlotPrintLayout
             'width' => $footprint['width'] + 2 * $margin['width'],
             'depth' => $footprint['depth'] + 2 * $margin['depth'],
         ];
-    }
-
-    /**
-     * Just past the rotated footprint's bounding box on that side. Mirrors labelAnchor() in
-     * stagePlotLabels.js, which decided the side against this geometry.
-     *
-     * @return array{float, float}
-     */
-    private function labelAnchor(
-        TechRiderStagePlotLabelSide $side,
-        float $centreX,
-        float $centreY,
-        float $footprintWidth,
-        float $footprintDepth,
-        int $rotation,
-    ): array {
-        $radians = deg2rad($rotation);
-        $halfX = (abs($footprintWidth * cos($radians)) + abs($footprintDepth * sin($radians))) / 2;
-        $halfY = (abs($footprintWidth * sin($radians)) + abs($footprintDepth * cos($radians))) / 2;
-
-        return match ($side) {
-            TechRiderStagePlotLabelSide::Below => [$centreX, $centreY + $halfY + self::LABEL_GAP_MM],
-            TechRiderStagePlotLabelSide::Above => [$centreX, $centreY - $halfY - self::LABEL_GAP_MM],
-            TechRiderStagePlotLabelSide::Right => [$centreX + $halfX + self::LABEL_GAP_MM, $centreY],
-            TechRiderStagePlotLabelSide::Left => [$centreX - $halfX - self::LABEL_GAP_MM, $centreY],
-        };
     }
 
     /** @return array{length: float, label: string} */
