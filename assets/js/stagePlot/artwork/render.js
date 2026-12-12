@@ -6,6 +6,7 @@ import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { greyAlphaPng } from './png.js'
+import { withoutColourProfile } from './webp.js'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 const OUTPUT = join(ROOT, 'public/images/band_space/stage_plot')
@@ -15,12 +16,13 @@ const SETTINGS = {
   pixelsPerMetre: 530,
   // About 0.25 mm on that print, the weight the stage plot's symbols were calibrated to.
   inkWidth: 3,
+  // A catalogue tile at 2x: on a 390 px phone it is 84 CSS pixels wide, three to a row.
   thumbnailSize: 168,
   // The dark fill and the tile: smooth shading, where a lossy WebP this good shows no artefact.
-  webpQuality: 0.9,
+  webpQuality: 0.8,
   // The dark fill is only drawn on screens, under the ink drawn at full density, which keeps the
-  // edges sharp: half the print density is enough for its soft shading, at a quarter of the weight.
-  darkScale: 0.5
+  // edges sharp: its soft shading looks the same at 0.4 of the print density, a sixth of the pixels.
+  darkScale: 0.4
 }
 // Past this, lower the density or the WebP quality: the pictures ship with every deploy.
 const SIZE_BUDGET_BYTES = 5 * 1024 * 1024
@@ -91,7 +93,7 @@ try {
     )
     for (const [path, picture] of Object.entries(files)) {
       const bytes = picture.webp
-        ? Buffer.from(picture.webp, 'base64')
+        ? withoutColourProfile(Buffer.from(picture.webp, 'base64'))
         : greyAlphaPng(picture.width, picture.height, Buffer.from(picture.greyAlpha, 'base64'))
       await mkdir(dirname(join(OUTPUT, path)), { recursive: true })
       if (await writeIfChanged(join(OUTPUT, path), bytes)) changed++

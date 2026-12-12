@@ -51,6 +51,23 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         self::assertSame([], $notTruecolour, 'These pictures are not truecolour with a transparent corner.');
     }
 
+    /** Chrome tags every WebP with its colour profile, which the artwork script drops: 92 KiB of the 5 MiB budget. */
+    public function test_no_webp_picture_carries_a_colour_profile(): void
+    {
+        $tagged = [];
+        foreach (TechRiderStagePlotIcon::cases() as $icon) {
+            foreach ([TechRiderStagePlotPicture::DarkFill, TechRiderStagePlotPicture::Thumbnail] as $picture) {
+                $webp = file_get_contents($this->publicPath($icon->picturePath($picture)));
+                self::assertIsString($webp);
+                if (in_array('ICCP', $this->webpChunkTypes($webp), true)) {
+                    $tagged[] = $icon->picturePath($picture);
+                }
+            }
+        }
+
+        self::assertSame([], $tagged, 'These pictures carry an ICC profile. Run npm run stage-plot-artwork.');
+    }
+
     /** The other direction: a picture with no case is rendered from a model nothing can place. */
     public function test_every_rendered_picture_has_an_icon(): void
     {
@@ -77,7 +94,7 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     /**
      * The Plan and the PDF lay the ink mask over the fill in one box, and TechRiderStagePlotArtwork
      * sizes every plan picture from the light fill: a mask of another size would print beside its
-     * picture. The dark fill spans the same box at half the pixels, so only its proportions must match.
+     * picture. The dark fill spans the same box in fewer pixels, so only its proportions must match.
      */
     public function test_the_plan_pictures_of_an_icon_share_one_box(): void
     {
@@ -86,9 +103,14 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             [$width, $depth] = $this->pixelSize($icon, TechRiderStagePlotPicture::LightFill);
             [$inkWidth, $inkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::InkMask);
             [$darkWidth, $darkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::DarkFill);
-            // Each side of the dark fill is rounded to the pixel on its own.
-            $darkAspectHolds = abs($darkWidth - $width / 2) <= 1 && abs($darkDepth - $depth / 2) <= 1;
-            if ([$inkWidth, $inkDepth] !== [$width, $depth] || !$darkAspectHolds) {
+            // Each side of the dark fill is rounded to the pixel on its own, so the shorter side
+            // follows the scale of the longer one within a pixel.
+            $darkAspectHolds = $width >= $depth
+                ? abs($darkDepth - $depth * $darkWidth / $width) <= 1
+                : abs($darkWidth - $width * $darkDepth / $depth) <= 1;
+            // Fewer pixels, never more: the dark fill is only drawn on screens.
+            $darkFits = $darkWidth > 0 && $darkWidth <= $width && $darkDepth > 0 && $darkDepth <= $depth;
+            if ([$inkWidth, $inkDepth] !== [$width, $depth] || !$darkAspectHolds || !$darkFits) {
                 $mismatched[] = sprintf('%s (%dx%d, ink %dx%d, dark %dx%d)', $icon->value, $width, $depth, $inkWidth, $inkDepth, $darkWidth, $darkDepth);
             }
         }
@@ -141,6 +163,25 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         self::assertIsArray($size, sprintf('%s is not readable.', $icon->picturePath($picture)));
 
         return [$size[0], $size[1]];
+    }
+
+    /**
+     * A WebP is a RIFF file: a 12-byte header, then chunks of a type, a size and a payload padded to
+     * an even length.
+     *
+     * @return list<string>
+     */
+    private function webpChunkTypes(string $webp): array
+    {
+        $types = [];
+        $offset = 12;
+        while ($offset + 8 <= \strlen($webp)) {
+            $types[] = substr($webp, $offset, 4);
+            $size = unpack('V', $webp, $offset + 4)[1];
+            $offset += 8 + $size + $size % 2;
+        }
+
+        return $types;
     }
 
     private function imageDirectory(): string

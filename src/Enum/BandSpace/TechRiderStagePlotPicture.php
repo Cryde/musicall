@@ -12,7 +12,7 @@ enum TechRiderStagePlotPicture: string
     /** Seen from above in the light Plan's fill, with its soft shadow. The PDF prints this one. */
     case LightFill = 'plan/light';
 
-    /** The dark Plan's fill, the same metres at half the pixels: it is only drawn on screens. */
+    /** The dark Plan's fill, the same metres in fewer pixels: it is only drawn on screens. */
     case DarkFill = 'plan/dark';
 
     /** The ink alone, as an alpha mask, filled with the element's colour where it is drawn. */
