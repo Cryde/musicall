@@ -7,8 +7,8 @@ namespace App\Enum\BandSpace;
  *
  * A seed, not a schema: these are ordinary rows once created, free to be renamed, reordered or
  * deleted. They exist so a new rider is a prompt rather than a blank page, and each one uses the type
- * built for it: the contacts come from the roster, the plot and the patch list have their editors.
- * Riders created before this change keep the seven text items they were given.
+ * built for it: the contacts come from the roster, the plot, the patch list and the backline have
+ * their editors, the catering is free text. Riders created earlier keep the items they were given.
  */
 enum TechRiderDefaultItem: string
 {
@@ -35,7 +35,8 @@ enum TechRiderDefaultItem: string
             self::MembersAndContacts => TechRiderItemType::Contacts,
             self::StagePlot => TechRiderItemType::StagePlot,
             self::PatchList => TechRiderItemType::PatchList,
-            self::Backline, self::Catering => TechRiderItemType::Text,
+            self::Backline => TechRiderItemType::Backline,
+            self::Catering => TechRiderItemType::Text,
         };
     }
 }
