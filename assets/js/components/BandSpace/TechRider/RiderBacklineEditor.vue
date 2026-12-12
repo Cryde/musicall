@@ -50,7 +50,8 @@ const props = defineProps({
   highlightedElementId: { type: String, default: null }
 })
 
-const emit = defineEmits(['row-hover'])
+/** `reseeded` when the rows on screen were replaced by the server's. */
+const emit = defineEmits(['row-hover', 'reseeded'])
 
 /** Mirrors TechRiderBacklineRows::MAX_ROWS. */
 const MAX_ROWS = 64
@@ -66,6 +67,8 @@ const {
   globalError,
   errorCounts,
   seed,
+  payloadRows,
+  restoreRows,
   serialise,
   serialiseList,
   clearErrors,
@@ -129,8 +132,17 @@ const { flush } = useRiderRowsAutosave({
   validate,
   onSaved: clearErrors,
   onRefused: applyViolations,
+  onReseeded: () => emit('reseeded'),
   globalError
 })
 
-defineExpose({ rowsByList, errorCounts, addRows, removeRows, maxRows: MAX_ROWS })
+defineExpose({
+  rowsByList,
+  errorCounts,
+  addRows,
+  removeRows,
+  payloadRows,
+  restoreRows,
+  maxRows: MAX_ROWS
+})
 </script>

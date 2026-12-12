@@ -74,7 +74,8 @@ const props = defineProps({
   showTabs: { type: Boolean, default: true }
 })
 
-const emit = defineEmits(['row-hover'])
+/** `reseeded` when the rows on screen were replaced by the server's. */
+const emit = defineEmits(['row-hover', 'reseeded'])
 
 /** Mirrors TechRiderPatchRows::MAX_ROWS_PER_DIRECTION. */
 const MAX_ROWS_PER_DIRECTION = 64
@@ -94,6 +95,8 @@ const {
   globalError,
   errorCounts,
   seed,
+  payloadRows,
+  restoreRows,
   serialise,
   serialiseList,
   clearErrors,
@@ -173,6 +176,7 @@ const { flush } = useRiderRowsAutosave({
   validate,
   onSaved: clearErrors,
   onRefused: applyViolations,
+  onReseeded: () => emit('reseeded'),
   globalError
 })
 
@@ -181,6 +185,8 @@ defineExpose({
   errorCounts,
   addRows,
   removeRows,
+  payloadRows,
+  restoreRows,
   maxRows: MAX_ROWS_PER_DIRECTION
 })
 

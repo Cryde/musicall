@@ -31,18 +31,48 @@
               })
             }}
           </span>
-          <!-- Hidden where the browser draws no WebGL: the Plan is then the only view. -->
-          <SelectButton
-            v-if="canShow3d"
-            v-model="view"
-            :options="viewOptions"
-            option-label="label"
-            option-value="value"
-            :allow-empty="false"
-            size="small"
-            :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
-            class="ml-auto"
-          />
+          <div class="ml-auto flex flex-wrap items-center gap-3">
+            <div
+              v-if="!readOnly"
+              role="group"
+              :aria-label="t('band_space_tech_rider.history.label')"
+              class="flex items-center gap-1"
+            >
+              <Button
+                v-tooltip.top="t('band_space_tech_rider.history.undo_shortcut')"
+                icon="pi pi-undo"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                :aria-label="t('band_space_tech_rider.history.undo')"
+                :disabled="!canUndo"
+                @click="undo"
+              />
+              <Button
+                v-tooltip.top="t('band_space_tech_rider.history.redo_shortcut')"
+                icon="pi pi-undo -scale-x-100"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                :aria-label="t('band_space_tech_rider.history.redo')"
+                :disabled="!canRedo"
+                @click="redo"
+              />
+            </div>
+            <!-- Hidden where the browser draws no WebGL: the Plan is then the only view. -->
+            <SelectButton
+              v-if="canShow3d"
+              v-model="view"
+              :options="viewOptions"
+              option-label="label"
+              option-value="value"
+              :allow-empty="false"
+              size="small"
+              :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
+            />
+          </div>
         </div>
 
         <!-- The same document in every view, edited the same way, so the autosave sees no difference.
@@ -60,6 +90,7 @@
           @place="placeAt"
           @edit-label="focusLabelFor"
           @delete="removeElement"
+          @gesture-end="commitStep"
           @unavailable="handle3dUnavailable"
         />
         <StagePlotCanvas
@@ -75,6 +106,7 @@
           @place="placeAt"
           @edit-label="focusLabelFor"
           @delete="removeElement"
+          @gesture-end="commitStep"
         />
 
         <!-- The plot in words. A drawing conveys nothing to a screen reader, so the same
@@ -135,7 +167,8 @@
       :element-names="elementNames"
       :highlighted-element-id="selectedId"
       @row-hover="(id) => (pointedId = id)"
-      @created="(lists) => proposeRows([...elements], lists)"
+      @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
+      @reseeded="resetHistory"
     />
   </div>
 </template>
@@ -144,9 +177,10 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { useConfirm } from 'primevue/useconfirm'
 import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useActionToast } from '../../../composables/useActionToast.js'
+import { useEditHistory } from '../../../composables/useEditHistory.js'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
 import { PLOT_ROW_SECTIONS } from '../../../constants/plotRowSections.js'
 import {
@@ -219,7 +253,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const confirm = useConfirm()
+const actionToast = useActionToast()
 
 const techRidersStore = useBandTechRidersStore()
 
@@ -314,48 +348,31 @@ function toggleSuggestion({ suggestion, checked }) {
   const rows = plotRows.value
   if (!element || !rows[suggestion.list]) return
 
-  if (checked) {
-    dockRef.value.addRows(suggestedRows([{ element, suggestion }], plotWith(rows)))
-  } else {
-    removeRowsOf(suggestion.list, rowMatcher(element.id, suggestion.key))
-  }
+  recordStep(() => {
+    if (checked) {
+      dockRef.value.addRows(suggestedRows([{ element, suggestion }], plotWith(rows)))
+    } else {
+      removeRowsOf(suggestion.list, rowMatcher(element.id, suggestion.key))
+    }
+  })
 }
 
 function removeHintRow({ elementId, list, key }) {
-  removeRowsOf(list, rowMatcher(elementId, key))
+  recordStep(() => removeRowsOf(list, rowMatcher(elementId, key)))
 }
 
-/**
- * The element is gone at once, its rows only when the band says so: they may have been edited
- * since, and a patch list or a backline can stand without its plot. One question, naming each
- * section that had rows.
- */
-function offerToRemoveRows(element) {
+/** The rows linked to `element`, section by section, or null when it has none. */
+function linkedRowsText(element) {
   const counts = linkedRowCounts(plotRows.value, element.id)
   const sectionCounts = PLOT_ROW_SECTIONS.map((section) => ({
     section,
     count: section.lists.reduce((sum, list) => sum + (counts[list] ?? 0), 0)
   })).filter(({ count }) => count > 0)
-  const total = sectionCounts.reduce((sum, { count }) => sum + count, 0)
-  if (total === 0 || props.readOnly) return
+  if (sectionCounts.length === 0) return null
 
-  const rows = new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
+  return new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
     sectionCounts.map(({ section, count }) => t(section.rowsKey, count))
   )
-
-  confirm.require({
-    header: t('band_space_tech_rider.patch_dock.remove_rows_header'),
-    message: t(
-      'band_space_tech_rider.patch_dock.remove_rows_message',
-      { element: elementName(element, iconsBySlug.value), rows },
-      total
-    ),
-    icon: 'pi pi-question-circle',
-    acceptLabel: t('band_space_tech_rider.patch_dock.remove_rows_accept'),
-    rejectLabel: t('band_space_tech_rider.patch_dock.remove_rows_reject'),
-    acceptProps: { severity: 'danger' },
-    accept: () => dockRef.value?.removeRows(rowMatcher(element.id))
-  })
 }
 
 /**
@@ -424,8 +441,8 @@ function serialise() {
   return JSON.stringify(toPlot())
 }
 
-function seedPlot() {
-  const plot = props.content ?? {}
+/** Puts a plot document on screen: the server's, or a step of the history. */
+function applyPlot(plot) {
   const stageWidth = stageWidthOf(plot.stage)
   elements.splice(
     0,
@@ -452,6 +469,10 @@ function seedPlot() {
   selectedId.value = elements.some((element) => element.id === selectedId.value)
     ? selectedId.value
     : null
+}
+
+function seedPlot() {
+  applyPlot(props.content ?? {})
   globalError.value = null
 }
 
@@ -500,11 +521,14 @@ function addElement(slug, x, y) {
   return element
 }
 
+/** An element and the rows it brings, one step. */
 function placeAt({ slug, x, y }) {
-  const element = addElement(slug, x, y)
-  if (!element) return
-  focusElement(element.id)
-  proposeRows([element])
+  recordStep(() => {
+    const element = addElement(slug, x, y)
+    if (!element) return
+    focusElement(element.id)
+    proposeRows([element])
+  })
 }
 
 /**
@@ -512,17 +536,16 @@ function placeAt({ slug, x, y }) {
  * fixed spot is deliberate, because a pointerless user has no cursor position to place at.
  */
 function placeInMiddle(slug) {
-  const element = addElement(slug, snapFraction(0.5), snapFraction(0.5))
-  if (!element) return
-  focusElement(element.id)
-  proposeRows([element])
+  placeAt({ slug, x: snapFraction(0.5), y: snapFraction(0.5) })
+}
+
+function activeView() {
+  return view.value === 'plan' ? canvasRef.value : stage3dRef.value
 }
 
 function focusElement(id) {
   // Focus moves to the new element so the arrows act on it immediately, with no click needed.
-  requestAnimationFrame(() =>
-    (view.value === 'plan' ? canvasRef.value : stage3dRef.value)?.focusElement(id)
-  )
+  requestAnimationFrame(() => activeView()?.focusElement(id))
 }
 
 /** The scene could not start or lost its context: back to the Plan, and no switch to fail again. */
@@ -540,29 +563,51 @@ function duplicateElement(id) {
   const source = elements.find((element) => element.id === id)
   if (!source) return
 
-  // Offset, so the copy is visible instead of sitting exactly on top of the original.
-  const copy = addElement(source.icon, snapFraction(source.x + 0.05), snapFraction(source.y + 0.05))
-  if (!copy) return
+  recordStep(() => {
+    // Offset, so the copy is visible instead of sitting exactly on top of the original.
+    const copy = addElement(
+      source.icon,
+      snapFraction(source.x + 0.05),
+      snapFraction(source.y + 0.05)
+    )
+    if (!copy) return
 
-  Object.assign(copy, {
-    rotation: source.rotation,
-    label: source.label,
-    colour: source.colour,
-    ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
+    Object.assign(copy, {
+      rotation: source.rotation,
+      label: source.label,
+      colour: source.colour,
+      ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
+    })
+    focusElement(copy.id)
+    // After the label is copied, since a vocal's row is named after it.
+    proposeRows([copy])
   })
-  focusElement(copy.id)
-  // After the label is copied, since a vocal's row is named after it.
-  proposeRows([copy])
 }
 
+/**
+ * Its linked rows go with it, in the same step: they described this element. Nothing asks first,
+ * the toast's « Annuler » brings both back.
+ */
 function removeElement(id) {
   const index = elements.findIndex((element) => element.id === id)
   if (index === -1) return
 
-  const [removed] = elements.splice(index, 1)
-  if (selectedId.value === id) selectedId.value = null
-  if (pointedId.value === id) pointedId.value = null
-  offerToRemoveRows(removed)
+  const element = elements[index]
+  const name = elementName(element, iconsBySlug.value)
+  const rows = linkedRowsText(element)
+  recordStep(() => {
+    elements.splice(index, 1)
+    if (selectedId.value === id) selectedId.value = null
+    if (pointedId.value === id) pointedId.value = null
+    dockRef.value?.removeRows(rowMatcher(id))
+  })
+
+  actionToast.show(
+    rows
+      ? t('band_space_tech_rider.history.removed_with_rows', { element: name, rows })
+      : t('band_space_tech_rider.history.removed', { element: name }),
+    { label: t('band_space_tech_rider.history.undo'), ...undoOffer() }
+  )
 }
 
 /** A double click or Enter on the canvas sends the user to the label field rather than editing inline. */
@@ -578,7 +623,7 @@ function updateStage(size) {
 }
 
 function addLegendEntry(entry) {
-  legend.push(entry)
+  recordStep(() => legend.push(entry))
 }
 
 function updateLegendEntry({ index, label }) {
@@ -586,7 +631,7 @@ function updateLegendEntry({ index, label }) {
 }
 
 function removeLegendEntry(index) {
-  legend.splice(index, 1)
+  recordStep(() => legend.splice(index, 1))
 }
 
 async function loadIcons() {
@@ -628,9 +673,48 @@ const { markSaved, shouldReseed } = useSnapshotAutosave({
   }
 })
 
+// Undo and redo (#1483) ----------------------------------------------------------------------
+
+/**
+ * A step is the plot and the dock's rows together, so « Annuler » after removing a drum kit brings
+ * back the kit and its rows at once.
+ */
+function historySnapshot() {
+  return JSON.stringify({ plot: toPlot(), rows: dockRef.value?.rowsSnapshot() ?? {} })
+}
+
+/**
+ * Written like any edit, never marked saved, so both autosaves send what it brings back. A half
+ * the step left alone stays as it is on screen.
+ */
+function restoreSnapshot(snapshot) {
+  const { plot, rows } = JSON.parse(snapshot)
+  if (JSON.stringify(plot) !== serialise()) applyPlot(plot)
+  dockRef.value?.restoreRows(rows)
+}
+
+// Every replacement from the server resets it, so an undo never brings back what another member
+// saved over: the plot reseeded below, the rows reseeded or reloaded after a 409, another section.
+const {
+  canUndo,
+  canRedo,
+  reset: resetHistory,
+  commit: commitStep,
+  record: recordStep,
+  undo,
+  redo,
+  undoOffer
+} = useEditHistory({
+  snapshot: historySnapshot,
+  restore: restoreSnapshot,
+  isEditable: () => !props.readOnly && !isLoadingIcons.value,
+  isGesturing: () => activeView()?.isGestureRunning() ?? false
+})
+
 function seed() {
   seedPlot()
   markSaved()
+  resetHistory()
 }
 
 /** The server's plot in the shape `serialise` produces, to compare without reseeding. */
@@ -656,6 +740,8 @@ watch(iconsBySlug, (bySlug) => {
   const untouched = serialise() === serialiseServerPlot()
   documentIcons = bySlug
   if (untouched) markSaved()
+  // A step read before it would not come back as it was.
+  resetHistory()
 })
 
 loadIcons()

@@ -23,6 +23,7 @@ import { useSnapshotAutosave } from './useSnapshotAutosave.js'
  * @param {function} options.validate        () => string|null
  * @param {function} options.onSaved         () => void
  * @param {function} options.onRefused       (violations) => void
+ * @param {function} options.onReseeded      () => void, the rows replaced by the server's
  * @param {import('vue').Ref} options.globalError
  */
 export function useRiderRowsAutosave({
@@ -39,6 +40,7 @@ export function useRiderRowsAutosave({
   validate,
   onSaved,
   onRefused,
+  onReseeded,
   globalError
 }) {
   const techRidersStore = useBandTechRidersStore()
@@ -84,6 +86,7 @@ export function useRiderRowsAutosave({
   function seed(list = serverList(), date = serverDate()) {
     seedFrom(list, date)
     markSaved()
+    onReseeded()
   }
 
   /**
