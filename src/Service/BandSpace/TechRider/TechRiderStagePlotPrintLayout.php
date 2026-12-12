@@ -390,7 +390,7 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * Gotenberg serves an upload under its basename: `{slug}.png`, which no ink or resized name can take.
+     * Gotenberg serves an upload under its basename, the icon's slug, which no ink or resized name can take.
      *
      * @param array<string, string> $uploads
      */

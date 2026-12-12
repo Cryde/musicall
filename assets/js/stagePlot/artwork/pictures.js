@@ -46,12 +46,12 @@ export function renderPictures(
   }
   const camera = planCamera(frame.width / pixelsPerMetre, frame.height / pixelsPerMetre)
   const files = {
-    [`plan/light/${slug}.png`]: greyAlpha(planFill(model, shadow, 'light', frame, camera)),
+    [`plan/light/${slug}.webp`]: greyAlpha(planFill(model, shadow, 'light', frame, camera)),
     [`plan/dark/${slug}.webp`]: webp(
       planFill(model, shadow, 'dark', scaled(frame, darkScale), camera),
       webpQuality
     ),
-    [`plan/ink/${slug}.png`]: greyAlpha(planInk(model, inkWidth, frame, camera)),
+    [`plan/ink/${slug}.webp`]: greyAlpha(planInk(model, inkWidth, frame, camera)),
     [`thumb/${slug}.webp`]: webp(thumbnail(model, thumbnailSize), webpQuality)
   }
   shadow.texture.dispose()
@@ -282,8 +282,8 @@ function webp(canvas, quality) {
 }
 
 /**
- * Two bytes a pixel, base64: the luma and the alpha. The light fill is grey within a few levels (only
- * the floor's bounce light tints it), and the ink is black.
+ * Two bytes a pixel, base64: the luma and the alpha, which render.js hands to cwebp. The light fill is
+ * grey within a few levels (only the floor's bounce light tints it), and the ink is black.
  */
 function greyAlpha(canvas) {
   const { width, height } = canvas

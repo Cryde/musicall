@@ -4,8 +4,8 @@ namespace App\Enum\BandSpace;
 
 /**
  * The pictures `npm run stage-plot-artwork` renders for every icon (#1462). The value is the
- * directory under TechRiderStagePlotIcon::IMAGE_DIRECTORY, and every picture of an icon carries the
- * icon's slug as its filename, with the extension of its format.
+ * directory under TechRiderStagePlotIcon::IMAGE_DIRECTORY, and every picture of an icon is a WebP
+ * named by the icon's slug.
  */
 enum TechRiderStagePlotPicture: string
 {
@@ -21,12 +21,8 @@ enum TechRiderStagePlotPicture: string
     /** The catalogue tile. */
     case Thumbnail = 'thumb';
 
-    /** GD reads the light fill and the ink to print the PDF, so they stay PNGs; only browsers read the other two. */
     public function extension(): string
     {
-        return match ($this) {
-            self::LightFill, self::InkMask => 'png',
-            self::DarkFill, self::Thumbnail => 'webp',
-        };
+        return 'webp';
     }
 }

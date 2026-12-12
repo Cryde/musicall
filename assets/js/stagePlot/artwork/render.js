@@ -1,11 +1,11 @@
 // `npm run stage-plot-artwork`: renders every model of the registry into the stage plot's pictures
-// and their manifest, through the local Chrome. A developer runs it and commits the output; CI never
+// and their manifest, through the local Chrome and cwebp. A developer runs it and commits the output; CI never
 // does. The output is deterministic, so a second run changes no file unless a model changed.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
-import { greyAlphaPng } from './png.js'
+import { checkCwebp, losslessWebp } from './cwebp.js'
 import { withoutColourProfile } from './webp.js'
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -66,6 +66,7 @@ async function removeStale(written) {
   }
 }
 
+await checkCwebp()
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
@@ -91,10 +92,11 @@ try {
       ([name, settings]) => window.stagePlotArtwork.renderPictures(name, settings),
       [slug, SETTINGS]
     )
-    for (const [path, picture] of Object.entries(files)) {
-      const bytes = picture.webp
-        ? withoutColourProfile(Buffer.from(picture.webp, 'base64'))
-        : greyAlphaPng(picture.width, picture.height, Buffer.from(picture.greyAlpha, 'base64'))
+    // cwebp at its best effort takes seconds a picture, so a model's pictures are encoded side by side.
+    const encoded = await Promise.all(
+      Object.entries(files).map(async ([path, picture]) => [path, await encode(picture)])
+    )
+    for (const [path, bytes] of encoded) {
       await mkdir(dirname(join(OUTPUT, path)), { recursive: true })
       if (await writeIfChanged(join(OUTPUT, path), bytes)) changed++
       written.add(path)
@@ -116,6 +118,12 @@ try {
     console.warn('Over 5 MB: lower the density or the WebP quality.')
 } finally {
   await browser.close()
+}
+
+/** Chrome's lossy WebP for what only browsers draw, libwebp's lossless one for what the PDF prints. */
+function encode(picture) {
+  if (picture.webp) return withoutColourProfile(Buffer.from(picture.webp, 'base64'))
+  return losslessWebp(picture.width, picture.height, Buffer.from(picture.greyAlpha, 'base64'))
 }
 
 /** To the millimetre, so the manifest reads as sizes rather than float noise. */
