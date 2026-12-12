@@ -127,6 +127,21 @@ export function nextChannel(rows) {
   return next > MAX_CHANNEL ? null : next
 }
 
+/** Whether a row fits on the console from `channel`, a stereo one taking the channel after it too. */
+export function fitsOnConsole(channel, stereo) {
+  return channel !== null && channel >= 1 && channel + (stereo ? 1 : 0) <= MAX_CHANNEL
+}
+
+/**
+ * The channel `row` takes when added after `rows`. Null where it would not fit, a stereo row on the
+ * last channel included: the grid then asks for a number rather than send a row the server refuses.
+ */
+export function nextChannelFor(row, rows) {
+  const channel = nextChannel(rows)
+
+  return fitsOnConsole(channel, row.stereo) ? channel : null
+}
+
 /** The channels the rows get when renumbered in the order shown, a stereo row taking two. */
 export function renumberedChannels(rows, start = 1) {
   let channel = start

@@ -527,6 +527,59 @@ class TechRiderPdfExportTest extends ApiTestCase
         $this->assertStringNotContainsString('Petit pied perche', $html);
     }
 
+    /**
+     * An input without a name or a microphone is what the readiness card warns about (#1100), so the
+     * venue reads « à préciser » there. An output, and the other columns, keep the empty mark.
+     */
+    public function test_an_input_without_a_microphone_prints_to_be_specified_and_an_output_does_not(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0, 'name' => 'CHANT',
+        ])->create();
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 2, 'position' => 1, 'microphone' => 'SM58',
+        ])->create();
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Output, 'channel' => 1, 'position' => 0, 'name' => 'RETOUR CHANT',
+        ])->create();
+
+        [$inputs, $outputs] = $this->patchTables($this->render($bandSpace, $rider)->lastCall()['documents']['index.html']);
+
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>CHANT</td>\s*<td class="to-specify">à préciser</td>\s*<td>\x{2014}</td>\s*<td>\s*\x{2014}\s*</td>'
+            . '.*<td class="num">2</td>\s*<td class="to-specify">à préciser</td>\s*<td>SM58</td>\s*<td>\x{2014}</td>#su',
+            $inputs,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>RETOUR CHANT</td>\s*<td>\x{2014}</td>\s*<td>\x{2014}</td>\s*<td>\s*\x{2014}\s*</td>#u',
+            $outputs,
+        );
+        $this->assertStringNotContainsString('à préciser', $outputs);
+    }
+
+    /**
+     * The card trims with JavaScript's trim(), which strips a non-breaking space the server's trim
+     * keeps, so a name made of one is « à préciser » on both.
+     */
+    public function test_an_input_named_with_a_non_breaking_space_prints_to_be_specified(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0,
+            'name' => "\u{A0}", 'microphone' => 'SM58',
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td class="to-specify">à préciser</td>\s*<td>SM58</td>#',
+            $html,
+        );
+    }
+
     /** The backline prints as a table, each line saying who brings it (#1467). */
     public function test_a_backline_prints_its_rows_and_who_provides_each(): void
     {

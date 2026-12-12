@@ -74,13 +74,20 @@ export function emptyErrors() {
   return { list: [], rows: {} }
 }
 
-/**
- * Adds `added` to `rows` in place, each with a fresh key, until the list holds `max`. Returns how many
- * were left out, so the caller can say so rather than drop them without a word.
- */
-export function appendWithinLimit(rows, added, max, newKey) {
-  const room = Math.max(0, max - rows.length)
-  rows.push(...added.slice(0, room).map((row) => ({ ...row, key: newKey() })))
+/** How many of `addedCount` rows a list already holding `count` leaves out under `max`. */
+export function rowsLeftOut(count, addedCount, max) {
+  return Math.max(0, addedCount - Math.max(0, max - count))
+}
 
-  return Math.max(0, added.length - room)
+/**
+ * Inserts `added` into `rows` in place at `at`, the end by default, each with a fresh key, until the
+ * list holds `max`. Returns how many were left out, so the caller can say so rather than drop them
+ * without a word.
+ */
+export function insertWithinLimit(rows, added, max, newKey, at = rows.length) {
+  const leftOut = rowsLeftOut(rows.length, added.length, max)
+  const kept = added.slice(0, added.length - leftOut)
+  rows.splice(at, 0, ...kept.map((row) => ({ ...row, key: newKey() })))
+
+  return leftOut
 }

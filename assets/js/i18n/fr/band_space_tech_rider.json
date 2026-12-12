@@ -241,7 +241,13 @@
     "to_mono": "Repasser en mono (1 canal)",
     "to_stereo": "Canal stéréo (2 canaux)",
     "delete_entry": "Supprimer l’entrée",
-    "linked_to": "Lié à « {element} » sur le plan de scène"
+    "linked_to": "Lié à « {element} » sur le plan de scène",
+    "paste_label": "Collage depuis un tableur",
+    "paste_rows": "{count} ligne collée depuis un tableur | {count} lignes collées depuis un tableur",
+    "paste_columns": "Colonnes reconnues : {columns}",
+    "paste_left_out": "La limite est de {max} lignes : {count} ligne sera laissée de côté. | La limite est de {max} lignes : {count} lignes seront laissées de côté.",
+    "paste_clashes": "{count} ligne collée reprend un canal déjà pris : après l'import, « Renuméroter » remet les canaux à la suite. | {count} lignes collées reprennent un canal déjà pris : après l'import, « Renuméroter » remet les canaux à la suite.",
+    "paste_import": "Importer"
   },
   "patch_suggestions": {
     "title": "Patch list et backline",

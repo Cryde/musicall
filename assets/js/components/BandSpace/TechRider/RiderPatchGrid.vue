@@ -66,10 +66,48 @@
       />
     </template>
 
+    <!-- A block pasted from a spreadsheet waits here: the bar names the columns it read, so a wrong
+         guess is caught before dozens of rows are saved. -->
+    <div
+      v-if="pendingPaste && !readOnly"
+      ref="pasteBarRef"
+      role="group"
+      :aria-label="t('band_space_tech_rider.patch_grid.paste_label')"
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 bg-primary-50 dark:bg-primary-950/40 text-sm"
+      @keydown.esc="cancelPaste"
+    >
+      <i class="pi pi-table text-primary-700 dark:text-primary-300" aria-hidden="true" />
+      <div :id="`${uid}-paste-summary`" class="flex-1 min-w-0">
+        <p>{{ pasteSummary }}</p>
+        <p v-if="pasteLeftOut > 0" class="text-red-700 dark:text-red-300">
+          {{ t('band_space_tech_rider.patch_grid.paste_left_out', { max: maxRows, count: pasteLeftOut }, pasteLeftOut) }}
+        </p>
+        <p v-if="pasteClashes > 0" class="text-red-700 dark:text-red-300">
+          {{ t('band_space_tech_rider.patch_grid.paste_clashes', { count: pasteClashes }, pasteClashes) }}
+        </p>
+      </div>
+      <Button
+        :label="t('band_space_tech_rider.common.cancel')"
+        severity="secondary"
+        text
+        size="small"
+        :aria-describedby="`${uid}-paste-summary`"
+        @click="cancelPaste"
+      />
+      <Button
+        :label="t('band_space_tech_rider.patch_grid.paste_import')"
+        icon="pi pi-check"
+        size="small"
+        :disabled="isFull"
+        :aria-describedby="`${uid}-paste-summary`"
+        @click="importPaste"
+      />
+    </div>
+
     <!-- A table you type into, as in a spreadsheet: no form per row. It scrolls sideways inside its
          own box on a phone rather than squeezing every cell to nothing. Relative, so the sr-only
          labels inside, which are absolutely positioned, are clipped with it and do not widen the page. -->
-    <div ref="tableBoxRef" class="relative overflow-x-auto" @focusout="handleTableFocusOut">
+    <div ref="tableBoxRef" class="relative overflow-x-auto" @focusout="handleTableFocusOut" @paste="handlePaste">
       <table class="w-full table-fixed border-collapse text-sm" :class="layout.minWidth">
         <caption class="sr-only">{{ label }}</caption>
         <colgroup>
@@ -345,7 +383,7 @@ import AutoComplete from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import TieredMenu from 'primevue/tieredmenu'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRiderGridRows } from '../../../composables/useRiderGridRows.js'
 import { CELL_INPUT, PLACEHOLDER_STYLE, ROW_TOOL_VISIBILITY } from '../../../constants/riderGrid.js'
@@ -365,7 +403,12 @@ import {
   rowClashes,
   selectionAfterClick
 } from '../../../utils/patchGrid.js'
-import { parseDigits } from '../../../utils/riderGridRows.js'
+import {
+  clashingPastedRows,
+  numberPastedRows,
+  pastedPatchRows
+} from '../../../utils/patchListPaste.js'
+import { insertWithinLimit, parseDigits, rowsLeftOut } from '../../../utils/riderGridRows.js'
 import RiderGridFrame from './RiderGridFrame.vue'
 import RiderRowLink from './RiderRowLink.vue'
 
@@ -455,6 +498,36 @@ const draggedKey = ref(null)
 const dropTargetKey = ref(null)
 const selectedKeys = ref(new Set())
 const selectionAnchor = ref(null)
+/** `{ rows, columns, afterKey, field }`: a block from a spreadsheet, and the cell it was pasted into. */
+const pendingPaste = ref(null)
+const pasteBarRef = ref(null)
+
+const pasteLeftOut = computed(() =>
+  pendingPaste.value
+    ? rowsLeftOut(props.rows.length, pendingPaste.value.rows.length, props.maxRows)
+    : 0
+)
+
+/** Only the rows the limit keeps are imported, so only they can clash. */
+const pasteClashes = computed(() => {
+  if (!pendingPaste.value) return 0
+  const { rows } = pendingPaste.value
+
+  return clashingPastedRows(rows.slice(0, rows.length - pasteLeftOut.value), props.rows)
+})
+
+/** « 12 lignes collées depuis un tableur · Colonnes reconnues : Canal · Nom · Micro · Routage ». */
+const pasteSummary = computed(() => {
+  if (!pendingPaste.value) return ''
+  const { rows, columns } = pendingPaste.value
+
+  return [
+    t('band_space_tech_rider.patch_grid.paste_rows', rows.length),
+    t('band_space_tech_rider.patch_grid.paste_columns', {
+      columns: columns.map(patchColumnLabel).join(' · ')
+    })
+  ].join(' · ')
+})
 
 /**
  * Flagged as you type rather than only on a rejected save. A duplicate channel is the mistake
@@ -507,11 +580,15 @@ function microphoneValue(value) {
   return typeof value === 'string' ? value : (value?.name ?? '')
 }
 
+// A client-side key, not the server id: a full replace regenerates every id, and a row that has
+// never been saved has none at all, so v-for cannot be keyed on it.
+function newKey() {
+  return `row-${uid}-${keyCounter++}`
+}
+
 function newRow(values = {}) {
   return {
-    // A client-side key, not the server id: a full replace regenerates every id, and a row that
-    // has never been saved has none at all, so v-for cannot be keyed on it.
-    key: `row-${uid}-${keyCounter++}`,
+    key: newKey(),
     ...blankPatchRow(),
     channel: nextChannel(props.rows),
     ...values
@@ -550,6 +627,7 @@ const {
   tableBoxRef,
   cellHandlers,
   handleTableFocusOut,
+  focusCell,
   promote,
   isFull,
   linkedName,
@@ -577,6 +655,58 @@ function renumberAll() {
   props.rows.forEach((row, index) => {
     row.channel = channels[index]
   })
+}
+
+// Paste from a spreadsheet ------------------------------------------------------------------
+
+/** A block from a spreadsheet waits for « Importer ». A single value pastes into its cell as usual. */
+function handlePaste(event) {
+  if (props.readOnly) return
+  const pasted = pastedPatchRows(
+    event.clipboardData?.getData('text/plain') ?? '',
+    ['channel', ...layout.value.fields],
+    FIELD_LIMITS
+  )
+  if (!pasted) return
+
+  event.preventDefault()
+  // `3:name` on a row, `blank:name` on the empty row, which has no key: the rows then go at the end.
+  const [index, field] = event.target.closest('[data-cell]')?.dataset.cell.split(':') ?? []
+  pendingPaste.value = { ...pasted, afterKey: props.rows[index]?.key ?? null, field }
+  focusPasteBar()
+}
+
+/** « Importer » when it can import, else « Annuler »: the keyboard is needed in the bar next. */
+async function focusPasteBar() {
+  await nextTick()
+  const buttons = pasteBarRef.value?.querySelectorAll('button:not(:disabled)') ?? []
+  buttons[buttons.length - 1]?.focus()
+}
+
+/** Where the row the block was pasted into is now, -1 if it was the empty row or is gone. */
+function pastedRowIndex(paste) {
+  return props.rows.findIndex((row) => row.key === paste.afterKey)
+}
+
+/** Back to the cell the block was pasted into. */
+function cancelPaste() {
+  const paste = pendingPaste.value
+  pendingPaste.value = null
+  if (!paste) return
+  const index = pastedRowIndex(paste)
+  focusCell(index === -1 ? 'blank' : index, paste.field)
+}
+
+/** After the row the block was pasted into, or at the end. The autosave writes them as any edit. */
+function importPaste() {
+  const paste = pendingPaste.value
+  pendingPaste.value = null
+  if (!paste || props.readOnly) return
+
+  const anchor = pastedRowIndex(paste)
+  const at = anchor === -1 ? props.rows.length : anchor + 1
+  insertWithinLimit(props.rows, numberPastedRows(paste.rows, props.rows), props.maxRows, newKey, at)
+  focusCell(at, 'name')
 }
 
 // Selection ---------------------------------------------------------------------------------
