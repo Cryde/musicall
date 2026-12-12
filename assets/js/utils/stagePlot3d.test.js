@@ -2,18 +2,22 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { DECK_HEIGHT } from '../stagePlot/constants.js'
 import {
+  CAMERA_KEYS,
   cameraPose,
   floorHit,
   fromPlanMetres,
+  keySelection,
   modelKey,
   scenePoint,
   stageFractions,
   standingHeights,
   toPlanAxes,
   visibleLabels,
+  withoutShortcutKeys,
   yaw
 } from './stagePlot3d.js'
 import {
+  elementKeyAction,
   moveDraggedElement,
   rotateDraggedElement,
   startMoveDrag,
@@ -295,5 +299,125 @@ describe('visibleLabels', () => {
     const shown = visibleLabels([label('kit', 0, 1.3), label('selected', 40, 0.2, true)], 3)
 
     assert.deepEqual(shown, new Set(['kit', 'selected']))
+  })
+})
+
+/**
+ * The 3D view's label said to select an element and move it with the arrows, yet only a pointer could
+ * select one, and the camera took no key at all (#1495).
+ */
+describe('keySelection', () => {
+  const ids = ['kit', 'bass', 'mic']
+
+  function press(key, modifiers = {}) {
+    return { key, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...modifiers }
+  }
+
+  it('selects the first element when none is selected, then the next one, round the list', () => {
+    assert.equal(keySelection(press(' '), ids, null), 'kit')
+    assert.equal(keySelection(press(' '), ids, 'kit'), 'bass')
+    assert.equal(keySelection(press(' '), ids, 'mic'), 'kit')
+  })
+
+  it('goes back with Shift, from the last element when none is selected', () => {
+    assert.equal(keySelection(press(' ', { shiftKey: true }), ids, null), 'mic')
+    assert.equal(keySelection(press(' ', { shiftKey: true }), ids, 'bass'), 'kit')
+    assert.equal(keySelection(press(' ', { shiftKey: true }), ids, 'kit'), 'mic')
+  })
+
+  it('starts over when the selected element is not drawn', () => {
+    assert.equal(keySelection(press(' '), ids, 'gone'), 'kit')
+  })
+
+  it('selects nothing on an empty plot, or on another key', () => {
+    assert.equal(keySelection(press(' '), [], null), null)
+    assert.equal(keySelection(press('Tab'), ids, 'kit'), null)
+    assert.equal(keySelection(press('ArrowRight'), ids, 'kit'), null)
+  })
+
+  it('leaves Space with Ctrl, Meta or Alt to the browser', () => {
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
+      assert.equal(keySelection(press(' ', { [modifier]: true }), ids, 'kit'), null, modifier)
+  })
+})
+
+describe('CAMERA_KEYS', () => {
+  const codes = Object.values(CAMERA_KEYS)
+
+  it('names the four directions OrbitControls reads', () => {
+    assert.deepEqual(Object.keys(CAMERA_KEYS).sort(), ['BOTTOM', 'LEFT', 'RIGHT', 'UP'])
+    assert.equal(new Set(codes).size, 4)
+  })
+
+  it('takes neither an arrow nor Tab', () => {
+    for (const code of codes) assert.ok(!code.startsWith('Arrow') && code !== 'Tab', code)
+  })
+
+  it('neither moves the selected element nor selects one, with or without Shift', () => {
+    for (const code of codes) {
+      for (const shiftKey of [false, true]) {
+        const letter = code.replace('Key', '')
+        const event = {
+          key: shiftKey ? letter : letter.toLowerCase(),
+          code,
+          shiftKey,
+          altKey: false,
+          ctrlKey: false,
+          metaKey: false
+        }
+
+        assert.equal(elementKeyAction(event, { x: 0.5, y: 0.5 }), null, code)
+        assert.equal(keySelection(event, ['kit'], null), null, code)
+      }
+    }
+  })
+})
+
+describe('withoutShortcutKeys', () => {
+  function keydown(code, modifiers = {}) {
+    return Object.assign(new Event('keydown'), {
+      code,
+      ctrlKey: false,
+      metaKey: false,
+      ...modifiers
+    })
+  }
+
+  it('passes on the camera keys, Shift included', () => {
+    const container = new EventTarget()
+    const heard = []
+    withoutShortcutKeys(container).addEventListener('keydown', (event) => heard.push(event.code))
+
+    container.dispatchEvent(keydown('KeyL'))
+    container.dispatchEvent(keydown('KeyJ', { shiftKey: true }))
+
+    assert.deepEqual(heard, ['KeyL', 'KeyJ'])
+  })
+
+  it('leaves Ctrl and Meta to the browser, and to every other listener', () => {
+    const container = new EventTarget()
+    const camera = []
+    const others = []
+    withoutShortcutKeys(container).addEventListener('keydown', (event) => camera.push(event.code))
+    container.addEventListener('keydown', (event) => others.push(event.code))
+
+    container.dispatchEvent(keydown('KeyL', { ctrlKey: true }))
+    container.dispatchEvent(keydown('KeyK', { metaKey: true }))
+
+    assert.deepEqual(camera, [])
+    assert.deepEqual(others, ['KeyL', 'KeyK'])
+  })
+
+  it('stops passing keys on once the listener is removed', () => {
+    const container = new EventTarget()
+    const keys = withoutShortcutKeys(container)
+    const heard = []
+    const listener = (event) => heard.push(event.code)
+    keys.addEventListener('keydown', listener)
+
+    keys.removeEventListener('keydown', listener)
+    container.dispatchEvent(keydown('KeyL'))
+
+    assert.deepEqual(heard, [])
   })
 })

@@ -356,8 +356,8 @@
     "view_plan": "Plan",
     "view_3d": "3D",
     "view_front": "Audience",
-    "label": "Stage plot in 3D, {count} items. Select an item, then use the arrow keys to move it.",
-    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. Arrow keys move the selected item, Enter edits its label, Delete removes it, Esc deselects it.",
+    "label": "Stage plot in 3D, {count} items. Space selects the next item, then the arrow keys move it. I, J, K and L move the view, with Shift to orbit the stage.",
+    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. From the keyboard, Space selects the next item (Shift + Space the previous one), arrow keys move it, Enter edits its label, Delete removes it, Esc deselects it. I, J, K and L move the view, Shift + I, J, K or L orbits the stage.",
     "load_failed": "The 3D view could not be loaded. The plan is still available."
   },
   "stage_size": {

@@ -123,39 +123,39 @@
     },
     "electric_guitar": {
       "width": 0.35,
-      "depth": 0.403
+      "depth": 0.422
     },
     "acoustic_guitar": {
       "width": 0.406,
-      "depth": 0.468
+      "depth": 0.464
     },
     "bass_guitar": {
       "width": 0.35,
-      "depth": 0.403
+      "depth": 0.402
     },
     "electric_guitar_single_cut": {
       "width": 0.35,
-      "depth": 0.408
+      "depth": 0.41
     },
     "electric_guitar_hollow": {
       "width": 0.407,
-      "depth": 0.404
+      "depth": 0.409
     },
     "electric_guitar_slab": {
       "width": 0.35,
-      "depth": 0.402
+      "depth": 0.399
     },
     "classical_guitar": {
       "width": 0.373,
-      "depth": 0.453
+      "depth": 0.448
     },
     "bass_guitar_5": {
       "width": 0.358,
-      "depth": 0.406
+      "depth": 0.409
     },
     "acoustic_bass": {
       "width": 0.439,
-      "depth": 0.478
+      "depth": 0.472
     },
     "double_bass": {
       "width": 0.917,

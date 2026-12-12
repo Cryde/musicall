@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PLAN_EDGE_ANGLE, PLAN_LOOKS } from '../constants.js'
 import { stageLights } from '../lights.js'
 import { BUILDERS, buildModel } from '../registry.js'
+import { tileShare } from './tile.js'
 
 export const SLUGS = Object.keys(BUILDERS)
 
@@ -251,16 +252,20 @@ function thumbnailScene() {
   return thumbnailKit
 }
 
-/** The catalogue tile: the whole model, seen from the front and a little above. */
+/**
+ * The catalogue tile: the model, or the part of it bake() says to frame, seen from the front and a
+ * little above, at the size tileShare() gives it.
+ */
 function thumbnail(model, size) {
   const { scene, camera } = thumbnailScene()
   const picture = model.clone()
-  const { size: box, centre } = model.userData
   // What a musician faces is pictured from their side, the side people know it by: keys, pads, a lens, not a back.
   if (model.userData.facesUpstage) picture.rotation.y = Math.PI
   scene.add(picture)
-  const radius = 0.5 * Math.hypot(box.x, box.y, box.z)
-  const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))
+  const { radius } = model.tile
+  const centre = model.tile.centre.clone().applyEuler(picture.rotation)
+  const framed = radius / tileShare(radius)
+  const distance = framed / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))
   camera.position
     .copy(centre)
     .addScaledVector(new THREE.Vector3(0.62, 0.58, 1).normalize(), distance)

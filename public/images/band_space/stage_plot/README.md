@@ -21,7 +21,9 @@ local Chrome (`playwright-core`, no browser download), encodes the pictures the 
 - `plan/dark/{slug}.webp`: the same in the dark Plan's fill, over the same metres in fewer pixels;
 - `plan/ink/{slug}.webp`: its ink alone, as an alpha mask, the size of the light fill. It is filled
   with the element's colour, or the theme's ink, where it is drawn, so one mask serves every colour;
-- `thumb/{slug}.webp`: the catalogue tile, the model in three quarters;
+- `thumb/{slug}.webp`: the catalogue tile, the model in three quarters at a size relative to the
+  others, from 0.6 of the tile up (`artwork/tile.js`); a model on a stand may frame only the part it
+  names with `tileSubject()`;
 - `manifest.json`: each model's footprint, `width` and `depth` in metres, and the pictures'
   `pixels_per_metre`. A plan picture is centred on its footprint, and its size in metres is its size
   in pixels divided by `pixels_per_metre`: wider than the footprint, by its shadow.
@@ -35,17 +37,17 @@ warns when it finds another.
 ## Formats, and their weight
 
 The pictures are committed, so the script warns when they pass 5 MiB (5,242,880 bytes) together,
-the manifest included. 102 models weigh 3,232,432 bytes (3.08 MiB): 2,010,448 bytes (1.92 MiB) under
-the budget, room for about 63 more models at today's average of 31,690 bytes (#1505).
+the manifest included. 102 models weigh 3,180,888 bytes (3.03 MiB): 2,061,992 bytes (1.97 MiB) under
+the budget, room for about 66 more models at today's average of 31,185 bytes (#1495).
 
 | Set | Format | Bytes |
 |---|---|---|
-| `plan/light` | lossless WebP, by cwebp | 1,874,460 |
-| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 886,952 |
-| `plan/ink` | lossless WebP, by cwebp | 247,598 |
-| `thumb` | lossy WebP, 168 pixels square | 216,336 |
-| `manifest.json` | JSON, counted in the budget too | 7,086 |
-| Total | | 3,232,432 |
+| `plan/light` | lossless WebP, by cwebp | 1,875,048 |
+| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 887,296 |
+| `plan/ink` | lossless WebP, by cwebp | 247,914 |
+| `thumb` | lossy WebP, 168 pixels square | 163,546 |
+| `manifest.json` | JSON, counted in the budget too | 7,084 |
+| Total | | 3,180,888 |
 
 - **The light fill and the ink mask are lossless**, because the PDF reads them with GD, which tints
   the ink and puts the riser's slices together: every pixel has to come back as it was drawn. GD reads

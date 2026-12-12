@@ -189,3 +189,55 @@ export function visibleLabels(labels, gap) {
 
   return shown
 }
+
+/**
+ * The keys OrbitControls moves the camera with, by `event.code`: I, J, K and L pan the view, Shift
+ * with them orbits it. The arrows move the selected element and Tab leaves the view, and these four
+ * sit in the same place on a QWERTY, an AZERTY and a QWERTZ keyboard.
+ */
+export const CAMERA_KEYS = { LEFT: 'KeyJ', UP: 'KeyI', RIGHT: 'KeyL', BOTTOM: 'KeyK' }
+
+/**
+ * `target` as OrbitControls.listenToKeyEvents() is handed it, never passing on a key held with Ctrl or
+ * Meta: OrbitControls orbits on those and cancels them, which would take Ctrl+L or Cmd+K from the
+ * browser while the view has focus. The keys still reach every other listener on `target`.
+ *
+ * @param {{addEventListener: Function, removeEventListener: Function}} target
+ */
+export function withoutShortcutKeys(target) {
+  const filtered = new Map()
+
+  return {
+    addEventListener(type, listener) {
+      const passOn = (event) => {
+        if (!event.ctrlKey && !event.metaKey) listener(event)
+      }
+      filtered.set(listener, passOn)
+      target.addEventListener(type, passOn)
+    },
+    removeEventListener(type, listener) {
+      target.removeEventListener(type, filtered.get(listener))
+      filtered.delete(listener)
+    }
+  }
+}
+
+/**
+ * The element Space selects in the 3D views, the pointer's click from the keyboard: the one after
+ * the selected element, Shift the one before, round the list. Null when the key selects nothing.
+ *
+ * @param {{key: string, shiftKey: boolean, altKey: boolean, ctrlKey: boolean, metaKey: boolean}} event
+ * @param {string[]} ids The elements the view draws, in the plot's order.
+ * @param {string|null} selectedId
+ * @returns {string|null}
+ */
+export function keySelection({ key, shiftKey, altKey, ctrlKey, metaKey }, ids, selectedId) {
+  if (key !== ' ' || altKey || ctrlKey || metaKey || ids.length === 0) return null
+
+  const step = shiftKey ? -1 : 1
+  const current = ids.indexOf(selectedId)
+  // Nothing selected yet: Space starts at the first element, Shift + Space at the last.
+  const from = current === -1 ? (shiftKey ? 0 : -1) : current
+
+  return ids[(from + step + ids.length) % ids.length]
+}

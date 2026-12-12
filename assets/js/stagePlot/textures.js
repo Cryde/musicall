@@ -235,25 +235,7 @@ export const TEXTURES = lazyRecord({
       ctx.restore()
     }),
 
-  // Frets at their true spacing from the nut down: each neck maps only the length it covers.
-  fretboard: () =>
-    canvasTexture(64, 1024, (ctx, w, h) => {
-      ctx.fillStyle = '#3a2216'
-      ctx.fillRect(0, 0, w, h)
-      woodGrain(ctx, w, h, 'rgba(14, 6, 3, 0.35)', 18)
-      const at = (fret) => ((1 - 2 ** (-fret / 12)) / 0.75) * h
-      ctx.fillStyle = '#e8e2d4'
-      for (const fret of [3, 5, 7, 9, 15, 17, 19, 21])
-        circle(ctx, w / 2, (at(fret - 1) + at(fret)) / 2, 4.5)
-      for (const fret of [12, 24])
-        for (const x of [w * 0.3, w * 0.7]) circle(ctx, x, (at(fret - 1) + at(fret)) / 2, 4.5)
-      for (let fret = 1; fret <= 24; fret++) {
-        ctx.fillStyle = '#0e0705'
-        ctx.fillRect(0, at(fret) + 1, w, 2)
-        ctx.fillStyle = '#d5d8dd'
-        ctx.fillRect(0, at(fret) - 1.5, w, 3)
-      }
-    }),
+  fretboard: () => fretboardTexture(GUITAR_MARKERS, ROSEWOOD),
 
   spruce: () =>
     canvasTexture(256, 320, (ctx, w, h) => {
@@ -517,6 +499,41 @@ export function woodGrain(ctx, w, h, colour, lines) {
     const x = (((i * 37) % lines) / lines) * w + Math.sin(i * 12.9898) * 3
     ctx.fillRect(x, 0, i % 3 ? 1 : 2, h)
   }
+}
+
+/** The frets a guitar's position dots sit behind. */
+export const GUITAR_MARKERS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]
+
+/** A dark fretboard with pale dots. */
+export const ROSEWOOD = {
+  wood: '#3a2216',
+  grain: 'rgba(14, 6, 3, 0.35)',
+  dot: '#e8e2d4',
+  fretShadow: '#0e0705'
+}
+
+/**
+ * A fretboard, its frets at their true spacing from the nut down over 24 frets: each neck maps only
+ * the length it covers. A dot sits behind each fret of `markers`, two behind an octave's.
+ */
+export function fretboardTexture(markers, { wood, grain, dot, fretShadow }) {
+  return canvasTexture(64, 1024, (ctx, w, h) => {
+    ctx.fillStyle = wood
+    ctx.fillRect(0, 0, w, h)
+    woodGrain(ctx, w, h, grain, 18)
+    const at = (fret) => ((1 - 2 ** (-fret / 12)) / 0.75) * h
+    ctx.fillStyle = dot
+    for (const fret of markers) {
+      const xs = fret % 12 === 0 ? [w * 0.3, w * 0.7] : [w / 2]
+      for (const x of xs) circle(ctx, x, (at(fret - 1) + at(fret)) / 2, 4.5)
+    }
+    for (let fret = 1; fret <= 24; fret++) {
+      ctx.fillStyle = fretShadow
+      ctx.fillRect(0, at(fret) + 1, w, 2)
+      ctx.fillStyle = '#d5d8dd'
+      ctx.fillRect(0, at(fret) - 1.5, w, 3)
+    }
+  })
 }
 
 /** The cream of a binding, a pickguard's edge or an inlay. */

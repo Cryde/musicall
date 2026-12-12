@@ -87,6 +87,12 @@ export function facingUpstage(root) {
   return inner
 }
 
+/** Names the part a catalogue tile frames instead of the whole model: a tambourine, not the stand it is clipped to. */
+export function tileSubject(object) {
+  object.userData.tileSubject = true
+  return object
+}
+
 /** Beams stay separate meshes (transparent, unpickable, toggleable) on layer 1. */
 export function beam(mesh) {
   mesh.userData.keep = true
@@ -196,8 +202,6 @@ export function chair(parent, x = 0, z = 0) {
   tube(parent, [x - 0.2, 0.2, z - 0.19], [x + 0.2, 0.2, z - 0.19], 0.008, MAT.chrome)
   return seat
 }
-
-const GUITAR_LEAN = THREE.MathUtils.degToRad(15)
 
 /** UVs for an extruded outline: faces span its bounding box, walls take the one texel `wall`, a body's edge colour. */
 export function outlineUv(points, wall = null) {
@@ -416,57 +420,103 @@ export function roundedRect(w, h, r) {
   return shape.getPoints(4)
 }
 
-/** Leans a guitar on an A-frame stand: the guitar is built along +y from its bottom, front +z, centred on z = 0. */
-export function standGuitar(root, guitar, depth) {
+/** The vertices of an instrument's parts up to `bodyTop` along its length, in the frame of its parent. */
+function bodyPoints(instrument, bodyTop) {
+  instrument.updateMatrixWorld(true)
+  const intoInstrument = instrument.matrixWorld.clone().invert()
+  const points = []
+  instrument.traverse((mesh) => {
+    if (!mesh.isMesh) return
+    const matrix = intoInstrument.clone().multiply(mesh.matrixWorld)
+    const position = mesh.geometry.attributes.position
+    for (let i = 0; i < position.count; i++) {
+      const point = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix)
+      if (point.y <= bodyTop) points.push(point.applyMatrix4(instrument.matrix))
+    }
+  })
+  return points
+}
+
+/**
+ * Leans an instrument, built along +y from the bottom of its body and facing +z, on an A-frame stand
+ * fitted to its own back: it rests on two padded rails and against the top pad. The frame stands
+ * behind every point of the body, so a round back nests between the arms as a flat one does; without
+ * `padHeight` the pad sits where the back reaches furthest, the deepest point of a bowl.
+ */
+export function aFrame(root, instrument, options) {
+  const {
+    lean,
+    frameLean = lean,
+    bodyTop,
+    padHeight = null,
+    cradle = 0.085,
+    rail = 0.06,
+    spread = [0.16, 0.105]
+  } = options
+  const { reach = null, frame = MAT.plastic, pad = MAT.rubber, k = 1, bar = 0.008 } = options
   const model = new THREE.Group()
   root.add(model)
-  const along = new THREE.Vector3(0, Math.cos(GUITAR_LEAN), -Math.sin(GUITAR_LEAN))
-  const back = new THREE.Vector3(0, -Math.sin(GUITAR_LEAN), -Math.cos(GUITAR_LEAN))
-  const cradle = 0.085
-  // The back of the guitar's bottom edge rests on the cradle, just behind z = 0.
-  guitar.rotation.x = -GUITAR_LEAN
-  guitar.position.set(0, cradle - 0.004, 0).addScaledVector(back, -depth / 2)
-  model.add(guitar)
+  instrument.rotation.x = -lean
+  instrument.position.set(0, 0, 0)
+  model.add(instrument)
+  const points = bodyPoints(instrument, bodyTop)
+  let low = Number.POSITIVE_INFINITY
+  for (const p of points) if (Math.abs(Math.abs(p.x) - rail) < 0.012) low = Math.min(low, p.y)
+  instrument.position.y = cradle - low
+  for (const p of points) p.y += cradle - low
 
-  // The front frame runs parallel to the guitar's back, a pad's thickness behind it.
-  const pad = 0.016
-  const top = 0.36
-  const foot = (0.012 - cradle + pad * Math.sin(GUITAR_LEAN)) / Math.cos(GUITAR_LEAN)
-  const spread = (s) => 0.16 + ((s - foot) / (top - foot)) * (0.105 - 0.16)
-  const frame = (s, side, inset = 0) =>
-    new THREE.Vector3(side * (spread(s) - inset), cradle, 0)
-      .addScaledVector(along, s)
-      .addScaledVector(back, pad)
-      .toArray()
-  const backFoot = (side) => [side * 0.13, 0.012, -0.29]
+  const back = new THREE.Vector3(0, -Math.sin(frameLean), -Math.cos(frameLean))
+  const padR = 0.016 * k
+  let touch = null
+  for (const p of points)
+    if (p.y > cradle + 0.02 && (!touch || p.dot(back) > touch.dot(back))) touch = p
+  const offset = touch.dot(back) + padR
+  const zAt = (y) => -(offset + y * Math.sin(frameLean)) / Math.cos(frameLean)
+  const top = padHeight ?? touch.y
+  const foot = 0.012
+  const widthAt = (y) => spread[0] + ((y - foot) / (top - foot)) * (spread[1] - spread[0])
+  const arm = (y, side, inset = 0) => [side * (widthAt(y) - inset), y, zAt(y)]
+  const backReach = reach ?? top * 0.8
+  const backFoot = (side) => [side * spread[0] * 0.82, foot, zAt(top) - backReach]
+  const railY = cradle - 0.011 * k
+  let front = Number.NEGATIVE_INFINITY
+  for (const p of points) if (p.y < cradle + 0.12 * k) front = Math.max(front, p.z)
+
   for (const side of [-1, 1]) {
-    tube(model, frame(foot, side), frame(top, side), 0.008, MAT.plastic)
-    tube(model, frame(top, side), backFoot(side), 0.008, MAT.plastic)
-    for (const [x, y, z] of [frame(foot, side), backFoot(side)])
-      add(model, cylG(0.014, 0.014, 0.03, 12), MAT.rubber, x, y, z, 0, 0, Math.PI / 2)
-    // The cradle's padded rails turn up at their tips, so the guitar cannot slide off forward.
-    const railY = cradle - 0.011
-    tube(model, frame(0.02, side), [side * 0.06, railY, -0.02], 0.006, MAT.plastic)
+    tube(model, arm(foot, side), arm(top, side), bar * k, frame)
+    tube(model, arm(top, side), backFoot(side), bar * k, frame)
+    for (const [x, y, z] of [arm(foot, side), backFoot(side)])
+      add(model, cylG(0.014 * k, 0.014 * k, 0.03 * k, 12), pad, x, y, z, 0, 0, Math.PI / 2)
+    // The padded rails turn up at their tips, so the instrument cannot slide off forward.
+    const railBack = zAt(railY)
+    tube(model, arm(cradle + 0.02 * k, side), [side * rail, railY, railBack], 0.006 * k, frame)
     tube(
       model,
-      [side * 0.06, railY, -0.02],
-      [side * 0.06, railY, depth + 0.035],
-      0.011,
-      MAT.rubber,
+      [side * rail, railY, railBack],
+      [side * rail, railY, front + 0.035 * k],
+      0.011 * k,
+      pad,
       12
     )
     tube(
       model,
-      [side * 0.06, railY, depth + 0.03],
-      [side * 0.06, railY + 0.05, depth + 0.045],
-      0.009,
-      MAT.rubber,
+      [side * rail, railY, front + 0.03 * k],
+      [side * rail, railY + 0.05 * k, front + 0.045 * k],
+      0.009 * k,
+      pad,
       12
     )
   }
-  tube(model, frame(top, -1, -0.015), frame(top, 1, -0.015), pad, MAT.rubber, 14)
-  tube(model, frame(0.12, -1), frame(0.12, 1), 0.006, MAT.plastic)
-  tube(model, [-0.125, 0.12, -0.21], [0.125, 0.12, -0.21], 0.006, MAT.plastic)
+  tube(model, arm(top, -1, -0.015 * k), arm(top, 1, -0.015 * k), padR, pad, 14)
+  const crossY = cradle + 0.05 * k
+  tube(model, arm(crossY, -1), arm(crossY, 1), 0.006 * k, frame)
+  const onBackLeg = (side, y) => {
+    const [a, b] = [arm(top, side), backFoot(side)]
+    const t = (top - y) / (top - foot)
+    return a.map((value, i) => value + t * (b[i] - value))
+  }
+  const backBar = Math.min(0.12 * k, top * 0.45)
+  tube(model, onBackLeg(-1, backBar), onBackLeg(1, backBar), 0.006 * k, frame)
   centreFootprint(model)
 }
 
@@ -544,7 +594,7 @@ export function guitarNeck(guitar, options) {
 export function tuners(
   guitar,
   posts,
-  { faceZ, backZ, keyOut, keySize, postRadius, strings, gauge }
+  { faceZ, backZ, keyOut, keySize, postRadius, strings, gauge, stringMaterial = MAT.chrome }
 ) {
   posts.forEach(([x, y, side], i) => {
     add(
@@ -579,12 +629,12 @@ export function tuners(
     )
     add(
       guitar,
-      rboxG(keySize[0], keySize[1], 0.005, 0.002),
+      smallBox(keySize[0], keySize[1], 0.005, 0.002),
       MAT.chrome,
       x + side * (0.008 + keyOut + keySize[0] / 2),
       y,
       backZ - 0.006
     )
-    tube(guitar, strings[i], [x - side * postRadius, y, faceZ + 0.01], gauge, MAT.chrome, 10)
+    tube(guitar, strings[i], [x - side * postRadius, y, faceZ + 0.01], gauge, stringMaterial, 10)
   })
 }
