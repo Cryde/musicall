@@ -3,12 +3,16 @@ import { i18n } from '../i18n/index.js'
 /**
  * The patch list's columns, in order, as both the editor and the PDF name them (#1089). Mirrors the
  * PHP enum TechRiderPatchColumn, pinned by TechRiderPatchColumnsTest: change a label on one side
- * only and that test fails. The editor shows patchColumnLabel(), from the catalogue.
+ * only and that test fails. The editor shows patchColumnLabel(), from the catalogue. Each table takes
+ * the ones its direction uses, in this order (DIRECTION_LAYOUTS in RiderPatchGrid.vue).
  */
 export const PATCH_LIST_COLUMNS = Object.freeze([
   { field: 'channel', label: 'Canal' },
   { field: 'name', label: 'Nom' },
   { field: 'microphone', label: 'Micro' },
+  { field: 'stand', label: 'Pied' },
+  { field: 'phantom_power', label: '48V' },
+  { field: 'monitor_type', label: 'Type' },
   { field: 'routing', label: 'Routage' },
   { field: 'colour', label: 'Couleur' }
 ])
@@ -25,7 +29,6 @@ const COLUMN_LABEL_KEYS = Object.freeze({
   microphone: 'band_space_tech_rider.patch_column.microphone',
   routing: 'band_space_tech_rider.patch_column.routing',
   colour: 'band_space_tech_rider.patch_column.colour',
-  // Editor only: the PDF's table keeps its five columns.
   stand: 'band_space_tech_rider.patch_column.stand',
   phantom_power: 'band_space_tech_rider.patch_column.phantom_power',
   monitor_type: 'band_space_tech_rider.patch_column.monitor_type'

@@ -1,41 +1,50 @@
-{% macro patch_table(caption, columns, rows) %}
-    <p class="patch-caption">{{ caption }}</p>
+{# Each table prints its own columns: « Pied », « 48V » and « Type » only when a row fills them. #}
+{% macro patch_table(table) %}
+    {% set empty_mark = '—' %}
+    <p class="patch-caption">{{ table.label }}</p>
     <table class="patch">
         <thead>
             <tr>
-                {% for column in columns %}
-                    <th{% if loop.first %} class="num"{% endif %}>{{ column }}</th>
+                {% for column in table.columns %}
+                    <th{% if column.field == 'channel' %} class="num"{% elseif column.field == 'phantom_power' %} class="flag"{% endif %}>{{ column.label }}</th>
                 {% endfor %}
             </tr>
         </thead>
         <tbody>
-            {% for row in rows %}
+            {% for row in table.rows %}
                 <tr>
-                    <td class="num">{{ row.channels|join('-') }}</td>
-                    <td>{{ row.name ?: '—' }}</td>
-                    <td>{{ row.microphone ?: '—' }}</td>
-                    <td>{{ row.routing ?: '—' }}</td>
-                    <td>
-                        {% if row.colour %}
-                            <span class="chip" style="background:{{ row.colour.hex }}"></span>{{ row.colour.label }}
+                    {% for column in table.columns %}
+                        {% if column.field == 'channel' %}
+                            <td class="num">{{ row.channels|join('-') }}</td>
+                        {% elseif column.field == 'phantom_power' %}
+                            {# Blank rather than the empty mark, so the rows that need phantom power stand out. #}
+                            <td class="flag">{{ row.phantomPower ? column.label }}</td>
+                        {% elseif column.field == 'colour' %}
+                            <td>
+                                {% if row.colour %}
+                                    <span class="chip" style="background:{{ row.colour.hex }}"></span>{{ row.colour.label }}
+                                {% else %}
+                                    {{ empty_mark }}
+                                {% endif %}
+                            </td>
                         {% else %}
-                            —
+                            <td>{{ attribute(row, column.property) ?: empty_mark }}</td>
                         {% endif %}
-                    </td>
+                    {% endfor %}
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 {% endmacro %}
 
-{% if item.inputs is empty and item.outputs is empty %}
+{% if item.inputs.rows is empty and item.outputs.rows is empty %}
     <p class="attachment-reason">Aucune ligne dans cette patch list.</p>
 {% endif %}
 
-{% if item.inputs is not empty %}
-    {{ _self.patch_table(item.inputs_label, item.columns, item.inputs) }}
+{% if item.inputs.rows is not empty %}
+    {{ _self.patch_table(item.inputs) }}
 {% endif %}
 
-{% if item.outputs is not empty %}
-    {{ _self.patch_table(item.outputs_label, item.columns, item.outputs) }}
+{% if item.outputs.rows is not empty %}
+    {{ _self.patch_table(item.outputs) }}
 {% endif %}

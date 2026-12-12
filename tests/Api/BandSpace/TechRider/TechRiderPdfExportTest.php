@@ -394,6 +394,139 @@ class TechRiderPdfExportTest extends ApiTestCase
         $this->assertStringNotContainsString('Destination', $html);
     }
 
+    /**
+     * The venue reads which input needs a stand and phantom power (#1489), in the editor's order. 48V
+     * is blank on a row that does not need it, so the rows that do stand out.
+     */
+    public function test_an_input_table_prints_the_stand_and_48v_its_rows_use(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0,
+            'name' => 'OH L', 'microphone' => 'KM184', 'stand' => 'Grand pied perche', 'phantomPower' => true, 'routing' => 'Split A1',
+        ])->create();
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 2, 'position' => 1,
+            'name' => 'KICK', 'microphone' => 'Beta 91', 'routing' => 'Split A2',
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Pied</th>\s*<th class="flag">48V</th>\s*<th>Routage</th>\s*<th>Couleur</th>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>OH L</td>\s*<td>KM184</td>\s*<td>Grand pied perche</td>\s*<td class="flag">48V</td>\s*<td>Split A1</td>'
+            . '.*<td class="num">2</td>\s*<td>KICK</td>\s*<td>Beta 91</td>\s*<td>—</td>\s*<td class="flag"></td>\s*<td>Split A2</td>#s',
+            $html,
+        );
+    }
+
+    /** « Pied » and « 48V » each print on their own condition: phantom power alone adds no stand column. */
+    public function test_an_input_table_with_48v_and_no_stand_prints_no_stand_column(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0, 'phantomPower' => true,
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th class="flag">48V</th>\s*<th>Routage</th>\s*<th>Couleur</th>\s*</tr>#',
+            $html,
+        );
+    }
+
+    /** A stand alone adds no 48V column. */
+    public function test_an_input_table_with_a_stand_and_no_48v_prints_no_48v_column(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0, 'stand' => 'Petit pied perche',
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Pied</th>\s*<th>Routage</th>\s*<th>Couleur</th>\s*</tr>#',
+            $html,
+        );
+    }
+
+    /** The venue reads which monitor each mix goes to (#1489). */
+    public function test_an_output_table_prints_the_monitor_type_its_rows_use(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Output, 'channel' => 1, 'position' => 0,
+            'name' => 'RETOUR CHANT', 'monitorType' => 'In-ear HF stéréo', 'routing' => 'Aux 1',
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Type</th>\s*<th>Routage</th>\s*<th>Couleur</th>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>RETOUR CHANT</td>\s*<td>—</td>\s*<td>In-ear HF stéréo</td>\s*<td>Aux 1</td>#',
+            $html,
+        );
+    }
+
+    /** Each table decides its own columns: the inputs' stand and 48V leave the outputs table as it was. */
+    public function test_the_inputs_columns_stay_out_of_the_outputs_table(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0,
+            'stand' => 'Petit pied perche', 'phantomPower' => true,
+        ])->create();
+        TechRiderPatchRowFactory::new(['item' => $item, 'direction' => TechRiderPatchDirection::Output, 'channel' => 1, 'position' => 0])->create();
+
+        [$inputs, $outputs] = $this->patchTables($this->render($bandSpace, $rider)->lastCall()['documents']['index.html']);
+
+        $this->assertStringContainsString('<th>Pied</th>', $inputs);
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Routage</th>\s*<th>Couleur</th>\s*</tr>#',
+            $outputs,
+        );
+    }
+
+    /**
+     * The API stores a stand, 48V or monitor on a row of either direction, but each belongs to one
+     * table only: a value on a row of the other direction prints nowhere.
+     */
+    public function test_a_column_of_the_other_direction_prints_in_neither_table(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0,
+            'monitorType' => 'Wedge 12',
+        ])->create();
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Output, 'channel' => 1, 'position' => 0,
+            'stand' => 'Petit pied perche', 'phantomPower' => true,
+        ])->create();
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertSame(2, preg_match_all(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Routage</th>\s*<th>Couleur</th>\s*</tr>#',
+            $html,
+        ));
+        $this->assertStringNotContainsString('Wedge 12', $html);
+        $this->assertStringNotContainsString('Petit pied perche', $html);
+    }
+
     /** The backline prints as a table, each line saying who brings it (#1467). */
     public function test_a_backline_prints_its_rows_and_who_provides_each(): void
     {
@@ -933,6 +1066,29 @@ class TechRiderPdfExportTest extends ApiTestCase
                 ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Contenu de la section ' . $title]]],
             ]],
         ])->create();
+    }
+
+    private function addPatchList(object $rider): object
+    {
+        return TechRiderItemFactory::new([
+            'techRider' => $rider,
+            'type' => TechRiderItemType::PatchList,
+            'title' => 'Patch list',
+            'position' => 0,
+        ])->create();
+    }
+
+    /**
+     * The inputs table and the outputs table, split on the outputs caption.
+     *
+     * @return array{string, string}
+     */
+    private function patchTables(string $html): array
+    {
+        $outputsStart = strpos($html, '<p class="patch-caption">Retours</p>');
+        self::assertIsInt($outputsStart);
+
+        return [substr($html, 0, $outputsStart), substr($html, $outputsStart)];
     }
 
     private function addPdfAttachment(

@@ -25,6 +25,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 use Twig\Environment;
 
+use function Symfony\Component\String\u;
+
 /**
  * Renders a whole tech rider to PDF. Callers depend only on render() returning the bytes.
  *
@@ -340,18 +342,60 @@ readonly class TechRiderPdfRenderer
         $rows = $item->patchRows->toArray();
         usort($rows, static fn (TechRiderPatchRow $a, TechRiderPatchRow $b): int => $a->position <=> $b->position);
 
-        $partition = static fn (TechRiderPatchDirection $direction): array => array_values(array_filter(
-            $rows,
-            static fn (TechRiderPatchRow $row): bool => $row->direction === $direction,
+        return [
+            'inputs' => self::patchTable(TechRiderPatchDirection::Input, $rows),
+            'outputs' => self::patchTable(TechRiderPatchDirection::Output, $rows),
+        ];
+    }
+
+    /**
+     * @param list<TechRiderPatchRow> $rows every row of the list, in position order
+     *
+     * @return array{label: string, columns: list<array{field: string, property: string, label: string}>, rows: list<TechRiderPatchRow>}
+     */
+    private static function patchTable(TechRiderPatchDirection $direction, array $rows): array
+    {
+        $rows = array_values(array_filter($rows, static fn (TechRiderPatchRow $row): bool => $row->direction === $direction));
+        $columns = array_values(array_filter(
+            TechRiderPatchColumn::cases(),
+            static fn (TechRiderPatchColumn $column): bool => self::printsPatchColumn($column, $direction, $rows),
         ));
 
         return [
-            'inputs' => $partition(TechRiderPatchDirection::Input),
-            'outputs' => $partition(TechRiderPatchDirection::Output),
-            'inputs_label' => TechRiderPatchDirection::Input->label(),
-            'outputs_label' => TechRiderPatchDirection::Output->label(),
-            'columns' => array_map(static fn (TechRiderPatchColumn $column): string => $column->label(), TechRiderPatchColumn::cases()),
+            'label' => $direction->label(),
+            'columns' => array_map(
+                static fn (TechRiderPatchColumn $column): array => [
+                    'field' => $column->value,
+                    'property' => u($column->value)->camel()->toString(),
+                    'label' => $column->label(),
+                ],
+                $columns,
+            ),
+            'rows' => $rows,
         ];
+    }
+
+    /**
+     * The columns #1466 added belong to one direction, as in the editor's DIRECTION_LAYOUTS, and print
+     * only when a row fills them, so a list that uses none prints as it did before them.
+     *
+     * @param list<TechRiderPatchRow> $rows the table's own rows
+     */
+    private static function printsPatchColumn(TechRiderPatchColumn $column, TechRiderPatchDirection $direction, array $rows): bool
+    {
+        return match ($column) {
+            TechRiderPatchColumn::Stand => $direction === TechRiderPatchDirection::Input
+                && array_any($rows, static fn (TechRiderPatchRow $row): bool => $row->stand !== null),
+            TechRiderPatchColumn::PhantomPower => $direction === TechRiderPatchDirection::Input
+                && array_any($rows, static fn (TechRiderPatchRow $row): bool => $row->phantomPower),
+            TechRiderPatchColumn::MonitorType => $direction === TechRiderPatchDirection::Output
+                && array_any($rows, static fn (TechRiderPatchRow $row): bool => $row->monitorType !== null),
+            TechRiderPatchColumn::Channel,
+            TechRiderPatchColumn::Name,
+            TechRiderPatchColumn::Microphone,
+            TechRiderPatchColumn::Routing,
+            TechRiderPatchColumn::Colour => true,
+        };
     }
 
     /**
