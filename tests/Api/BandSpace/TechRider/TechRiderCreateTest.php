@@ -54,9 +54,9 @@ class TechRiderCreateTest extends ApiTestCase
                 'contacts' => ['show_emails' => false, 'lines' => [$membership->displayName(User::DELETED_DISPLAY_NAME)], 'emails' => []],
             ],
             'stage_plot' => ['is_empty' => true],
-            'patch_list' => ['is_empty' => true, 'patch_list' => ['inputs' => [], 'outputs' => []]],
+            'patch_list' => ['is_empty' => true, 'patch_list' => ['inputs' => [], 'outputs' => [], 'revision' => 0]],
             // A grid from the start, so the stage plot fills it rather than offering a second one (#1491).
-            'backline' => ['is_empty' => true, 'backline' => ['rows' => []]],
+            'backline' => ['is_empty' => true, 'backline' => ['rows' => [], 'revision' => 0]],
             'text' => ['is_empty' => true],
         ];
         $expectedItems = array_map(

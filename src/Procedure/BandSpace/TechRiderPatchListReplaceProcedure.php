@@ -9,17 +9,20 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
 use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderPatchDirection;
+use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Repository\BandSpace\TechRiderPatchRowRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\TechRider\TechRiderGridCell;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 readonly class TechRiderPatchListReplaceProcedure
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
         private TechRiderPatchRowRepository $patchRowRepository,
+        private TechRiderItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
     ) {
     }
@@ -36,14 +39,21 @@ readonly class TechRiderPatchListReplaceProcedure
      * the caller afterwards. A second flush outside it could fail on its own and leave the grid
      * durably replaced with nothing in the feed to say who did it. Same shape as TaskMoveProcedure.
      *
+     * It opens with the revision check (#1493), since the section and the stage plot both write this list.
+     *
      * @param array<array-key, mixed> $inputs
      * @param array<array-key, mixed> $outputs
+     * @param int $readRevision the rows revision the client last read
      */
-    public function replace(TechRiderItem $item, array $inputs, array $outputs, User $actor): void
+    public function replace(TechRiderItem $item, array $inputs, array $outputs, int $readRevision, User $actor): void
     {
         // No flush inside: wrapInTransaction flushes for us once the callback returns, and
         // commits only if that succeeded.
-        $this->entityManager->wrapInTransaction(function () use ($item, $inputs, $outputs, $actor): void {
+        $isCurrent = $this->entityManager->wrapInTransaction(function () use ($item, $inputs, $outputs, $readRevision, $actor): bool {
+            if (!$this->itemRepository->incrementRowsRevision($item, $readRevision)) {
+                return false;
+            }
+
             $this->patchRowRepository->deleteByItem($item);
 
             $rows = [
@@ -81,7 +91,14 @@ readonly class TechRiderPatchListReplaceProcedure
                     'output_count' => count($outputs),
                 ],
             );
+
+            return true;
         });
+
+        // Thrown once the transaction is over: thrown inside it, it would close the entity manager.
+        if (!$isCurrent) {
+            throw new ConflictHttpException('band_space.tech_rider.patch_list.stale');
+        }
     }
 
     /**

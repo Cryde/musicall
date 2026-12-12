@@ -9,29 +9,37 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
 use App\Enum\BandSpace\TechRiderBacklineProvider;
 use App\Repository\BandSpace\TechRiderBacklineRowRepository;
+use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\TechRider\TechRiderGridCell;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 readonly class TechRiderBacklineReplaceProcedure
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
         private TechRiderBacklineRowRepository $backlineRowRepository,
+        private TechRiderItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
     ) {
     }
 
     /**
      * Swaps the item's backline rows for the ones given, and records the save, in one transaction,
-     * for the reasons TechRiderPatchListReplaceProcedure gives.
+     * after the same revision check, for the reasons TechRiderPatchListReplaceProcedure gives.
      *
      * @param array<array-key, mixed> $payloadRows
+     * @param int $readRevision the rows revision the client last read
      */
-    public function replace(TechRiderItem $item, array $payloadRows, User $actor): void
+    public function replace(TechRiderItem $item, array $payloadRows, int $readRevision, User $actor): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($item, $payloadRows, $actor): void {
+        $isCurrent = $this->entityManager->wrapInTransaction(function () use ($item, $payloadRows, $readRevision, $actor): bool {
+            if (!$this->itemRepository->incrementRowsRevision($item, $readRevision)) {
+                return false;
+            }
+
             $this->backlineRowRepository->deleteByItem($item);
 
             // The fetch joined collection still holds the rows the bulk delete removed.
@@ -57,7 +65,13 @@ readonly class TechRiderBacklineReplaceProcedure
                     'row_count' => count($payloadRows),
                 ],
             );
+
+            return true;
         });
+
+        if (!$isCurrent) {
+            throw new ConflictHttpException('band_space.tech_rider.backline.stale');
+        }
     }
 
     /**

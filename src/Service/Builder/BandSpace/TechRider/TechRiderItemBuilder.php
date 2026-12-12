@@ -84,6 +84,7 @@ readonly class TechRiderItemBuilder
     /**
      * An empty patch list serialises as two empty arrays rather than null, so the client can
      * tell "this item is a grid with nothing in it yet" from "this item is not a grid at all".
+     * `revision` is what the next PUT of these rows sends back (#1493), as for the backline.
      *
      * Partitioned and sorted in PHP because the rows are already loaded: a rider fetch joins
      * them, so asking the database for them again in two ordered queries would be slower.
@@ -113,6 +114,7 @@ readonly class TechRiderItemBuilder
         return [
             'inputs' => $grouped[TechRiderPatchDirection::Input->value],
             'outputs' => $grouped[TechRiderPatchDirection::Output->value],
+            'revision' => $entity->rowsRevision,
         ];
     }
 
@@ -141,6 +143,7 @@ readonly class TechRiderItemBuilder
                 'suggestion' => $row->suggestion,
                 'position' => $row->position,
             ], $rows),
+            'revision' => $entity->rowsRevision,
         ];
     }
 

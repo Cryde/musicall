@@ -204,16 +204,16 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   }
 
   /**
-   * `updateDatetime` comes from the editor, the date of the rows it shows: one read from the store
-   * could be newer than those rows, and the save would then overwrite what changed in between.
+   * `revision` comes from the editor, the one of the rows it shows: one read from the store could
+   * be newer than those rows, and the save would then overwrite what changed in between.
    */
-  async function savePatchList(bandSpaceId, riderId, itemId, grid, updateDatetime) {
+  async function savePatchList(bandSpaceId, riderId, itemId, grid, revision) {
     const saved = await bandSpaceTechRidersApi.savePatchList(
       bandSpaceId,
       riderId,
       itemId,
       grid,
-      updateDatetime
+      revision
     )
     replaceItem(saved)
 
@@ -221,13 +221,13 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   }
 
   /** As savePatchList, for a backline section (#1467). */
-  async function saveBackline(bandSpaceId, riderId, itemId, rows, updateDatetime) {
+  async function saveBackline(bandSpaceId, riderId, itemId, rows, revision) {
     const saved = await bandSpaceTechRidersApi.saveBackline(
       bandSpaceId,
       riderId,
       itemId,
       rows,
-      updateDatetime
+      revision
     )
     replaceItem(saved)
 

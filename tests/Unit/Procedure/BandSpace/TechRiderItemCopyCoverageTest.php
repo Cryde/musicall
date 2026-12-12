@@ -36,6 +36,7 @@ class TechRiderItemCopyCoverageTest extends TestCase
         'techRider' => 'points at the new rider',
         'creationDatetime' => 'now, set by the constructor',
         'updateDatetime' => 'null, the copy has not been edited',
+        'rowsRevision' => '0, the default: the copy\'s rows have never been saved',
 
         // Carried across verbatim.
         'type' => 'copied',

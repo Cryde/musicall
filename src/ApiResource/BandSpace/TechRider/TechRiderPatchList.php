@@ -51,8 +51,9 @@ class TechRiderPatchList
     public array $outputs = [];
 
     /**
-     * The item's `update_datetime` as the client last read it (#1466): the plot and the patch list
-     * section both write this list, so a save built on an older read is refused. Absent reads as null.
+     * The list's `revision` as the client last read it (#1493): the plot and the patch list section
+     * both write this list, so a save built on an older read is refused. Absent reads as 0, a list
+     * never saved.
      */
-    public ?\DateTimeImmutable $updateDatetime = null;
+    public int $revision = 0;
 }

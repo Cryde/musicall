@@ -134,12 +134,12 @@ export default {
   /**
    * PUT, because the whole grid is replaced. Positions are not sent: array order is the order
    * the server stores, so the payload cannot disagree with the list the user is looking at.
-   * `updateDatetime` is the date of the rows being edited: the server refuses a save built on an
-   * older read with a 409, now that the plot and the section both write the list (#1466).
+   * `revision` is the one of the rows being edited: the server refuses a save built on an older
+   * read with a 409, since the plot and the section both write the list (#1493).
    *
-   * Returns the updated item, which carries the saved rows with their new ids.
+   * Returns the updated item, which carries the saved rows with their new ids and revision.
    */
-  savePatchList(bandSpaceId, riderId, itemId, { inputs, outputs }, updateDatetime) {
+  savePatchList(bandSpaceId, riderId, itemId, { inputs, outputs }, revision) {
     return axios
       .put(
         Routing.generate('api_band_space_tech_rider_patch_list_put', {
@@ -147,7 +147,7 @@ export default {
           riderId,
           itemId
         }),
-        { inputs, outputs, update_datetime: updateDatetime },
+        { inputs, outputs, revision },
         { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
       )
       .then((resp) => resp.data)
@@ -155,11 +155,11 @@ export default {
   },
 
   /**
-   * PUT, the whole backline at once, with the date of the rows edited, as savePatchList (#1467).
+   * PUT, the whole backline at once, with the revision of the rows edited, as savePatchList (#1467).
    *
-   * Returns the updated item, which carries the saved rows with their new ids.
+   * Returns the updated item, which carries the saved rows with their new ids and revision.
    */
-  saveBackline(bandSpaceId, riderId, itemId, rows, updateDatetime) {
+  saveBackline(bandSpaceId, riderId, itemId, rows, revision) {
     return axios
       .put(
         Routing.generate('api_band_space_tech_rider_backline_put', {
@@ -167,7 +167,7 @@ export default {
           riderId,
           itemId
         }),
-        { rows, update_datetime: updateDatetime },
+        { rows, revision },
         { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
       )
       .then((resp) => resp.data)

@@ -45,10 +45,8 @@ readonly class TechRiderBacklineUpdateProcessor implements ProcessorInterface
             TechRiderItemType::Backline,
         );
 
-        $this->itemWriteChecker->assertUnchangedSince($item, $data->updateDatetime, 'band_space.tech_rider.backline.stale');
-
-        // The activity row and the timestamp are written inside the procedure's transaction.
-        $this->replaceProcedure->replace($item, $data->rows, $user);
+        // The revision check, the activity row and the timestamp happen inside the procedure's transaction.
+        $this->replaceProcedure->replace($item, $data->rows, $data->revision, $user);
 
         return $this->itemBuilder->buildItem($item);
     }

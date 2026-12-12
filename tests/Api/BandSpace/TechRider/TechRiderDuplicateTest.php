@@ -182,7 +182,8 @@ class TechRiderDuplicateTest extends ApiTestCase
             'update_datetime' => null,
             'items' => [
                 [...$itemBase(0, 'text', 'Sonorisation', 0), 'content' => self::SAMPLE_DOC],
-                [...$itemBase(1, 'patch_list', 'Patch', 1), 'patch_list' => $patchRows],
+                // The source is at 7: the copy's rows have never been saved (#1493).
+                [...$itemBase(1, 'patch_list', 'Patch', 1), 'patch_list' => [...$patchRows, 'revision' => 0]],
                 [
                     ...$itemBase(2, 'document', 'Schéma', 2),
                     'file' => [
@@ -555,6 +556,7 @@ class TechRiderDuplicateTest extends ApiTestCase
             'type' => TechRiderItemType::PatchList,
             'title' => 'Patch',
             'position' => 1,
+            'rowsRevision' => 7,
         ])->create();
         TechRiderPatchRowFactory::new(['item' => $patchItem, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'stereo' => true, 'name' => 'KICK IN', 'position' => 0])->create();
         TechRiderPatchRowFactory::new(['item' => $patchItem, 'direction' => TechRiderPatchDirection::Input, 'channel' => 2, 'name' => 'SNARE', 'position' => 1])->create();

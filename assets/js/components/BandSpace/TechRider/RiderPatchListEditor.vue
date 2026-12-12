@@ -63,7 +63,7 @@ import RiderTabLabel from './RiderTabLabel.vue'
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
   riderId: { type: String, required: true },
-  /** The patch list item as the API returns it: its `patch_list` and its `update_datetime`. */
+  /** The patch list item as the API returns it, its `patch_list` with the rows and their `revision`. */
   item: { type: Object, required: true },
   readOnly: { type: Boolean, default: false },
   /** The stage plot's element names by id. Left out, they are read from the rider's plots. */
@@ -158,19 +158,19 @@ function validate() {
 const { flush } = useRiderRowsAutosave({
   itemId: () => props.item.id,
   isReadOnly: () => props.readOnly,
-  serverList: () => props.item.patch_list ?? {},
-  serverDate: () => props.item.update_datetime,
+  serverItem: () => props.item,
   listOf: (item) => item.patch_list ?? {},
+  revisionOf: (item) => item.patch_list?.revision ?? 0,
   seedRows: seed,
   serialise,
   serialiseList,
-  save: (payload, rowsDate) =>
+  save: (payload, rowsRevision) =>
     techRidersStore.savePatchList(
       props.bandSpaceId,
       props.riderId,
       props.item.id,
       payload,
-      rowsDate
+      rowsRevision
     ),
   reload: () => techRidersStore.reloadItem(props.bandSpaceId, props.riderId, props.item.id),
   validate,

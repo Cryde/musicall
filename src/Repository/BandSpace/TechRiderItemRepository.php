@@ -45,6 +45,30 @@ class TechRiderItemRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * Moves the rows revision on, only from the one a save was built on. One statement rather than a
+     * read then a write: it locks the row until the transaction ends, so a second save of the same
+     * revision waits, then matches nothing. The DQL skips the identity map, so the loaded item is set
+     * by hand, for the response; the flush writes the same value.
+     *
+     * @return bool whether the stored revision was the one given
+     */
+    public function incrementRowsRevision(TechRiderItem $item, int $readRevision): bool
+    {
+        $updated = $this->getEntityManager()
+            ->createQuery('UPDATE App\Entity\BandSpace\TechRiderItem i SET i.rowsRevision = i.rowsRevision + 1 WHERE i.id = :id AND i.rowsRevision = :revision')
+            ->setParameter('id', $item->id)
+            ->setParameter('revision', $readRevision)
+            ->execute();
+
+        if ($updated !== 1) {
+            return false;
+        }
+        $item->rowsRevision = $readRevision + 1;
+
+        return true;
+    }
+
     public function nextPosition(TechRider $techRider): int
     {
         $max = $this->createQueryBuilder('s')

@@ -8,7 +8,6 @@ use App\Entity\BandSpace\TechRiderItem;
 use App\Entity\User;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Repository\BandSpace\TechRiderRepository;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -57,18 +56,6 @@ readonly class TechRiderItemWriteChecker
         }
 
         return [$bandSpace, $techRider, $item];
-    }
-
-    /**
-     * Refuses a save built on an older copy of the item: the section editor and the stage plot both
-     * write its rows, and the later save would silently drop what the other one added.
-     */
-    public function assertUnchangedSince(TechRiderItem $item, ?\DateTimeInterface $readDatetime, string $staleMessage): void
-    {
-        // Instants to the second: the stored column has no microseconds, the response never had any.
-        if ($readDatetime?->getTimestamp() !== $item->updateDatetime?->getTimestamp()) {
-            throw new ConflictHttpException($staleMessage);
-        }
     }
 
     private static function wrongTypeMessage(TechRiderItemType $expected): string

@@ -10,6 +10,7 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
+use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Repository\BandSpace\TechRiderPatchRowRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -42,8 +43,11 @@ class TechRiderPatchListTest extends ApiTestCase
         'HTTP_ACCEPT' => 'application/ld+json',
     ];
 
-    /** The seeded item's last save, which a client that read it sends back. */
+    /** The seeded item's last save. */
     private const string STORED_UPDATE = '2026-12-01 10:15:30';
+
+    /** The seeded list's revision, which a client that read it sends back. */
+    private const int STORED_REVISION = 3;
 
     public function test_saving_a_patch_list_persists_both_directions_in_array_order(): void
     {
@@ -102,6 +106,7 @@ class TechRiderPatchListTest extends ApiTestCase
         // managed instance the request mutated, so `update_datetime => $item->updateDatetime`
         // would match itself and pass even if the save stopped touching the timestamp.
         $this->assertNotNull($item->updateDatetime);
+        $this->assertSame(4, $this->storedRevision($item));
 
         $this->assertJsonEquals([
             '@context' => '/api/contexts/TechRiderItem',
@@ -137,6 +142,8 @@ class TechRiderPatchListTest extends ApiTestCase
                     ],
                 ],
                 'outputs' => [],
+                // The seeded 3, moved on by this save.
+                'revision' => 4,
             ],
             'contacts' => null,
             'position' => 0,
@@ -228,6 +235,7 @@ class TechRiderPatchListTest extends ApiTestCase
                         'position' => 0,
                     ],
                 ],
+                'revision' => 4,
             ],
             'contacts' => null,
             'position' => 0,
@@ -360,7 +368,7 @@ class TechRiderPatchListTest extends ApiTestCase
      * Two screens write this list since #1466, the plot's dock and the section. A save built on an
      * older read would put back what another member just changed, so it is refused and nothing moves.
      */
-    public function test_a_save_built_on_an_older_read_is_refused(): void
+    public function test_a_save_built_on_an_older_revision_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
         $this->seedRows($item, [['input', 1, 'KICK IN']]);
@@ -368,7 +376,7 @@ class TechRiderPatchListTest extends ApiTestCase
         $this->put($user, $bandSpace, $rider, $item, [
             'inputs' => [['channel' => 1, 'name' => 'Écrasé']],
             'outputs' => [],
-            'update_datetime' => (new DateTimeImmutable(self::STORED_UPDATE))->modify('-1 second')->format(\DateTimeInterface::ATOM),
+            'revision' => 2,
         ]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
@@ -390,10 +398,50 @@ class TechRiderPatchListTest extends ApiTestCase
                 self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item),
             ),
         );
+        $this->assertSame(self::STORED_REVISION, $this->storedRevision($item));
     }
 
-    /** No date is a client that never read a save, so it cannot write over one. */
-    public function test_a_save_without_a_date_over_a_saved_list_is_refused(): void
+    /**
+     * Two saves of the same revision a moment apart (#1493): the other one committed after this
+     * request loaded the item, so the item in memory still says 3. The stored revision decides.
+     */
+    public function test_a_save_of_a_revision_another_save_just_used_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $this->seedRows($item, [['input', 1, 'KICK IN']]);
+        // The other save, behind the loaded item's back.
+        self::getContainer()->get(TechRiderItemRepository::class)->incrementRowsRevision($item, self::STORED_REVISION);
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'inputs' => [['channel' => 1, 'name' => 'Écrasé']],
+            'outputs' => [],
+            'revision' => self::STORED_REVISION,
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => "La liste de patch a été modifiée par un autre membre. Elle vient d'être rechargée : refaites votre dernière modification.",
+        ]);
+
+        $this->assertSame(
+            [['input', 1, 'KICK IN']],
+            array_map(
+                static fn ($row): array => [$row->direction->value, $row->channel, $row->name],
+                self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item),
+            ),
+        );
+        $this->assertSame(4, $this->storedRevision($item));
+    }
+
+    /** No revision is a client that never read a save, so it cannot write over one. */
+    public function test_a_save_without_a_revision_over_a_saved_list_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
 
@@ -421,29 +469,72 @@ class TechRiderPatchListTest extends ApiTestCase
     }
 
     /**
-     * The same instant is accepted however it is written: the stored microseconds are not in the
-     * response the client read, and an offset other than the server's names the same second.
+     * A teammate renaming the section, or taking it out of the PDF, while a member types in the grid
+     * (#1493): the rows did not change, so the member's save goes through.
      */
-    public function test_the_date_last_read_is_accepted_to_the_second_in_any_offset(): void
+    public function test_a_rename_between_read_and_save_is_accepted(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
-        $item->updateDatetime = new DateTime(self::STORED_UPDATE . '.654321');
+        $item->title = 'Patch renommé';
+        $item->isIncluded = false;
+        $item->updateDatetime = new DateTime('2026-12-01 10:20:00');
         self::getContainer()->get('doctrine.orm.entity_manager')->flush();
 
         $this->put($user, $bandSpace, $rider, $item, [
             'inputs' => [['channel' => 1, 'name' => 'KICK']],
             'outputs' => [],
-            'update_datetime' => (new DateTimeImmutable(self::STORED_UPDATE))
-                ->setTimezone(new \DateTimeZone('Pacific/Auckland'))
-                ->format(\DateTimeInterface::ATOM),
+            'revision' => self::STORED_REVISION,
         ]);
 
         $this->assertResponseIsSuccessful();
-        $this->assertCount(1, self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item));
+        $rows = self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($item);
+        $this->assertCount(1, $rows);
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'patch_list',
+            'is_included' => false,
+            'is_empty' => false,
+            'title' => 'Patch renommé',
+            'content' => null,
+            'file' => null,
+            'backline' => null,
+            'patch_list' => [
+                'inputs' => [
+                    [
+                        'id' => (string) $rows[0]->id,
+                        'channel' => 1,
+                        'stereo' => false,
+                        'name' => 'KICK',
+                        'microphone' => null,
+                        'routing' => null,
+                        'colour' => null,
+                        'colour_hex' => null,
+                        'element_id' => null,
+                        'suggestion' => null,
+                        'stand' => null,
+                        'phantom_power' => false,
+                        'monitor_type' => null,
+                        'position' => 0,
+                    ],
+                ],
+                'outputs' => [],
+                'revision' => 4,
+            ],
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
     }
 
-    /** A list nobody has saved yet has no date to name, so a first save sends none. */
-    public function test_the_first_save_of_a_list_needs_no_date(): void
+    /** A list nobody has saved yet is at revision 0, which a missing revision reads as. */
+    public function test_the_first_save_of_a_list_needs_no_revision(): void
     {
         [$user, $bandSpace, $rider] = $this->seed();
         $fresh = TechRiderItemFactory::new([
@@ -453,14 +544,17 @@ class TechRiderPatchListTest extends ApiTestCase
             'position' => 1,
         ])->create();
 
-        $this->put($user, $bandSpace, $rider, $fresh, [
-            'inputs' => [['channel' => 1, 'name' => 'GTR']],
-            'outputs' => [],
-            'update_datetime' => null,
-        ]);
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PUT',
+            $this->itemUrl($bandSpace, $rider, $fresh) . '/patch_list',
+            ['inputs' => [['channel' => 1, 'name' => 'GTR']], 'outputs' => []],
+            self::HEADERS,
+        );
 
         $this->assertResponseIsSuccessful();
         $this->assertCount(1, self::getContainer()->get(TechRiderPatchRowRepository::class)->findByItem($fresh));
+        $this->assertSame(1, $this->storedRevision($fresh));
     }
 
     /**
@@ -512,8 +606,8 @@ class TechRiderPatchListTest extends ApiTestCase
             [],
             self::HEADERS,
             sprintf(
-                '{"inputs": {"5": {"channel": 9, "name": "KICK"}}, "outputs": [], "update_datetime": "%s"}',
-                $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+                '{"inputs": {"5": {"channel": 9, "name": "KICK"}}, "outputs": [], "revision": %d}',
+                $item->rowsRevision,
             ),
         );
 
@@ -1150,6 +1244,7 @@ class TechRiderPatchListTest extends ApiTestCase
             'title' => 'Patch list',
             'position' => 0,
             'updateDatetime' => new DateTime(self::STORED_UPDATE),
+            'rowsRevision' => self::STORED_REVISION,
         ])->create();
 
         return [$user, $bandSpace, $rider, $item];
@@ -1177,14 +1272,14 @@ class TechRiderPatchListTest extends ApiTestCase
     }
 
     /**
-     * Sends the item's stored date, as a client that read it last does, unless the payload names one.
+     * Sends the list's stored revision, as a client that read it last does, unless the payload names one.
      *
      * @param array<string, mixed> $payload
      */
     private function put(User $user, BandSpace $bandSpace, TechRider $rider, TechRiderItem $item, array $payload): void
     {
-        if (!array_key_exists('update_datetime', $payload)) {
-            $payload['update_datetime'] = $item->updateDatetime?->format(\DateTimeInterface::ATOM);
+        if (!array_key_exists('revision', $payload)) {
+            $payload['revision'] = $item->rowsRevision;
         }
 
         $this->client->loginUser($user);
@@ -1194,6 +1289,17 @@ class TechRiderPatchListTest extends ApiTestCase
             $payload,
             self::HEADERS,
         );
+    }
+
+    /** Read from the table: the revision is moved by a query the loaded item never sees. */
+    private function storedRevision(TechRiderItem $item): int
+    {
+        return (int) self::getContainer()->get(TechRiderItemRepository::class)->createQueryBuilder('i')
+            ->select('i.rowsRevision')
+            ->where('i.id = :id')
+            ->setParameter('id', $item->id)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     private function itemUrl(BandSpace $bandSpace, TechRider $rider, TechRiderItem $item): string

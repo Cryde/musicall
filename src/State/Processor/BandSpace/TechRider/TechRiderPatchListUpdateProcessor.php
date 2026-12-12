@@ -45,11 +45,9 @@ readonly class TechRiderPatchListUpdateProcessor implements ProcessorInterface
             TechRiderItemType::PatchList,
         );
 
-        $this->itemWriteChecker->assertUnchangedSince($item, $data->updateDatetime, 'band_space.tech_rider.patch_list.stale');
-
-        // Everything the save consists of, including the activity row and the timestamp, happens
-        // inside the procedure's transaction. Nothing is written here afterwards.
-        $this->replaceProcedure->replace($item, $data->inputs, $data->outputs, $user);
+        // Everything the save consists of, the revision check, the activity row and the timestamp
+        // included, happens inside the procedure's transaction. Nothing is written here afterwards.
+        $this->replaceProcedure->replace($item, $data->inputs, $data->outputs, $data->revision, $user);
 
         return $this->itemBuilder->buildItem($item);
     }
