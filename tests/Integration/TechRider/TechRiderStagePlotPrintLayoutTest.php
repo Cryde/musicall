@@ -7,7 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * The channels an element prints beside it on the PDF (#1466): how they read, and on which side.
+ * The channels an element prints beside it on the PDF (#1466): how they read, and on which side,
+ * clear of the labels, the stage's edge and the « Face public » bar (#1488).
  */
 class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
 {
@@ -46,7 +47,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         yield 'no side stored, so below' => [null, 'above'];
     }
 
-    /** The stored side was measured for the label alone, so the channels take the other one. */
+    /** With room all around, the channels take the side opposite the label. */
     #[DataProvider('sideProvider')]
     public function test_the_channels_sit_opposite_the_label(?string $labelSide, string $expected): void
     {
@@ -65,6 +66,61 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     }
 
     /**
+     * A DI just upstage of an amp hangs its label where the amp's channels would go, above the amp.
+     * The amp's own label is below, so they go right.
+     */
+    public function test_the_channels_keep_off_a_neighbours_label(): void
+    {
+        [$amp] = $this->layOutPlot([
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'below'],
+            ['id' => 'di', 'icon' => 'di_box', 'x' => 0.5, 'y' => 0.42, 'label' => 'DI', 'label_side' => 'below'],
+        ], ['amp' => [1, 2]]);
+
+        $this->assertSame(['side' => 'right', 'left' => 98.716, 'top' => 65.0], $this->channelsPlacement($amp));
+    }
+
+    /** Against the left edge, the left side would be clipped: below is the first free one after it. */
+    public function test_the_channels_keep_on_the_stage(): void
+    {
+        [$amp] = $this->layOutPlot([
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.03, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'right'],
+        ], ['amp' => [1, 2]]);
+
+        $this->assertSame(['side' => 'below', 'left' => 5.46, 'top' => 69.167], $this->channelsPlacement($amp));
+    }
+
+    /** Below the amp is still on the stage but under the « Face public » bar, which is painted over it. */
+    public function test_the_channels_keep_off_the_front_bar(): void
+    {
+        [$amp] = $this->layOutPlot([
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.93, 'label' => 'Ampli', 'label_side' => 'above'],
+        ], ['amp' => [1, 2]]);
+
+        $this->assertSame(['side' => 'right', 'left' => 98.716, 'top' => 120.9], $this->channelsPlacement($amp));
+    }
+
+    /** The amp's channels are placed first, above it, where the DI's would go below the DI. */
+    public function test_the_channels_keep_off_a_channel_box_already_placed(): void
+    {
+        [, $di] = $this->layOutPlot([
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'below'],
+            ['id' => 'di', 'icon' => 'di_box', 'x' => 0.5, 'y' => 0.414, 'label' => 'DI', 'label_side' => 'above'],
+        ], ['amp' => [1, 2], 'di' => [3]]);
+
+        $this->assertSame(['side' => 'right', 'left' => 92.71, 'top' => 53.82], $this->channelsPlacement($di));
+    }
+
+    /** A kit wider and deeper than a 2 m stage has no free side at all, so its channels stay opposite the label. */
+    public function test_the_channels_stay_opposite_the_label_when_no_side_is_free(): void
+    {
+        [$kit] = $this->layOutPlot([
+            ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie', 'label_side' => 'below'],
+        ], ['kit' => [1, 2, 3, 4, 5, 6, 7, 8]], stageWidth: 2);
+
+        $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => -17.7], $this->channelsPlacement($kit));
+    }
+
+    /**
      * @param array<string, mixed>     $element
      * @param array<string, list<int>> $channels
      *
@@ -72,17 +128,41 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
      */
     private function layOut(array $element, array $channels): array
     {
+        return $this->layOutPlot([$element], $channels)[0];
+    }
+
+    /**
+     * The stage prints 182 by 130 mm, the « Face public » bar over its last 5 mm, and at 10 m wide
+     * a metre is 18.2 mm.
+     *
+     * @param list<array<string, mixed>> $elements
+     * @param array<string, list<int>>   $channels
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function layOutPlot(array $elements, array $channels, float $stageWidth = 10): array
+    {
         $layout = self::getContainer()->get(TechRiderStagePlotPrintLayout::class);
         $result = $layout->layout(
-            ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [$element]],
+            ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $stageWidth], 'elements' => $elements],
             sys_get_temp_dir(),
             $channels,
         );
 
-        /** @var array<string, mixed> $laidOut */
-        $laidOut = $result['view']['elements'][0];
+        /** @var list<array<string, mixed>> $laidOut */
+        $laidOut = $result['view']['elements'];
 
         return $laidOut;
+    }
+
+    /**
+     * @param array<string, mixed> $laidOut
+     *
+     * @return array{side: mixed, left: mixed, top: mixed}
+     */
+    private function channelsPlacement(array $laidOut): array
+    {
+        return ['side' => $laidOut['channels_side'], 'left' => $laidOut['channels_left'], 'top' => $laidOut['channels_top']];
     }
 
     /**

@@ -61,6 +61,14 @@ export const STAGE_PRESETS = Object.freeze([
 export const LABEL_SIDES = Object.freeze(['below', 'above', 'right', 'left'])
 
 /**
+ * How a label is measured, on the Plan and on the PDF: a character's average advance in ems, a little
+ * wide for Inter so the estimate errs roomy, and the line height. The PDF measures its channel boxes
+ * with the same two.
+ */
+export const LABEL_CHARACTER_EM = 0.6
+export const LABEL_LINE_HEIGHT = 1.25
+
+/**
  * The printed plot, from TechRiderStagePlotPrintLayout. The editor runs the label rule at this size
  * before saving, so the sides it stores hold on paper whatever screen the plot was drawn on.
  */

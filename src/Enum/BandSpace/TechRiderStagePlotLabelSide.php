@@ -6,13 +6,16 @@ namespace App\Enum\BandSpace;
  * Where an element's label sits on the printed plot. The editor picks it so that no two labels
  * cover each other at the PDF's size, and stores it in the plot, so the print never depends on the
  * screen the plot was saved from.
+ *
+ * Declared in the order a crowded label tries them, LABEL_SIDES in stagePlot.js, which
+ * TechRiderStagePlotLimitsTest pins.
  */
 enum TechRiderStagePlotLabelSide: string
 {
     case Below = 'below';
     case Above = 'above';
-    case Left = 'left';
     case Right = 'right';
+    case Left = 'left';
 
     public function opposite(): self
     {
