@@ -262,12 +262,8 @@
     "none": "This rider has no patch list yet. Create it: every element placed will add its rows to it.",
     "create": "Create the patch list",
     "limit": "The limit of {max} rows has been reached: {count} row was not added. | The limit of {max} rows has been reached: {count} rows were not added.",
-    "remove_rows_header": "Rows linked to this element",
-    "remove_rows_message": "\"{element}\" had {rows}. Remove it too? | \"{element}\" had {rows}. Remove them too?",
     "rows_in_patch_list": "{count} row in the patch list | {count} rows in the patch list",
-    "rows_in_backline": "{count} row in the backline | {count} rows in the backline",
-    "remove_rows_accept": "Remove",
-    "remove_rows_reject": "Keep"
+    "rows_in_backline": "{count} row in the backline | {count} rows in the backline"
   },
   "backline_column": {
     "quantity": "Qty",
@@ -301,6 +297,15 @@
     "icons_failed": "The icons could not be loaded: {message}",
     "element_description": "{name}, {position}",
     "metres": "{value} m"
+  },
+  "history": {
+    "label": "History",
+    "undo": "Undo",
+    "redo": "Redo",
+    "undo_shortcut": "Undo (Ctrl+Z)",
+    "redo_shortcut": "Redo (Ctrl+Shift+Z)",
+    "removed": "Removed from the plot: \"{element}\".",
+    "removed_with_rows": "Removed from the plot: \"{element}\", with {rows}."
   },
   "stage_position": {
     "back_left": "back left",

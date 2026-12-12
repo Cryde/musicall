@@ -50,6 +50,7 @@
                 :element-names="elementNames"
                 :highlighted-element-id="highlightedElementId"
                 @row-hover="(elementId) => emit('row-hover', elementId)"
+                @reseeded="emit('reseeded')"
               />
             </template>
           </StagePlotDockSection>
@@ -67,7 +68,7 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { useToast } from 'primevue/usetoast'
-import { computed, nextTick, reactive, ref, shallowReactive } from 'vue'
+import { computed, nextTick, reactive, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PLOT_ROW_SECTIONS } from '../../../../constants/plotRowSections.js'
 import { riderSectionTypeLabel } from '../../../../constants/techRider.js'
@@ -91,10 +92,17 @@ const props = defineProps({
   highlightedElementId: { type: String, default: null }
 })
 
-/** `created` with the lists of a new section, once it is ready to take the rows of the plot. */
-const emit = defineEmits(['row-hover', 'created'])
+/**
+ * `created` with the lists of a new section, once it is ready to take the rows of the plot.
+ * `reseeded` when the rows on screen are no longer the ones edited so far: the server's replaced
+ * them, or a list now shows another section.
+ */
+const emit = defineEmits(['row-hover', 'created', 'reseeded'])
 
-/** Each section's editor, which exposes `rowsByList`, `errorCounts`, `addRows` and `removeRows`. */
+/**
+ * Each section's editor, which exposes `rowsByList`, `errorCounts`, `addRows`, `removeRows`,
+ * `payloadRows` and `restoreRows`.
+ */
 const EDITORS = { patch_list: RiderPatchListEditor, backline: RiderBacklineEditor }
 
 const { t } = useI18n()
@@ -157,6 +165,27 @@ function removeRows(test) {
   for (const { type } of PLOT_ROW_SECTIONS) editors[type]?.removeRows(test)
 }
 
+/** The rows of every list on screen as they are sent, which `restoreRows` puts back. */
+function rowsSnapshot() {
+  return Object.assign({}, ...PLOT_ROW_SECTIONS.map(({ type }) => editors[type]?.payloadRows()))
+}
+
+function restoreRows(byList) {
+  for (const { type } of PLOT_ROW_SECTIONS) editors[type]?.restoreRows(byList)
+}
+
+// An editor mounted, the first ones included, or another section picked, created or deleted: the
+// rows the plot's history holds were not these lists'.
+watch(
+  PLOT_ROW_SECTIONS.map(
+    ({ type }) =>
+      () =>
+        editors[type]
+  ),
+  () => emit('reseeded'),
+  { flush: 'post' }
+)
+
 async function createSection(section) {
   creatingType.value = section.type
   try {
@@ -180,5 +209,5 @@ async function createSection(section) {
   }
 }
 
-defineExpose({ rows, addRows, removeRows })
+defineExpose({ rows, addRows, removeRows, rowsSnapshot, restoreRows })
 </script>

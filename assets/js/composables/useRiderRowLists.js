@@ -53,6 +53,11 @@ export function useRiderRowLists({
     return serialiseRows(rowsByList)
   }
 
+  /** What `serialise` writes, as objects, for a snapshot that holds the plot as well. */
+  function payloadRows() {
+    return payloadOf(rowsByList)
+  }
+
   /** Rows as the API returns them, in the shape `serialise` produces, to compare without reseeding. */
   function serialiseList(apiRowsByList) {
     return serialiseRows(
@@ -61,9 +66,19 @@ export function useRiderRowLists({
   }
 
   function serialiseRows(byList) {
-    return JSON.stringify(
-      Object.fromEntries(lists.map((list) => [list, byList[list].map(payloadRowFrom)]))
-    )
+    return JSON.stringify(payloadOf(byList))
+  }
+
+  /**
+   * Puts back rows `payloadRows` gave, as an edit the autosave sends. Rows already equal are left as
+   * they are, so an undo of the plot alone keeps the grid's focus and its messages.
+   */
+  function restoreRows(byList) {
+    if (serialiseList(byList) !== serialise()) seed(byList)
+  }
+
+  function payloadOf(byList) {
+    return Object.fromEntries(lists.map((list) => [list, byList[list].map(payloadRowFrom)]))
   }
 
   function clearErrors() {
@@ -109,6 +124,8 @@ export function useRiderRowLists({
     globalError,
     errorCounts,
     seed,
+    payloadRows,
+    restoreRows,
     serialise,
     serialiseList,
     clearErrors,

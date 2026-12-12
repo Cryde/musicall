@@ -249,7 +249,8 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['select', 'place', 'edit-label', 'delete'])
+/** `gesture-end` once a move, a turn or a resize by the pointer is over, the step the history keeps. */
+const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'gesture-end'])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
@@ -490,6 +491,7 @@ function endMoveDrag(pointerId) {
   stageRef.value.removeEventListener('pointermove', handlePointerMove)
   stageRef.value.removeEventListener('pointerup', handlePointerUp)
   stageRef.value.removeEventListener('pointercancel', handlePointerUp)
+  emit('gesture-end')
 }
 
 function handlePointerMove(event) {
@@ -547,6 +549,7 @@ function endRotateDrag(pointerId) {
   stageRef.value.removeEventListener('pointermove', handleRotatePointerMove)
   stageRef.value.removeEventListener('pointerup', handleRotatePointerUp)
   stageRef.value.removeEventListener('pointercancel', handleRotatePointerUp)
+  emit('gesture-end')
 }
 
 function handleRotatePointerMove(event) {
@@ -598,6 +601,7 @@ function endResizeDrag(pointerId) {
   stageRef.value.removeEventListener('pointermove', handleResizePointerMove)
   stageRef.value.removeEventListener('pointerup', handleResizePointerUp)
   stageRef.value.removeEventListener('pointercancel', handleResizePointerUp)
+  emit('gesture-end')
 }
 
 function handleResizePointerMove(event) {
@@ -647,7 +651,8 @@ defineExpose({
   /** Lets the parent put focus on an element it just created, so arrows work immediately. */
   focusElement(id) {
     elementRefs.get(id)?.focus()
-  }
+  },
+  isGestureRunning
 })
 </script>
 

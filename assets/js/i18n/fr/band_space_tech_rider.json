@@ -262,12 +262,8 @@
     "none": "Ce rider n'a pas encore de patch list. Crée-la : chaque élément posé y ajoutera ses lignes.",
     "create": "Créer la patch list",
     "limit": "La limite de {max} lignes est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes est atteinte : {count} lignes n'ont pas été ajoutées.",
-    "remove_rows_header": "Lignes liées à cet élément",
-    "remove_rows_message": "« {element} » avait {rows}. La retirer aussi ? | « {element} » avait {rows}. Les retirer aussi ?",
     "rows_in_patch_list": "{count} ligne dans la patch list | {count} lignes dans la patch list",
-    "rows_in_backline": "{count} ligne dans le backline | {count} lignes dans le backline",
-    "remove_rows_accept": "Retirer",
-    "remove_rows_reject": "Garder"
+    "rows_in_backline": "{count} ligne dans le backline | {count} lignes dans le backline"
   },
   "backline_column": {
     "quantity": "Qté",
@@ -301,6 +297,15 @@
     "icons_failed": "Les icônes n'ont pas pu être chargées : {message}",
     "element_description": "{name}, {position}",
     "metres": "{value} m"
+  },
+  "history": {
+    "label": "Historique",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "undo_shortcut": "Annuler (Ctrl+Z)",
+    "redo_shortcut": "Rétablir (Ctrl+Maj+Z)",
+    "removed": "Retiré du plan : « {element} ».",
+    "removed_with_rows": "Retiré du plan : « {element} », avec {rows}."
   },
   "stage_position": {
     "back_left": "au fond à gauche",

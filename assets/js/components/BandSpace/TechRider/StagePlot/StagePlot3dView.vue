@@ -73,7 +73,8 @@ const props = defineProps({
   view: { type: String, default: '3d', validator: (value) => ['3d', 'front'].includes(value) }
 })
 
-const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'unavailable'])
+/** `gesture-end` once a move or a turn by the pointer is over, the step the history keeps. */
+const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'unavailable', 'gesture-end'])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
@@ -172,7 +173,8 @@ defineExpose({
   // The keys act on the selected element, so focusing the scene is enough.
   focusElement() {
     containerRef.value?.focus({ preventScroll: true })
-  }
+  },
+  isGestureRunning: () => gesture !== null
 })
 
 onBeforeUnmount(() => {
@@ -220,6 +222,7 @@ function endGesture(event) {
   gesture = null
   scene.setGestureRunning(false)
   syncScene()
+  emit('gesture-end')
 }
 
 function handlePointerDown(event) {
