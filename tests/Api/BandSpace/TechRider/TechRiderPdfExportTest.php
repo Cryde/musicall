@@ -677,10 +677,10 @@ class TechRiderPdfExportTest extends ApiTestCase
         $html = $call['documents']['index.html'];
 
         $this->assertSame(
-            ['drum_kit-ink-23272e.png', 'drum_kit.png', 'guitar_amp-ink-23272e.png', 'guitar_amp.png'],
+            ['drum_kit-ink-23272e.png', 'drum_kit.webp', 'guitar_amp-ink-23272e.png', 'guitar_amp.webp'],
             $this->stagePlotAssets($call['assets']),
         );
-        $this->assertStringEndsWith('/plan/light/guitar_amp.png', $call['assets']['guitar_amp.png']);
+        $this->assertStringEndsWith('/plan/light/guitar_amp.webp', $call['assets']['guitar_amp.webp']);
         $this->assertStringEndsWith('/stage_plot_ink/guitar_amp-ink-23272e.png', $call['assets']['guitar_amp-ink-23272e.png']);
         $this->assertSame(2, substr_count($html, '<img src="guitar_amp-ink-23272e.png" alt="">'));
     }
@@ -1165,7 +1165,7 @@ class TechRiderPdfExportTest extends ApiTestCase
     {
         $pictures = array_values(array_filter(
             array_keys($assets),
-            static fn (string $name): bool => str_ends_with($name, '.png'),
+            static fn (string $name): bool => !str_ends_with($name, '.ttf'),
         ));
         sort($pictures);
 
