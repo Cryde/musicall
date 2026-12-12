@@ -7,6 +7,7 @@ import {
   linkedRowCounts,
   placedEntries,
   placedSuggestions,
+  resizedRiserLine,
   suggestedRows,
   suggestionsFor
 } from './stagePlotPatch.js'
@@ -684,5 +685,82 @@ describe('the rows of an element', () => {
       inputs: 1,
       outputs: 0
     })
+  })
+})
+
+describe("a riser's line (#1490)", () => {
+  const RISER_ICONS = { riser: { slug: 'riser', label: 'Praticable', is_resizable: true } }
+  const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: RISER_ICONS })
+  const riser = (size) => ({ ...element('r', 'riser', 0.5, 0.2, 'Praticable'), ...size })
+  const line = (elementId, suggestion, name) => ({ element_id: elementId, suggestion, name })
+  const backlineName = (placed) =>
+    placing(placed, { ...plotOf([placed], { backline: [] }), iconsBySlug: RISER_ICONS }).backline[0]
+      .name
+
+  it('is named from its size, width by depth, in French', () => {
+    assert.equal(backlineName(riser({ width: 2, depth: 2 })), 'Praticable 2 × 2 m')
+    assert.equal(backlineName(riser({ width: 2.5, depth: 1.5 })), 'Praticable 2,5 × 1,5 m')
+  })
+
+  it('names a riser saved with only its scale from the square it is drawn as', () => {
+    // 6 % of the 10 m stage, 4 times.
+    const [suggestion] = suggestionsFor(riser({ scale: 4 }), RISER_ICONS, STAGE)
+
+    assert.equal(suggestion.name, 'Praticable 2,4 × 2,4 m')
+    // Before the catalogue says it is resizable, it has no size to give.
+    assert.equal(suggestionsFor(riser({ scale: 4 }), {}, STAGE)[0].name, 'Praticable')
+  })
+
+  it('follows a resize while it is still named as suggested, or still « Praticable »', () => {
+    const resized = riser({ width: 2.5, depth: 2 })
+    const previous = { width: 2, depth: 2 }
+
+    for (const name of ['Praticable 2 × 2 m', 'Praticable']) {
+      const rows = [line('r', 'riser', name)]
+      assert.deepEqual(resizedRiserLine(resized, previous, plotWith(rows)), {
+        row: rows[0],
+        name: 'Praticable 2,5 × 2 m'
+      })
+    }
+  })
+
+  it('reads the previous size of a riser saved with only its scale as the square it was drawn as', () => {
+    const rows = [line('r', 'riser', 'Praticable 2,4 × 2,4 m')]
+    const resized = riser({ scale: 4, width: 3 })
+
+    assert.deepEqual(
+      resizedRiserLine(resized, { width: undefined, depth: undefined }, plotWith(rows)),
+      { row: rows[0], name: 'Praticable 3 × 2,4 m' }
+    )
+  })
+
+  it('renames nothing when the size did not change, a line made before #1490 included', () => {
+    const riserNow = riser({ width: 2, depth: 2 })
+    const rows = [line('r', 'riser', 'Praticable')]
+
+    assert.equal(resizedRiserLine(riserNow, { width: 2, depth: 2 }, plotWith(rows)), null)
+  })
+
+  it('leaves a name the band typed alone', () => {
+    const resized = riser({ width: 3, depth: 2 })
+    const previous = { width: 2, depth: 2 }
+
+    for (const name of ['Estrade batterie', 'Praticable 4 × 4 m', 'Praticable 3 × 2 m']) {
+      assert.equal(resizedRiserLine(resized, previous, plotWith([line('r', 'riser', name)])), null)
+    }
+  })
+
+  it("never touches another element's line, or a line with another suggestion key", () => {
+    const resized = riser({ width: 3, depth: 2 })
+    const previous = { width: 2, depth: 2 }
+    const others = [
+      line('other-riser', 'riser', 'Praticable 2 × 2 m'),
+      line('r', 'stand', 'Praticable 2 × 2 m')
+    ]
+
+    assert.equal(resizedRiserLine(resized, previous, plotWith(others)), null)
+
+    const rows = [...others, line('r', 'riser', 'Praticable 2 × 2 m')]
+    assert.equal(resizedRiserLine(resized, previous, plotWith(rows)).row, rows[2])
   })
 })

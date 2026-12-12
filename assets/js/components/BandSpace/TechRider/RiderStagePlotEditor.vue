@@ -150,6 +150,7 @@
             @place="placeAt"
             @edit-label="focusLabelFor"
             @delete="removeElement"
+            @resized="followRiserSize"
             @gesture-end="commitStep"
           />
 
@@ -273,6 +274,7 @@ import {
   linkedRowCounts,
   placedEntries,
   ROW_LISTS,
+  resizedRiserLine,
   rowMatcher,
   suggestedRows,
   suggestionsFor
@@ -456,7 +458,7 @@ const selectedSuggestions = computed(() => {
   if (!element) return []
   const rows = plotRows.value
 
-  return suggestionsFor(element, iconsBySlug.value).map((suggestion) => ({
+  return suggestionsFor(element, iconsBySlug.value, stage).map((suggestion) => ({
     ...suggestion,
     row: rows[suggestion.list] ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
   }))
@@ -504,6 +506,13 @@ function toggleSuggestion({ suggestion, checked }) {
 
 function removeHintRow({ elementId, list, key }) {
   recordStep(() => removeRowsOf(list, rowMatcher(elementId, key)))
+}
+
+/** A riser's line names its new size, unless the band named it (#1490). */
+function followRiserSize({ id, previous }) {
+  const element = elements.find((candidate) => candidate.id === id)
+  const line = element ? resizedRiserLine(element, previous, plotWith(plotRows.value)) : null
+  if (line) dockRef.value?.renameBacklineRow(line.row, line.name)
 }
 
 /** The rows linked to `element`, section by section, or null when it has none. */
@@ -701,7 +710,11 @@ function handle3dUnavailable() {
 
 function updateElement({ id, ...patch }) {
   const element = elements.find((candidate) => candidate.id === id)
-  if (element) Object.assign(element, patch)
+  if (!element) return
+
+  const previous = { width: element.width, depth: element.depth }
+  Object.assign(element, patch)
+  if ('width' in patch || 'depth' in patch) followRiserSize({ id, previous })
 }
 
 function duplicateElement(id) {

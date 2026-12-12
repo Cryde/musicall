@@ -250,8 +250,11 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false }
 })
 
-/** `gesture-end` once a move, a turn or a resize by the pointer is over, the step the history keeps. */
-const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'gesture-end'])
+/**
+ * `gesture-end` once a move, a turn or a resize by the pointer is over, the step the history keeps.
+ * `resized` just before it at the end of a resize, with `{ id, previous }`, its size when grabbed.
+ */
+const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'resized', 'gesture-end'])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
@@ -598,6 +601,8 @@ function handleResizePointerDown(event, element, axis) {
     pixelsPerMetre,
     event.pointerId
   )
+  // The size it had when grabbed, which the riser's line was named after.
+  resizeDrag.previous = { width: element.width, depth: element.depth }
 
   stageRef.value.setPointerCapture(event.pointerId)
   stageRef.value.addEventListener('pointermove', handleResizePointerMove)
@@ -626,7 +631,9 @@ function handleResizePointerMove(event) {
 function handleResizePointerUp(event) {
   if (!resizeDrag || event.pointerId !== resizeDrag.pointerId) return
 
-  const id = resizeDrag.elementId
+  const { elementId: id, previous } = resizeDrag
+  // Before `gesture-end`, so what the resize changes elsewhere is in the same step.
+  emit('resized', { id, previous })
   endResizeDrag(event.pointerId)
 
   elementRefs.get(id)?.focus()

@@ -3,7 +3,7 @@ import { blankBacklineRow } from './backlineGrid.js'
 import { blankPatchRow, MAX_CHANNEL, nextChannel } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { elementName } from './stagePlotNames.js'
-import { toMetres } from './stagePlotScale.js'
+import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
 /**
  * The patch list and the backline a stage plot proposes, and the rules of the stage around each
@@ -98,7 +98,23 @@ export const NAMING_RULES = {
   'in-ear': (_label, upper) => `IEM ${upper.replace(/^IN-?EAR\s*/, '')}`.trim()
 }
 
-function suggestedName(element, suggestion, iconsBySlug) {
+/** The line of backline a riser brings, which names the size the venue must provide (#1490). */
+const RISER_KEY = 'riser'
+
+/** « 2,5 » for 2.5: a size as the rider prints it, one decimal at most. */
+const RISER_METRES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
+
+/** « Praticable 2,5 × 1,5 m », width by depth, or the bare name while the catalogue is not there. */
+function riserName(name, element, iconsBySlug, stage) {
+  const { width, depth } = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
+
+  return width === undefined
+    ? name
+    : `${name} ${RISER_METRES.format(width)} × ${RISER_METRES.format(depth)} m`
+}
+
+function suggestedName(element, suggestion, iconsBySlug, stage) {
+  if (suggestion.key === RISER_KEY) return riserName(suggestion.name, element, iconsBySlug, stage)
   // A console's scribble strip is named after the element, a line of backline names the gear.
   if (suggestion.list === 'backline') return suggestion.name
   const rule = NAMING_RULES[SUGGESTIONS[element.icon]?.naming]
@@ -107,13 +123,41 @@ function suggestedName(element, suggestion, iconsBySlug) {
   return rule && label ? rule(label, label.toLocaleUpperCase('fr-FR')) : suggestion.name
 }
 
-/** The rows an element suggests, named after it, each with its rank among its suggestions. */
-export function suggestionsFor(element, iconsBySlug = {}) {
+/**
+ * The rows an element suggests, named after it, each with its rank among its suggestions. The stage
+ * sizes a riser saved with only its `scale`.
+ */
+export function suggestionsFor(element, iconsBySlug = {}, stage = null) {
   return (SUGGESTIONS[element.icon]?.items ?? []).map((suggestion, index) => ({
     ...suggestion,
     index,
-    name: suggestedName(element, suggestion, iconsBySlug)
+    name: suggestedName(element, suggestion, iconsBySlug, stage)
   }))
+}
+
+/**
+ * The riser's line once the riser is resized (#1490): the row and the name of its new size, or null
+ * when it has no line or keeps its name. A line is renamed only while its name is still one the plot
+ * gave it, the previous size's or the bare « Praticable » of a line made before sizes were named: a
+ * name the band typed stays.
+ *
+ * @param {object}   element   the riser, at its new size
+ * @param {{width?: number, depth?: number}} previous its `width` and `depth` before, as stored:
+ *                             undefined on a riser saved with only its `scale`
+ * @param {{rows: object, iconsBySlug: object, stage: object}} plot
+ * @returns {{ row: object, name: string } | null}
+ */
+export function resizedRiserLine(element, previous, plot) {
+  const row = linkedRow(plot.rows.backline ?? [], element.id, RISER_KEY)
+  const suggestion = SUGGESTIONS[element.icon]?.items.find(({ key }) => key === RISER_KEY)
+  if (!row || !suggestion) return null
+
+  const nameOf = (riser) => riserName(suggestion.name, riser, plot.iconsBySlug, plot.stage)
+  const before = nameOf({ ...element, ...previous })
+  const name = nameOf(element)
+
+  // A grip let go where it was taken resized nothing.
+  return name !== before && [suggestion.name, before].includes(row.name) ? { row, name } : null
 }
 
 function distanceBetween(a, b, stage) {
@@ -287,7 +331,7 @@ export function contextFor(element, plot) {
 export function placedSuggestions(element, plot) {
   const { unchecked } = contextFor(element, plot)
 
-  return suggestionsFor(element, plot.iconsBySlug).filter(
+  return suggestionsFor(element, plot.iconsBySlug, plot.stage).filter(
     (suggestion) =>
       suggestion.checked &&
       plot.rows[suggestion.list] !== undefined &&
