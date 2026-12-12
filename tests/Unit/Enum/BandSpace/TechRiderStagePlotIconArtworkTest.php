@@ -22,8 +22,7 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             foreach (TechRiderStagePlotPicture::cases() as $picture) {
                 $path = $this->publicPath($icon->picturePath($picture));
                 $size = is_file($path) ? getimagesize($path) : false;
-                $type = $picture->extension() === 'png' ? IMAGETYPE_PNG : IMAGETYPE_WEBP;
-                if ($size === false || $size[2] !== $type) {
+                if ($size === false || $size[2] !== IMAGETYPE_WEBP) {
                     $missing[] = $icon->picturePath($picture);
                 }
             }
@@ -33,15 +32,15 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     }
 
     /**
-     * The PDF tints the ink and puts the riser's slices together with GD, which reads a grey PNG with
-     * an alpha as truecolour: a palette picture would take the tint as a new palette entry.
+     * The PDF tints the ink and puts the riser's slices together with GD, which must read the lossless
+     * WebP as truecolour, its transparency kept: the tint works on each pixel's own colour.
      */
     public function test_gd_reads_the_printed_pictures_as_truecolour_with_alpha(): void
     {
         $notTruecolour = [];
         foreach ([TechRiderStagePlotIcon::Riser, TechRiderStagePlotIcon::GuitarAmp, TechRiderStagePlotIcon::Harp] as $icon) {
             foreach ([TechRiderStagePlotPicture::LightFill, TechRiderStagePlotPicture::InkMask] as $picture) {
-                $image = imagecreatefrompng($this->publicPath($icon->picturePath($picture)));
+                $image = imagecreatefromwebp($this->publicPath($icon->picturePath($picture)));
                 if ($image === false || !imageistruecolor($image) || imagecolorsforindex($image, (int) imagecolorat($image, 0, 0))['alpha'] !== 127) {
                     $notTruecolour[] = $icon->picturePath($picture);
                 }
@@ -52,11 +51,11 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     }
 
     /** Chrome tags every WebP with its colour profile, which the artwork script drops: 92 KiB of the 5 MiB budget. */
-    public function test_no_webp_picture_carries_a_colour_profile(): void
+    public function test_no_picture_carries_a_colour_profile(): void
     {
         $tagged = [];
         foreach (TechRiderStagePlotIcon::cases() as $icon) {
-            foreach ([TechRiderStagePlotPicture::DarkFill, TechRiderStagePlotPicture::Thumbnail] as $picture) {
+            foreach (TechRiderStagePlotPicture::cases() as $picture) {
                 $webp = file_get_contents($this->publicPath($icon->picturePath($picture)));
                 self::assertIsString($webp);
                 if (in_array('ICCP', $this->webpChunkTypes($webp), true)) {
@@ -136,7 +135,7 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     public function test_a_picture_url_names_its_directory_the_icon_and_its_format(): void
     {
         self::assertSame(
-            '/images/band_space/stage_plot/plan/ink/drum_kit.png',
+            '/images/band_space/stage_plot/plan/ink/drum_kit.webp',
             TechRiderStagePlotIcon::DrumKit->picturePath(TechRiderStagePlotPicture::InkMask),
         );
         self::assertSame(

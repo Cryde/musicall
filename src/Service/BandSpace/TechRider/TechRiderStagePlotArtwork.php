@@ -207,7 +207,7 @@ class TechRiderStagePlotArtwork
 
     private function load(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): \GdImage
     {
-        $image = imagecreatefrompng($this->pictureFile($icon, $picture));
+        $image = imagecreatefromwebp($this->pictureFile($icon, $picture));
         if ($image === false) {
             throw new \RuntimeException(sprintf('The %s picture of %s is not readable.', $picture->value, $icon->value));
         }

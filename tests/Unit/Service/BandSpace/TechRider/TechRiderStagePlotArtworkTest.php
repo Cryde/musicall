@@ -149,9 +149,10 @@ class TechRiderStagePlotArtworkTest extends TestCase
         return new TechRiderStagePlotArtwork(\dirname(__DIR__, 5), $this->cacheDir);
     }
 
+    /** The shipped pictures are WebP, the ones GD writes per export PNG. */
     private function load(string $path): \GdImage
     {
-        $image = imagecreatefrompng($path);
+        $image = imagecreatefromstring((string) file_get_contents($path));
         self::assertInstanceOf(\GdImage::class, $image);
 
         return $image;
