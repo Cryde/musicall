@@ -21,6 +21,9 @@ class TechRiderStagePlotValidator extends ConstraintValidator
     private const array LEGEND_KEYS = ['icon', 'label'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
+    /** How far from a whole number of steps a size may fall: in binary, 2.3 m is 22.999999999999996 steps. */
+    private const float STEP_TOLERANCE = 1e-9;
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof TechRiderStagePlot) {
@@ -88,7 +91,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
 
         // Optional, so a plot saved before it existed still validates: it then reads as
         // DEFAULT_STAGE_WIDTH wide.
-        $this->validateRange(
+        $this->validateSize(
             $stage,
             'width',
             TechRiderStagePlot::MIN_STAGE_WIDTH,
@@ -179,7 +182,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
 
         if ($isResizable) {
             foreach (self::SIZE_KEYS as $key) {
-                $this->validateRange(
+                $this->validateSize(
                     $element,
                     $key,
                     TechRiderStagePlot::MIN_RISER_SIZE,
@@ -293,6 +296,8 @@ class TechRiderStagePlotValidator extends ConstraintValidator
      * optional.
      *
      * @param array<array-key, mixed> $subject
+     *
+     * @return float|null the value when present and accepted
      */
     private function validateRange(
         array $subject,
@@ -302,9 +307,9 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         string $message,
         string $path,
         TechRiderStagePlot $constraint,
-    ): void {
+    ): ?float {
         if (!array_key_exists($key, $subject)) {
-            return;
+            return null;
         }
 
         $value = $this->toFloat($subject[$key]);
@@ -312,6 +317,38 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $this->violation($message, "$path.$key", $constraint)
                 ->setParameter('{{ min }}', (string) $min)
                 ->setParameter('{{ max }}', (string) $max)
+                ->addViolation();
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * A length in metres, in range and on the editor's SIZE_STEP, so a hand-made PUT cannot store a
+     * 2.37 m riser. A value out of range is not reported off the step as well.
+     *
+     * @param array<array-key, mixed> $subject
+     */
+    private function validateSize(
+        array $subject,
+        string $key,
+        float $min,
+        float $max,
+        string $rangeMessage,
+        string $path,
+        TechRiderStagePlot $constraint,
+    ): void {
+        $value = $this->validateRange($subject, $key, $min, $max, $rangeMessage, $path, $constraint);
+        if ($value === null) {
+            return;
+        }
+
+        $steps = $value / TechRiderStagePlot::SIZE_STEP;
+        if (abs($steps - round($steps)) > self::STEP_TOLERANCE) {
+            $this->violation($constraint->sizeOffStepMessage, "$path.$key", $constraint)
+                ->setParameter('{{ step }}', (string) TechRiderStagePlot::SIZE_STEP)
                 ->addViolation();
         }
     }

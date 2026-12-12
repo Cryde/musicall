@@ -58,7 +58,7 @@ class TechRiderStagePlot extends Constraint
     public const float MIN_RISER_SIZE = 0.5;
     public const float MAX_RISER_SIZE = 12.0;
 
-    /** The step of every size the editor offers, in metres. */
+    /** The step of every size the editor offers, in metres, and of every size a plot may store. */
     public const float SIZE_STEP = 0.1;
 
     /**
@@ -96,6 +96,7 @@ class TechRiderStagePlot extends Constraint
     public string $aspectRatioOutOfRangeMessage = 'band_space.tech_rider.stage_plot.aspect_ratio_out_of_range';
     public string $stageWidthOutOfRangeMessage = 'band_space.tech_rider.stage_plot.stage_width_out_of_range';
     public string $riserSizeOutOfRangeMessage = 'band_space.tech_rider.stage_plot.riser_size_out_of_range';
+    public string $sizeOffStepMessage = 'band_space.tech_rider.stage_plot.size_off_step';
     public string $unknownLabelSideMessage = 'band_space.tech_rider.stage_plot.label_side_unknown';
 
     public function getTargets(): string

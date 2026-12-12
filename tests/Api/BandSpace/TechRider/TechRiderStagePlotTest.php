@@ -249,6 +249,45 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'narrower than a bar stage' => [1.9];
         yield 'wider than a festival' => [40.1];
         yield 'not a number' => ['wide'];
+        // One mistake, one violation: out of range is all that is said of it.
+        yield 'wider than a festival and off the step' => [40.05];
+    }
+
+    /** The editor steps every size by SIZE_STEP, so only a hand-made PUT can send another width. */
+    #[DataProvider('offStepStageWidths')]
+    public function test_a_stage_width_off_the_step_is_refused(float $width): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => $width], 'elements' => []],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.stage.width',
+                    'message' => 'Cette dimension doit être un multiple de 0.1 m',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.stage.width: Cette dimension doit être un multiple de 0.1 m',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.stage.width: Cette dimension doit être un multiple de 0.1 m',
+        ]);
+    }
+
+    /** @return iterable<string, array{float}> */
+    public static function offStepStageWidths(): iterable
+    {
+        yield 'to the centimetre' => [8.45];
+        yield 'just off a step' => [8.4001];
     }
 
     #[DataProvider('acceptedStageWidths')]
@@ -289,6 +328,8 @@ class TechRiderStagePlotTest extends ApiTestCase
     {
         yield 'the narrowest' => [2];
         yield 'a club stage' => [8.4];
+        // 22.999999999999996 steps in binary: the step check allows for it.
+        yield 'a step binary cannot divide exactly' => [2.3];
         yield 'the widest' => [40];
     }
 
@@ -313,15 +354,55 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'too wide' => ['width', 12.1];
         yield 'too shallow' => ['depth', 0.4];
         yield 'too deep' => ['depth', 12.1];
+        yield 'too deep and off the step' => ['depth', 12.05];
     }
 
-    public function test_a_riser_size_at_either_end_of_the_range_is_accepted(): void
+    #[DataProvider('riserSides')]
+    public function test_a_riser_size_off_the_step_is_refused(string $side): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
 
         $this->put($user, $bandSpace, $rider, $item, [
             'plot' => ['version' => 1, 'elements' => [
-                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 0.5, 'depth' => 12],
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 2.0, 'depth' => 2.0, $side => 2.37],
+            ]],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => "plot.elements[0].$side",
+                    'message' => 'Cette dimension doit être un multiple de 0.1 m',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => "plot.elements[0].$side: Cette dimension doit être un multiple de 0.1 m",
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => "plot.elements[0].$side: Cette dimension doit être un multiple de 0.1 m",
+        ]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function riserSides(): iterable
+    {
+        yield 'width' => ['width'];
+        yield 'depth' => ['depth'];
+    }
+
+    #[DataProvider('acceptedRiserSizes')]
+    public function test_an_accepted_riser_size_is_stored(int|float $width, int|float $depth): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => $width, 'depth' => $depth],
             ]],
         ]);
 
@@ -338,7 +419,7 @@ class TechRiderStagePlotTest extends ApiTestCase
             'is_empty' => false,
             'title' => 'Plan de scène',
             'content' => ['version' => 1, 'elements' => [
-                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 0.5, 'depth' => 12],
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => $width, 'depth' => $depth],
             ]],
             'file' => null,
             'patch_list' => null,
@@ -348,6 +429,14 @@ class TechRiderStagePlotTest extends ApiTestCase
             'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
             'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
         ]);
+    }
+
+    /** @return iterable<string, array{int|float, int|float}> */
+    public static function acceptedRiserSizes(): iterable
+    {
+        yield 'either end of the range' => [0.5, 12];
+        // 6.999999999999999 and 23.999999999999996 steps in binary: both on the step.
+        yield 'steps binary cannot divide exactly' => [0.7, 2.4];
     }
 
     /** Every other element has its model's real size, so a size on it would be stored and never drawn. */
