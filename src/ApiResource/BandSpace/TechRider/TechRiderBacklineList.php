@@ -38,6 +38,6 @@ class TechRiderBacklineList
      */
     public array $rows = [];
 
-    /** The item's `update_datetime` as the client last read it: the plot and the section both write this list. */
-    public ?\DateTimeImmutable $updateDatetime = null;
+    /** The list's `revision` as the client last read it, as on TechRiderPatchList. Absent reads as 0. */
+    public int $revision = 0;
 }

@@ -96,6 +96,13 @@ class TechRiderItem
     #[ORM\OrderBy(['position' => SortDirection::Ascending])]
     public Collection $backlineRows;
 
+    /**
+     * The revision of the patch list or backline rows, moved only by a save of those rows (#1493). A
+     * save names the revision it was built on, so a rename or a PDF toggle never refuses it.
+     */
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    public int $rowsRevision = 0;
+
     #[ORM\Column(type: Types::INTEGER)]
     public int $position = 0;
 

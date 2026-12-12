@@ -41,7 +41,7 @@ import RiderBacklineGrid from './RiderBacklineGrid.vue'
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
   riderId: { type: String, required: true },
-  /** The backline item as the API returns it: its `backline` and its `update_datetime`. */
+  /** The backline item as the API returns it, its `backline` with the rows and their `revision`. */
   item: { type: Object, required: true },
   readOnly: { type: Boolean, default: false },
   /** The stage plot's element names by id. Left out, they are read from the rider's plots. */
@@ -114,19 +114,19 @@ function validate() {
 const { flush } = useRiderRowsAutosave({
   itemId: () => props.item.id,
   isReadOnly: () => props.readOnly,
-  serverList: () => listsOf(props.item),
-  serverDate: () => props.item.update_datetime,
+  serverItem: () => props.item,
   listOf: listsOf,
+  revisionOf: (item) => item.backline?.revision ?? 0,
   seedRows: seed,
   serialise,
   serialiseList,
-  save: (payload, rowsDate) =>
+  save: (payload, rowsRevision) =>
     techRidersStore.saveBackline(
       props.bandSpaceId,
       props.riderId,
       props.item.id,
       payload.backline,
-      rowsDate
+      rowsRevision
     ),
   reload: () => techRidersStore.reloadItem(props.bandSpaceId, props.riderId, props.item.id),
   validate,

@@ -44,6 +44,9 @@ class TechRiderBacklineTest extends ApiTestCase
 
     private const string STORED_UPDATE = '2026-12-01 10:15:30';
 
+    /** The seeded list's revision, which a client that read it sends back. */
+    private const int STORED_REVISION = 3;
+
     private const string UNKNOWN_ITEM_ID = '0b9c4f3e-7d21-4a6b-9e58-2f1d3c4b5a69';
 
     public function test_adding_a_backline_section(): void
@@ -78,7 +81,7 @@ class TechRiderBacklineTest extends ApiTestCase
             'content' => null,
             'file' => null,
             'patch_list' => null,
-            'backline' => ['rows' => []],
+            'backline' => ['rows' => [], 'revision' => 0],
             'contacts' => null,
             'position' => 1,
             'creation_datetime' => $created->creationDatetime->format(\DateTimeInterface::ATOM),
@@ -118,6 +121,7 @@ class TechRiderBacklineTest extends ApiTestCase
         );
         // Asserted outright: $item is the instance the request mutated, so echoing it below proves nothing.
         $this->assertNotEquals(new DateTime(self::STORED_UPDATE), $item->updateDatetime);
+        $this->assertSame(4, $this->storedRevision($item));
 
         $this->assertJsonEquals([
             '@context' => '/api/contexts/TechRiderItem',
@@ -166,6 +170,8 @@ class TechRiderBacklineTest extends ApiTestCase
                         'position' => 2,
                     ],
                 ],
+                // The seeded 3, moved on by this save.
+                'revision' => 4,
             ],
             'contacts' => null,
             'position' => 0,
@@ -356,14 +362,14 @@ class TechRiderBacklineTest extends ApiTestCase
     }
 
     /** The section and the plot both write this list, so a save built on an older read is refused. */
-    public function test_a_save_built_on_an_older_read_is_refused(): void
+    public function test_a_save_built_on_an_older_revision_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
         $this->seedRows($item, ['Ampli basse']);
 
         $this->put($user, $bandSpace, $rider, $item, [
             'rows' => [['name' => 'Écrasé']],
-            'update_datetime' => (new DateTimeImmutable(self::STORED_UPDATE))->modify('-1 second')->format(\DateTimeInterface::ATOM),
+            'revision' => 2,
         ]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
@@ -384,6 +390,95 @@ class TechRiderBacklineTest extends ApiTestCase
                 self::getContainer()->get(TechRiderBacklineRowRepository::class)->findByItem($item),
             ),
         );
+        $this->assertSame(self::STORED_REVISION, $this->storedRevision($item));
+    }
+
+    /** No revision is a client that never read a save, so it cannot write over one. */
+    public function test_a_save_without_a_revision_over_a_saved_list_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $this->seedRows($item, ['Ampli basse']);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PUT',
+            $this->itemUrl($bandSpace, $rider, $item) . '/backline',
+            ['rows' => [['name' => 'Écrasé']]],
+            self::HEADERS,
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "Le backline a été modifié par un autre membre. Il vient d'être rechargé : refaites votre dernière modification.",
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => "Le backline a été modifié par un autre membre. Il vient d'être rechargé : refaites votre dernière modification.",
+        ]);
+        $this->assertSame(
+            ['Ampli basse'],
+            array_map(
+                static fn ($row): string => $row->name,
+                self::getContainer()->get(TechRiderBacklineRowRepository::class)->findByItem($item),
+            ),
+        );
+        $this->assertSame(self::STORED_REVISION, $this->storedRevision($item));
+    }
+
+    /** A teammate renaming the section between read and save does not refuse the save (#1493). */
+    public function test_a_rename_between_read_and_save_is_accepted(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $item->title = 'Matériel';
+        $item->updateDatetime = new DateTime('2026-12-01 10:20:00');
+        self::getContainer()->get('doctrine.orm.entity_manager')->flush();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'rows' => [['name' => 'Ampli basse']],
+            'revision' => self::STORED_REVISION,
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $rows = self::getContainer()->get(TechRiderBacklineRowRepository::class)->findByItem($item);
+        $this->assertCount(1, $rows);
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'backline',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Matériel',
+            'content' => null,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => [
+                'rows' => [
+                    [
+                        'id' => (string) $rows[0]->id,
+                        'name' => 'Ampli basse',
+                        'quantity' => 1,
+                        'provided_by' => 'venue',
+                        'note' => null,
+                        'element_id' => null,
+                        'suggestion' => null,
+                        'position' => 0,
+                    ],
+                ],
+                'revision' => 4,
+            ],
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
     }
 
     public function test_the_backline_put_refuses_a_patch_list_item(): void
@@ -424,7 +519,7 @@ class TechRiderBacklineTest extends ApiTestCase
             [
                 'inputs' => [['channel' => 1, 'name' => 'KICK']],
                 'outputs' => [],
-                'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+                'revision' => $item->rowsRevision,
             ],
             self::HEADERS,
         );
@@ -500,7 +595,7 @@ class TechRiderBacklineTest extends ApiTestCase
             '/api/band_spaces/' . $bandSpace->id . '/tech_riders/' . $rider->id . '/items/' . self::UNKNOWN_ITEM_ID . '/backline',
             [
                 'rows' => [['name' => 'Ampli basse']],
-                'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+                'revision' => $item->rowsRevision,
             ],
             self::HEADERS,
         );
@@ -625,6 +720,8 @@ class TechRiderBacklineTest extends ApiTestCase
                                 'position' => 1,
                             ],
                         ],
+                        // The source is at 3: the copy's rows have never been saved.
+                        'revision' => 0,
                     ],
                     'contacts' => null,
                     'position' => 0,
@@ -655,6 +752,7 @@ class TechRiderBacklineTest extends ApiTestCase
             'title' => 'Backline',
             'position' => 0,
             'updateDatetime' => new DateTime(self::STORED_UPDATE),
+            'rowsRevision' => self::STORED_REVISION,
         ])->create();
 
         return [$user, $bandSpace, $rider, $item];
@@ -673,14 +771,14 @@ class TechRiderBacklineTest extends ApiTestCase
     }
 
     /**
-     * Sends the item's stored date, as a client that read it last does, unless the payload names one.
+     * Sends the list's stored revision, as a client that read it last does, unless the payload names one.
      *
      * @param array<string, mixed> $payload
      */
     private function put(User $user, BandSpace $bandSpace, TechRider $rider, TechRiderItem $item, array $payload): void
     {
-        if (!array_key_exists('update_datetime', $payload)) {
-            $payload['update_datetime'] = $item->updateDatetime?->format(\DateTimeInterface::ATOM);
+        if (!array_key_exists('revision', $payload)) {
+            $payload['revision'] = $item->rowsRevision;
         }
 
         $this->client->loginUser($user);
@@ -690,6 +788,17 @@ class TechRiderBacklineTest extends ApiTestCase
             $payload,
             self::HEADERS,
         );
+    }
+
+    /** Read from the table: the revision is moved by a query the loaded item never sees. */
+    private function storedRevision(TechRiderItem $item): int
+    {
+        return (int) self::getContainer()->get(TechRiderItemRepository::class)->createQueryBuilder('i')
+            ->select('i.rowsRevision')
+            ->where('i.id = :id')
+            ->setParameter('id', $item->id)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     private function itemUrl(BandSpace $bandSpace, TechRider $rider, TechRiderItem $item): string
