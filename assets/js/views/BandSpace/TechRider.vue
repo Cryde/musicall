@@ -40,7 +40,8 @@
     </div>
 
     <div v-else class="flex flex-col gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- The stage plot's « Plein écran » takes the rider's head away, its bar names the rider. -->
+      <div v-if="!isFullScreen" class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3 min-w-0">
           <h1 class="text-2xl font-bold shrink-0">{{ t('band_space_tech_rider.page.title') }}</h1>
           <TechRiderSelector
@@ -120,7 +121,7 @@
           </div>
 
           <template v-else-if="rider">
-            <p class="text-surface-600 dark:text-surface-300 text-sm mb-3">
+            <p v-if="!isFullScreen" class="text-surface-600 dark:text-surface-300 text-sm mb-3">
               {{
                 rider.created_by_username
                   ? t('band_space_tech_rider.page.created_on_by', {
@@ -148,7 +149,7 @@
 
         <!-- Docked beside the editor where there is room for both, a drawer otherwise. -->
         <aside
-          v-if="isWide && isPreviewDocked && rider"
+          v-if="isWide && isPreviewDocked && rider && !isFullScreen"
           :aria-label="t('band_space_tech_rider.common.pdf_preview')"
           class="w-[450px] shrink-0 sticky top-4 h-[calc(100vh-2rem)] flex flex-col gap-2 bg-surface-0 dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 p-4"
         >
@@ -218,6 +219,7 @@ import RiderPdfPreview from '../../components/BandSpace/TechRider/RiderPdfPrevie
 import RiderWorkspace from '../../components/BandSpace/TechRider/RiderWorkspace.vue'
 import TechRiderFormDialog from '../../components/BandSpace/TechRider/TechRiderFormDialog.vue'
 import TechRiderSelector from '../../components/BandSpace/TechRider/TechRiderSelector.vue'
+import { useBandLayoutFocus } from '../../composables/useBandLayoutFocus.js'
 import { useBandSpaceLiveRefresh } from '../../composables/useBandSpaceLiveRefresh.js'
 import { LAST_TECH_RIDER_KEY, TECH_RIDER_PREVIEW_KEY } from '../../constants/bandSpace.js'
 import { COPY_SUFFIX, MAX_NAME_LENGTH } from '../../constants/techRider.js'
@@ -233,6 +235,7 @@ const router = useRouter()
 const techRidersStore = useBandTechRidersStore()
 const confirm = useConfirm()
 const toast = useToast()
+const { focused: isFullScreen } = useBandLayoutFocus()
 
 const bandSpaceId = computed(() => route.params.id)
 const rider = computed(() => techRidersStore.activeTechRider)

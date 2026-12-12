@@ -5,8 +5,9 @@
          stored fractions mean the same thing on a phone and on an A4 page. -->
     <div
       ref="stageRef"
-      class="stage-plot-stage relative w-full rounded-lg border-2 border-surface-300 dark:border-surface-600 bg-white dark:bg-[#1a212b] overflow-hidden select-none"
+      class="stage-plot-stage relative w-full rounded-lg border-2 border-surface-300 dark:border-surface-600 bg-white dark:bg-[#1a212b] overflow-hidden select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
       :style="{ aspectRatio: String(stage.aspect_ratio), backgroundImage: gridImage, backgroundSize: gridSize }"
+      tabindex="-1"
       role="application"
       :aria-label="t('band_space_tech_rider.stage_canvas.label', { count: elements.length })"
       @pointerdown="handleStagePointerDown"
@@ -181,7 +182,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDarkMode } from '../../../../composables/useDarkMode.js'
 import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.js'
@@ -258,6 +259,16 @@ const metres = useStagePlotMetres()
 
 const stageRef = ref(null)
 const elementRefs = new Map()
+
+// Focus is the selection here: an element keeping focus once deselected (Échap, a delete) would still
+// answer the arrows with an empty inspector, so focus moves to the stage. Before the render, which
+// may take the focused element away.
+watch(
+  () => props.selectedElement,
+  (selected) => {
+    if (!selected && stageRef.value?.contains(document.activeElement)) stageRef.value.focus()
+  }
+)
 
 let drag = null
 let resizeDrag = null

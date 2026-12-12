@@ -20,166 +20,232 @@
       <ProgressSpinner style="width: 2rem; height: 2rem" />
     </div>
 
-    <div v-else class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_16rem] gap-4">
-      <div class="flex flex-col gap-3 min-w-0">
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="text-xs text-surface-600 dark:text-surface-300">
-            {{
-              t('band_space_tech_rider.stage_plot.element_count', {
-                count: elements.length,
-                max: MAX_ELEMENTS
-              })
-            }}
-          </span>
-          <div class="ml-auto flex flex-wrap items-center gap-3">
-            <div
-              v-if="!readOnly"
-              role="group"
-              :aria-label="t('band_space_tech_rider.history.label')"
-              class="flex items-center gap-1"
-            >
-              <Button
-                v-tooltip.top="t('band_space_tech_rider.history.undo_shortcut')"
-                icon="pi pi-undo"
-                text
-                rounded
-                size="small"
-                severity="secondary"
-                :aria-label="t('band_space_tech_rider.history.undo')"
-                :disabled="!canUndo"
-                @click="undo"
-              />
-              <Button
-                v-tooltip.top="t('band_space_tech_rider.history.redo_shortcut')"
-                icon="pi pi-undo -scale-x-100"
-                text
-                rounded
-                size="small"
-                severity="secondary"
-                :aria-label="t('band_space_tech_rider.history.redo')"
-                :disabled="!canRedo"
-                @click="redo"
-              />
-            </div>
-            <!-- Hidden where the browser draws no WebGL: the Plan is then the only view. -->
-            <SelectButton
-              v-if="canShow3d"
-              v-model="view"
-              :options="viewOptions"
-              option-label="label"
-              option-value="value"
-              :allow-empty="false"
+    <template v-else>
+      <!-- Above the panels, so it spans the editor. In « Plein écran » it stands in for the rider's
+           head and the section's, gone with the Band Space menu. -->
+      <div class="flex flex-wrap items-center gap-3">
+        <template v-if="isFullScreen">
+          <Button
+            ref="leaveFullScreenRef"
+            :label="t('band_space_tech_rider.stage_plot.leave_full_screen')"
+            icon="pi pi-window-minimize"
+            severity="secondary"
+            outlined
+            size="small"
+            :title="t('band_space_tech_rider.stage_plot.leave_full_screen_hint')"
+            @click="setFullScreen(false)"
+          />
+          <!-- The page's heading is gone with its head, this one replaces it. -->
+          <h1 class="m-0 min-w-0 truncate text-base font-bold">{{ fullScreenTitle }}</h1>
+        </template>
+        <span class="text-xs text-surface-600 dark:text-surface-300">
+          {{
+            t('band_space_tech_rider.stage_plot.element_count', {
+              count: elements.length,
+              max: MAX_ELEMENTS
+            })
+          }}
+        </span>
+        <div class="ml-auto flex flex-wrap items-center gap-3">
+          <div
+            v-if="!readOnly"
+            role="group"
+            :aria-label="t('band_space_tech_rider.history.label')"
+            class="flex items-center gap-1"
+          >
+            <Button
+              v-tooltip.top="t('band_space_tech_rider.history.undo_shortcut')"
+              icon="pi pi-undo"
+              text
+              rounded
               size="small"
-              :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
+              severity="secondary"
+              :aria-label="t('band_space_tech_rider.history.undo')"
+              :disabled="!canUndo"
+              @click="undo"
+            />
+            <Button
+              v-tooltip.top="t('band_space_tech_rider.history.redo_shortcut')"
+              icon="pi pi-undo -scale-x-100"
+              text
+              rounded
+              size="small"
+              severity="secondary"
+              :aria-label="t('band_space_tech_rider.history.redo')"
+              :disabled="!canRedo"
+              @click="redo"
+            />
+          </div>
+          <!-- Hidden where the browser draws no WebGL: the Plan is then the only view. -->
+          <SelectButton
+            v-if="canShow3d"
+            v-model="view"
+            :options="viewOptions"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+            size="small"
+            :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
+          />
+          <ButtonGroup :aria-label="t('band_space_tech_rider.stage_plot.panels')">
+            <Button
+              v-for="panel in panelSwitches"
+              :key="panel.name"
+              severity="secondary"
+              size="small"
+              :outlined="!panels[panel.name]"
+              :aria-pressed="panels[panel.name]"
+              :aria-label="panel.label"
+              :title="panel.hint"
+              @click="setPanel(panel.name, !panels[panel.name])"
+            >
+              <i :class="panel.icon" aria-hidden="true" />
+              <span class="max-sm:hidden">{{ panel.label }}</span>
+            </Button>
+          </ButtonGroup>
+          <Button
+            v-if="!isFullScreen"
+            ref="enterFullScreenRef"
+            :label="t('band_space_tech_rider.stage_plot.full_screen')"
+            icon="pi pi-window-maximize"
+            severity="secondary"
+            outlined
+            size="small"
+            :title="t('band_space_tech_rider.stage_plot.full_screen_hint')"
+            @click="setFullScreen(true)"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4" :class="{ 'lg:grid-cols-[minmax(0,1fr)_16rem]': hasSideColumn }">
+        <div class="flex flex-col gap-3 min-w-0">
+          <!-- The same document in every view, edited the same way, so the autosave sees no difference.
+               Leaving « 3D » or « Public » unmounts the scene, which gives its WebGL context back. -->
+          <StagePlot3dView
+            v-if="view !== 'plan'"
+            ref="stage3dRef"
+            :view="view"
+            :elements="elements"
+            :stage="stage"
+            :icons-by-slug="iconsBySlug"
+            :selected-element="selectedElement"
+            :read-only="readOnly"
+            @select="(id) => (selectedId = id)"
+            @place="placeAt"
+            @edit-label="focusLabelFor"
+            @delete="removeElement"
+            @gesture-end="commitStep"
+            @unavailable="handle3dUnavailable"
+          />
+          <StagePlotCanvas
+            v-else
+            ref="canvasRef"
+            :elements="elements"
+            :stage="stage"
+            :icons-by-slug="iconsBySlug"
+            :selected-element="selectedElement"
+            :pointed-element="pointedElement"
+            :read-only="readOnly"
+            @select="(id) => (selectedId = id)"
+            @place="placeAt"
+            @edit-label="focusLabelFor"
+            @delete="removeElement"
+            @gesture-end="commitStep"
+          />
+
+          <!-- The plot in words. A drawing conveys nothing to a screen reader, so the same
+               information exists as text rather than being locked inside the picture. -->
+          <details class="text-xs">
+            <summary class="cursor-pointer text-surface-600 dark:text-surface-300">
+              {{ t('band_space_tech_rider.stage_plot.text_description', { count: elements.length }) }}
+            </summary>
+            <ul v-if="elements.length > 0" class="mt-2 flex flex-col gap-0.5">
+              <li v-for="element in elements" :key="element.id">{{ describeElement(element) }}</li>
+            </ul>
+            <p v-else class="mt-2 text-surface-600 dark:text-surface-300">
+              {{ t('band_space_tech_rider.stage_plot.empty_stage') }}
+            </p>
+          </details>
+        </div>
+
+        <!-- Hidden rather than unmounted, like the dock below: the editor reads the inspector's label
+             field and the dock's rows whether they show or not. -->
+        <div v-show="hasSideColumn" class="flex flex-col gap-4 min-w-0">
+          <StagePlotIconPicker
+            v-show="panels.catalogue"
+            :icons="icons"
+            :read-only="readOnly"
+            @place="placeInMiddle"
+          />
+          <div v-show="panels.properties" class="flex flex-col gap-4 min-w-0">
+            <StagePlotElementInspector
+              ref="inspectorRef"
+              :element="selectedElement"
+              :icon="selectedElement ? (iconsBySlug[selectedElement.icon] ?? null) : null"
+              :stage="stage"
+              :read-only="readOnly"
+              @update="updateElement"
+              @update-stage="updateStage"
+              @duplicate="duplicateElement"
+              @delete="removeElement"
+            />
+            <StagePlotElementPatch
+              v-if="selectedElement"
+              :element-label="elementNames[selectedElement.id]"
+              :suggestions="selectedSuggestions"
+              :hints="selectedHints"
+              :available-lists="availableLists"
+              :read-only="readOnly"
+              @toggle="toggleSuggestion"
+              @remove="removeHintRow"
+            />
+            <StagePlotLegendEditor
+              :legend="legend"
+              :icons="icons"
+              :read-only="readOnly"
+              @add="addLegendEntry"
+              @update="updateLegendEntry"
+              @remove="removeLegendEntry"
             />
           </div>
         </div>
-
-        <!-- The same document in every view, edited the same way, so the autosave sees no difference.
-             Leaving « 3D » or « Public » unmounts the scene, which gives its WebGL context back. -->
-        <StagePlot3dView
-          v-if="view !== 'plan'"
-          ref="stage3dRef"
-          :view="view"
-          :elements="elements"
-          :stage="stage"
-          :icons-by-slug="iconsBySlug"
-          :selected-element="selectedElement"
-          :read-only="readOnly"
-          @select="(id) => (selectedId = id)"
-          @place="placeAt"
-          @edit-label="focusLabelFor"
-          @delete="removeElement"
-          @gesture-end="commitStep"
-          @unavailable="handle3dUnavailable"
-        />
-        <StagePlotCanvas
-          v-else
-          ref="canvasRef"
-          :elements="elements"
-          :stage="stage"
-          :icons-by-slug="iconsBySlug"
-          :selected-element="selectedElement"
-          :pointed-element="pointedElement"
-          :read-only="readOnly"
-          @select="(id) => (selectedId = id)"
-          @place="placeAt"
-          @edit-label="focusLabelFor"
-          @delete="removeElement"
-          @gesture-end="commitStep"
-        />
-
-        <!-- The plot in words. A drawing conveys nothing to a screen reader, so the same
-             information exists as text rather than being locked inside the picture. -->
-        <details class="text-xs">
-          <summary class="cursor-pointer text-surface-600 dark:text-surface-300">
-            {{ t('band_space_tech_rider.stage_plot.text_description', { count: elements.length }) }}
-          </summary>
-          <ul v-if="elements.length > 0" class="mt-2 flex flex-col gap-0.5">
-            <li v-for="element in elements" :key="element.id">{{ describeElement(element) }}</li>
-          </ul>
-          <p v-else class="mt-2 text-surface-600 dark:text-surface-300">
-            {{ t('band_space_tech_rider.stage_plot.empty_stage') }}
-          </p>
-        </details>
       </div>
 
-      <div class="flex flex-col gap-4 min-w-0">
-        <StagePlotIconPicker :icons="icons" :read-only="readOnly" @place="placeInMiddle" />
-        <StagePlotElementInspector
-          ref="inspectorRef"
-          :element="selectedElement"
-          :icon="selectedElement ? (iconsBySlug[selectedElement.icon] ?? null) : null"
-          :stage="stage"
-          :read-only="readOnly"
-          @update="updateElement"
-          @update-stage="updateStage"
-          @duplicate="duplicateElement"
-          @delete="removeElement"
-        />
-        <StagePlotElementPatch
-          v-if="selectedElement"
-          :element-label="elementNames[selectedElement.id]"
-          :suggestions="selectedSuggestions"
-          :hints="selectedHints"
-          :available-lists="availableLists"
-          :read-only="readOnly"
-          @toggle="toggleSuggestion"
-          @remove="removeHintRow"
-        />
-        <StagePlotLegendEditor
-          :legend="legend"
-          :icons="icons"
-          :read-only="readOnly"
-          @add="addLegendEntry"
-          @update="updateLegendEntry"
-          @remove="removeLegendEntry"
-        />
-      </div>
-    </div>
-
-    <StagePlotPatchDock
-      v-if="!isLoadingIcons"
-      ref="dockRef"
-      :band-space-id="bandSpaceId"
-      :rider-id="riderId"
-      :read-only="readOnly"
-      :element-names="elementNames"
-      :highlighted-element-id="selectedId"
-      @row-hover="(id) => (pointedId = id)"
-      @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
-      @reseeded="resetHistory"
-    />
+      <StagePlotPatchDock
+        v-show="panels.patch"
+        ref="dockRef"
+        :band-space-id="bandSpaceId"
+        :rider-id="riderId"
+        :read-only="readOnly"
+        :element-names="elementNames"
+        :highlighted-element-id="selectedId"
+        @row-hover="(id) => (pointedId = id)"
+        @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
+        @reseeded="resetHistory"
+      />
+    </template>
   </div>
 </template>
 
 <script setup>
+import { useEventListener } from '@vueuse/core'
 import Button from 'primevue/button'
+import ButtonGroup from 'primevue/buttongroup'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useActionToast } from '../../../composables/useActionToast.js'
+import { useBandLayoutFocus } from '../../../composables/useBandLayoutFocus.js'
 import { useEditHistory } from '../../../composables/useEditHistory.js'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
 import { PLOT_ROW_SECTIONS } from '../../../constants/plotRowSections.js'
@@ -197,8 +263,10 @@ import {
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
+import { parsePanels } from '../../../utils/stagePlotPanels.js'
 import {
   contextFor,
   linkedRow,
@@ -243,12 +311,17 @@ const StagePlot3dView = defineAsyncComponent({
 /** What a new resizable element measures, before anyone sizes it. */
 const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAULT_RISER_SIZE })
 
+/** The panels a musician hid, kept from one rider to the next. */
+const PANELS_STORAGE_KEY = 'stage_plot_panels'
+
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
   riderId: { type: String, required: true },
   itemId: { type: String, required: true },
   /** The stored plot document, which is the item's `content`, or null on a fresh item. */
   content: { type: Object, default: null },
+  /** The section's title, named in the « Plein écran » bar. */
+  title: { type: String, default: '' },
   readOnly: { type: Boolean, default: false }
 })
 
@@ -277,6 +350,78 @@ const viewOptions = computed(() => [
   { value: '3d', label: t('band_space_tech_rider.stage_3d.view_3d') },
   { value: 'front', label: t('band_space_tech_rider.stage_3d.view_front') }
 ])
+
+// « Plein écran » and the panels (#1487) -----------------------------------------------------
+
+const { focused: isFullScreen, setFocused } = useBandLayoutFocus()
+const enterFullScreenRef = ref(null)
+const leaveFullScreenRef = ref(null)
+const fullScreenTitle = computed(() =>
+  t('band_space_tech_rider.stage_plot.full_screen_title', {
+    rider: techRidersStore.activeTechRider?.name ?? '',
+    section: props.title
+  })
+)
+
+/** The button pressed goes with the bar it was in: focus moves to the one that undoes it. */
+async function setFullScreen(on) {
+  setFocused(on)
+  await nextTick()
+  if (document.activeElement !== document.body) return
+  const counterpart = on ? leaveFullScreenRef : enterFullScreenRef
+  counterpart.value?.$el.focus()
+}
+
+const panels = ref(readPanels())
+const hasSideColumn = computed(() => panels.value.catalogue || panels.value.properties)
+const panelSwitches = computed(() => [
+  {
+    name: 'catalogue',
+    icon: 'pi pi-th-large',
+    label: t('band_space_tech_rider.stage_plot.panel_catalogue'),
+    hint: t('band_space_tech_rider.stage_plot.panel_catalogue_hint')
+  },
+  {
+    name: 'properties',
+    icon: 'pi pi-sliders-v',
+    label: t('band_space_tech_rider.stage_plot.panel_properties'),
+    hint: t('band_space_tech_rider.stage_plot.panel_properties_hint')
+  },
+  {
+    name: 'patch',
+    icon: 'pi pi-list',
+    label: t('band_space_tech_rider.stage_plot.panel_patch'),
+    hint: t('band_space_tech_rider.stage_plot.panel_patch_hint')
+  }
+])
+
+function readPanels() {
+  try {
+    return parsePanels(localStorage.getItem(PANELS_STORAGE_KEY))
+  } catch {
+    return parsePanels(null)
+  }
+}
+
+function setPanel(panel, shown) {
+  panels.value = { ...panels.value, [panel]: shown }
+  try {
+    localStorage.setItem(PANELS_STORAGE_KEY, JSON.stringify(panels.value))
+  } catch {
+    // Only the preference is lost.
+  }
+}
+
+useEventListener(document, 'keydown', (event) => {
+  const step = escapeStep(event, {
+    hasSelection: selectedId.value !== null,
+    isFullScreen: isFullScreen.value
+  })
+  if (step === 'deselect') selectedId.value = null
+  else if (step === 'leave_full_screen') setFullScreen(false)
+})
+
+onBeforeUnmount(() => setFocused(false))
 
 const isLoadingIcons = ref(true)
 const globalError = ref(null)
@@ -613,6 +758,9 @@ function removeElement(id) {
 /** A double click or Enter on the canvas sends the user to the label field rather than editing inline. */
 function focusLabelFor(id) {
   selectedId.value = id
+  // The field is in « Propriétés », shown for it if the musician hid the panel. The switch is stored
+  // as shown too: it says what is on screen.
+  if (!panels.value.properties) setPanel('properties', true)
   requestAnimationFrame(() => {
     inspectorRef.value?.focusLabel()
   })

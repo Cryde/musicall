@@ -115,12 +115,18 @@ const { currentSpace, setLastSpaceId, handleRedirect } = useBandSpaceNavigation(
 const deletionScheduledFor = computed(() => currentSpace.value?.deletion_scheduled_datetime ?? null)
 
 // A page that fills the viewport (meta.fillViewport) gets the screen's height and scrolls inside itself;
-// when the header goes (useBandLayoutFocus says when), it gets the whole screen and no padding.
+// when the header goes (useBandLayoutFocus says when), it gets the whole screen and no padding. Any
+// other page in « Plein écran » keeps a narrow margin.
 const { fillsViewport, chromeHidden } = useBandLayoutFocus()
 const contentClass = computed(() => {
-  if (!fillsViewport.value) return 'px-6 py-8 md:px-12 lg:pl-8 lg:pr-20 flex flex-col gap-8'
-  if (chromeHidden.value) return 'h-dvh flex flex-col overflow-hidden'
-  return 'h-[calc(100dvh-4rem)] px-5 py-4 lg:px-7 lg:py-5 flex flex-col gap-3 overflow-hidden'
+  if (fillsViewport.value) {
+    return chromeHidden.value
+      ? 'h-dvh flex flex-col overflow-hidden'
+      : 'h-[calc(100dvh-4rem)] px-5 py-4 lg:px-7 lg:py-5 flex flex-col gap-3 overflow-hidden'
+  }
+  return chromeHidden.value
+    ? 'p-3 md:p-4 flex flex-col gap-4'
+    : 'px-6 py-8 md:px-12 lg:pl-8 lg:pr-20 flex flex-col gap-8'
 })
 
 const isLoading = ref(true)

@@ -304,7 +304,19 @@
     "too_many_elements": "A stage plot cannot have more than {max} items.",
     "icons_failed": "The icons could not be loaded: {message}",
     "element_description": "{name}, {position}",
-    "metres": "{value} m"
+    "metres": "{value} m",
+    "full_screen": "Full screen",
+    "full_screen_hint": "Hide the Band Space menu and the page around the plot",
+    "leave_full_screen": "Exit full screen",
+    "leave_full_screen_hint": "Back to the Band Space page (Esc)",
+    "full_screen_title": "{rider} - {section}",
+    "panels": "Panels",
+    "panel_catalogue": "Catalogue",
+    "panel_catalogue_hint": "Show or hide the catalogue",
+    "panel_properties": "Properties",
+    "panel_properties_hint": "Show or hide the item's properties and the legend",
+    "panel_patch": "Patch",
+    "panel_patch_hint": "Show or hide the patch list and backline"
   },
   "history": {
     "label": "History",
@@ -331,7 +343,7 @@
     "rotate": "Rotate {element}, currently {degrees} degrees",
     "rotate_tooltip": "Snap to the next quarter turn",
     "audience": "Audience",
-    "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove. On the selected item, the top left handle sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn. A riser is sized with the handles on its right and bottom edges."
+    "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove, Esc to deselect. On the selected item, the top left handle sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn. A riser is sized with the handles on its right and bottom edges."
   },
   "stage_3d": {
     "view_switch": "Stage plot view",
@@ -339,7 +351,7 @@
     "view_3d": "3D",
     "view_front": "Audience",
     "label": "Stage plot in 3D, {count} items. Select an item, then use the arrow keys to move it.",
-    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. Arrow keys move the selected item, Enter edits its label, Delete removes it.",
+    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. Arrow keys move the selected item, Enter edits its label, Delete removes it, Esc deselects it.",
     "load_failed": "The 3D view could not be loaded. The plan is still available."
   },
   "stage_size": {
