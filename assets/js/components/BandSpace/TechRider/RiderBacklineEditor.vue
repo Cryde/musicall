@@ -136,11 +136,17 @@ const { flush } = useRiderRowsAutosave({
   globalError
 })
 
+/** A line the stage plot renames, a riser's after a resize (#1490): saved like any edit. */
+function renameRow(row, name) {
+  if (!props.readOnly) row.name = name
+}
+
 defineExpose({
   rowsByList,
   errorCounts,
   addRows,
   removeRows,
+  renameRow,
   payloadRows,
   restoreRows,
   maxRows: MAX_ROWS

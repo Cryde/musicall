@@ -165,6 +165,11 @@ function removeRows(test) {
   for (const { type } of PLOT_ROW_SECTIONS) editors[type]?.removeRows(test)
 }
 
+/** Renames a line of the backline, one of `rows.backline`. */
+function renameBacklineRow(row, name) {
+  editors.backline?.renameRow(row, name)
+}
+
 /** The rows of every list on screen as they are sent, which `restoreRows` puts back. */
 function rowsSnapshot() {
   return Object.assign({}, ...PLOT_ROW_SECTIONS.map(({ type }) => editors[type]?.payloadRows()))
@@ -209,5 +214,5 @@ async function createSection(section) {
   }
 }
 
-defineExpose({ rows, addRows, removeRows, rowsSnapshot, restoreRows })
+defineExpose({ rows, addRows, removeRows, renameBacklineRow, rowsSnapshot, restoreRows })
 </script>
