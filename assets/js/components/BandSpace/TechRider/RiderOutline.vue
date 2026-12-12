@@ -99,7 +99,9 @@
       v-if="!readOnly"
       :present-types="localItems.map((item) => item.type)"
       :adding="adding"
+      :can-copy="canCopy"
       @add="(type) => emit('add', type)"
+      @copy="emit('copy')"
     />
   </nav>
 </template>
@@ -115,16 +117,17 @@ import RiderAddSectionButton from './RiderAddSectionButton.vue'
 
 /**
  * The rider's sections as an outline (#1091): select one to edit it, show or hide it in the PDF,
- * reorder by dragging or from the row menu, and add a section by type.
+ * reorder by dragging or from the row menu, and add a section by type or copy one from another rider.
  */
 const props = defineProps({
   items: { type: Array, required: true },
   selectedId: { type: String, default: null },
   readOnly: { type: Boolean, default: false },
-  adding: { type: Boolean, default: false }
+  adding: { type: Boolean, default: false },
+  canCopy: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['select', 'reorder', 'toggle-included', 'add'])
+const emit = defineEmits(['select', 'reorder', 'toggle-included', 'add', 'copy'])
 
 const { t } = useI18n()
 

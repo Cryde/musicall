@@ -100,6 +100,18 @@ export default {
       .catch(handleApiError)
   },
 
+  /** A section of any rider of the space, archived ones included, copied to the end of this one (#1497). */
+  copyItem(bandSpaceId, riderId, sourceItemId) {
+    return axios
+      .post(
+        Routing.generate('api_band_space_tech_rider_items_copy', { bandSpaceId, riderId }),
+        { source_item_id: sourceItemId },
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
   /**
    * Send only the keys being changed: the API tells an absent field from an explicit null, so
    * a title-only save must not carry `content` or it would overwrite what is there.

@@ -159,16 +159,26 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     }
   }
 
+  /** A new section lands at the end of the outline, as the server places it. */
+  function appendItem(riderId, item) {
+    if (activeTechRider.value?.id !== riderId) return
+    activeTechRider.value = {
+      ...activeTechRider.value,
+      items: [...activeTechRider.value.items, item],
+      item_count: activeTechRider.value.item_count + 1
+    }
+  }
+
   async function createItem(bandSpaceId, riderId, { title, type = 'text' }) {
     const created = await bandSpaceTechRidersApi.createItem(bandSpaceId, riderId, { title, type })
-    if (activeTechRider.value?.id === riderId) {
-      activeTechRider.value = {
-        ...activeTechRider.value,
-        items: [...activeTechRider.value.items, created],
-        item_count: activeTechRider.value.item_count + 1
-      }
-    }
+    appendItem(riderId, created)
     return created
+  }
+
+  async function copyItem(bandSpaceId, riderId, sourceItemId) {
+    const copied = await bandSpaceTechRidersApi.copyItem(bandSpaceId, riderId, sourceItemId)
+    appendItem(riderId, copied)
+    return copied
   }
 
   async function renameItem(bandSpaceId, riderId, itemId, title) {
@@ -442,6 +452,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     unarchiveTechRider,
     duplicateTechRider,
     createItem,
+    copyItem,
     renameItem,
     saveItemContent,
     savePatchList,

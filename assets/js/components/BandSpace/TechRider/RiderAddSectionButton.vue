@@ -33,28 +33,42 @@ import Menu from 'primevue/menu'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RIDER_SECTION_TYPES } from '../../../constants/techRider.js'
+import { isRepeatedSection } from '../../../utils/riderWorkspace.js'
 
 const props = defineProps({
   /** The types already in the rider, so a second contacts section is flagged as such. */
   presentTypes: { type: Array, default: () => [] },
-  adding: { type: Boolean, default: false }
+  adding: { type: Boolean, default: false },
+  /** Whether another rider of the space has a section to copy (#1497). */
+  canCopy: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['add'])
+const emit = defineEmits(['add', 'copy'])
 
 const { t } = useI18n()
 
 const menuRef = ref(null)
 
-const menuItems = computed(() =>
-  RIDER_SECTION_TYPES.map((type) => ({
+const menuItems = computed(() => {
+  const types = RIDER_SECTION_TYPES.map((type) => ({
     label: type.label,
     icon: type.icon,
-    description:
-      type.value === 'contacts' && props.presentTypes.includes('contacts')
-        ? t('band_space_tech_rider.add_section.already_present')
-        : type.description,
+    description: isRepeatedSection(type.value, props.presentTypes)
+      ? t('band_space_tech_rider.add_section.already_present')
+      : type.description,
     command: () => emit('add', type)
   }))
-)
+  if (!props.canCopy) return types
+
+  return [
+    ...types,
+    { separator: true },
+    {
+      label: t('band_space_tech_rider.add_section.copy'),
+      icon: 'pi-copy',
+      description: t('band_space_tech_rider.add_section.copy_description'),
+      command: () => emit('copy')
+    }
+  ]
+})
 </script>

@@ -16,9 +16,11 @@
       />
       <RiderAddSectionButton
         v-if="!readOnly"
-        :present-types="items.map((item) => item.type)"
+        :present-types="presentTypes"
         :adding="isAdding"
+        :can-copy="canCopy"
         @add="handleAdd"
+        @copy="isCopyDialogVisible = true"
       />
       <RiderReadinessCard :items="items" @select="selectItem" />
     </div>
@@ -32,10 +34,12 @@
           :selected-id="selectedId"
           :read-only="readOnly"
           :adding="isAdding"
+          :can-copy="canCopy"
           @select="selectItem"
           @reorder="handleReorder"
           @toggle-included="handleToggleIncluded"
           @add="handleAdd"
+          @copy="isCopyDialogVisible = true"
         />
         <RiderReadinessCard class="mt-4" :items="items" @select="selectItem" />
       </div>
@@ -61,6 +65,16 @@
           : t('band_space_tech_rider.workspace.no_sections_add')
       }}
     </p>
+
+    <RiderCopySectionDialog
+      v-if="!readOnly"
+      v-model:visible="isCopyDialogVisible"
+      :band-space-id="bandSpaceId"
+      :rider-id="riderId"
+      :sources="copySources"
+      :present-types="presentTypes"
+      @copied="handleCopied"
+    />
   </div>
 </template>
 
@@ -73,8 +87,13 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { movedIds } from '../../../utils/listOrder.js'
-import { neighbourAfterRemoval, selectableItemId } from '../../../utils/riderWorkspace.js'
+import {
+  copySourceRiders,
+  neighbourAfterRemoval,
+  selectableItemId
+} from '../../../utils/riderWorkspace.js'
 import RiderAddSectionButton from './RiderAddSectionButton.vue'
+import RiderCopySectionDialog from './RiderCopySectionDialog.vue'
 import RiderOutline from './RiderOutline.vue'
 import RiderReadinessCard from './RiderReadinessCard.vue'
 import RiderSectionPanel from './RiderSectionPanel.vue'
@@ -98,6 +117,7 @@ const confirm = useConfirm()
 const toast = useToast()
 
 const isAdding = ref(false)
+const isCopyDialogVisible = ref(false)
 const panelRef = ref(null)
 const rootRef = ref(null)
 
@@ -153,6 +173,19 @@ async function handleAdd(type) {
   } finally {
     isAdding.value = false
   }
+}
+
+const presentTypes = computed(() => props.items.map((item) => item.type))
+const copySources = computed(() =>
+  copySourceRiders(techRidersStore.liveRiders, techRidersStore.archivedRiders, props.riderId)
+)
+const canCopy = computed(
+  () => copySources.value.live.length > 0 || copySources.value.archived.length > 0
+)
+
+async function handleCopied(itemId) {
+  await selectItem(itemId)
+  focusPanel()
 }
 
 async function handleReorder(orderedIds) {

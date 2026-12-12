@@ -158,6 +158,7 @@ band_space.tech_rider.backline.too_many_rows: "A backline cannot have more than 
 band_space.tech_rider.item.content_invalid: "The content of the item is invalid"
 band_space.tech_rider.item.content_too_deep: "The content of the item is nested too deeply"
 band_space.tech_rider.item.content_too_large: "The content of the item is too large (limit: {{ limit }} KB)"
+band_space.tech_rider.item.copy_source_required: "Choose the section to copy"
 band_space.tech_rider.item.position_invalid_item: "Each position must contain an id (UUID) and a position (integer)"
 band_space.tech_rider.item.positions_duplicate_id: "Each item can only appear once"
 band_space.tech_rider.item.positions_not_contiguous: "The positions must form a sequence 0..n-1 with no gaps or duplicates"
