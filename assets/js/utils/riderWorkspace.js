@@ -30,3 +30,18 @@ export function neighbourAfterRemoval(ids, removedId) {
 
   return ids[index + 1] ?? ids[index - 1] ?? null
 }
+
+/** A rider prints one contacts block: a second one is flagged when added or copied, never refused. */
+export function isRepeatedSection(type, presentTypes) {
+  return type === 'contacts' && presentTypes.includes('contacts')
+}
+
+/**
+ * The riders a section can be copied from (#1497): every other rider of the space holding a
+ * section, the archived ones as well, since last tour's rider is the usual source.
+ */
+export function copySourceRiders(liveRiders, archivedRiders, currentRiderId) {
+  const isSource = (rider) => rider.id !== currentRiderId && rider.item_count > 0
+
+  return { live: liveRiders.filter(isSource), archived: archivedRiders.filter(isSource) }
+}

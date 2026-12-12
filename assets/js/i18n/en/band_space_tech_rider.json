@@ -90,7 +90,15 @@
   },
   "add_section": {
     "label": "Add a section",
-    "already_present": "Already added"
+    "already_present": "Already added",
+    "copy": "Copy from another rider",
+    "copy_description": "A section of another tech rider, archived or not"
+  },
+  "copy_section": {
+    "hint": "The copy goes at the end, with its title. Editing one does not change the other.",
+    "rider_label": "Tech rider",
+    "rider_placeholder": "Select a tech rider",
+    "sections_label": "Section to copy"
   },
   "workspace": {
     "section_label": "Section",

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { aggregateSaveStatus, neighbourAfterRemoval, selectableItemId } from './riderWorkspace.js'
+import {
+  aggregateSaveStatus,
+  copySourceRiders,
+  isRepeatedSection,
+  neighbourAfterRemoval,
+  selectableItemId
+} from './riderWorkspace.js'
 
 /**
  * The tech rider workspace shows one section at a time and one status for the whole rider (#1091).
@@ -54,5 +60,44 @@ describe('neighbourAfterRemoval', () => {
 
   it('selects nothing once the only section is gone', () => {
     assert.equal(neighbourAfterRemoval(['a'], 'a'), null)
+  })
+})
+
+describe('isRepeatedSection', () => {
+  it('flags a second contacts section', () => {
+    assert.equal(isRepeatedSection('contacts', ['text', 'contacts']), true)
+  })
+
+  it('leaves a first contacts section alone', () => {
+    assert.equal(isRepeatedSection('contacts', ['text']), false)
+  })
+
+  it('never flags another type, however many the rider holds', () => {
+    assert.equal(isRepeatedSection('patch_list', ['patch_list', 'contacts']), false)
+  })
+})
+
+describe('copySourceRiders', () => {
+  const rider = (id, itemCount) => ({ id, item_count: itemCount })
+
+  it('offers every other rider holding a section, the archive included', () => {
+    assert.deepEqual(copySourceRiders([rider('a', 3), rider('b', 1)], [rider('c', 2)], 'a'), {
+      live: [rider('b', 1)],
+      archived: [rider('c', 2)]
+    })
+  })
+
+  it('leaves out a rider with nothing to copy', () => {
+    assert.deepEqual(copySourceRiders([rider('a', 3), rider('b', 0)], [rider('c', 0)], 'a'), {
+      live: [],
+      archived: []
+    })
+  })
+
+  it('offers the current rider from no list, live or archived', () => {
+    assert.deepEqual(copySourceRiders([rider('b', 1)], [rider('a', 2)], 'a'), {
+      live: [rider('b', 1)],
+      archived: []
+    })
   })
 })

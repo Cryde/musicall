@@ -2,6 +2,7 @@
 
 namespace App\Repository\BandSpace;
 
+use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\TechRider;
 use App\Entity\BandSpace\TechRiderItem;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -28,6 +29,28 @@ class TechRiderItemRepository extends ServiceEntityRepository
             ->andWhere('s.techRider = :techRider')
             ->setParameter('id', $id)
             ->setParameter('techRider', $techRider)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * An item of any rider of the space, archived ones included: an id from another space resolves to
+     * null. Loaded with everything a copy reads, its rows and its file; an item holds one kind of row
+     * or the other, so the two joins never multiply.
+     */
+    public function findOneToCopy(string $id, BandSpace $bandSpace): ?TechRiderItem
+    {
+        return $this->createQueryBuilder('s')
+            ->addSelect('patchRows', 'backlineRows', 'file', 'fileVersion')
+            ->innerJoin('s.techRider', 'rider')
+            ->leftJoin('s.patchRows', 'patchRows')
+            ->leftJoin('s.backlineRows', 'backlineRows')
+            ->leftJoin('s.file', 'file')
+            ->leftJoin('file.currentVersion', 'fileVersion')
+            ->where('s.id = :id')
+            ->andWhere('rider.bandSpace = :bandSpace')
+            ->setParameter('id', $id)
+            ->setParameter('bandSpace', $bandSpace)
             ->getQuery()
             ->getOneOrNullResult();
     }
