@@ -8,7 +8,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
  * The channels an element prints beside it on the PDF (#1466): how they read, and on which side,
- * clear of the labels, the stage's edge and the « Face public » bar (#1488).
+ * clear of the labels, the stage's edge and the « Face public » bar (#1488), and of every picture
+ * but a floor element's (#1492).
  */
 class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
 {
@@ -108,6 +109,28 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         ], ['amp' => [1, 2], 'di' => [3]]);
 
         $this->assertSame(['side' => 'right', 'left' => 92.71, 'top' => 53.82], $this->channelsPlacement($di));
+    }
+
+    /** A wedge just upstage of an amp with no label covers where the amp's channels would go, above it. */
+    public function test_the_channels_keep_off_a_neighbours_footprint(): void
+    {
+        [$amp] = $this->layOutPlot([
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5],
+            ['id' => 'wedge', 'icon' => 'wedge_monitor', 'x' => 0.5, 'y' => 0.418],
+        ], ['amp' => [1, 2]]);
+
+        $this->assertSame(['side' => 'below', 'left' => 91.0, 'top' => 69.167], $this->channelsPlacement($amp));
+    }
+
+    /** A drum rug lies under everything, so the amp's channels may print on it, above the amp. */
+    public function test_the_channels_may_sit_on_a_floor_element(): void
+    {
+        [, $amp] = $this->layOutPlot([
+            ['id' => 'rug', 'icon' => 'drum_rug', 'x' => 0.5, 'y' => 0.34],
+            ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5],
+        ], ['amp' => [1, 2]]);
+
+        $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => 60.833], $this->channelsPlacement($amp));
     }
 
     /** A kit wider and deeper than a 2 m stage has no free side at all, so its channels stay opposite the label. */

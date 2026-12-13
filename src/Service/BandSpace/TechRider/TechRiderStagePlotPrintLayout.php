@@ -91,9 +91,14 @@ readonly class TechRiderStagePlotPrintLayout
             $printedElements[] = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channels);
         }
 
-        // Every label keeps the side the editor stored, so the channels are placed around all of them.
+        // Every label keeps the side the editor stored, so the channels are placed around all of them,
+        // and around every footprint but a riser's or a drum rug's, which they may sit on. An element's
+        // own footprint never takes a side from it: its channels hang past it by the gap.
         $taken = [];
         foreach ($printedElements as $printedElement) {
+            if (!$printedElement['icon']->isFloor()) {
+                $taken[] = $printedElement['frame'];
+            }
             if ($printedElement['label'] !== null) {
                 $taken[] = self::textBox($printedElement['frame'], $printedElement['label_side'], trim($printedElement['label']));
             }
@@ -240,8 +245,9 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * The first side whose box stays on the stage and covers nothing already placed, the preferred one
-     * first and then LABEL_SIDES order, which the enum's cases follow. With none free, the preferred one.
+     * The first side whose box stays on the stage and covers nothing taken (a footprint, a label or a
+     * channel box), the preferred one first and then LABEL_SIDES order, which the enum's cases follow.
+     * With none free, the preferred one.
      *
      * @param list<TechRiderStagePlotPrintBox> $taken
      *

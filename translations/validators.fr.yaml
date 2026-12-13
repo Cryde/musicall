@@ -186,6 +186,7 @@ band_space.tech_rider.stage_plot.position_out_of_range: "La position doit être 
 band_space.tech_rider.stage_plot.riser_size_out_of_range: "La taille d'un praticable doit être comprise entre {{ min }} et {{ max }} m"
 band_space.tech_rider.stage_plot.rotation_invalid: "La rotation doit être un entier de 0 à 359 degrés"
 band_space.tech_rider.stage_plot.scale_out_of_range: "La taille doit être comprise entre {{ min }} et {{ max }}"
+band_space.tech_rider.stage_plot.size_off_step: "Cette dimension doit être un multiple de {{ step }} m"
 band_space.tech_rider.stage_plot.stage_width_out_of_range: "La largeur de scène doit être comprise entre {{ min }} et {{ max }} m"
 band_space.tech_rider.stage_plot.too_many_elements: "Un plan de scène ne peut pas dépasser {{ limit }} éléments"
 band_space.tech_rider.stage_plot.too_many_legend_entries: "La légende ne peut pas dépasser {{ limit }} entrées"

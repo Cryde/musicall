@@ -129,10 +129,42 @@ describe('declutterLabels', () => {
 
     assert.deepEqual(declutterLabels(labels, BOUNDS, { gap: GAP }), { a: 'right' })
   })
+
+  it('moves a label off a footprint', () => {
+    const footprints = [{ left: 45, top: 58, right: 55, bottom: 66 }]
+
+    assert.deepEqual(
+      declutterLabels([label('a', { x: 50, y: 50 })], BOUNDS, { gap: GAP, taken: footprints }),
+      {
+        a: 'above'
+      }
+    )
+  })
+
+  it('stays below when footprints take every side', () => {
+    const footprints = [
+      { left: 45, top: 58, right: 55, bottom: 66 },
+      { left: 45, top: 34, right: 55, bottom: 42 },
+      { left: 58, top: 45, right: 66, bottom: 55 },
+      { left: 34, top: 45, right: 42, bottom: 55 }
+    ]
+
+    assert.deepEqual(
+      declutterLabels([label('a', { x: 50, y: 50 })], BOUNDS, { gap: GAP, taken: footprints }),
+      {
+        a: 'below'
+      }
+    )
+  })
 })
 
 describe('labelSides', () => {
-  const icons = { drum_kit: { slug: 'drum_kit', footprint_width: 1.8, footprint_depth: 1.6 } }
+  const icons = {
+    drum_kit: { slug: 'drum_kit', footprint_width: 1.8, footprint_depth: 1.6 },
+    vocal_mic: { slug: 'vocal_mic', footprint_width: 0.533, footprint_depth: 0.879 },
+    wedge_monitor: { slug: 'wedge_monitor', footprint_width: 0.584, footprint_depth: 0.524 },
+    riser: { slug: 'riser', is_resizable: true, is_floor: true }
+  }
   const stage = { width: 8, aspect_ratio: 1.4 }
   const printed = { width: 182, fontSize: 2.1, gap: 0.8 }
 
@@ -165,6 +197,26 @@ describe('labelSides', () => {
     assert.deepEqual(labelSides(elements, icons, stage, { ...printed, frontBar: 5 }), {
       a: 'above'
     })
+  })
+
+  it("keeps a label off a neighbour's picture, labelled or not", () => {
+    // Below, the mic's label would print over the wedge just in front of it.
+    const elements = [
+      { id: 'mic', icon: 'vocal_mic', x: 0.5, y: 0.5, rotation: 0, label: 'Chant' },
+      { id: 'wedge', icon: 'wedge_monitor', x: 0.5, y: 0.63, rotation: 0 }
+    ]
+
+    assert.deepEqual(labelSides(elements, icons, stage, printed), { mic: 'above' })
+  })
+
+  it('lets a label sit on the riser under its element', () => {
+    // The riser reaches further downstage than the kit, so the kit's label below lands on it.
+    const elements = [
+      { id: 'riser', icon: 'riser', x: 0.5, y: 0.4, rotation: 0, width: 3, depth: 2.4 },
+      { id: 'kit', icon: 'drum_kit', x: 0.5, y: 0.3, rotation: 0, label: 'Batterie' }
+    ]
+
+    assert.deepEqual(labelSides(elements, icons, stage, printed), { kit: 'below' })
   })
 
   it('skips an element with no label', () => {
