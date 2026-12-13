@@ -63,6 +63,17 @@
         {{ label.text }}
       </span>
 
+      <!-- Each element's input channels, as the PDF prints them: bold and boxed, so a number never
+           reads as part of a label, on the side opposite the label. -->
+      <span
+        v-for="channels in channelTexts"
+        :key="`${channels.id}-channels`"
+        class="absolute z-20 text-[10px] leading-tight px-1 font-bold border border-current rounded-sm bg-white dark:bg-[#1a212b] whitespace-nowrap pointer-events-none"
+        :style="channels.style"
+      >
+        {{ channels.text }}
+      </span>
+
       <!-- The selected element's distances to each edge and to its nearest neighbour, in metres. -->
       <template v-if="measurementLines.length > 0">
         <svg
@@ -189,6 +200,7 @@ import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.j
 import {
   describePosition,
   findAlignmentGuides,
+  LABEL_SIDES,
   nextQuarterTurn,
   RISER_OUTLINE_METRES,
   SNAP_STEP,
@@ -234,6 +246,14 @@ const LABEL_HANG = {
   left: 'translate(-100%, -50%)'
 }
 
+/** Channels sit opposite the label, as TechRiderStagePlotLabelSide::opposite() places them. */
+const CHANNELS_SIDE = {
+  below: 'above',
+  above: 'below',
+  right: 'left',
+  left: 'right'
+}
+
 /** A grip under this is too small to hit, so a footprint never draws smaller. */
 const MIN_HIT_PIXELS = 20
 
@@ -247,6 +267,8 @@ const props = defineProps({
   selectedElement: { type: Object, default: null },
   /** The element a patch list row points at (#1466). */
   pointedElement: { type: Object, default: null },
+  /** Each element's input channels as they read beside it, « 1-9 », by its id. */
+  channelsByElement: { type: Object, default: () => ({}) },
   readOnly: { type: Boolean, default: false }
 })
 
@@ -377,8 +399,16 @@ const labelSideById = computed(() => {
   })
 })
 
-/** Where a label hangs from on its side, in pixels: the very point the label rule checked. */
-function labelStyle(element, side) {
+/**
+ * The side the label rule gave an element's label. One with no label counts as below, so its
+ * channels go above, as on the PDF.
+ */
+function labelSideOf(element) {
+  return labelSideById.value[element.id] ?? LABEL_SIDES[0]
+}
+
+/** Where a text hangs from beside its element, in pixels: the very point the label rule checked. */
+function anchorStyle(element, side) {
   const pixelsPerMetre = stagePixels.value / stageWidth.value
   const halfExtent = rotatedHalfExtent(footprint(element), element.rotation)
   // An offset from where the element itself is placed: the bordered stage is not exactly its width
@@ -389,12 +419,19 @@ function labelStyle(element, side) {
     { x: halfExtent.x * pixelsPerMetre, y: halfExtent.y * pixelsPerMetre },
     LABEL_GAP_PX
   )
-  const hex = techRiderColourHex(element.colour)
 
   return {
     left: `calc(${element.x * 100}% + ${offset.x}px)`,
     top: `calc(${element.y * 100}% + ${offset.y}px)`,
-    transform: LABEL_HANG[side],
+    transform: LABEL_HANG[side]
+  }
+}
+
+function labelStyle(element) {
+  const hex = techRiderColourHex(element.colour)
+
+  return {
+    ...anchorStyle(element, labelSideOf(element)),
     color: hex ? inkColour(hex, isDarkMode.value) : undefined
   }
 }
@@ -408,7 +445,19 @@ const labels = computed(() => {
     .map((element) => ({
       id: element.id,
       text: element.label.trim(),
-      style: labelStyle(element, labelSideById.value[element.id] ?? 'below')
+      style: labelStyle(element)
+    }))
+})
+
+const channelTexts = computed(() => {
+  if (stagePixels.value === 0) return []
+
+  return props.elements
+    .filter((element) => props.channelsByElement[element.id])
+    .map((element) => ({
+      id: element.id,
+      text: props.channelsByElement[element.id],
+      style: anchorStyle(element, CHANNELS_SIDE[labelSideOf(element)])
     }))
 })
 

@@ -48,6 +48,55 @@ export function occupiedChannels(row) {
   return row.stereo ? [row.channel, row.channel + 1] : [row.channel]
 }
 
+/**
+ * The channels as a console reads them: « 1-8 », or « 1-8, 12 » around a gap. Null for none.
+ * Mirrors TechRiderStagePlotPrintLayout::channelRanges(), so the Plan reads as the PDF prints.
+ */
+export function channelRanges(channels) {
+  const ranges = []
+  for (const channel of [...new Set(channels)].sort((a, b) => a - b)) {
+    const last = ranges.at(-1)
+    if (last && channel === last[1] + 1) {
+      last[1] = channel
+    } else {
+      ranges.push([channel, channel])
+    }
+  }
+  if (ranges.length === 0) return null
+
+  return ranges
+    .map(([first, end]) => (first === end ? String(first) : `${first}-${end}`))
+    .join(', ')
+}
+
+/** The channels each element's input rows take, as `channelRanges()` reads them, by element id. */
+export function channelRangesByElement(inputRows) {
+  const channelsByElement = {}
+  for (const row of inputRows) {
+    const channels = occupiedChannels(row)
+    if (!row.element_id || channels.length === 0) continue
+    channelsByElement[row.element_id] ??= []
+    channelsByElement[row.element_id].push(...channels)
+  }
+
+  return Object.fromEntries(
+    Object.entries(channelsByElement).map(([elementId, channels]) => [
+      elementId,
+      channelRanges(channels)
+    ])
+  )
+}
+
+/** How many console channels a row takes, its channel still blank or not: a stereo row two. */
+function channelSpan(row) {
+  return row.stereo ? 2 : 1
+}
+
+/** How many console channels the rows take, as the patch list's tabs count them. */
+export function channelCount(rows) {
+  return rows.reduce((count, row) => count + channelSpan(row), 0)
+}
+
 /** Every channel taken twice, stereo pairs included, so both rows of a clash can be marked. */
 export function duplicateChannels(rows) {
   const seen = new Set()
@@ -84,7 +133,7 @@ export function renumberedChannels(rows, start = 1) {
 
   return rows.map((row) => {
     const assigned = channel
-    channel += row.stereo ? 2 : 1
+    channel += channelSpan(row)
     return assigned
   })
 }

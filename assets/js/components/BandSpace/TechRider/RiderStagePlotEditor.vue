@@ -145,6 +145,7 @@
             :icons-by-slug="iconsBySlug"
             :selected-element="selectedElement"
             :pointed-element="pointedElement"
+            :channels-by-element="channelsByElement"
             :read-only="readOnly"
             @select="(id) => (selectedId = id)"
             @place="placeAt"
@@ -264,6 +265,7 @@ import {
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import { channelRangesByElement } from '../../../utils/patchGrid.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
@@ -448,6 +450,12 @@ const elementNames = computed(() => elementNamesOf(elements, iconsBySlug.value))
 const plotRows = computed(() => dockRef.value?.rows ?? {})
 
 const availableLists = computed(() => Object.keys(plotRows.value))
+
+/**
+ * Each element's input channels, from the dock's rows so they follow its edits. The PDF reads every
+ * printed patch list: the two differ only on a rider with several.
+ */
+const channelsByElement = computed(() => channelRangesByElement(plotRows.value.inputs ?? []))
 
 function plotWith(rows) {
   return { elements, stage, rows, iconsBySlug: iconsBySlug.value }

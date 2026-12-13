@@ -10,7 +10,7 @@
         <Tab v-for="direction in PATCH_DIRECTIONS" :key="direction" :value="direction">
           <RiderTabLabel
             :label="patchDirectionLabel(direction)"
-            :count="rowsByList[direction].length"
+            :count="channelCount(rowsByList[direction])"
             :error-count="errorCounts[direction]"
           />
         </Tab>
@@ -51,7 +51,7 @@ import { useRiderRowLists } from '../../../composables/useRiderRowLists.js'
 import { useRiderRowsAutosave } from '../../../composables/useRiderRowsAutosave.js'
 import { patchColumnLabel, patchDirectionLabel } from '../../../constants/techRiderPatchColumns.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
-import { gridRowFrom, payloadRowFrom } from '../../../utils/patchGrid.js'
+import { channelCount, gridRowFrom, payloadRowFrom } from '../../../utils/patchGrid.js'
 import {
   directionToReveal,
   firstDirectionInError,

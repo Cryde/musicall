@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   blankPatchRow,
+  channelCount,
   channelLabel,
+  channelRanges,
+  channelRangesByElement,
   duplicateChannels,
   gridRowFrom,
   microphoneSuggestionGroups,
@@ -138,6 +141,62 @@ describe('occupiedChannels', () => {
 
   it('is nothing while the channel is blank', () => {
     assert.deepEqual(occupiedChannels({ channel: null, stereo: true }), [])
+  })
+})
+
+describe('channelRanges', () => {
+  // The cases of channelTextProvider in TechRiderStagePlotPrintLayoutTest, so the Plan and the PDF agree.
+  for (const [name, channels, expected] of [
+    ['a run', [1, 2, 3, 4, 5, 6, 7, 8], '1-8'],
+    ['a run and a gap', [1, 2, 3, 4, 5, 6, 7, 8, 12], '1-8, 12'],
+    ['unsorted, with a channel twice', [9, 3, 1, 2, 2], '1-3, 9'],
+    ['one channel', [17], '17'],
+    ['none', [], null],
+    ['sorted by number, not as text', [10, 9, 2], '2, 9-10']
+  ]) {
+    it(`reads ${name}`, () => {
+      assert.equal(channelRanges(channels), expected)
+    })
+  }
+})
+
+/** The default kit's eight inputs, the overhead a stereo pair: nine channels. */
+const kitRows = () => [
+  ...[1, 2, 3, 4, 5, 6, 7].map((channel) => ({ ...mono(channel), element_id: 'kit' })),
+  { ...stereo(8), element_id: 'kit' }
+]
+
+describe('channelRangesByElement', () => {
+  it('reads « 1-9 » for a kit whose overhead is a stereo pair', () => {
+    assert.deepEqual(channelRangesByElement(kitRows()), { kit: '1-9' })
+  })
+
+  it('gives each element its own rows, wherever they are in the list', () => {
+    const rows = [
+      { ...mono(1), element_id: 'bass' },
+      { ...stereo(2), element_id: 'keys' },
+      { ...mono(12), element_id: 'bass' }
+    ]
+
+    assert.deepEqual(channelRangesByElement(rows), { bass: '1, 12', keys: '2-3' })
+  })
+
+  it('leaves out a row linked to no element, and an element whose only channel is blank', () => {
+    const rows = [mono(1), { ...mono(2), element_id: null }, { channel: null, element_id: 'mic' }]
+
+    assert.deepEqual(channelRangesByElement(rows), {})
+  })
+})
+
+describe('channelCount', () => {
+  it('counts a stereo row as its two channels', () => {
+    assert.equal(channelCount([stereo(8)]), 2)
+    assert.equal(channelCount(kitRows()), 9)
+  })
+
+  it('counts a row whose channel is still blank, and nothing on an empty list', () => {
+    assert.equal(channelCount([mono(1), { channel: null, stereo: false }]), 2)
+    assert.equal(channelCount([]), 0)
   })
 })
 
