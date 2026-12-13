@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, readonly, ref } from 'vue'
 import bandSpaceTechRidersApi from '../../api/bandSpace/band-space-tech-riders.js'
 import { i18n } from '../../i18n/index.js'
+import { perLocaleLoader } from '../../utils/perLocaleLoader.js'
 import { aggregateSaveStatus } from '../../utils/riderWorkspace.js'
 
 export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
@@ -33,7 +34,6 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   const stagePlotIconsBySlug = computed(() =>
     Object.fromEntries(stagePlotIcons.value.map((icon) => [icon.slug, icon]))
   )
-  let stagePlotIconsRequest = null
 
   async function fetchRiders(bandSpaceId) {
     if (bandSpaceId !== loadedBandSpaceId.value) {
@@ -257,26 +257,17 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   }
 
   /**
-   * The icon catalogue is static application data, so it is fetched once per session and shared
-   * by every plot editor on the page. Concurrent callers await the same promise rather than each
-   * firing a request.
+   * The icon catalogue is static application data, named in the interface's language, so it is
+   * fetched once per language and shared by every plot editor on the page. A locale switch remounts
+   * the page, whose editor then loads the new language's names.
    */
-  async function loadStagePlotIcons() {
-    if (stagePlotIcons.value.length > 0) return stagePlotIcons.value
-    stagePlotIconsRequest ??= bandSpaceTechRidersApi
-      .getStagePlotIcons()
-      .then((icons) => {
-        stagePlotIcons.value = icons
-        return icons
-      })
-      .catch((error) => {
-        // Cleared so a failed load can be retried rather than caching the rejection forever.
-        stagePlotIconsRequest = null
-        throw error
-      })
-
-    return stagePlotIconsRequest
-  }
+  const loadStagePlotIcons = perLocaleLoader({
+    fetch: () => bandSpaceTechRidersApi.getStagePlotIcons(),
+    activeLocale: () => i18n.global.locale.value,
+    apply: (icons) => {
+      stagePlotIcons.value = icons
+    }
+  })
 
   async function setItemIncluded(bandSpaceId, riderId, itemId, isIncluded) {
     replaceItem(

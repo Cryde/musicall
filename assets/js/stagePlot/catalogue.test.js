@@ -23,6 +23,16 @@ describe('stage plot catalogue', () => {
     assert.deepEqual(Object.keys(ICON_TAGS).sort(), Object.keys(BUILDERS).sort())
   })
 
+  it('tags every model in French and in English', () => {
+    const untagged = Object.entries(ICON_TAGS)
+      .filter(
+        ([, tags]) => Object.keys(tags).join() !== 'fr,en' || !tags.fr.trim() || !tags.en.trim()
+      )
+      .map(([slug]) => slug)
+
+    assert.deepEqual(untagged, [])
+  })
+
   it('tags each model in one family only', () => {
     const tagged = FAMILY_TAGS.flatMap((tags) => Object.keys(tags))
 

@@ -144,17 +144,6 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         );
     }
 
-    public function test_every_icon_has_a_distinct_label(): void
-    {
-        $labels = array_map(
-            static fn (TechRiderStagePlotIcon $icon): string => $icon->label(),
-            TechRiderStagePlotIcon::cases(),
-        );
-
-        // Two icons sharing a label are indistinguishable in the picker's list.
-        self::assertSame(array_unique($labels), $labels);
-    }
-
     /** @return array{int, int} */
     private function pixelSize(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): array
     {

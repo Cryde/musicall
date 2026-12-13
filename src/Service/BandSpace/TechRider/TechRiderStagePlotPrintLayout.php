@@ -7,6 +7,7 @@ use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Enum\BandSpace\TechRiderStagePlotLabelSide;
 use App\Enum\BandSpace\TechRiderStagePlotPicture;
 use App\Validator\BandSpace\TechRider\TechRiderStagePlot;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Lays a stage plot out on the printed page, at real scale and in millimetres (#1463). The public
@@ -56,8 +57,13 @@ readonly class TechRiderStagePlotPrintLayout
     private const array SCALE_BAR_METRES = [10.0, 5.0, 2.0, 1.0, 0.5];
     private const float SCALE_BAR_MAX_MM = 40.0;
 
-    public function __construct(private TechRiderStagePlotArtwork $artwork)
-    {
+    /** The PDF is in French, whatever the language of the member exporting it, until a rider has its own (#1498). */
+    private const string LOCALE = 'fr';
+
+    public function __construct(
+        private TechRiderStagePlotArtwork $artwork,
+        private TranslatorInterface $translator,
+    ) {
     }
 
     /**
@@ -130,7 +136,7 @@ readonly class TechRiderStagePlotPrintLayout
                 'image' => $this->fill($icon, $uploads),
                 // The legend has no element behind it, so it takes the ink of an element with no colour.
                 'ink_image' => $this->ink($icon, self::DEFAULT_INK, $uploads),
-                'label' => is_string($entry['label'] ?? null) && $entry['label'] !== '' ? $entry['label'] : $icon->label(),
+                'label' => is_string($entry['label'] ?? null) && $entry['label'] !== '' ? $entry['label'] : $icon->trans($this->translator, self::LOCALE),
             ];
         }
 

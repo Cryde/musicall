@@ -18,8 +18,14 @@ const FAMILIES = {
   other: ['Divers', 10, 'other']
 }
 
-function icon(slug, label, family) {
-  const [familyLabel, position, category] = FAMILIES[family]
+const ENGLISH_FAMILIES = {
+  drums: ['Drums', 0, 'instrument'],
+  audio: ['Audio', 8, 'audio'],
+  other: ['Other', 10, 'other']
+}
+
+function icon(slug, label, family, families = FAMILIES) {
+  const [familyLabel, position, category] = families[family]
   return { slug, label, category, family, family_label: familyLabel, family_position: position }
 }
 
@@ -39,6 +45,17 @@ const ICONS = [
   icon('flute', 'Flûte traversière', 'winds'),
   icon('vocal_mic', 'Micro chant sur pied', 'audio'),
   icon('riser', 'Praticable', 'other')
+]
+
+// The same catalogue as an English interface is served it.
+const ENGLISH_ICONS = [
+  icon('drum_kit', 'Drum kit', 'drums', ENGLISH_FAMILIES),
+  icon('drum_stool', 'Drum throne', 'drums', ENGLISH_FAMILIES),
+  icon('kick_drum', 'Kick drum', 'drums', ENGLISH_FAMILIES),
+  icon('double_pedal', 'Double kick pedal', 'drums', ENGLISH_FAMILIES),
+  icon('vocal_mic', 'Vocal mic on stand', 'audio', ENGLISH_FAMILIES),
+  icon('wedge_monitor', 'Wedge monitor', 'audio', ENGLISH_FAMILIES),
+  icon('riser', 'Riser', 'other', ENGLISH_FAMILIES)
 ]
 
 const sectionsOf = (options, icons = ICONS) => catalogueSections(icons, searchIndex(icons), options)
@@ -95,6 +112,31 @@ describe('stage plot catalogue search', () => {
     const result = sectionsOf({ query: 'theremine' })
 
     assert.deepEqual(result, { sections: [], matchCount: 0, isSearching: true })
+  })
+})
+
+describe('stage plot catalogue search in either language', () => {
+  it('finds an English catalogue by the words of its English names', () => {
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'kick' }, ENGLISH_ICONS)), [
+      'kick_drum',
+      'double_pedal'
+    ])
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'wedge' }, ENGLISH_ICONS)), ['wedge_monitor'])
+  })
+
+  it('finds an English catalogue by its French tags', () => {
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'grosse caisse' }, ENGLISH_ICONS)), [
+      'kick_drum',
+      'double_pedal'
+    ])
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'retour' }, ENGLISH_ICONS)), ['wedge_monitor'])
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'praticable' }, ENGLISH_ICONS)), ['riser'])
+  })
+
+  it('finds a French catalogue by its English tags', () => {
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'throne' })), ['drum_stool'])
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'horn section' })), ['brass'])
+    assert.deepEqual(slugsOf(sectionsOf({ query: 'vocal' })), ['vocal_mic'])
   })
 })
 

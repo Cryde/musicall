@@ -8,13 +8,16 @@ export function searchWords(text) {
     .filter(Boolean)
 }
 
-/** The words of each icon's label, slug and tags, by slug: built once, not on every keystroke. */
+/**
+ * The words of each icon's label, slug and tags in every language, by slug: built once, not on every
+ * keystroke. « kick » finds the kick drum in a French interface, « grosse caisse » in an English one.
+ */
 export function searchIndex(icons) {
   return new Map(
-    icons.map((icon) => [
-      icon.slug,
-      searchWords(`${icon.label} ${icon.slug} ${ICON_TAGS[icon.slug] ?? ''}`)
-    ])
+    icons.map((icon) => {
+      const tags = Object.values(ICON_TAGS[icon.slug] ?? {}).join(' ')
+      return [icon.slug, searchWords(`${icon.label} ${icon.slug} ${tags}`)]
+    })
   )
 }
 

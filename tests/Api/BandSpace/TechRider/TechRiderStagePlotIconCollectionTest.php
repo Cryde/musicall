@@ -194,6 +194,69 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         ]);
     }
 
+    /** The web app sends its interface language with every call, and it wins over the account's French. */
+    public function test_an_entry_is_named_in_the_request_language(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create(['locale' => 'fr']));
+        $this->client->request(
+            'GET',
+            self::URL . '/drum_kit',
+            [],
+            [],
+            ['HTTP_ACCEPT' => 'application/ld+json', 'HTTP_X_LOCALE' => 'en'],
+        );
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/drum_kit',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'drum_kit',
+            'label' => 'Drum kit',
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Drums',
+            'family_position' => 0,
+            'image_url' => '/images/band_space/stage_plot/plan/light/drum_kit.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_kit.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_kit.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_kit.webp',
+            'footprint_width' => 2,
+            'footprint_depth' => 1.8,
+            'picture_width' => 3.313,
+            'picture_depth' => 3.113,
+            'is_resizable' => false,
+            'is_floor' => false,
+        ]);
+    }
+
+    /** Every section's title in English, each icon still in its family. */
+    public function test_the_families_are_titled_in_the_request_language(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create(['locale' => 'fr']));
+        $this->client->request('GET', self::URL, [], [], ['HTTP_ACCEPT' => 'application/ld+json', 'HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseIsSuccessful();
+
+        $body = json_decode((string) $this->client->getResponse()->getContent(), true);
+        $titles = array_column($body['member'], 'family_label', 'family');
+
+        $this->assertSame([
+            'drums' => 'Drums',
+            'percussion' => 'Percussion',
+            'guitars' => 'Guitars and basses',
+            'strings' => 'Strings',
+            'keys' => 'Keys',
+            'winds' => 'Winds',
+            'amps' => 'Amps and effects',
+            'machines' => 'Machines and DJ',
+            'audio' => 'Audio',
+            'lighting' => 'Lighting',
+            'other' => 'Other',
+        ], $titles);
+    }
+
     /** The riser is sized by the plot and lies under everything else: the Plan and the PDF read both here. */
     public function test_the_riser_is_resizable_and_on_the_floor(): void
     {

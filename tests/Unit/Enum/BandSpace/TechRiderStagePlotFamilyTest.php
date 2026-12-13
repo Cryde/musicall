@@ -12,22 +12,22 @@ class TechRiderStagePlotFamilyTest extends TestCase
     public function test_the_catalogue_lists_the_families_in_a_musicians_order(): void
     {
         $sections = array_map(
-            static fn (TechRiderStagePlotFamily $family): string => sprintf('%d %s', $family->position(), $family->label()),
+            static fn (TechRiderStagePlotFamily $family): string => sprintf('%d %s', $family->position(), $family->value),
             TechRiderStagePlotFamily::cases(),
         );
 
         self::assertSame([
-            '0 Batterie',
-            '1 Percussions',
-            '2 Guitares et basses',
-            '3 Cordes',
-            '4 Claviers',
-            '5 Vents',
-            '6 Amplis et effets',
-            '7 Machines et DJ',
-            '8 Son',
-            '9 Lumière',
-            '10 Divers',
+            '0 drums',
+            '1 percussion',
+            '2 guitars',
+            '3 strings',
+            '4 keys',
+            '5 winds',
+            '6 amps',
+            '7 machines',
+            '8 audio',
+            '9 lighting',
+            '10 other',
         ], $sections);
     }
 

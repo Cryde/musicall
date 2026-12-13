@@ -9,14 +9,17 @@ use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Enum\BandSpace\TechRiderStagePlotPicture;
 use App\Service\BandSpace\TechRider\TechRiderStagePlotArtwork;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @implements ProviderInterface<TechRiderStagePlotIconResource>
  */
 readonly class TechRiderStagePlotIconProvider implements ProviderInterface
 {
-    public function __construct(private TechRiderStagePlotArtwork $artwork)
-    {
+    public function __construct(
+        private TechRiderStagePlotArtwork $artwork,
+        private TranslatorInterface $translator,
+    ) {
     }
 
     /**
@@ -44,11 +47,11 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
     {
         $resource = new TechRiderStagePlotIconResource();
         $resource->slug = $icon->value;
-        $resource->label = $icon->label();
+        $resource->label = $icon->trans($this->translator);
         $resource->category = $icon->category()->value;
         $resource->categoryColour = $icon->category()->hex();
         $resource->family = $icon->family()->value;
-        $resource->familyLabel = $icon->family()->label();
+        $resource->familyLabel = $icon->family()->trans($this->translator);
         $resource->familyPosition = $icon->family()->position();
         $resource->imageUrl = $icon->picturePath(TechRiderStagePlotPicture::LightFill);
         $resource->darkImageUrl = $icon->picturePath(TechRiderStagePlotPicture::DarkFill);
