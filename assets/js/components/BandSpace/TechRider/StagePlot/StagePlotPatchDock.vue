@@ -1,5 +1,9 @@
 <template>
-  <section class="flex flex-col gap-2 min-w-0" :aria-label="t('band_space_tech_rider.patch_dock.label')">
+  <section
+    ref="dockRef"
+    class="flex flex-col gap-2 min-w-0"
+    :aria-label="t('band_space_tech_rider.patch_dock.label')"
+  >
     <h4 class="font-semibold text-sm">{{ t('band_space_tech_rider.patch_dock.title') }}</h4>
 
     <Message v-if="notice" severity="warn" :closable="false">{{ notice }}</Message>
@@ -19,12 +23,15 @@
         </template>
       </TabList>
       <TabPanels class="!px-0">
-        <!-- One panel per section: a section of several lists shows the one its tab names. -->
+        <!-- One panel per section: a section of several lists shows the one its tab names. Bounded
+             on a large screen, so a selected element's row shows without scrolling the page away
+             from the stage; on a phone the tab is enough. -->
         <TabPanel
           v-for="section in PLOT_ROW_SECTIONS"
           :key="section.type"
           :value="shownList(section)"
-          class="flex flex-col gap-3"
+          data-dock-panel
+          class="flex flex-col gap-3 lg:max-h-[50vh] lg:overflow-y-auto"
         >
           <StagePlotDockSection
             v-model:chosen-id="chosenIds[section.type]"
@@ -49,7 +56,9 @@
                 :read-only="readOnly"
                 :element-names="elementNames"
                 :highlighted-element-id="highlightedElementId"
+                :selectable-links="!readOnly"
                 @row-hover="(elementId) => emit('row-hover', elementId)"
+                @select-element="(elementId) => emit('select-element', elementId)"
                 @reseeded="emit('reseeded')"
               />
             </template>
@@ -73,6 +82,7 @@ import { useI18n } from 'vue-i18n'
 import { PLOT_ROW_SECTIONS } from '../../../../constants/plotRowSections.js'
 import { riderSectionTypeLabel } from '../../../../constants/techRider.js'
 import { useBandTechRidersStore } from '../../../../store/bandSpace/bandSpaceTechRiders.js'
+import { dockListFor, scrollTopToShow } from '../../../../utils/stagePlotDock.js'
 import RiderBacklineEditor from '../RiderBacklineEditor.vue'
 import RiderPatchListEditor from '../RiderPatchListEditor.vue'
 import RiderTabLabel from '../RiderTabLabel.vue'
@@ -95,9 +105,12 @@ const props = defineProps({
 /**
  * `created` with the lists of a new section, once it is ready to take the rows of the plot.
  * `reseeded` when the rows on screen are no longer the ones edited so far: the server's replaced
- * them, or a list now shows another section.
+ * them, or a list now shows another section. `select-element` when a row's link is pressed.
  */
-const emit = defineEmits(['row-hover', 'created', 'reseeded'])
+const emit = defineEmits(['row-hover', 'created', 'reseeded', 'select-element'])
+
+/** Every list, in the order of the tabs. */
+const TAB_LISTS = PLOT_ROW_SECTIONS.flatMap(({ lists }) => lists)
 
 /**
  * Each section's editor, which exposes `rowsByList`, `errorCounts`, `addRows`, `removeRows`,
@@ -115,7 +128,8 @@ const editors = shallowReactive({})
 const chosenIds = reactive(Object.fromEntries(PLOT_ROW_SECTIONS.map(({ type }) => [type, null])))
 const creatingType = ref(null)
 const notice = ref(null)
-const activeTab = ref(PLOT_ROW_SECTIONS[0].lists[0])
+const activeTab = ref(TAB_LISTS[0])
+const dockRef = ref(null)
 
 /** The list a section shows: the open tab when it is one of its own, else its first. */
 function shownList(section) {
@@ -177,6 +191,35 @@ function rowsSnapshot() {
 
 function restoreRows(byList) {
   for (const { type } of PLOT_ROW_SECTIONS) editors[type]?.restoreRows(byList)
+}
+
+// A selected element shows its rows: the first tab holding one, unless the open one does, and the
+// first of them inside its panel. Once the page has drawn the rows a place has just added.
+watch(
+  () => props.highlightedElementId,
+  async (elementId) => {
+    if (!elementId) return
+    activeTab.value = dockListFor(rows.value, elementId, activeTab.value, TAB_LISTS)
+    await nextTick()
+    revealFirstRow(elementId)
+  },
+  { flush: 'post' }
+)
+
+/** Scrolls the panel only: scrollIntoView() would scroll the page away from the stage too. */
+function revealFirstRow(elementId) {
+  // The hidden list's rows are there too, not displayed.
+  const row = [
+    ...(dockRef.value?.querySelectorAll(`tr[data-element-id="${CSS.escape(elementId)}"]`) ?? [])
+  ].find((candidate) => candidate.getClientRects().length > 0)
+  const panel = row?.closest('[data-dock-panel]')
+  if (!panel) return
+
+  panel.scrollTop = scrollTopToShow(
+    row.getBoundingClientRect(),
+    panel.getBoundingClientRect(),
+    panel.scrollTop
+  )
 }
 
 // An editor mounted, the first ones included, or another section picked, created or deleted: the

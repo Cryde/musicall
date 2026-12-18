@@ -8,7 +8,10 @@ import {
   fromPlanMetres,
   keySelection,
   modelKey,
+  POINTER_PULSE_MS,
+  pointerPulse,
   scenePoint,
+  selectionRingRadius,
   stageFractions,
   standingHeights,
   toPlanAxes,
@@ -419,5 +422,39 @@ describe('withoutShortcutKeys', () => {
     container.dispatchEvent(keydown('KeyL'))
 
     assert.deepEqual(heard, [])
+  })
+})
+
+describe('selectionRingRadius', () => {
+  it('rings an element just outside its own radius', () => {
+    assert.equal(selectionRingRadius(0.6), 0.8)
+  })
+
+  it('keeps clear of a small element', () => {
+    assert.equal(selectionRingRadius(0.1), 0.42)
+  })
+})
+
+describe('pointerPulse', () => {
+  it('leaves just outside the selection ring, at full strength', () => {
+    for (const elementRadius of [0.1, 0.6, 2]) {
+      const { radius, opacity } = pointerPulse(0, elementRadius)
+      assert.ok(radius > selectionRingRadius(elementRadius) + 0.02, `radius ${elementRadius}`)
+      assert.equal(opacity, 0.95)
+    }
+  })
+
+  it('grows outward and fades through a beat', () => {
+    const start = pointerPulse(0, 0.6)
+    const middle = pointerPulse(POINTER_PULSE_MS / 2, 0.6)
+    const end = pointerPulse(POINTER_PULSE_MS - 1, 0.6)
+
+    assert.ok(start.radius < middle.radius && middle.radius < end.radius)
+    assert.ok(start.opacity > middle.opacity && middle.opacity > end.opacity)
+    assert.ok(end.opacity < 0.01)
+  })
+
+  it('starts again at every beat', () => {
+    assert.deepEqual(pointerPulse(3 * POINTER_PULSE_MS + 200, 0.6), pointerPulse(200, 0.6))
   })
 })

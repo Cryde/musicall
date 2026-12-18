@@ -242,6 +242,7 @@
     "to_stereo": "Canal stéréo (2 canaux)",
     "delete_entry": "Supprimer l’entrée",
     "linked_to": "Lié à « {element} » sur le plan de scène",
+    "select_linked": "Sélectionner « {element} » sur le plan de scène",
     "paste_label": "Collage depuis un tableur",
     "paste_rows": "{count} ligne collée depuis un tableur | {count} lignes collées depuis un tableur",
     "paste_columns": "Colonnes reconnues : {columns}",
@@ -331,7 +332,12 @@
     "undo_shortcut": "Annuler (Ctrl+Z)",
     "redo_shortcut": "Rétablir (Ctrl+Maj+Z)",
     "removed": "Retiré du plan : « {element} ».",
-    "removed_with_rows": "Retiré du plan : « {element} », avec {rows}."
+    "removed_with_rows": "Retiré du plan : « {element} », avec {rows}.",
+    "placed": "Ajouté au plan : « {element} ».",
+    "placed_with_rows": "{element} : {rows}.",
+    "placed_inputs": "{count} entrée | {count} entrées",
+    "placed_outputs": "{count} retour | {count} retours",
+    "placed_backline": "{count} ligne de backline | {count} lignes de backline"
   },
   "stage_position": {
     "back_left": "au fond à gauche",

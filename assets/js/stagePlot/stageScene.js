@@ -9,6 +9,8 @@ import {
   cameraPose,
   floorHit,
   modelKey,
+  pointerPulse,
+  selectionRingRadius,
   standingHeights,
   toPlanAxes,
   visibleLabels,
@@ -75,6 +77,7 @@ function buildStageScene(
   let mode = view
   let stageSize = null
   let selectedId = null
+  let pointedId = null
   let tween = null
   let gestureRunning = false
   let frame = 0
@@ -459,11 +462,42 @@ function buildStageScene(
     selection.visible = Boolean(view)
     if (!view) return
 
-    const wanted = Math.max(view.radius + 0.2, 0.42)
+    const wanted = selectionRingRadius(view.radius)
     if (Math.abs(wanted - ringRadius) > 0.001) buildRing(wanted)
     const { position, rotation } = view.group
     selection.position.set(position.x, position.y + 0.012, position.z)
     selection.rotation.y = rotation.y
+  }
+
+  /* ---------- Pointed: a ring pulsing outward round the element of the row under the pointer ---------- */
+
+  const pointerMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })
+  // Radius 1, scaled to each element on every frame of its pulse.
+  const pointerRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 72), pointerMaterial)
+  pointerRing.rotation.x = -Math.PI / 2
+  pointerRing.layers.set(DRAWN_ONLY)
+  pointerRing.renderOrder = 11
+  pointerRing.visible = false
+  scene.add(pointerRing)
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  /**
+   * Places the ring for this frame. True while it pulses, so the next frame is asked for: with reduced
+   * motion it holds still, drawn once.
+   */
+  function pulsePointer(now) {
+    const view = pointedId ? views.get(pointedId) : null
+    pointerRing.visible = Boolean(view)
+    if (!view) return false
+
+    const still = reducedMotion.matches
+    const { radius, opacity } = pointerPulse(still ? 0 : now, view.radius)
+    const { position } = view.group
+    pointerRing.scale.setScalar(radius)
+    pointerRing.position.set(position.x, position.y + 0.016, position.z)
+    pointerMaterial.opacity = opacity
+    return !still
   }
 
   /* ---------- Measurements while an element moves ---------- */
@@ -664,7 +698,9 @@ function buildStageScene(
     stageMaterials.grid.color.set(look.deckGrid)
     stageMaterials.dimension.color.set(look.dimension)
     for (const label of dimensionLabels) label.element.style.color = look.dimension
-    for (const material of [ringMaterial, guideMaterial]) material.color.set(look.accent)
+    for (const material of [ringMaterial, pointerMaterial, guideMaterial]) {
+      material.color.set(look.accent)
+    }
     for (const label of measureLabels) label.element.style.color = look.accent
     drawAudience()
     requestRender()
@@ -715,7 +751,10 @@ function buildStageScene(
   resize()
   setTheme(dark)
 
-  /** The tween or the controls' damping step on and ask for the next frame while they run. */
+  /**
+   * The tween, the controls' damping and the pointer's pulse step on, and ask for the next frame while
+   * they run.
+   */
   function renderFrame(now) {
     frame = 0
     if (tween) {
@@ -724,6 +763,7 @@ function buildStageScene(
     } else {
       controls.update()
     }
+    if (pulsePointer(now)) requestRender()
     updateFog()
     renderer.render(scene, camera)
     labelRenderer.render(scene, camera)
@@ -789,6 +829,12 @@ function buildStageScene(
       if (id === selectedId) return
       selectedId = id
       updateSelection()
+      requestRender()
+    },
+    /** The element a row points at, or null: an element this build does not draw gets no ring. */
+    setPointed(id) {
+      if (id === pointedId) return
+      pointedId = id
       requestRender()
     },
     setMeasurements,

@@ -140,6 +140,7 @@
           <template v-for="(row, index) in rows" :key="row.key">
             <tr
               class="group border-t border-surface-200 dark:border-surface-700"
+              :data-element-id="row.element_id"
               :class="[
                 selectedKeys.has(row.key) || isHighlighted(row) ? 'bg-primary-50 dark:bg-primary-950/30' : '',
                 rowHasError(index) ? 'bg-red-50 dark:bg-red-950/30' : '',
@@ -205,7 +206,11 @@
               </td>
               <td :data-cell="`${index}:name`" v-bind="cellHandlers(index, 'name')">
                 <div class="flex items-center">
-                  <RiderRowLink :element-name="linkedName(row)" />
+                  <RiderRowLink
+                    :element-name="linkedName(row)"
+                    :selectable="selectableLinks"
+                    @select="emit('select-element', row.element_id)"
+                  />
                   <input
                     v-model="row.name"
                     :readonly="readOnly"
@@ -431,14 +436,17 @@ const props = defineProps({
   /** The stage plot's elements by id, to show which one a row came from. */
   elementNames: { type: Object, default: () => ({}) },
   /** The element selected on the plot, whose rows are tinted. */
-  highlightedElementId: { type: String, default: null }
+  highlightedElementId: { type: String, default: null },
+  /** A row's link selects its element, in the plot's dock. Elsewhere it is a mark. */
+  selectableLinks: { type: Boolean, default: false }
 })
 
 /**
  * Leaving a cell means the edit in it is done, so the parent saves without waiting. `row-hover`
- * names the element of the row under the pointer, or null, so the plot can point at it.
+ * names the element of the row under the pointer, or null, so the plot can point at it, and
+ * `select-element` the one of a link pressed.
  */
-const emit = defineEmits(['cell-left', 'row-hover'])
+const emit = defineEmits(['cell-left', 'row-hover', 'select-element'])
 
 const { t } = useI18n()
 

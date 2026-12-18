@@ -10,8 +10,10 @@
       :read-only="readOnly"
       :element-names="elementNames ?? plotElementNames"
       :highlighted-element-id="highlightedElementId"
+      :selectable-links="selectableLinks"
       @cell-left="flush"
       @row-hover="(elementId) => emit('row-hover', elementId)"
+      @select-element="(elementId) => emit('select-element', elementId)"
     />
   </div>
 </template>
@@ -47,11 +49,13 @@ const props = defineProps({
   /** The stage plot's element names by id. Left out, they are read from the rider's plots. */
   elementNames: { type: Object, default: null },
   /** The element selected on the plot, whose rows the grid tints. */
-  highlightedElementId: { type: String, default: null }
+  highlightedElementId: { type: String, default: null },
+  /** In the plot's dock, a row's link selects its element. */
+  selectableLinks: { type: Boolean, default: false }
 })
 
 /** `reseeded` when the rows on screen were replaced by the server's. */
-const emit = defineEmits(['row-hover', 'reseeded'])
+const emit = defineEmits(['row-hover', 'reseeded', 'select-element'])
 
 /** Mirrors TechRiderBacklineRows::MAX_ROWS. */
 const MAX_ROWS = 64

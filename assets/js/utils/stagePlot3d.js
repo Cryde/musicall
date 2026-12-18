@@ -241,3 +241,31 @@ export function keySelection({ key, shiftKey, altKey, ctrlKey, metaKey }, ids, s
 
   return ids[(from + step + ids.length) % ids.length]
 }
+
+/** The selection ring round an element of `elementRadius` metres, kept clear of a small one. */
+export function selectionRingRadius(elementRadius) {
+  return Math.max(elementRadius + 0.2, 0.42)
+}
+
+/** One beat of the ring round an element a row points at, in milliseconds. */
+export const POINTER_PULSE_MS = 1100
+
+/** Between the selection ring and the pointer's, so both show on a selected element. */
+const POINTER_RING_GAP = 0.05
+
+/**
+ * The ring round the element a row points at (#1485), `now` milliseconds into its pulse: it leaves
+ * just outside the selection ring, grows outward and fades, then starts again.
+ *
+ * @param {number} now
+ * @param {number} elementRadius the element's own, in metres
+ * @returns {{ radius: number, opacity: number }}
+ */
+export function pointerPulse(now, elementRadius) {
+  const beat = (now % POINTER_PULSE_MS) / POINTER_PULSE_MS
+
+  return {
+    radius: (selectionRingRadius(elementRadius) + POINTER_RING_GAP) * (1 + 0.18 * beat),
+    opacity: 0.95 * (1 - beat) ** 1.5
+  }
+}
