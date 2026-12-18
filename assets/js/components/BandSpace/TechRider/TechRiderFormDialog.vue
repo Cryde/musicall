@@ -25,6 +25,25 @@
         </small>
       </div>
 
+      <!-- A duplicate keeps its source's language: the band translates the copy. -->
+      <div v-if="!isDuplicate">
+        <span id="techRiderLanguageLabel" class="block text-sm font-medium mb-1">
+          {{ t('band_space_tech_rider.form_dialog.language_label') }}
+        </span>
+        <SelectButton
+          v-model="language"
+          :options="languageOptions"
+          option-label="label"
+          option-value="value"
+          :allow-empty="false"
+          aria-labelledby="techRiderLanguageLabel"
+          aria-describedby="techRiderLanguageHelp"
+        />
+        <small id="techRiderLanguageHelp" class="block mt-1 text-surface-600 dark:text-surface-300">
+          {{ t('band_space_tech_rider.form_dialog.language_help') }}
+        </small>
+      </div>
+
       <div class="flex justify-end gap-2 pt-2">
         <Button
           :label="t('band_space_tech_rider.common.cancel')"
@@ -43,56 +62,73 @@
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
+import SelectButton from 'primevue/selectbutton'
 import { useToast } from 'primevue/usetoast'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
+import { languageLabel } from '../../../utils/announceLanguages.js'
+import {
+  asRiderLanguage,
+  DEFAULT_RIDER_LANGUAGE,
+  RIDER_LANGUAGES
+} from '../../../utils/riderLanguage.js'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
-  /** create, rename or duplicate. */
+  /** create, edit (the name and the language) or duplicate. */
   mode: { type: String, default: 'create' },
   riderId: { type: String, default: null },
-  initialName: { type: String, default: '' }
+  initialName: { type: String, default: '' },
+  /** The rider's language, which edit starts from (#1498). */
+  initialLanguage: { type: String, default: DEFAULT_RIDER_LANGUAGE }
 })
 
 const emit = defineEmits(['saved'])
 const visible = defineModel('visible', { type: Boolean, default: false })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const techRidersStore = useBandTechRidersStore()
 const toast = useToast()
 
 const name = ref('')
+const language = ref(DEFAULT_RIDER_LANGUAGE)
 const isSubmitting = ref(false)
 const violation = ref(null)
 
+// Named in the interface's language, which the page is read in: « Anglais », "English".
+const languageOptions = computed(() =>
+  RIDER_LANGUAGES.map((value) => ({ value, label: languageLabel(value) }))
+)
+
 const HEADER_KEYS = {
   create: 'band_space_tech_rider.common.new_rider',
-  rename: 'band_space_tech_rider.form_dialog.rename_header',
+  edit: 'band_space_tech_rider.form_dialog.edit_header',
   duplicate: 'band_space_tech_rider.form_dialog.duplicate_header'
 }
 
 const SUBMIT_LABEL_KEYS = {
   create: 'band_space_tech_rider.form_dialog.create',
-  rename: 'band_space_tech_rider.common.rename',
+  edit: 'band_space_tech_rider.common.save',
   duplicate: 'band_space_tech_rider.common.duplicate'
 }
 
 const SUCCESS_SUMMARY_KEYS = {
   create: 'band_space_tech_rider.form_dialog.created',
-  rename: 'band_space_tech_rider.form_dialog.renamed',
+  edit: 'band_space_tech_rider.form_dialog.updated',
   duplicate: 'band_space_tech_rider.form_dialog.duplicated'
 }
 
-const isRename = computed(() => props.mode === 'rename')
+const isEdit = computed(() => props.mode === 'edit')
 const isDuplicate = computed(() => props.mode === 'duplicate')
 
 watch(visible, (isOpen) => {
   if (!isOpen) return
-  // Rename starts from the current name; duplicate starts from the caller's suggestion, which is
+  // Edit starts from the current name; duplicate starts from the caller's suggestion, which is
   // the source name so the band edits a year rather than retyping the lot.
-  name.value = isRename.value || isDuplicate.value ? props.initialName : ''
+  name.value = isEdit.value || isDuplicate.value ? props.initialName : ''
+  // A new rider starts in the member's own language, which is most likely the one they write in.
+  language.value = isEdit.value ? props.initialLanguage : asRiderLanguage(locale.value)
   violation.value = null
 })
 
@@ -110,11 +146,14 @@ async function handleSubmit() {
   isSubmitting.value = true
   violation.value = null
   try {
-    const saved = isRename.value
-      ? await techRidersStore.renameTechRider(props.bandSpaceId, props.riderId, trimmed)
+    const saved = isEdit.value
+      ? await techRidersStore.updateTechRider(props.bandSpaceId, props.riderId, {
+          name: trimmed,
+          language: language.value
+        })
       : isDuplicate.value
         ? await techRidersStore.duplicateTechRider(props.bandSpaceId, props.riderId, trimmed)
-        : await techRidersStore.createTechRider(props.bandSpaceId, trimmed)
+        : await techRidersStore.createTechRider(props.bandSpaceId, trimmed, language.value)
     toast.add({
       severity: 'success',
       summary: t(SUCCESS_SUMMARY_KEYS[props.mode]),

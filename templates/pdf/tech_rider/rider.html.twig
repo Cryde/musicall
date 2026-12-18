@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ rider.language.value }}">
 <head>
     <meta charset="UTF-8">
     <title>{{ rider.name }}</title>
@@ -254,7 +254,7 @@
             <div class="rider-header-band">{{ rider.bandSpace.name }}</div>
             <p class="rider-header-name">{{ rider.name }}</p>
         </div>
-        <div class="rider-header-date">Édité le {{ generated_at }}</div>
+        <div class="rider-header-date">{{ words.issued_on }}</div>
     </header>
 {% endif %}
 

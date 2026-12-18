@@ -5,7 +5,9 @@ namespace App\Service\BandSpace\TechRider;
 use App\Entity\BandSpace\BandSpaceFile;
 use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Entity\BandSpace\TechRiderItem;
+use App\Enum\BandSpace\TechRiderAttachmentRefusal;
 use App\Service\BandSpace\File\BandSpaceFileMimeAllowlist;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
@@ -19,6 +21,8 @@ use Vich\UploaderBundle\Storage\StorageInterface;
  * Bytes are copied stream to stream and never materialise in this process. That is not tidiness: a
  * band space file may be 500 MiB, and although the size check below refuses anything that large, the
  * copy is written so that a stale or wrong size cannot turn into a fatal.
+ *
+ * The reasons are printed in the rider's language, which the PDF renders in (#1498).
  */
 readonly class TechRiderAttachmentReader
 {
@@ -34,6 +38,7 @@ readonly class TechRiderAttachmentReader
 
     public function __construct(
         private StorageInterface $vichStorage,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -44,31 +49,28 @@ readonly class TechRiderAttachmentReader
     {
         $file = $item->file;
         if (!$file instanceof BandSpaceFile) {
-            return self::reference('Aucun fichier', 'Aucun fichier n\'est joint à cet élément.');
+            return $this->reference(TechRiderAttachmentRefusal::noFileName($this->translator), TechRiderAttachmentRefusal::NoFile);
         }
 
         $name = $file->originalName;
 
         if ($file->isArchived()) {
-            return self::reference($name, 'Ce fichier a été supprimé de l\'espace et n\'a pas pu être inclus.');
+            return $this->reference($name, TechRiderAttachmentRefusal::Deleted);
         }
 
         $version = $file->currentVersion;
         if (!$version instanceof BandSpaceFileVersion) {
-            return self::reference($name, 'Aucune version disponible pour ce fichier.');
+            return $this->reference($name, TechRiderAttachmentRefusal::NoVersion);
         }
 
         // Re-checked here on purpose: the type is validated when the file is attached, and a later
         // version upload can replace it with something that has no visual form at all.
         if (!BandSpaceFileMimeAllowlist::isRenderableAsPage($version->mimeType)) {
-            return self::reference($name, 'Ce type de fichier ne peut pas être inclus dans le document.');
+            return $this->reference($name, TechRiderAttachmentRefusal::UnusableType);
         }
 
         if ($version->size !== null && $version->size > $maxBytes) {
-            return self::reference($name, sprintf(
-                'Fichier trop volumineux pour être inclus (%s Mo). À envoyer séparément.',
-                number_format($version->size / (1024 * 1024), 1, ',', ' '),
-            ));
+            return $this->reference($name, TechRiderAttachmentRefusal::TooLarge, ['size' => $version->size / (1024 * 1024)]);
         }
 
         $extension = self::IMAGE_EXTENSIONS[$version->mimeType] ?? 'pdf';
@@ -76,7 +78,7 @@ readonly class TechRiderAttachmentReader
 
         $failure = $this->spool($version, $path, $maxBytes);
         if ($failure !== null) {
-            return self::reference($name, $failure);
+            return $this->reference($name, $failure);
         }
 
         if ($extension !== 'pdf') {
@@ -87,7 +89,7 @@ readonly class TechRiderAttachmentReader
 
         return $refusal === null
             ? ['kind' => 'merge', 'path' => $path, 'name' => $name]
-            : self::reference($name, $refusal);
+            : $this->reference($name, $refusal);
     }
 
     /**
@@ -97,18 +99,18 @@ readonly class TechRiderAttachmentReader
      * version row claimed is a different thing from one that is not there, and telling a band their
      * file is missing when it is merely oversized sends them looking for the wrong problem.
      */
-    private function spool(BandSpaceFileVersion $version, string $path, int $maxBytes): ?string
+    private function spool(BandSpaceFileVersion $version, string $path, int $maxBytes): ?TechRiderAttachmentRefusal
     {
         $source = $this->vichStorage->resolveStream($version, 'uploadedFile');
         if (!is_resource($source)) {
-            return 'Le fichier est introuvable dans le stockage.';
+            return TechRiderAttachmentRefusal::Missing;
         }
 
         $target = @fopen($path, 'wb');
         if ($target === false) {
             fclose($source);
 
-            return 'Le fichier n\'a pas pu être préparé pour le document.';
+            return TechRiderAttachmentRefusal::NotPrepared;
         }
 
         try {
@@ -117,12 +119,12 @@ readonly class TechRiderAttachmentReader
             $copied = stream_copy_to_stream($source, $target, $maxBytes + 1);
 
             if ($copied === false) {
-                return 'Le fichier est introuvable dans le stockage.';
+                return TechRiderAttachmentRefusal::Missing;
             }
 
             // Reached only when the version row disagrees with the object actually in storage.
             return $copied > $maxBytes
-                ? 'Fichier trop volumineux pour être inclus. À envoyer séparément.'
+                ? TechRiderAttachmentRefusal::TooLargeInStorage
                 : null;
         } finally {
             fclose($target);
@@ -137,16 +139,16 @@ readonly class TechRiderAttachmentReader
      * a perfectly good attachment is named rather than merged, where the alternative is a merge that
      * fails and takes the whole export down with it.
      */
-    private function pdfRefusal(string $path): ?string
+    private function pdfRefusal(string $path): ?TechRiderAttachmentRefusal
     {
         $handle = @fopen($path, 'rb');
         if ($handle === false) {
-            return 'Le fichier n\'a pas pu être lu.';
+            return TechRiderAttachmentRefusal::Unreadable;
         }
 
         try {
             if (fread($handle, 5) !== '%PDF-') {
-                return 'Ce fichier n\'est pas un PDF valide et n\'a pas pu être inclus.';
+                return TechRiderAttachmentRefusal::NotAPdf;
             }
 
             // A password protected PDF cannot be merged, so it is named instead.
@@ -169,7 +171,7 @@ readonly class TechRiderAttachmentReader
                 }
 
                 if (str_contains($carry . $chunk, '/Encrypt')) {
-                    return 'Ce PDF est protégé par un mot de passe et n\'a pas pu être inclus.';
+                    return TechRiderAttachmentRefusal::PasswordProtected;
                 }
 
                 // Enough overlap that the marker cannot hide across a chunk boundary.
@@ -183,10 +185,12 @@ readonly class TechRiderAttachmentReader
     }
 
     /**
+     * @param array{size?: float} $parameters
+     *
      * @return array{kind: 'reference', name: string, reason: string}
      */
-    private static function reference(string $name, string $reason): array
+    private function reference(string $name, TechRiderAttachmentRefusal $refusal, array $parameters = []): array
     {
-        return ['kind' => 'reference', 'name' => $name, 'reason' => $reason];
+        return ['kind' => 'reference', 'name' => $name, 'reason' => $refusal->reason($this->translator, $parameters)];
     }
 }

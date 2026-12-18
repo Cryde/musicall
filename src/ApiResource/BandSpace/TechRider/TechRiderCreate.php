@@ -5,6 +5,7 @@ namespace App\ApiResource\BandSpace\TechRider;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\State\Processor\BandSpace\TechRider\TechRiderCreateProcessor;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -28,4 +29,8 @@ class TechRiderCreate
     #[Assert\NotBlank(message: 'common.name.required')]
     #[Assert\Length(max: 255, maxMessage: 'common.name.too_long')]
     public string $name;
+
+    /** Left out, the rider is French, as every rider was before it had a language. */
+    #[Assert\Choice(callback: [TechRiderLanguage::class, 'values'], message: 'band_space.tech_rider.language_unknown')]
+    public string $language = TechRiderLanguage::French->value;
 }

@@ -164,6 +164,7 @@ band_space.tech_rider.item.positions_duplicate_id: "Each item can only appear on
 band_space.tech_rider.item.positions_not_contiguous: "The positions must form a sequence 0..n-1 with no gaps or duplicates"
 band_space.tech_rider.item.positions_required: "The positions are required"
 band_space.tech_rider.item.type_unknown: "Unknown item type"
+band_space.tech_rider.language_unknown: "Choose French or English"
 band_space.tech_rider.patch_list.channel_duplicate: "Channel number {{ channel }} appears more than once"
 band_space.tech_rider.patch_list.channel_out_of_range: "The channel number must be between {{ min }} and {{ max }}"
 band_space.tech_rider.patch_list.colour_unknown: "Unknown colour"

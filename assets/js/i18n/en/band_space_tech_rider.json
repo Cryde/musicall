@@ -6,6 +6,7 @@
     "colour": "Colour",
     "delete": "Delete",
     "duplicate": "Duplicate",
+    "edit": "Edit",
     "error": "Error",
     "move_down": "Move down",
     "move_up": "Move up",
@@ -14,7 +15,8 @@
     "remove": "Remove",
     "rename": "Rename",
     "restore": "Restore",
-    "retry": "Try again"
+    "retry": "Try again",
+    "save": "Save"
   },
   "colour": {
     "none": "None",
@@ -36,7 +38,11 @@
     "saved": "Saved",
     "preview": "Preview",
     "exporting": "Generating...",
-    "download_pdf": "Download the PDF",
+    "download_pdf": "PDF in {language}",
+    "switch_language": "Switch the document to {language}",
+    "language_switched": "Document switched to {language}",
+    "pdf_language": "Change the language of the PDF",
+    "language_switched_detail": "The PDF and the stage plot lines will now be written in this language. What you wrote will not be translated.",
     "more_actions": "More actions for this tech rider",
     "archived_notice": "This tech rider is archived. Restore it to edit it.",
     "created_on": "Created on {date}",
@@ -52,14 +58,16 @@
     "unsaved_edits_confirm": "Some changes could not be saved and will be lost. Continue?"
   },
   "form_dialog": {
-    "rename_header": "Rename the tech rider",
+    "edit_header": "Edit the tech rider",
     "duplicate_header": "Duplicate the tech rider",
     "name_label": "Name",
     "name_placeholder": "e.g. Tech rider 2026",
     "name_required": "Please enter a name",
+    "language_label": "Document language",
+    "language_help": "The PDF and the stage plot lines will be written in this language. What you write will not be translated.",
     "create": "Create",
     "created": "Tech rider created",
-    "renamed": "Tech rider renamed",
+    "updated": "Tech rider updated",
     "duplicated": "Tech rider duplicated"
   },
   "selector": {

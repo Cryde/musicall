@@ -1,5 +1,5 @@
 {# Each table prints its own columns: « Pied », « 48V » and « Type » only when a row fills them. #}
-{% macro patch_table(table) %}
+{% macro patch_table(table, words) %}
     {% set empty_mark = '—' %}
     {# What JavaScript's trim() strips, so an input reads as unfinished exactly when riderCompleteness.js counts it. #}
     {% set blank = '/^[\\t-\\r\\p{Zs}\\x{2028}\\x{2029}\\x{FEFF}]*\\z/u' %}
@@ -24,14 +24,14 @@
                         {% elseif column.field == 'colour' %}
                             <td>
                                 {% if row.colour %}
-                                    <span class="chip" style="background:{{ row.colour.hex }}"></span>{{ row.colour.label }}
+                                    <span class="chip" style="background:{{ row.colour.hex }}"></span>{{ row.colour|trans }}
                                 {% else %}
                                     {{ empty_mark }}
                                 {% endif %}
                             </td>
                         {% elseif column.to_specify and attribute(row, column.property) matches blank %}
                             {# The readiness card warns about these, so the venue reads « not decided » rather than « not needed ». #}
-                            <td class="to-specify">à préciser</td>
+                            <td class="to-specify">{{ words.to_specify }}</td>
                         {% else %}
                             <td>{{ attribute(row, column.property) ?: empty_mark }}</td>
                         {% endif %}
@@ -43,13 +43,13 @@
 {% endmacro %}
 
 {% if item.inputs.rows is empty and item.outputs.rows is empty %}
-    <p class="attachment-reason">Aucune ligne dans cette patch list.</p>
+    <p class="attachment-reason">{{ words.patch_list_empty }}</p>
 {% endif %}
 
 {% if item.inputs.rows is not empty %}
-    {{ _self.patch_table(item.inputs) }}
+    {{ _self.patch_table(item.inputs, words) }}
 {% endif %}
 
 {% if item.outputs.rows is not empty %}
-    {{ _self.patch_table(item.outputs) }}
+    {{ _self.patch_table(item.outputs, words) }}
 {% endif %}

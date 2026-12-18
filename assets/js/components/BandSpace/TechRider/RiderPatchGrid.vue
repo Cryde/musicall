@@ -397,7 +397,11 @@ import {
   patchColumnLabel,
   patchColumnPlaceholder
 } from '../../../constants/techRiderPatchColumns.js'
-import { MONITOR_TYPES, PATCH_STANDS } from '../../../constants/techRiderPatchOptions.js'
+import {
+  MONITOR_TYPES,
+  PATCH_STANDS,
+  patchOptionsIn
+} from '../../../constants/techRiderPatchOptions.js'
 import {
   blankPatchRow,
   duplicateChannels,
@@ -414,6 +418,7 @@ import {
   pastedPatchRows
 } from '../../../utils/patchListPaste.js'
 import { insertWithinLimit, parseDigits, rowsLeftOut } from '../../../utils/riderGridRows.js'
+import { DEFAULT_RIDER_LANGUAGE } from '../../../utils/riderLanguage.js'
 import RiderGridFrame from './RiderGridFrame.vue'
 import RiderRowLink from './RiderRowLink.vue'
 
@@ -438,7 +443,9 @@ const props = defineProps({
   /** The element selected on the plot, whose rows are tinted. */
   highlightedElementId: { type: String, default: null },
   /** A row's link selects its element, in the plot's dock. Elsewhere it is a mark. */
-  selectableLinks: { type: Boolean, default: false }
+  selectableLinks: { type: Boolean, default: false },
+  /** The rider's language, which the stands and monitor types offered are written in (#1498). */
+  language: { type: String, default: DEFAULT_RIDER_LANGUAGE }
 })
 
 /**
@@ -454,7 +461,7 @@ const uid = useId()
 
 /**
  * What tells the two directions apart. `fields` are the columns between the channel and the row
- * menu, in order; `listField` is the one offered from `options`.
+ * menu, in order; `listField` is the one offered from `options`, in the language of the rider.
  */
 const DIRECTION_LAYOUTS = {
   inputs: {
@@ -548,7 +555,9 @@ const microphoneGroups = computed(() =>
 )
 
 /** The stands or the monitors that contain what has been typed, all of them on an empty cell. */
-const listOptions = computed(() => layout.value.options.filter(queryMatcher(listQuery.value)))
+const listOptions = computed(() =>
+  patchOptionsIn(layout.value.options, props.language).filter(queryMatcher(listQuery.value))
+)
 
 const selectedRows = computed(() => props.rows.filter((row) => selectedKeys.value.has(row.key)))
 const selectionLabel = computed(() =>

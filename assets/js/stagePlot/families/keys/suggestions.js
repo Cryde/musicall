@@ -7,18 +7,25 @@ export const SUGGESTIONS = {
       input('keys', 'KEYS', 'DI stéréo', { stereo: true }),
       input('keys-2', 'KEYS 2', 'DI stéréo', { stereo: true, checked: false }),
       input('synth', 'SYNTH', 'DI active', { phantom: true, checked: false }),
-      backline('pedal', 'Pédale de sustain')
+      backline('pedal', { fr: 'Pédale de sustain', en: 'Sustain pedal' })
     ]
   },
-  keyboard_stand: { group: 'keys', items: [backline('stand', 'Stand de clavier')] },
+  keyboard_stand: {
+    group: 'keys',
+    items: [backline('stand', { fr: 'Stand de clavier', en: 'Keyboard stand' })]
+  },
   keyboard_double: {
     group: 'keys',
     items: [
       input('keys', 'KEYS', 'DI stéréo', { stereo: true }),
       input('keys-2', 'KEYS 2', 'DI stéréo', { stereo: true }),
-      backline('stand', 'Stand 2 niveaux'),
-      backline('sustain', 'Pédale de sustain'),
-      backline('expression', "Pédale d'expression", { checked: false })
+      backline('stand', { fr: 'Stand 2 niveaux', en: 'Two-tier keyboard stand' }),
+      backline('sustain', { fr: 'Pédale de sustain', en: 'Sustain pedal' }),
+      backline(
+        'expression',
+        { fr: "Pédale d'expression", en: 'Expression pedal' },
+        { checked: false }
+      )
     ]
   },
   grand_piano: {
@@ -29,8 +36,11 @@ export const SUGGESTIONS = {
         phantom: true,
         stereo: true
       }),
-      backline('piano', 'Piano à queue accordé le jour du concert'),
-      backline('bench', 'Banquette de piano')
+      backline('piano', {
+        fr: 'Piano à queue accordé le jour du concert',
+        en: 'Grand piano, tuned on the day of the show'
+      }),
+      backline('bench', { fr: 'Banquette de piano', en: 'Piano bench' })
     ]
   },
   upright_piano: {
@@ -41,8 +51,11 @@ export const SUGGESTIONS = {
         phantom: true,
         stereo: true
       }),
-      backline('piano', 'Piano droit accordé le jour du concert'),
-      backline('bench', 'Banquette de piano')
+      backline('piano', {
+        fr: 'Piano droit accordé le jour du concert',
+        en: 'Upright piano, tuned on the day of the show'
+      }),
+      backline('bench', { fr: 'Banquette de piano', en: 'Piano bench' })
     ]
   },
   organ: {
@@ -51,22 +64,25 @@ export const SUGGESTIONS = {
       input('organ-top', 'ORGAN TOP', 'SM57', { stand: 'Grand pied perche', stereo: true }),
       input('organ-bass', 'ORGAN BASS', 'Beta 52A', { stand: 'Petit pied perche' }),
       input('organ-di', 'ORGAN DI', 'DI stéréo', { stereo: true, checked: false }),
-      backline('organ', 'Orgue avec sa cabine rotative'),
-      backline('bench', "Banquette d'orgue")
+      backline('organ', {
+        fr: 'Orgue avec sa cabine rotative',
+        en: 'Organ with its rotary speaker'
+      }),
+      backline('bench', { fr: "Banquette d'orgue", en: 'Organ bench' })
     ]
   },
   electric_piano: {
     group: 'keys',
     items: [
       input('ep', 'EP', 'DI stéréo', { stereo: true }),
-      backline('sustain', 'Pédale de sustain')
+      backline('sustain', { fr: 'Pédale de sustain', en: 'Sustain pedal' })
     ]
   },
   synth: {
     group: 'keys',
     items: [
       input('synth', 'SYNTH', 'DI stéréo', { stereo: true }),
-      backline('stand', 'Stand de clavier')
+      backline('stand', { fr: 'Stand de clavier', en: 'Keyboard stand' })
     ]
   },
   accordion: {
@@ -74,7 +90,7 @@ export const SUGGESTIONS = {
     items: [
       input('acco-r', 'ACCO R', 'DPA 4099', { stand: 'Pince', phantom: true }),
       input('acco-l', 'ACCO L', 'DPA 4099', { stand: 'Pince', phantom: true }),
-      backline('chair', 'Chaise sans accoudoirs')
+      backline('chair', { fr: 'Chaise sans accoudoirs', en: 'Armless chair' })
     ]
   }
 }

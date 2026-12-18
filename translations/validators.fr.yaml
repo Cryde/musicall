@@ -164,6 +164,7 @@ band_space.tech_rider.item.positions_duplicate_id: "Chaque élément ne peut app
 band_space.tech_rider.item.positions_not_contiguous: "Les positions doivent former une séquence 0..n-1 sans trou ni doublon"
 band_space.tech_rider.item.positions_required: "Les positions sont requises"
 band_space.tech_rider.item.type_unknown: "Type d'élément inconnu"
+band_space.tech_rider.language_unknown: "Choisis le français ou l'anglais"
 band_space.tech_rider.patch_list.channel_duplicate: "Le numéro de canal {{ channel }} apparaît plusieurs fois"
 band_space.tech_rider.patch_list.channel_out_of_range: "Le numéro de canal doit être compris entre {{ min }} et {{ max }}"
 band_space.tech_rider.patch_list.colour_unknown: "Couleur inconnue"

@@ -52,6 +52,14 @@ class TechRiderStagePlotIconResource
 
     public string $label;
 
+    /**
+     * The name in each language a rider is written in, by language: placing the icon on an English
+     * rider labels it in English whatever the interface reads in (#1498).
+     *
+     * @var array<string, string>
+     */
+    public array $documentLabels;
+
     public string $category;
 
     /** Served rather than mapped in the browser so the four values live in one place. */

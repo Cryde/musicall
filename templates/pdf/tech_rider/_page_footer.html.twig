@@ -10,7 +10,7 @@
     restart at 1.
 #}
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <style>
@@ -20,7 +20,7 @@
 </head>
 <body>
 <div class="line">
-    {{ band_name }} · {{ rider_name }} · édité le {{ generated_at }}{% if numbered %} · page <span class="pageNumber"></span> / <span class="totalPages"></span>{% endif %}
+    {{ band_name }} · {{ rider_name }} · {{ issued_on }}{% if numbered %} · {{ page }} <span class="pageNumber"></span> / <span class="totalPages"></span>{% endif %}
 </div>
 </body>
 </html>

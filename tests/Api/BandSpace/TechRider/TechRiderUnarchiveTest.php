@@ -51,6 +51,7 @@ class TechRiderUnarchiveTest extends ApiTestCase
             'id' => $rider->id,
             'band_space_id' => $bandSpace->id,
             'name' => 'Technical rider 2025',
+            'language' => 'fr',
             'created_by_username' => $user->username,
             'archive_datetime' => null,
             'creation_datetime' => $rider->creationDatetime->format(DateTimeInterface::ATOM),

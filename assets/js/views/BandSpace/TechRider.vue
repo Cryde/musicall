@@ -82,14 +82,21 @@
             @click="togglePreview"
           />
           <!-- Offered on an archived rider too, like Dupliquer: last year's rider is exactly the
-               thing you send when a venue asks what you used. -->
+               thing you send when a venue asks what you used. It names the language it prints in,
+               and changing it is a write, so an archived rider has no shortcut. -->
+          <SplitButton
+            v-if="!isArchived"
+            :label="exportLabel"
+            :icon="exportIcon"
+            :disabled="isExporting"
+            :model="languageMenuItems"
+            :menu-button-props="{ 'aria-label': t('band_space_tech_rider.page.pdf_language') }"
+            @click="handleExport"
+          />
           <Button
-            :label="
-              isExporting
-                ? t('band_space_tech_rider.page.exporting')
-                : t('band_space_tech_rider.page.download_pdf')
-            "
-            :icon="isExporting ? 'pi pi-spin pi-spinner' : 'pi pi-download'"
+            v-else
+            :label="exportLabel"
+            :icon="exportIcon"
             :disabled="isExporting"
             @click="handleExport"
           />
@@ -197,6 +204,7 @@
       :mode="formDialogMode"
       :rider-id="formDialogMode === 'create' ? null : selectedRiderId"
       :initial-name="dialogInitialName"
+      :initial-language="riderLanguage"
       @saved="handleSaved"
     />
   </div>
@@ -209,6 +217,7 @@ import Drawer from 'primevue/drawer'
 import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
+import SplitButton from 'primevue/splitbutton'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -225,8 +234,10 @@ import { LAST_TECH_RIDER_KEY, TECH_RIDER_PREVIEW_KEY } from '../../constants/ban
 import { COPY_SUFFIX, MAX_NAME_LENGTH } from '../../constants/techRider.js'
 import { intlLocale, noValue } from '../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../store/bandSpace/bandSpaceTechRiders.js'
+import { languageName } from '../../utils/announceLanguages.js'
 import { downloadBlob } from '../../utils/downloadBlob.js'
 import { PDF_EXPORT_RATE_LIMITED, pdfExportFailure } from '../../utils/pdfExportFailure.js'
+import { RIDER_LANGUAGES } from '../../utils/riderLanguage.js'
 import { selectableItemId } from '../../utils/riderWorkspace.js'
 
 const { t } = useI18n()
@@ -240,6 +251,7 @@ const { focused: isFullScreen } = useBandLayoutFocus()
 const bandSpaceId = computed(() => route.params.id)
 const rider = computed(() => techRidersStore.activeTechRider)
 const isArchived = computed(() => Boolean(rider.value?.archive_datetime))
+const riderLanguage = computed(() => techRidersStore.activeRiderLanguage)
 const hasAnyRider = computed(
   () => techRidersStore.liveRiders.length > 0 || techRidersStore.archivedRiders.length > 0
 )
@@ -293,6 +305,43 @@ function togglePreview() {
   }
 }
 
+const exportLabel = computed(() =>
+  isExporting.value
+    ? t('band_space_tech_rider.page.exporting')
+    : t('band_space_tech_rider.page.download_pdf', { language: languageName(riderLanguage.value) })
+)
+const exportIcon = computed(() => (isExporting.value ? 'pi pi-spin pi-spinner' : 'pi pi-download'))
+
+/** The other languages the PDF can print in, one click away from the export (#1498). */
+const languageMenuItems = computed(() =>
+  RIDER_LANGUAGES.filter((language) => language !== riderLanguage.value).map((language) => ({
+    label: t('band_space_tech_rider.page.switch_language', { language: languageName(language) }),
+    icon: 'pi pi-language',
+    command: () => switchLanguage(language)
+  }))
+)
+
+async function switchLanguage(language) {
+  try {
+    await techRidersStore.updateTechRider(bandSpaceId.value, rider.value.id, { language })
+    toast.add({
+      severity: 'success',
+      summary: t('band_space_tech_rider.page.language_switched', {
+        language: languageName(language)
+      }),
+      detail: t('band_space_tech_rider.page.language_switched_detail'),
+      life: 5000
+    })
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: t('band_space_tech_rider.common.error'),
+      detail: e.message,
+      life: 5000
+    })
+  }
+}
+
 const refusedLabel = computed(() =>
   t('band_space_tech_rider.page.save_error', techRidersStore.refusedItemIds.length)
 )
@@ -315,9 +364,9 @@ const riderMenuItems = computed(() => [
       ]
     : [
         {
-          label: t('band_space_tech_rider.common.rename'),
+          label: t('band_space_tech_rider.common.edit'),
           icon: 'pi pi-pencil',
-          command: openRenameDialog
+          command: openEditDialog
         },
         {
           label: t('band_space_tech_rider.common.archive'),
@@ -342,7 +391,7 @@ const formDialogMode = ref('create')
  */
 const dialogInitialName = computed(() => {
   const current = rider.value?.name ?? ''
-  if (formDialogMode.value === 'rename') return current
+  if (formDialogMode.value === 'edit') return current
   if (formDialogMode.value !== 'duplicate' || current === '') return ''
 
   return current.slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX
@@ -419,8 +468,8 @@ function openCreateDialog() {
   formDialogOpen.value = true
 }
 
-function openRenameDialog() {
-  formDialogMode.value = 'rename'
+function openEditDialog() {
+  formDialogMode.value = 'edit'
   formDialogOpen.value = true
 }
 
@@ -463,11 +512,11 @@ function openDuplicateDialog() {
 }
 
 /**
- * A create or a duplicate both produce a new rider worth opening; a rename does not move anywhere.
+ * A create or a duplicate both produce a new rider worth opening; an edit does not move anywhere.
  * The dirty guard inside selectRider still applies, so an unsaved plot is not lost by duplicating.
  */
 function handleSaved(saved) {
-  if (formDialogMode.value !== 'rename') {
+  if (formDialogMode.value !== 'edit') {
     selectRider(saved.id)
   }
 }

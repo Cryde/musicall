@@ -1,7 +1,14 @@
+import {
+  DI_TYPES,
+  MONITOR_TYPES,
+  PATCH_STANDS,
+  patchOptionIn
+} from '../constants/techRiderPatchOptions.js'
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
 import { blankBacklineRow } from './backlineGrid.js'
 import { blankPatchRow, nextChannelFor } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
+import { DEFAULT_RIDER_LANGUAGE, inRiderLanguage } from './riderLanguage.js'
 import { elementName } from './stagePlotNames.js'
 import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
@@ -9,9 +16,10 @@ import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
  * The patch list and the backline a stage plot proposes, and the rules of the stage around each
  * element (#1466, #1467).
  *
- * A plot is read as `{ elements, stage, rows: { inputs, outputs, backline }, iconsBySlug }`: the
- * elements in the order placed, the rows of each list, and the catalogue by slug. A list the rider has
- * no section for is left out of `rows`, and nothing is proposed for it.
+ * A plot is read as `{ elements, stage, rows: { inputs, outputs, backline }, iconsBySlug, language }`:
+ * the elements in the order placed, the rows of each list, the catalogue by slug and the rider's
+ * language, which the rows are written in (#1498). A list the rider has no section for is left out of
+ * `rows`, and nothing is proposed for it.
  */
 
 /** Every list an element's rows go to. */
@@ -74,11 +82,37 @@ export function linkedRowCounts(rows, elementId) {
   )
 }
 
-/** A label the band typed, not the catalogue name every element starts with. */
+/** The rider's language, French on a plot read without one. */
+const languageOf = (plot) => plot.language ?? DEFAULT_RIDER_LANGUAGE
+
+/**
+ * An element's suggestions written in `language`. A line of backline and a monitor name themselves
+ * in each language, a DI, a stand or a monitor type follows the patch list's own lists, and the trade
+ * English of an input name or a microphone model is the same in both.
+ */
+function suggestionItems(icon, language) {
+  return (SUGGESTIONS[icon]?.items ?? []).map((item) => {
+    const written = { ...item, name: inRiderLanguage(item.name, language) }
+    if (item.microphone !== undefined) {
+      written.microphone = patchOptionIn(DI_TYPES, item.microphone, language)
+    }
+    if (item.stand !== undefined) written.stand = patchOptionIn(PATCH_STANDS, item.stand, language)
+    if (item.type !== undefined) written.type = patchOptionIn(MONITOR_TYPES, item.type, language)
+
+    return written
+  })
+}
+
+/**
+ * A label the band typed, not the catalogue name every element starts with: the interface's, or
+ * the one of a rider language it was placed in.
+ */
 function ownLabel(element, iconsBySlug) {
   const label = element.label?.trim() ?? ''
+  const icon = iconsBySlug[element.icon]
+  const catalogueNames = [icon?.label, ...Object.values(icon?.document_labels ?? {})]
 
-  return label && label !== iconsBySlug[element.icon]?.label ? label : null
+  return label && !catalogueNames.includes(label) ? label : null
 }
 
 /**
@@ -101,20 +135,21 @@ export const NAMING_RULES = {
 /** The line of backline a riser brings, which names the size the venue must provide (#1490). */
 const RISER_KEY = 'riser'
 
-/** « 2,5 » for 2.5: a size as the rider prints it, one decimal at most. */
-const RISER_METRES = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
+/** « 2,5 » for 2.5 in French, "2.5" in English: a size as the rider prints it, one decimal at most. */
+const riserMetres = (language) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 
 /** « Praticable 2,5 × 1,5 m », width by depth, or the bare name while the catalogue is not there. */
-function riserName(name, element, iconsBySlug, stage) {
+function riserName(name, element, iconsBySlug, stage, language) {
   const { width, depth } = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
+  const metres = riserMetres(language)
 
-  return width === undefined
-    ? name
-    : `${name} ${RISER_METRES.format(width)} × ${RISER_METRES.format(depth)} m`
+  return width === undefined ? name : `${name} ${metres.format(width)} × ${metres.format(depth)} m`
 }
 
-function suggestedName(element, suggestion, iconsBySlug, stage) {
-  if (suggestion.key === RISER_KEY) return riserName(suggestion.name, element, iconsBySlug, stage)
+function suggestedName(element, suggestion, iconsBySlug, stage, language) {
+  if (suggestion.key === RISER_KEY) {
+    return riserName(suggestion.name, element, iconsBySlug, stage, language)
+  }
   // A console's scribble strip is named after the element, a line of backline names the gear.
   if (suggestion.list === 'backline') return suggestion.name
   const rule = NAMING_RULES[SUGGESTIONS[element.icon]?.naming]
@@ -124,35 +159,42 @@ function suggestedName(element, suggestion, iconsBySlug, stage) {
 }
 
 /**
- * The rows an element suggests, named after it, each with its rank among its suggestions. The stage
- * sizes a riser saved with only its `scale`.
+ * The rows an element suggests, in the rider's language and named after it, each with its rank among
+ * its suggestions. The stage sizes a riser saved with only its `scale`.
  */
-export function suggestionsFor(element, iconsBySlug = {}, stage = null) {
-  return (SUGGESTIONS[element.icon]?.items ?? []).map((suggestion, index) => ({
+export function suggestionsFor(
+  element,
+  iconsBySlug = {},
+  stage = null,
+  language = DEFAULT_RIDER_LANGUAGE
+) {
+  return suggestionItems(element.icon, language).map((suggestion, index) => ({
     ...suggestion,
     index,
-    name: suggestedName(element, suggestion, iconsBySlug, stage)
+    name: suggestedName(element, suggestion, iconsBySlug, stage, language)
   }))
 }
 
 /**
  * The riser's line once the riser is resized (#1490): the row and the name of its new size, or null
  * when it has no line or keeps its name. A line is renamed only while its name is still one the plot
- * gave it, the previous size's or the bare « Praticable » of a line made before sizes were named: a
- * name the band typed stays.
+ * gives it in the rider's language, the previous size's or the bare « Praticable » of a line made
+ * before sizes were named: a name the band typed stays, and so does one of another language.
  *
  * @param {object}   element   the riser, at its new size
  * @param {{width?: number, depth?: number}} previous its `width` and `depth` before, as stored:
  *                             undefined on a riser saved with only its `scale`
- * @param {{rows: object, iconsBySlug: object, stage: object}} plot
+ * @param {{rows: object, iconsBySlug: object, stage: object, language?: string}} plot
  * @returns {{ row: object, name: string } | null}
  */
 export function resizedRiserLine(element, previous, plot) {
+  const language = languageOf(plot)
   const row = linkedRow(plot.rows.backline ?? [], element.id, RISER_KEY)
-  const suggestion = SUGGESTIONS[element.icon]?.items.find(({ key }) => key === RISER_KEY)
+  const suggestion = suggestionItems(element.icon, language).find(({ key }) => key === RISER_KEY)
   if (!row || !suggestion) return null
 
-  const nameOf = (riser) => riserName(suggestion.name, riser, plot.iconsBySlug, plot.stage)
+  const nameOf = (riser) =>
+    riserName(suggestion.name, riser, plot.iconsBySlug, plot.stage, language)
   const before = nameOf({ ...element, ...previous })
   const name = nameOf(element)
 
@@ -270,7 +312,7 @@ function extraInputRule(element, plot, context) {
  */
 function sharedGearRule(partnerRole) {
   return (element, plot, context) => {
-    const shared = (SUGGESTIONS[element.icon]?.items ?? [])
+    const shared = suggestionItems(element.icon, languageOf(plot))
       .map((item) => ({
         item,
         partner: nearestElement(
@@ -331,7 +373,7 @@ export function contextFor(element, plot) {
 export function placedSuggestions(element, plot) {
   const { unchecked } = contextFor(element, plot)
 
-  return suggestionsFor(element, plot.iconsBySlug, plot.stage).filter(
+  return suggestionsFor(element, plot.iconsBySlug, plot.stage, languageOf(plot)).filter(
     (suggestion) =>
       suggestion.checked &&
       plot.rows[suggestion.list] !== undefined &&

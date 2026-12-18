@@ -144,19 +144,41 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => -17.7], $this->channelsPlacement($kit));
     }
 
-    /** The PDF is French whatever the language of the member exporting it, until a rider has its own (#1498). */
-    public function test_a_legend_entry_without_a_label_prints_the_french_name(): void
+    /**
+     * @return iterable<string, array{string, list<string>, string, string, string}>
+     */
+    public static function documentLanguageProvider(): iterable
     {
-        self::getContainer()->get(LocaleSwitcher::class)->setLocale('en');
+        yield 'French' => ['fr', ['Grosse caisse', 'Retours'], 'Scène de 4,2 × 3 m (largeur × profondeur)', '0,5 m', 'Face public'];
+        yield 'English' => ['en', ['Kick drum', 'Retours'], 'Stage 4.2 × 3 m (width × depth)', '0.5 m', 'Audience'];
+    }
+
+    /**
+     * The renderer sets the translator to the rider's language (#1498): a legend entry without a label
+     * prints the catalogue's name in it, the stage and the scale their sizes with that language's decimal
+     * mark, and a label the band wrote stays as written.
+     *
+     * @param list<string> $legend
+     */
+    #[DataProvider('documentLanguageProvider')]
+    public function test_the_plot_prints_in_the_language_of_the_document(string $locale, array $legend, string $stageSize, string $scale, string $audience): void
+    {
         $layout = self::getContainer()->get(TechRiderStagePlotPrintLayout::class);
 
-        $result = $layout->layout(
-            ['version' => 1, 'legend' => [['icon' => 'kick_drum', 'label' => ''], ['icon' => 'wedge_monitor', 'label' => 'Retours']]],
+        $result = self::getContainer()->get(LocaleSwitcher::class)->runWithLocale($locale, static fn (): array => $layout->layout(
+            [
+                'version' => 1,
+                'stage' => ['aspect_ratio' => 1.4, 'width' => 4.2],
+                'legend' => [['icon' => 'kick_drum', 'label' => ''], ['icon' => 'wedge_monitor', 'label' => 'Retours']],
+            ],
             sys_get_temp_dir(),
             [],
-        );
+        ));
 
-        $this->assertSame(['Grosse caisse', 'Retours'], array_column($result['view']['legend'], 'label'));
+        $this->assertSame($legend, array_column($result['view']['legend'], 'label'));
+        $this->assertSame($stageSize, $result['view']['stage_size']);
+        $this->assertSame($scale, $result['view']['scale_bar']['label']);
+        $this->assertSame($audience, $result['view']['audience']);
     }
 
     /**

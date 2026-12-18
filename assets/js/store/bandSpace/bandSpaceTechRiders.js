@@ -3,6 +3,7 @@ import { computed, readonly, ref } from 'vue'
 import bandSpaceTechRidersApi from '../../api/bandSpace/band-space-tech-riders.js'
 import { i18n } from '../../i18n/index.js'
 import { perLocaleLoader } from '../../utils/perLocaleLoader.js'
+import { asRiderLanguage } from '../../utils/riderLanguage.js'
 import { aggregateSaveStatus } from '../../utils/riderWorkspace.js'
 
 export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
@@ -29,6 +30,9 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   let reorderRequestId = 0
   // Per item, not one counter: two items save independently and must not cancel each other.
   const contentRequestIds = new Map()
+
+  /** What the open rider is written in (#1498): its PDF and the rows its stage plot adds. */
+  const activeRiderLanguage = computed(() => asRiderLanguage(activeTechRider.value?.language))
 
   const stagePlotIcons = ref([])
   const stagePlotIconsBySlug = computed(() =>
@@ -86,14 +90,15 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     }
   }
 
-  async function createTechRider(bandSpaceId, name) {
-    const created = await bandSpaceTechRidersApi.createTechRider(bandSpaceId, { name })
+  async function createTechRider(bandSpaceId, name, language) {
+    const created = await bandSpaceTechRidersApi.createTechRider(bandSpaceId, { name, language })
     liveRiders.value = [created, ...liveRiders.value]
     return created
   }
 
-  async function renameTechRider(bandSpaceId, riderId, name) {
-    const updated = await bandSpaceTechRidersApi.updateTechRider(bandSpaceId, riderId, { name })
+  /** `changes` holds the name, the language (#1498) or both: a field left out is kept. */
+  async function updateTechRider(bandSpaceId, riderId, changes) {
+    const updated = await bandSpaceTechRidersApi.updateTechRider(bandSpaceId, riderId, changes)
     const replace = (rider) => (rider.id === riderId ? updated : rider)
     liveRiders.value = liveRiders.value.map(replace)
     archivedRiders.value = archivedRiders.value.map(replace)
@@ -427,6 +432,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     liveRiders: readonly(liveRiders),
     archivedRiders: readonly(archivedRiders),
     activeTechRider: readonly(activeTechRider),
+    activeRiderLanguage,
     hasUnconfirmedEdits,
     saveStatus,
     refusedItemIds,
@@ -438,7 +444,7 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
     fetchRiders,
     fetchActive,
     createTechRider,
-    renameTechRider,
+    updateTechRider,
     archiveTechRider,
     unarchiveTechRider,
     duplicateTechRider,

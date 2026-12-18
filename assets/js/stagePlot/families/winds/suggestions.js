@@ -13,14 +13,14 @@ export const SUGGESTIONS = {
     group: 'brass_strings',
     items: [
       input('trp', 'TRP', 'MD 421', { stand: 'Grand pied perche' }),
-      backline('stand', 'Stand trompette')
+      backline('stand', { fr: 'Stand trompette', en: 'Trumpet stand' })
     ]
   },
   trombone: {
     group: 'brass_strings',
     items: [
       input('tbn', 'TBN', 'MD 421', { stand: 'Grand pied perche' }),
-      backline('stand', 'Stand trombone')
+      backline('stand', { fr: 'Stand trombone', en: 'Trombone stand' })
     ]
   },
   saxophone_alto: {
@@ -28,7 +28,7 @@ export const SUGGESTIONS = {
     items: [
       input('sax', 'ALTO SAX', 'Beta 98', { stand: 'Pince', phantom: true }),
       input('mic', 'ALTO SAX MIC', 'MD 421', { stand: 'Grand pied perche', checked: false }),
-      backline('stand', 'Stand saxophone')
+      backline('stand', { fr: 'Stand saxophone', en: 'Saxophone stand' })
     ]
   },
   saxophone_tenor: {
@@ -36,63 +36,63 @@ export const SUGGESTIONS = {
     items: [
       input('sax', 'TENOR SAX', 'Beta 98', { stand: 'Pince', phantom: true }),
       input('mic', 'TENOR SAX MIC', 'MD 421', { stand: 'Grand pied perche', checked: false }),
-      backline('stand', 'Stand saxophone')
+      backline('stand', { fr: 'Stand saxophone', en: 'Saxophone stand' })
     ]
   },
   saxophone_baritone: {
     group: 'brass_strings',
     items: [
       input('sax', 'BARI SAX', 'MD 421', { stand: 'Grand pied perche' }),
-      backline('stand', 'Stand saxophone baryton')
+      backline('stand', { fr: 'Stand saxophone baryton', en: 'Baritone saxophone stand' })
     ]
   },
   clarinet: {
     group: 'brass_strings',
     items: [
       input('cla', 'CLA', 'KM 184', { stand: 'Grand pied perche', phantom: true }),
-      backline('stand', 'Stand clarinette')
+      backline('stand', { fr: 'Stand clarinette', en: 'Clarinet stand' })
     ]
   },
   flute: {
     group: 'brass_strings',
     items: [
       input('flute', 'FLUTE', 'KM 184', { stand: 'Grand pied perche', phantom: true }),
-      backline('stand', 'Stand flûte')
+      backline('stand', { fr: 'Stand flûte', en: 'Flute stand' })
     ]
   },
   oboe: {
     group: 'brass_strings',
     items: [
       input('oboe', 'OBOE', 'KM 184', { stand: 'Grand pied perche', phantom: true }),
-      backline('stand', 'Stand hautbois')
+      backline('stand', { fr: 'Stand hautbois', en: 'Oboe stand' })
     ]
   },
   bassoon: {
     group: 'brass_strings',
     items: [
       input('bsn', 'BSN', 'KM 184', { stand: 'Grand pied perche', phantom: true }),
-      backline('stand', 'Stand basson')
+      backline('stand', { fr: 'Stand basson', en: 'Bassoon stand' })
     ]
   },
   french_horn: {
     group: 'brass_strings',
     items: [
       input('horn', 'HORN', 'MD 421', { stand: 'Grand pied perche' }),
-      backline('stand', 'Stand cor')
+      backline('stand', { fr: 'Stand cor', en: 'French horn stand' })
     ]
   },
   tuba: {
     group: 'brass_strings',
     items: [
       input('tuba', 'TUBA', 'MD 421', { stand: 'Grand pied perche' }),
-      backline('chair', 'Chaise sans accoudoirs')
+      backline('chair', { fr: 'Chaise sans accoudoirs', en: 'Armless chair' })
     ]
   },
   harmonica: {
     group: 'brass_strings',
     items: [
       input('harmo', 'HARMO', 'SM58', { stand: 'Pied droit' }),
-      backline('tray', 'Tablette pour harmonicas', { checked: false })
+      backline('tray', { fr: 'Tablette pour harmonicas', en: 'Harmonica tray' }, { checked: false })
     ]
   }
 }

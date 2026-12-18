@@ -14,6 +14,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -22,7 +23,31 @@ class TechRiderCreateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
 
-    public function test_create_tech_rider(): void
+    /**
+     * Left out, the language is French, as every rider was before it had one (#1498). The default
+     * sections are titled in it, since the PDF prints their titles as headings.
+     *
+     * @return iterable<string, array{array<string, string>, string, list<string>}>
+     */
+    public static function languageProvider(): iterable
+    {
+        $frenchTitles = ['Membres et contacts', 'Plan de scène', 'Patch list', 'Backline et instruments', 'Catering'];
+
+        yield 'without a language' => [['name' => 'Technical rider 2026'], 'fr', $frenchTitles];
+        yield 'in English' => [
+            ['name' => 'Technical rider 2026', 'language' => 'en'],
+            'en',
+            ['Members and contacts', 'Stage plot', 'Input list', 'Backline and instruments', 'Catering'],
+        ];
+        yield 'in French' => [['name' => 'Technical rider 2026', 'language' => 'fr'], 'fr', $frenchTitles];
+    }
+
+    /**
+     * @param array<string, string> $body
+     * @param list<string>          $expectedTitles
+     */
+    #[DataProvider('languageProvider')]
+    public function test_create_tech_rider(array $body, string $expectedLanguage, array $expectedTitles): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
@@ -32,7 +57,7 @@ class TechRiderCreateTest extends ApiTestCase
         $this->client->jsonRequest(
             'POST',
             '/api/band_spaces/' . $bandSpace->id . '/tech_riders',
-            ['name' => 'Technical rider 2026'],
+            $body,
             ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
         );
 
@@ -42,6 +67,7 @@ class TechRiderCreateTest extends ApiTestCase
         $riders = $repository->findByBandSpace($bandSpace);
         $this->assertCount(1, $riders);
         $rider = $riders[0];
+        $this->assertSame($expectedLanguage, $rider->language->value);
 
         $items = self::getContainer()->get(TechRiderItemRepository::class)->findByRider($rider);
 
@@ -70,7 +96,7 @@ class TechRiderCreateTest extends ApiTestCase
                 'rider_id' => (string) $rider->id,
                 'type' => $item->type->value,
                 'is_included' => true,
-                'title' => $item->title,
+                'title' => $expectedTitles[$item->position],
                 'content' => null,
                 'position' => $item->position,
                 'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
@@ -90,6 +116,7 @@ class TechRiderCreateTest extends ApiTestCase
             'id' => $rider->id,
             'band_space_id' => $bandSpace->id,
             'name' => 'Technical rider 2026',
+            'language' => $expectedLanguage,
             'created_by_username' => $user->username,
             'archive_datetime' => null,
             'creation_datetime' => $rider->creationDatetime->format(\DateTimeInterface::ATOM),
@@ -102,13 +129,7 @@ class TechRiderCreateTest extends ApiTestCase
         // The set and its order are the product decision, so they are asserted literally rather
         // than derived from the enum.
         $this->assertSame(
-            [
-                ['Membres et contacts', 'contacts'],
-                ['Plan de scène', 'stage_plot'],
-                ['Patch list', 'patch_list'],
-                ['Backline et instruments', 'backline'],
-                ['Catering', 'text'],
-            ],
+            array_map(null, $expectedTitles, ['contacts', 'stage_plot', 'patch_list', 'backline', 'text']),
             array_map(static fn (TechRiderItem $item): array => [$item->title, $item->type->value], $items),
         );
         $this->assertSame([0, 1, 2, 3, 4], array_map(
@@ -155,6 +176,41 @@ class TechRiderCreateTest extends ApiTestCase
             'title' => 'An error occurred',
             'description' => 'name: Indique un nom',
         ]);
+    }
+
+    public function test_create_tech_rider_in_an_unknown_language(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/tech_riders',
+            ['name' => 'Technical rider 2026', 'language' => 'de'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'language',
+                    'message' => "Choisis le français ou l'anglais",
+                    'code' => '8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+                ],
+            ],
+            'detail' => "language: Choisis le français ou l'anglais",
+            'type' => '/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            'title' => 'An error occurred',
+            'description' => "language: Choisis le français ou l'anglais",
+        ]);
+        $this->assertSame([], self::getContainer()->get(TechRiderRepository::class)->findByBandSpace($bandSpace));
     }
 
     public function test_create_tech_rider_name_too_long(): void

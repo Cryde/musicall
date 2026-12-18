@@ -678,6 +678,7 @@ class TechRiderBacklineTest extends ApiTestCase
             'id' => (string) $copy->id,
             'band_space_id' => (string) $bandSpace->id,
             'name' => 'Rider 2027',
+            'language' => 'fr',
             'created_by_username' => $user->username,
             'archive_datetime' => null,
             'creation_datetime' => $copy->creationDatetime->format(\DateTimeInterface::ATOM),

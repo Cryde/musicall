@@ -6,6 +6,7 @@
     "colour": "Couleur",
     "delete": "Supprimer",
     "duplicate": "Dupliquer",
+    "edit": "Modifier",
     "error": "Erreur",
     "move_down": "Descendre",
     "move_up": "Monter",
@@ -14,7 +15,8 @@
     "remove": "Retirer",
     "rename": "Renommer",
     "restore": "Restaurer",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "save": "Enregistrer"
   },
   "colour": {
     "none": "Aucune",
@@ -36,7 +38,11 @@
     "saved": "Enregistré",
     "preview": "Aperçu",
     "exporting": "Génération...",
-    "download_pdf": "Télécharger le PDF",
+    "download_pdf": "PDF en {language}",
+    "switch_language": "Passer le document en {language}",
+    "language_switched": "Document passé en {language}",
+    "pdf_language": "Changer la langue du PDF",
+    "language_switched_detail": "Le PDF et les lignes du plan de scène seront maintenant écrits dans cette langue. Ce que tu as écrit ne sera pas traduit.",
     "more_actions": "Plus d'actions sur ce tech rider",
     "archived_notice": "Ce tech rider est archivé. Restaure-le pour pouvoir le modifier.",
     "created_on": "Créé le {date}",
@@ -52,14 +58,16 @@
     "unsaved_edits_confirm": "Des modifications n'ont pas pu être enregistrées et seront perdues. Continuer ?"
   },
   "form_dialog": {
-    "rename_header": "Renommer le tech rider",
+    "edit_header": "Modifier le tech rider",
     "duplicate_header": "Dupliquer le tech rider",
     "name_label": "Nom",
     "name_placeholder": "ex. Tech rider 2026",
     "name_required": "Indique un nom",
+    "language_label": "Langue du document",
+    "language_help": "Le PDF et les lignes du plan de scène seront écrits dans cette langue. Ce que tu écris ne sera pas traduit.",
     "create": "Créer",
     "created": "Tech rider créé",
-    "renamed": "Tech rider renommé",
+    "updated": "Tech rider modifié",
     "duplicated": "Tech rider dupliqué"
   },
   "selector": {

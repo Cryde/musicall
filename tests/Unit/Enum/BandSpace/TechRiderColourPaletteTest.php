@@ -3,6 +3,9 @@
 namespace App\Tests\Unit\Enum\BandSpace;
 
 use App\Enum\BandSpace\TechRiderColour;
+use App\Enum\BandSpace\TechRiderLanguage;
+use App\Tests\Double\CatalogueTranslator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 class TechRiderColourPaletteTest extends TestCase
 {
     private const string PALETTE_PATH = 'assets/js/constants/techRiderColours.js';
+    private const string EDITOR_CATALOGUE_PATH = 'assets/js/i18n/%s/band_space_tech_rider.json';
 
     public function test_the_php_enum_and_the_javascript_palette_hold_the_same_colours(): void
     {
@@ -29,7 +33,7 @@ class TechRiderColourPaletteTest extends TestCase
             array_map(
                 static fn (TechRiderColour $colour): array => [
                     'value' => $colour->value,
-                    'label' => $colour->label(),
+                    'label' => $colour->trans(CatalogueTranslator::in('fr')),
                     'hex' => $colour->hex(),
                 ],
                 TechRiderColour::cases(),
@@ -41,6 +45,29 @@ class TechRiderColourPaletteTest extends TestCase
                 TechRiderColour::class,
             ),
         );
+    }
+
+    /** A rider in English prints its colours as the English editor names them (#1498). */
+    #[DataProvider('locales')]
+    public function test_the_pdf_names_the_colours_as_the_editor_does(string $locale): void
+    {
+        $translator = CatalogueTranslator::in($locale);
+        $editor = json_decode((string) file_get_contents(\dirname(__DIR__, 4) . '/' . sprintf(self::EDITOR_CATALOGUE_PATH, $locale)), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame(
+            array_map(static fn (TechRiderColour $colour): string => $editor['colour'][$colour->value], TechRiderColour::cases()),
+            array_map(static fn (TechRiderColour $colour): string => $colour->trans($translator), TechRiderColour::cases()),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function locales(): iterable
+    {
+        foreach (TechRiderLanguage::cases() as $language) {
+            yield $language->value => [$language->value];
+        }
     }
 
     /**

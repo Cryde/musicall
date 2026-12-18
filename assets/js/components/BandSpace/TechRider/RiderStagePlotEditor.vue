@@ -468,7 +468,13 @@ const availableLists = computed(() => Object.keys(plotRows.value))
 const channelsByElement = computed(() => channelRangesByElement(plotRows.value.inputs ?? []))
 
 function plotWith(rows) {
-  return { elements, stage, rows, iconsBySlug: iconsBySlug.value }
+  return {
+    elements,
+    stage,
+    rows,
+    iconsBySlug: iconsBySlug.value,
+    language: techRidersStore.activeRiderLanguage
+  }
 }
 
 const selectedSuggestions = computed(() => {
@@ -476,10 +482,14 @@ const selectedSuggestions = computed(() => {
   if (!element) return []
   const rows = plotRows.value
 
-  return suggestionsFor(element, iconsBySlug.value, stage).map((suggestion) => ({
-    ...suggestion,
-    row: rows[suggestion.list] ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
-  }))
+  return suggestionsFor(element, iconsBySlug.value, stage, riderLanguage.value).map(
+    (suggestion) => ({
+      ...suggestion,
+      row: rows[suggestion.list]
+        ? linkedRow(rows[suggestion.list], element.id, suggestion.key)
+        : null
+    })
+  )
 })
 
 // A drag moves the plot on every pointer move: the previous array is kept while the hints read the
@@ -686,8 +696,8 @@ function addElement(slug, x, y) {
     y,
     rotation: 0,
     // Defaulted to the icon's catalogue name so an unlabelled plot still reads, rather than a
-    // placeholder that says nothing on a printed page.
-    label: icon?.label ?? '',
+    // placeholder that says nothing on a printed page. In the rider's language, the page's.
+    label: icon?.document_labels?.[riderLanguage.value] ?? icon?.label ?? '',
     colour: null,
     ...storedSize(NEW_ELEMENT_SIZE, icon, stage.width)
   }
