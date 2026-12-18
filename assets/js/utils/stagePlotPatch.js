@@ -1,6 +1,6 @@
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
 import { blankBacklineRow } from './backlineGrid.js'
-import { blankPatchRow, MAX_CHANNEL, nextChannel } from './patchGrid.js'
+import { blankPatchRow, nextChannelFor } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { elementName } from './stagePlotNames.js'
 import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
@@ -448,12 +448,10 @@ export function suggestedRows(entries, plot) {
     }
     const taken = [...(plot.rows[suggestion.list] ?? []), ...added[suggestion.list]]
     const row = rowFrom(element, suggestion)
-    const channel = nextChannel(taken)
     added[suggestion.list].push({
       ...row,
       name: uniqueName(suggestion.name, taken),
-      // A stereo row also takes the channel after it: on the last one, the grid asks for a number.
-      channel: row.stereo && channel === MAX_CHANNEL ? null : channel
+      channel: nextChannelFor(row, taken)
     })
   }
 

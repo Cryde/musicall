@@ -1,6 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { patchErrorCount } from '../utils/patchListTabs.js'
-import { appendWithinLimit, emptyErrors, rowErrorsFrom } from '../utils/riderGridRows.js'
+import { emptyErrors, insertWithinLimit, rowErrorsFrom } from '../utils/riderGridRows.js'
 
 /**
  * The lists of rows a rider section edits (#1467): the patch list's inputs and outputs, the
@@ -96,7 +96,7 @@ export function useRiderRowLists({
   function addRows(byList) {
     return lists.reduce(
       (skipped, list) =>
-        skipped + appendWithinLimit(rowsByList[list], byList[list] ?? [], maxRows, newKey),
+        skipped + insertWithinLimit(rowsByList[list], byList[list] ?? [], maxRows, newKey),
       0
     )
   }

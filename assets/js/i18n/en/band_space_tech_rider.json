@@ -241,7 +241,13 @@
     "to_mono": "Back to mono (1 channel)",
     "to_stereo": "Stereo channel (2 channels)",
     "delete_entry": "Delete the entry",
-    "linked_to": "Linked to \"{element}\" on the stage plot"
+    "linked_to": "Linked to \"{element}\" on the stage plot",
+    "paste_label": "Paste from a spreadsheet",
+    "paste_rows": "{count} row pasted from a spreadsheet | {count} rows pasted from a spreadsheet",
+    "paste_columns": "Columns recognised: {columns}",
+    "paste_left_out": "The limit is {max} rows: {count} row will be left out. | The limit is {max} rows: {count} rows will be left out.",
+    "paste_clashes": "{count} pasted row takes a channel already in use: after the import, Renumber puts the channels in sequence. | {count} pasted rows take a channel already in use: after the import, Renumber puts the channels in sequence.",
+    "paste_import": "Import"
   },
   "patch_suggestions": {
     "title": "Patch list and backline",

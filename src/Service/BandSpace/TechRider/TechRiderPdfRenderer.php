@@ -351,7 +351,7 @@ readonly class TechRiderPdfRenderer
     /**
      * @param list<TechRiderPatchRow> $rows every row of the list, in position order
      *
-     * @return array{label: string, columns: list<array{field: string, property: string, label: string}>, rows: list<TechRiderPatchRow>}
+     * @return array{label: string, columns: list<array{field: string, property: string, label: string, to_specify: bool}>, rows: list<TechRiderPatchRow>}
      */
     private static function patchTable(TechRiderPatchDirection $direction, array $rows): array
     {
@@ -368,6 +368,9 @@ readonly class TechRiderPdfRenderer
                     'field' => $column->value,
                     'property' => u($column->value)->camel()->toString(),
                     'label' => $column->label(),
+                    // A blank cell here prints « à préciser », as the readiness card counts it (riderCompleteness.js).
+                    'to_specify' => $direction === TechRiderPatchDirection::Input
+                        && in_array($column, [TechRiderPatchColumn::Name, TechRiderPatchColumn::Microphone], true),
                 ],
                 $columns,
             ),
