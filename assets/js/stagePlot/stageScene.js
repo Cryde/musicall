@@ -73,7 +73,7 @@ export function createStageScene(
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   // Redrawn only when a caster moves, by layout() and buildStage(): orbiting leaves the map as it is.
   renderer.shadowMap.autoUpdate = false
   renderer.domElement.className = 'absolute inset-0 block'
