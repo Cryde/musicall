@@ -25,16 +25,18 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDarkMode } from '../../../../composables/useDarkMode.js'
 import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.js'
 import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
 import { intlLocale } from '../../../../i18n/formatLocale.js'
 import { DECK_HEIGHT } from '../../../../stagePlot/constants.js'
+import { BUILDERS } from '../../../../stagePlot/registry.js'
 import { createStageScene } from '../../../../stagePlot/stageScene.js'
 import {
   fromPlanMetres,
+  keySelection,
   scenePoint,
   stageFractions,
   toPlanAxes
@@ -298,10 +300,27 @@ function handleDoubleClick(event) {
   if (id) emit('edit-label', id)
 }
 
-/** The Plan's keys on the selected element, so the view works without a pointer too. */
+/** The elements the scene draws, in the order Space walks through them. */
+const drawnIds = computed(() =>
+  props.elements.filter((element) => BUILDERS[element.icon]).map((element) => element.id)
+)
+
+/**
+ * Space selects an element as a click does, then the Plan's keys act on it, so the view works without
+ * a pointer too. The camera's keys are OrbitControls', set up by the scene.
+ */
 function handleKeydown(event) {
+  if (props.readOnly) return
+
+  const picked = keySelection(event, drawnIds.value, props.selectedElement?.id ?? null)
+  if (picked) {
+    event.preventDefault()
+    emit('select', picked)
+    return
+  }
+
   const element = props.selectedElement
-  if (props.readOnly || !element) return
+  if (!element) return
 
   const action = elementKeyAction(event, element)
   if (!action) return

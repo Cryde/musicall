@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import {
   add,
+  aFrame,
   archedPlate,
   archHeight,
   boxG,
@@ -22,6 +23,7 @@ import {
   tiltedHead,
   tripod,
   tube,
+  tuners,
   v2
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
@@ -33,13 +35,21 @@ import {
   CREAM,
   canvasTexture,
   circle,
+  fretboardTexture,
   outlinePath,
+  ROSEWOOD,
   rimShade,
   TEXTURES,
   woodGrain
 } from '../../textures.js'
 
 const deg = THREE.MathUtils.degToRad
+
+// The frets each neck marks with a dot, not a guitar's: a banjo and a bouzouki mark the tenth where a
+// guitar marks the ninth, a mandolin and a ukulele mark fewer.
+const FOLK_MARKERS = [3, 5, 7, 10, 12, 15, 17, 19, 22]
+const MANDOLIN_MARKERS = [5, 7, 10, 12, 15, 17]
+const UKULELE_MARKERS = [5, 7, 10, 12, 15]
 
 // The body outlines are in metres, from the bottom centre.
 
@@ -194,6 +204,10 @@ function lattice(ctx, at, r, scale) {
 }
 
 const TEX = lazyRecord({
+  folkBoard: () => fretboardTexture(FOLK_MARKERS, ROSEWOOD),
+  mandolinBoard: () => fretboardTexture(MANDOLIN_MARKERS, ROSEWOOD),
+  ukuleleBoard: () => fretboardTexture(UKULELE_MARKERS, ROSEWOOD),
+
   // A sunburst top, cream binding, the oval hole of a teardrop mandolin.
   mandolinTop: () =>
     bodyTexture(MANDOLIN, {
@@ -379,6 +393,9 @@ const M = lazyRecord({
   violaVarnish: () => std('#c9937c', 0.3, 0, { map: TEXTURES.violinTop }),
   celloVarnish: () => std('#ad7c62', 0.3, 0, { map: TEXTURES.violinTop }),
   gut: () => std('#e8d5a6', 0.45),
+  folkBoard: () => std('#ffffff', 0.6, 0, { map: TEX.folkBoard }),
+  mandolinBoard: () => std('#ffffff', 0.6, 0, { map: TEX.mandolinBoard }),
+  ukuleleBoard: () => std('#ffffff', 0.6, 0, { map: TEX.ukuleleBoard }),
   mandolinTop: () => std('#ffffff', 0.3, 0, { map: TEX.mandolinTop }),
   ukuleleTop: () => std('#ffffff', 0.35, 0, { map: TEX.ukuleleTop }),
   bouzoukiTop: () => std('#ffffff', 0.35, 0, { map: TEX.bouzoukiTop }),
@@ -538,131 +555,6 @@ function sideTuners(head, posts, ends, { faceZ, backZ, edge, gauge }) {
     const x = posts.find(([, , s]) => s === side)[0]
     add(head, boxG(0.012, high - low, 0.003), MAT.chrome, x, (low + high) / 2, backZ - 0.0015)
   }
-}
-
-/** Guitar style tuners with light keys: a post on the face, a gear behind, the key out past the edge. */
-function keyTuners(head, posts, ends, { faceZ, backZ, keyOut, key, gauge, stringMaterial }) {
-  posts.forEach(([x, y, side], i) => {
-    add(head, cylG(0.003, 0.003, 0.012, 10), MAT.chrome, x, y, faceZ + 0.006, Math.PI / 2)
-    add(head, boxG(0.013, 0.013, 0.01), MAT.chrome, x + side * 0.003, y, backZ - 0.005)
-    add(
-      head,
-      cylG(0.002, 0.002, keyOut, 6),
-      MAT.chrome,
-      x + side * (0.0095 + keyOut / 2),
-      y,
-      backZ - 0.005,
-      0,
-      0,
-      Math.PI / 2
-    )
-    add(
-      head,
-      smallBox(key[0], key[1], 0.004, 0.0015),
-      MAT.chrome,
-      x + side * (0.0095 + keyOut + key[0] / 2),
-      y,
-      backZ - 0.005
-    )
-    tube(head, ends[i], [x - side * 0.003, y, faceZ + 0.009], gauge, stringMaterial, 6)
-  })
-}
-
-/** The vertices of an instrument's parts up to `bodyTop` along its length, in the frame of its parent. */
-function bodyPoints(instrument, bodyTop) {
-  instrument.updateMatrixWorld(true)
-  const intoInstrument = instrument.matrixWorld.clone().invert()
-  const points = []
-  instrument.traverse((mesh) => {
-    if (!mesh.isMesh) return
-    const matrix = intoInstrument.clone().multiply(mesh.matrixWorld)
-    const position = mesh.geometry.attributes.position
-    for (let i = 0; i < position.count; i++) {
-      const point = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix)
-      if (point.y <= bodyTop) points.push(point.applyMatrix4(instrument.matrix))
-    }
-  })
-  return points
-}
-
-/**
- * Leans an instrument on an A-frame stand fitted to its own back: it rests on two padded rails and against
- * the top pad. The frame stands behind every point of the body, so a round back nests between the arms as a
- * flat one does; without `padHeight` the pad sits where the back reaches furthest, the deepest point of a bowl.
- */
-function aFrame(model, instrument, options) {
-  const {
-    lean,
-    frameLean = lean,
-    bodyTop,
-    padHeight = null,
-    cradle = 0.085,
-    rail = 0.06,
-    spread = [0.16, 0.105]
-  } = options
-  const { reach = null, frame = MAT.plastic, pad = MAT.rubber, k = 1, bar = 0.008 } = options
-  instrument.rotation.x = -lean
-  instrument.position.set(0, 0, 0)
-  model.add(instrument)
-  const points = bodyPoints(instrument, bodyTop)
-  let low = Number.POSITIVE_INFINITY
-  for (const p of points) if (Math.abs(Math.abs(p.x) - rail) < 0.012) low = Math.min(low, p.y)
-  instrument.position.y = cradle - low
-  for (const p of points) p.y += cradle - low
-
-  const back = new THREE.Vector3(0, -Math.sin(frameLean), -Math.cos(frameLean))
-  const padR = 0.016 * k
-  let touch = null
-  for (const p of points)
-    if (p.y > cradle + 0.02 && (!touch || p.dot(back) > touch.dot(back))) touch = p
-  const offset = touch.dot(back) + padR
-  const zAt = (y) => -(offset + y * Math.sin(frameLean)) / Math.cos(frameLean)
-  const top = padHeight ?? touch.y
-  const foot = 0.012
-  const widthAt = (y) => spread[0] + ((y - foot) / (top - foot)) * (spread[1] - spread[0])
-  const arm = (y, side, inset = 0) => [side * (widthAt(y) - inset), y, zAt(y)]
-  const backReach = reach ?? top * 0.8
-  const backFoot = (side) => [side * spread[0] * 0.82, foot, zAt(top) - backReach]
-  const railY = cradle - 0.011 * k
-  let front = Number.NEGATIVE_INFINITY
-  for (const p of points) if (p.y < cradle + 0.12 * k) front = Math.max(front, p.z)
-
-  for (const side of [-1, 1]) {
-    tube(model, arm(foot, side), arm(top, side), bar * k, frame)
-    tube(model, arm(top, side), backFoot(side), bar * k, frame)
-    for (const [x, y, z] of [arm(foot, side), backFoot(side)])
-      add(model, cylG(0.014 * k, 0.014 * k, 0.03 * k, 12), pad, x, y, z, 0, 0, Math.PI / 2)
-    // The padded rails turn up at their tips, so the instrument cannot slide off forward.
-    const railBack = zAt(railY)
-    tube(model, arm(cradle + 0.02 * k, side), [side * rail, railY, railBack], 0.006 * k, frame)
-    tube(
-      model,
-      [side * rail, railY, railBack],
-      [side * rail, railY, front + 0.035 * k],
-      0.011 * k,
-      pad,
-      12
-    )
-    tube(
-      model,
-      [side * rail, railY, front + 0.03 * k],
-      [side * rail, railY + 0.05 * k, front + 0.045 * k],
-      0.009 * k,
-      pad,
-      12
-    )
-  }
-  tube(model, arm(top, -1, -0.015 * k), arm(top, 1, -0.015 * k), padR, pad, 14)
-  const crossY = cradle + 0.05 * k
-  tube(model, arm(crossY, -1), arm(crossY, 1), 0.006 * k, frame)
-  const onBackLeg = (side, y) => {
-    const [a, b] = [arm(top, side), backFoot(side)]
-    const t = (top - y) / (top - foot)
-    return a.map((value, i) => value + t * (b[i] - value))
-  }
-  const backBar = Math.min(0.12 * k, top * 0.45)
-  tube(model, onBackLeg(-1, backBar), onBackLeg(1, backBar), 0.006 * k, frame)
-  centreFootprint(model)
 }
 
 /** The violin scaled up 12 %, upright on a small stand: tripod, post, a padded cradle and a neck yoke. */
@@ -1148,6 +1040,7 @@ function buildBanjo(root) {
     endWidth: 0.04,
     heelY: 0.29,
     neckMaterial: MAT.mahogany,
+    boardMaterial: M.folkBoard,
     strings: 0,
     gauge: 0.0005,
     stringSpread: 0.052,
@@ -1235,9 +1128,7 @@ function buildBanjo(root) {
     tube(head, ends[i], [x, y, 0.009], 0.0005, MAT.chrome, 6)
   })
 
-  const model = new THREE.Group()
-  root.add(model)
-  aFrame(model, banjo, { lean: deg(15), bodyTop: 0.345, padHeight: 0.33 })
+  aFrame(root, banjo, { lean: deg(15), bodyTop: 0.345, padHeight: 0.33 })
 }
 
 /** A teardrop mandolin, sunburst with an oval hole, eight strings in pairs, on a small stand. */
@@ -1293,6 +1184,7 @@ function buildMandolin(root) {
     endWidth: 0.037,
     heelY: 0.285,
     neckMaterial: MAT.mahogany,
+    boardMaterial: M.mandolinBoard,
     strings: 0,
     gauge: 0.0004,
     stringSpread: 0.033
@@ -1334,9 +1226,7 @@ function buildMandolin(root) {
   const ends = [3, 4, 2, 5, 1, 6, 0, 7].map((s) => toHead(atNut[s]))
   sideTuners(head, posts, ends, { faceZ: 0, backZ: -0.014, edge: 0.03, gauge: 0.0004 })
 
-  const model = new THREE.Group()
-  root.add(model)
-  aFrame(model, mando, {
+  aFrame(root, mando, {
     lean: deg(15),
     frameLean: deg(11),
     bodyTop: 0.31,
@@ -1370,6 +1260,7 @@ function buildUkulele(root) {
     endWidth: 0.044,
     heelY: 0.272,
     neckMaterial: MAT.mahogany,
+    boardMaterial: M.ukuleleBoard,
     strings: 4,
     gauge: 0.0009,
     stringSpread: 0.042,
@@ -1400,18 +1291,18 @@ function buildUkulele(root) {
     [0.017, 0.066, 1]
   ]
   const ends = [1, 2, 0, 3].map((s) => toHead(atNut[s]))
-  keyTuners(head, posts, ends, {
+  tuners(head, posts, {
     faceZ: 0,
     backZ: -0.013,
     keyOut: 0.009,
-    key: [0.011, 0.014],
+    keySize: [0.011, 0.014],
+    postRadius: 0.003,
+    strings: ends,
     gauge: 0.0009,
     stringMaterial: MAT.paper
   })
 
-  const model = new THREE.Group()
-  root.add(model)
-  aFrame(model, uke, {
+  aFrame(root, uke, {
     lean: deg(15),
     bodyTop: 0.28,
     padHeight: 0.24,
@@ -1448,6 +1339,7 @@ function buildBouzouki(root) {
     endWidth: 0.042,
     heelY: 0.41,
     neckMaterial: MAT.mahogany,
+    boardMaterial: M.folkBoard,
     strings: 0,
     gauge: 0.0004,
     stringSpread: 0.036
@@ -1488,9 +1380,7 @@ function buildBouzouki(root) {
   const ends = [3, 4, 2, 5, 1, 6, 0, 7].map((s) => toHead(atNut[s]))
   sideTuners(head, posts, ends, { faceZ: 0, backZ: -0.014, edge: 0.03, gauge: 0.0004 })
 
-  const model = new THREE.Group()
-  root.add(model)
-  aFrame(model, bz, { lean: deg(17), frameLean: deg(12), bodyTop: 0.43 })
+  aFrame(root, bz, { lean: deg(17), frameLean: deg(12), bodyTop: 0.43 })
 }
 
 /** A pear-shaped oud: a staved bowl, a fretless short neck, the pegbox bent back, on a wooden stand. */
@@ -1536,9 +1426,7 @@ function buildOud(root) {
     }
   }
 
-  const model = new THREE.Group()
-  root.add(model)
-  aFrame(model, oud, {
+  aFrame(root, oud, {
     lean: deg(20),
     frameLean: deg(13),
     bodyTop: 0.48,

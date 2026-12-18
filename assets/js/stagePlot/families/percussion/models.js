@@ -16,6 +16,7 @@ import {
   lathe,
   oneTexel,
   rboxG,
+  tileSubject,
   tripod,
   tube,
   UP
@@ -698,7 +699,7 @@ function buildTambourine(root) {
   add(model, cylG(0.016, 0.016, 0.04, 12), MAT.chrome, 0, 0.965, 0)
   tube(model, [0, 0.975, 0], [0.04, y, 0], 0.007, MAT.chrome, 8)
   add(model, boxG(0.026, 0.062, 0.024), MAT.chrome, 0.05, y, 0)
-  tambourine(model, 0.05 + r, y, 0, { r })
+  tileSubject(tambourine(model, 0.05 + r, y, 0, { r }))
   centreFootprint(model)
 }
 
@@ -877,13 +878,15 @@ function buildCowbell(root) {
   straightStand(inner, 0, 0, { joint: 0.45, top: 0.72, spread: 0.24, hubY: 0.24 })
   // A multi-clamp on the top holds a cross bar: the cowbell on the player's left (-x here), the wood block on their right.
   const barY = 0.74
-  add(inner, boxG(0.04, 0.06, 0.05), M.black, 0, barY - 0.01, 0)
-  tube(inner, [-0.13, barY, 0], [0.19, barY, 0], 0.0075, MAT.chrome, 8)
-  add(inner, boxG(0.022, 0.026, 0.03), MAT.chrome, -0.12, barY + 0.012, 0)
+  const crossBar = tileSubject(new THREE.Group())
+  inner.add(crossBar)
+  add(crossBar, boxG(0.04, 0.06, 0.05), M.black, 0, barY - 0.01, 0)
+  tube(crossBar, [-0.13, barY, 0], [0.19, barY, 0], 0.0075, MAT.chrome, 8)
+  add(crossBar, boxG(0.022, 0.026, 0.03), MAT.chrome, -0.12, barY + 0.012, 0)
   // Its mouth toward the player, angled in toward the stand, so the catalogue shows the opening rather than a black box.
-  cowbell(inner, [-0.12, barY + 0.04, -0.075], new THREE.Vector3(0.3, -0.2, 1))
-  add(inner, boxG(0.03, 0.03, 0.04), MAT.chrome, 0.17, barY + 0.012, 0)
-  woodBlock(inner, 0.17, barY + 0.052, 0)
+  cowbell(crossBar, [-0.12, barY + 0.04, -0.075], new THREE.Vector3(0.3, -0.2, 1))
+  add(crossBar, boxG(0.03, 0.03, 0.04), MAT.chrome, 0.17, barY + 0.012, 0)
+  woodBlock(crossBar, 0.17, barY + 0.052, 0)
   centreFootprint(inner)
 }
 

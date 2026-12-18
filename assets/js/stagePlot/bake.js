@@ -40,8 +40,10 @@ export function bake(root) {
   const loose = []
   const outline = []
   let facesUpstage = false
+  let subject = null
   root.traverse((object) => {
     if (object.userData.facesUpstage) facesUpstage = true
+    if (object.userData.tileSubject) subject = new THREE.Box3().setFromObject(object, true)
     if (!object.isMesh) return
     if (object.userData.keep) {
       loose.push(object)
@@ -71,7 +73,6 @@ export function bake(root) {
   }
   const bounds = new THREE.Box3().setFromObject(baked)
   baked.userData.size = bounds.getSize(new THREE.Vector3())
-  baked.userData.centre = bounds.getCenter(new THREE.Vector3())
   baked.userData.radius = Math.max(
     Math.abs(bounds.min.x),
     Math.abs(bounds.max.x),
@@ -81,6 +82,12 @@ export function bake(root) {
   baked.userData.facesUpstage = facesUpstage
   // Not in userData, which clone() copies through JSON for every element.
   baked.planOutline = outline
+  // What the catalogue tile frames: the part tileSubject() names, or the whole model.
+  const framed = subject ?? bounds
+  baked.tile = {
+    centre: framed.getCenter(new THREE.Vector3()),
+    radius: framed.getSize(new THREE.Vector3()).length() / 2
+  }
 
   for (const mesh of loose) {
     mesh.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale)

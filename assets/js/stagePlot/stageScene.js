@@ -5,14 +5,17 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import {
+  CAMERA_KEYS,
   cameraPose,
   floorHit,
   modelKey,
   standingHeights,
   toPlanAxes,
   visibleLabels,
+  withoutShortcutKeys,
   yaw
 } from '../utils/stagePlot3d.js'
+import { withRollback } from '../utils/withRollback.js'
 import { DECK_HEIGHT, SCENE_LOOKS } from './constants.js'
 import { stageLights } from './lights.js'
 import { BUILDERS, buildModel, COLOURED_SLUGS, releaseModelCaches } from './registry.js'
@@ -53,12 +56,20 @@ function cssLabel(className) {
 }
 
 /**
+ * A scene that fails halfway gives back what it took before throwing: a WebGL context is scarce, and
+ * an observer or a listener left on the container would keep the whole scene alive.
+ *
  * @param {HTMLElement} container Sized by the page; the canvas and the labels fill it.
  * @param {{view: '3d'|'front', dark: boolean, audienceText: string, formatMetres: (metres: number) => string, onContextLost: () => void}} options
  */
-export function createStageScene(
+export function createStageScene(container, options) {
+  return withRollback((onRollback) => buildStageScene(container, options, onRollback))
+}
+
+function buildStageScene(
   container,
-  { view, dark, audienceText, formatMetres, onContextLost }
+  { view, dark, audienceText, formatMetres, onContextLost },
+  onRollback
 ) {
   let look
   let mode = view
@@ -80,6 +91,7 @@ export function createStageScene(
   // A GPU reset after mount would leave a blank square: the view hands over to the Plan instead.
   renderer.domElement.addEventListener('webglcontextlost', onContextLost)
   container.append(renderer.domElement)
+  onRollback(releaseRenderer)
 
   const labelRenderer = new CSS2DRenderer()
   labelRenderer.domElement.className = 'absolute inset-0 pointer-events-none'
@@ -121,6 +133,10 @@ export function createStageScene(
   controls.maxDistance = 45
   // Fired while the camera moves, damping included, so each step asks for the next frame.
   controls.addEventListener('change', requestRender)
+  // The arrows move the selected element and Tab leaves the view: the camera has keys of its own.
+  controls.keys = CAMERA_KEYS
+  controls.listenToKeyEvents(withoutShortcutKeys(container))
+  onRollback(() => controls.dispose())
 
   /** One frame, unless one is already coming: an idle plot runs nothing at all. */
   function requestRender() {
@@ -613,6 +629,7 @@ export function createStageScene(
 
   let hoverEvent = null
   let hoverFrame = 0
+  onRollback(cancelFrames)
 
   /** The cursor says what a press would do: grab the ring, move an element, or orbit. */
   function hover(event) {
@@ -694,6 +711,7 @@ export function createStageScene(
 
   const resizeObserver = new ResizeObserver(resize)
   resizeObserver.observe(container)
+  onRollback(() => resizeObserver.disconnect())
   resize()
   setTheme(dark)
 
@@ -712,12 +730,24 @@ export function createStageScene(
     declutterLabels()
   }
 
-  /** Gives back every geometry, material and texture this scene drew, and its WebGL context. */
-  function dispose() {
-    // Before forceContextLoss() below, which fires the same event.
+  /** Gives the WebGL context back without telling the view, which asked for it or is failing already. */
+  function releaseRenderer() {
+    // Before forceContextLoss(), which fires the same event.
     renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+    renderer.dispose()
+    renderer.forceContextLoss()
+    renderer.domElement.remove()
+  }
+
+  /** Drops the frames asked for, the render's and the hover's. */
+  function cancelFrames() {
     cancelAnimationFrame(frame)
     cancelAnimationFrame(hoverFrame)
+  }
+
+  /** Gives back every geometry, material and texture this scene drew, and its WebGL context. */
+  function dispose() {
+    cancelFrames()
     resizeObserver.disconnect()
     controls.dispose()
 
@@ -740,9 +770,7 @@ export function createStageScene(
     pmrem.dispose()
     releaseModelCaches()
 
-    renderer.dispose()
-    renderer.forceContextLoss()
-    renderer.domElement.remove()
+    releaseRenderer()
     labelRenderer.domElement.remove()
     views.clear()
     prototypes.clear()

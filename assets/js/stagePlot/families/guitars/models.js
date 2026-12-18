@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import {
   add,
+  aFrame,
   archedPlate,
   archHeight,
   boxG,
@@ -17,7 +18,6 @@ import {
   retint,
   slab,
   smallBox,
-  standGuitar,
   tiltedHead,
   tube,
   tuners,
@@ -32,6 +32,8 @@ import {
   CREAM,
   canvasTexture,
   circle,
+  fretboardTexture,
+  GUITAR_MARKERS,
   outlinePath,
   rimShade,
   woodGrain
@@ -327,24 +329,12 @@ const TEX = lazyRecord({
       }
     }),
 
-  // Frets at their true spacing from the nut down, as the shared fretboard, on maple.
   mapleBoard: () =>
-    canvasTexture(64, 1024, (ctx, w, h) => {
-      ctx.fillStyle = '#e4c58d'
-      ctx.fillRect(0, 0, w, h)
-      woodGrain(ctx, w, h, 'rgba(150, 100, 40, 0.2)', 18)
-      const at = (fret) => ((1 - 2 ** (-fret / 12)) / 0.75) * h
-      ctx.fillStyle = '#171110'
-      for (const fret of [3, 5, 7, 9, 15, 17, 19, 21])
-        circle(ctx, w / 2, (at(fret - 1) + at(fret)) / 2, 4.5)
-      for (const fret of [12, 24])
-        for (const x of [w * 0.3, w * 0.7]) circle(ctx, x, (at(fret - 1) + at(fret)) / 2, 4.5)
-      for (let fret = 1; fret <= 24; fret++) {
-        ctx.fillStyle = '#6e5636'
-        ctx.fillRect(0, at(fret) + 1, w, 2)
-        ctx.fillStyle = '#d5d8dd'
-        ctx.fillRect(0, at(fret) - 1.5, w, 3)
-      }
+    fretboardTexture(GUITAR_MARKERS, {
+      wood: '#e4c58d',
+      grain: 'rgba(150, 100, 40, 0.2)',
+      dot: '#171110',
+      fretShadow: '#6e5636'
     }),
 
   cedar: () =>
@@ -430,7 +420,7 @@ const TEX = lazyRecord({
       ctx.fillStyle = '#e9ecf0'
       for (let fret = 0; fret <= 24; fret++) ctx.fillRect(at(fret) - 1.5, 8, 3, h - 16)
       const markers = ['#e5484d', '#3fb950', '#e5c07b', '#58a6ff']
-      ;[3, 5, 7, 9, 12, 15, 17, 19, 21, 24].forEach((fret, i) => {
+      GUITAR_MARKERS.forEach((fret, i) => {
         ctx.fillStyle = fret % 12 === 0 ? '#ffffff' : markers[i % 4]
         circle(ctx, (at(fret - 1) + at(fret)) / 2, h / 2, 9)
       })
@@ -449,6 +439,14 @@ const M = lazyRecord({
   tobacco: () => std('#ffffff', 0.26, 0, { map: TEX.tobacco }),
   steelBoard: () => std('#ffffff', 0.4, 0.1, { map: TEX.steelBoard })
 })
+
+// Every guitar leans the same way on the same stand: its top pad at one height, its back legs close in.
+const GUITAR_STAND = { lean: THREE.MathUtils.degToRad(15), padHeight: 0.43, reach: 0.18 }
+
+/** Leans a guitar, built along +y from the bottom of its body `outline`, on an A-frame fitted to its back. */
+function onStand(root, guitar, outline) {
+  aFrame(root, guitar, { ...GUITAR_STAND, bodyTop: Math.max(...outline.map((point) => point.y)) })
+}
 
 /** A carved top: archedPlate, which closes its own crown. */
 function carvedTop(parent, points, height, material, z) {
@@ -642,7 +640,7 @@ function buildSingleCut(root) {
   })
   headThreeAside(guitar, nutY, boardTop, atNut, MAT.mahogany)
   retint(guitar, MAT.whitePlastic, M.cream)
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, SINGLE_CUT)
 }
 
 /** A wide semi-hollow in cherry: two f-holes, chrome humbuckers, a trapeze tailpiece, a raised black guard. */
@@ -739,7 +737,7 @@ function buildSemiHollow(root) {
   })
   headThreeAside(guitar, nutY, boardTop, atNut, MAT.mahogany)
   retint(guitar, MAT.whitePlastic, M.cream)
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, SEMI_HOLLOW)
 }
 
 /** A flat slab single cut in blue: parchment guard, two single coils, a chrome bridge plate and control plate, maple neck. */
@@ -871,7 +869,7 @@ function buildSlab(root) {
     Math.PI / 2
   )
   retint(guitar, MAT.whitePlastic, M.cream)
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, SLAB)
 }
 
 function stadium(cx, cy, width, length, segments = 6) {
@@ -1037,7 +1035,7 @@ function buildClassical(root) {
       8
     )
   })
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, CLASSICAL)
 }
 
 /** A five-string offset bass in natural ash: two soapbars, a heavy bridge, three plus two tuners. */
@@ -1120,7 +1118,7 @@ function buildBassFive(root) {
     strings,
     gauge: 0.001
   })
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, BASS_FIVE)
 }
 
 /** A four-string acoustic bass: jumbo body with a cutaway, tobacco top, two tuners a side, a long neck. */
@@ -1219,7 +1217,7 @@ function buildAcousticBass(root) {
     gauge: 0.0009
   })
   retint(guitar, MAT.whitePlastic, M.cream)
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, ACOUSTIC_BASS)
 }
 
 /** A high stool: padded seat, four splayed legs, a foot ring. */
@@ -1619,7 +1617,7 @@ function buildElectricGuitar(root) {
     strings: atNut,
     gauge: 0.0006
   })
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, outline)
 }
 
 function buildBassGuitar(root) {
@@ -1719,7 +1717,7 @@ function buildBassGuitar(root) {
     strings: atNut,
     gauge: 0.0009
   })
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, outline)
 }
 
 function buildAcousticGuitar(root) {
@@ -1845,7 +1843,7 @@ function buildAcousticGuitar(root) {
     strings,
     gauge: 0.0006
   })
-  standGuitar(root, guitar, depth)
+  onStand(root, guitar, outline)
 }
 
 /** None of this family's models takes the element's colour. */
