@@ -64,7 +64,7 @@
       </span>
 
       <!-- Each element's input channels, as the PDF prints them: bold and boxed, so a number never
-           reads as part of a label, on the side opposite the label. -->
+           reads as part of a label, across from the label or on the first side free of it. -->
       <span
         v-for="channels in channelTexts"
         :key="`${channels.id}-channels`"
@@ -200,7 +200,6 @@ import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.j
 import {
   describePosition,
   findAlignmentGuides,
-  LABEL_SIDES,
   nextQuarterTurn,
   RISER_OUTLINE_METRES,
   SNAP_STEP,
@@ -218,7 +217,7 @@ import {
   startRotateDrag
 } from '../../../../utils/stagePlotDrag.js'
 import { inkColour } from '../../../../utils/stagePlotInk.js'
-import { labelAnchor, labelSides } from '../../../../utils/stagePlotLabels.js'
+import { labelAnchor, textSides } from '../../../../utils/stagePlotLabels.js'
 import { endTicks, measurementsFor } from '../../../../utils/stagePlotMeasurements.js'
 import { elementName } from '../../../../utils/stagePlotNames.js'
 import {
@@ -235,7 +234,10 @@ const LABEL_FONT_SIZE_PX = 10
 const LABEL_PADDING_PX = 4
 const LABEL_GAP_PX = 2
 
-/** The « Face public » bar's height, which labels keep off. */
+/** A channel box's border, `border` below: its padding is a label's. */
+const CHANNELS_BORDER_PX = 1
+
+/** The « Face public » bar's height, which labels and channels keep off. */
 const FRONT_BAR_PX = 20
 
 /** How a label hangs from its anchor on each side, as the printed page's CSS hangs it. */
@@ -244,14 +246,6 @@ const LABEL_HANG = {
   above: 'translate(-50%, -100%)',
   right: 'translateY(-50%)',
   left: 'translate(-100%, -50%)'
-}
-
-/** Channels sit opposite the label, as TechRiderStagePlotLabelSide::opposite() places them. */
-const CHANNELS_SIDE = {
-  below: 'above',
-  above: 'below',
-  right: 'left',
-  left: 'right'
 }
 
 /** A grip under this is too small to hit, so a footprint never draws smaller. */
@@ -386,26 +380,21 @@ function outlineStyle(element) {
   }
 }
 
-const labelSideById = computed(() => {
-  if (stagePixels.value === 0) return {}
+/** The side each element's label and channels take: the label rule's, then the PDF's for channels. */
+const sidesById = computed(() => {
+  if (stagePixels.value === 0) return { labels: {}, channels: {} }
 
-  return labelSides(props.elements, props.iconsBySlug, props.stage, {
+  return textSides(props.elements, props.iconsBySlug, props.stage, {
     width: stagePixels.value,
     fontSize: LABEL_FONT_SIZE_PX,
     gap: LABEL_GAP_PX,
     padding: LABEL_PADDING_PX,
     frontBar: FRONT_BAR_PX,
-    selectedId: props.selectedElement?.id ?? null
+    selectedId: props.selectedElement?.id ?? null,
+    channelsById: props.channelsByElement,
+    channelBorder: CHANNELS_BORDER_PX
   })
 })
-
-/**
- * The side the label rule gave an element's label. One with no label counts as below, so its
- * channels go above, as on the PDF.
- */
-function labelSideOf(element) {
-  return labelSideById.value[element.id] ?? LABEL_SIDES[0]
-}
 
 /** Where a text hangs from beside its element, in pixels: the very point the label rule checked. */
 function anchorStyle(element, side) {
@@ -431,7 +420,7 @@ function labelStyle(element) {
   const hex = techRiderColourHex(element.colour)
 
   return {
-    ...anchorStyle(element, labelSideOf(element)),
+    ...anchorStyle(element, sidesById.value.labels[element.id]),
     color: hex ? inkColour(hex, isDarkMode.value) : undefined
   }
 }
@@ -457,7 +446,7 @@ const channelTexts = computed(() => {
     .map((element) => ({
       id: element.id,
       text: props.channelsByElement[element.id],
-      style: anchorStyle(element, CHANNELS_SIDE[labelSideOf(element)])
+      style: anchorStyle(element, sidesById.value.channels[element.id])
     }))
 })
 

@@ -163,6 +163,21 @@ class TechRiderStagePlotLimitsTest extends TestCase
         $this->assertSame($expected, $sides);
     }
 
+    /** The Plan hangs an element's channels across from its label first, as the PDF does. */
+    public function test_the_opposite_sides_match_the_enum(): void
+    {
+        preg_match('/export const OPPOSITE_SIDES = Object\.freeze\(\{([^}]+)}\)/', $this->read(), $matches);
+        self::assertNotEmpty($matches, sprintf('No OPPOSITE_SIDES export found in %s.', self::CONSTANTS_PATH));
+
+        preg_match_all("/(\w+): '(\w+)'/", $matches[1], $pairs, PREG_SET_ORDER);
+        $expected = [];
+        foreach (TechRiderStagePlotLabelSide::cases() as $side) {
+            $expected[$side->value] = $side->opposite()->value;
+        }
+
+        $this->assertEquals($expected, array_column($pairs, 2, 1));
+    }
+
     /** A preset outside the server's ranges would be refused the moment it is picked. */
     public function test_every_stage_preset_is_within_range(): void
     {
