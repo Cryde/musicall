@@ -27,8 +27,10 @@
             :direction="direction"
             :element-names="elementNames ?? plotElementNames"
             :highlighted-element-id="highlightedElementId"
+            :selectable-links="selectableLinks"
             @cell-left="flush"
             @row-hover="(elementId) => emit('row-hover', elementId)"
+            @select-element="(elementId) => emit('select-element', elementId)"
           />
         </TabPanel>
       </TabPanels>
@@ -71,11 +73,13 @@ const props = defineProps({
   /** The element selected on the plot, whose rows the grid tints. */
   highlightedElementId: { type: String, default: null },
   /** Off in the plot's dock, which shows the directions among its own tabs. */
-  showTabs: { type: Boolean, default: true }
+  showTabs: { type: Boolean, default: true },
+  /** In the plot's dock, a row's link selects its element. */
+  selectableLinks: { type: Boolean, default: false }
 })
 
 /** `reseeded` when the rows on screen were replaced by the server's. */
-const emit = defineEmits(['row-hover', 'reseeded'])
+const emit = defineEmits(['row-hover', 'reseeded', 'select-element'])
 
 /** Mirrors TechRiderPatchRows::MAX_ROWS_PER_DIRECTION. */
 const MAX_ROWS_PER_DIRECTION = 64

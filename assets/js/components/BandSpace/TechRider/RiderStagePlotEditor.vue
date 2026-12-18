@@ -129,6 +129,7 @@
             :stage="stage"
             :icons-by-slug="iconsBySlug"
             :selected-element="selectedElement"
+            :pointed-element="pointedElement"
             :read-only="readOnly"
             @select="(id) => (selectedId = id)"
             @place="placeAt"
@@ -222,6 +223,7 @@
         :element-names="elementNames"
         :highlighted-element-id="selectedId"
         @row-hover="(id) => (pointedId = id)"
+        @select-element="selectFromRow"
         @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
         @reseeded="resetHistory"
       />
@@ -266,6 +268,7 @@ import {
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
+import { placedCounts } from '../../../utils/stagePlotDock.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
@@ -317,6 +320,13 @@ const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAU
 
 /** The panels a musician hid, kept from one rider to the next. */
 const PANELS_STORAGE_KEY = 'stage_plot_panels'
+
+/** How the toast after a place counts each list. */
+const PLACED_ROWS_KEYS = {
+  inputs: 'band_space_tech_rider.history.placed_inputs',
+  outputs: 'band_space_tech_rider.history.placed_outputs',
+  backline: 'band_space_tech_rider.history.placed_backline'
+}
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
@@ -537,6 +547,11 @@ function linkedRowsText(element) {
   )
 }
 
+/** A toast that says what an action did, with « Annuler » for the step it made. */
+function offerUndo(message) {
+  actionToast.show(message, { label: t('band_space_tech_rider.history.undo'), ...undoOffer() })
+}
+
 /**
  * The catalogue as the document reads it, to know which elements keep a size. A plain variable, out
  * of reactivity: the catalogue arriving is not an edit, so it must not wake the autosave.
@@ -683,14 +698,37 @@ function addElement(slug, x, y) {
   return element
 }
 
-/** An element and the rows it brings, one step. */
-function placeAt({ slug, x, y }) {
+/**
+ * The element `place()` adds and the rows it brings, one step, which a toast says and offers to
+ * undo. Nothing when `place()` adds none.
+ */
+function recordPlace(place) {
+  let element = null
   recordStep(() => {
-    const element = addElement(slug, x, y)
+    element = place()
     if (!element) return
     focusElement(element.id)
     proposeRows([element])
   })
+  if (element) announcePlaced(element)
+}
+
+/** « Batterie : 9 entrées, 2 retours, 3 lignes de backline ». */
+function announcePlaced(element) {
+  const name = elementName(element, iconsBySlug.value)
+  const rows = placedCounts(plotRows.value, element.id)
+    .map(({ list, count }) => t(PLACED_ROWS_KEYS[list], count))
+    .join(', ')
+
+  offerUndo(
+    rows
+      ? t('band_space_tech_rider.history.placed_with_rows', { element: name, rows })
+      : t('band_space_tech_rider.history.placed', { element: name })
+  )
+}
+
+function placeAt({ slug, x, y }) {
+  recordPlace(() => addElement(slug, x, y))
 }
 
 /**
@@ -708,6 +746,12 @@ function activeView() {
 function focusElement(id) {
   // Focus moves to the new element so the arrows act on it immediately, with no click needed.
   requestAnimationFrame(() => activeView()?.focusElement(id))
+}
+
+/** A row's link in the dock: its element, selected and focused as if clicked on the plot. */
+function selectFromRow(id) {
+  selectedId.value = id
+  focusElement(id)
 }
 
 /** The scene could not start or lost its context: back to the Plan, and no switch to fail again. */
@@ -729,24 +773,24 @@ function duplicateElement(id) {
   const source = elements.find((element) => element.id === id)
   if (!source) return
 
-  recordStep(() => {
+  recordPlace(() => {
     // Offset, so the copy is visible instead of sitting exactly on top of the original.
     const copy = addElement(
       source.icon,
       snapFraction(source.x + 0.05),
       snapFraction(source.y + 0.05)
     )
-    if (!copy) return
+    // Before its rows are proposed, since a vocal's row is named after its label.
+    if (copy) {
+      Object.assign(copy, {
+        rotation: source.rotation,
+        label: source.label,
+        colour: source.colour,
+        ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
+      })
+    }
 
-    Object.assign(copy, {
-      rotation: source.rotation,
-      label: source.label,
-      colour: source.colour,
-      ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
-    })
-    focusElement(copy.id)
-    // After the label is copied, since a vocal's row is named after it.
-    proposeRows([copy])
+    return copy
   })
 }
 
@@ -768,11 +812,10 @@ function removeElement(id) {
     dockRef.value?.removeRows(rowMatcher(id))
   })
 
-  actionToast.show(
+  offerUndo(
     rows
       ? t('band_space_tech_rider.history.removed_with_rows', { element: name, rows })
-      : t('band_space_tech_rider.history.removed', { element: name }),
-    { label: t('band_space_tech_rider.history.undo'), ...undoOffer() }
+      : t('band_space_tech_rider.history.removed', { element: name })
   )
 }
 

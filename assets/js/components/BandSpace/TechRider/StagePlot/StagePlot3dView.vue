@@ -70,6 +70,8 @@ const props = defineProps({
   /** The catalogue by slug, for an icon's traits and footprint. */
   iconsBySlug: { type: Object, default: () => ({}) },
   selectedElement: { type: Object, default: null },
+  /** The element of the dock's row under the pointer, ringed by a pulse. */
+  pointedElement: { type: Object, default: null },
   readOnly: { type: Boolean, default: false },
   /** « 3D » orbits above the stage, « Public » stands in the audience. */
   view: { type: String, default: '3d', validator: (value) => ['3d', 'front'].includes(value) }
@@ -135,6 +137,8 @@ function measuredMove(stage) {
   }
 }
 
+const pointedId = computed(() => props.pointedElement?.id ?? null)
+
 /** Every field read here is tracked, so any edit, from here or from the Plan's panel, redraws. */
 function syncScene() {
   const stage = stageSize()
@@ -163,9 +167,12 @@ onMounted(() => {
     return
   }
   stopSync = watchEffect(syncScene)
+  scene.setPointed(pointedId.value)
 })
 
 watch(isDarkMode, (dark) => scene?.setTheme(dark))
+// Apart from syncScene: a row hovered redraws one ring, not every element and their shadows.
+watch(pointedId, (id) => scene?.setPointed(id))
 watch(
   () => props.view,
   (view) => scene?.setMode(view)

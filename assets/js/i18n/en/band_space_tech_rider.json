@@ -242,6 +242,7 @@
     "to_stereo": "Stereo channel (2 channels)",
     "delete_entry": "Delete the entry",
     "linked_to": "Linked to \"{element}\" on the stage plot",
+    "select_linked": "Select \"{element}\" on the stage plot",
     "paste_label": "Paste from a spreadsheet",
     "paste_rows": "{count} row pasted from a spreadsheet | {count} rows pasted from a spreadsheet",
     "paste_columns": "Columns recognised: {columns}",
@@ -331,7 +332,12 @@
     "undo_shortcut": "Undo (Ctrl+Z)",
     "redo_shortcut": "Redo (Ctrl+Shift+Z)",
     "removed": "Removed from the plot: \"{element}\".",
-    "removed_with_rows": "Removed from the plot: \"{element}\", with {rows}."
+    "removed_with_rows": "Removed from the plot: \"{element}\", with {rows}.",
+    "placed": "Added to the plot: \"{element}\".",
+    "placed_with_rows": "{element}: {rows}.",
+    "placed_inputs": "{count} input | {count} inputs",
+    "placed_outputs": "{count} monitor | {count} monitors",
+    "placed_backline": "{count} backline row | {count} backline rows"
   },
   "stage_position": {
     "back_left": "back left",
