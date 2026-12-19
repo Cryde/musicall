@@ -72,6 +72,7 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $resource->pictureDepth = $picture['depth'];
         $resource->isResizable = $icon->isResizable();
         $resource->isFloor = $icon->isFloor();
+        $resource->topHeight = $this->artwork->topHeight($icon);
 
         return $resource;
     }

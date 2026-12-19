@@ -148,6 +148,29 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => -17.7], $this->channelsPlacement($kit));
     }
 
+    /** A laptop put on the plot before the table it stands on prints over the table, and the table over the riser (#1526). */
+    public function test_what_stands_on_something_prints_over_it_whatever_order_it_was_placed_in(): void
+    {
+        $laidOut = $this->layOutPlot([
+            ['id' => 'laptop', 'icon' => 'laptop_alone', 'x' => 0.5, 'y' => 0.5],
+            ['id' => 'table', 'icon' => 'table', 'x' => 0.51, 'y' => 0.5],
+            ['id' => 'riser', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'width' => 3, 'depth' => 2],
+        ], []);
+
+        $this->assertSame(['riser', 'table', 'laptop_alone'], array_column($laidOut, 'icon'));
+    }
+
+    /** A kit is bigger than the table its centre is over, so it stands beside it and keeps its place. */
+    public function test_an_element_bigger_than_the_table_under_it_keeps_its_place(): void
+    {
+        $laidOut = $this->layOutPlot([
+            ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5],
+            ['id' => 'table', 'icon' => 'table', 'x' => 0.5, 'y' => 0.5],
+        ], []);
+
+        $this->assertSame(['drum_kit', 'table'], array_column($laidOut, 'icon'));
+    }
+
     /**
      * @return iterable<string, array{string, list<string>, string, string, string}>
      */

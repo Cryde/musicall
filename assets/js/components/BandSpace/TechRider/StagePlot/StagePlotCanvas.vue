@@ -16,7 +16,7 @@
     >
       <!-- The wrapper is the element's footprint, turned with it. Never under 20px, so a microphone
            on a festival stage can still be grabbed. A floor element, a riser, sits under everything
-           else, whatever order it was placed in. -->
+           else, and what stands on a table, a rack or an amp over it, whatever order they were placed in. -->
       <div
         v-for="element in elements"
         :key="element.id"
@@ -218,7 +218,7 @@ import {
 } from '../../../../utils/stagePlotDrag.js'
 import { inkColour } from '../../../../utils/stagePlotInk.js'
 import { labelAnchor, textSides } from '../../../../utils/stagePlotLabels.js'
-import { endTicks, measurementsFor } from '../../../../utils/stagePlotMeasurements.js'
+import { endTicks, measurementsFor, onFloor } from '../../../../utils/stagePlotMeasurements.js'
 import { elementName } from '../../../../utils/stagePlotNames.js'
 import {
   footprintOf,
@@ -227,6 +227,7 @@ import {
   stageDepthOf,
   stageWidthOf
 } from '../../../../utils/stagePlotScale.js'
+import { drawingLevels } from '../../../../utils/stagePlotStacking.js'
 import StagePlotIcon from './StagePlotIcon.vue'
 
 /** The Plan's labels, in pixels: what the label rule measures them by on screen. */
@@ -346,8 +347,24 @@ function footprintStyle(element) {
   }
 }
 
+/** The level each element is drawn at, under the labels' z-20. */
+const drawingLevelById = computed(() =>
+  drawingLevels(
+    props.elements.map((element) => {
+      const icon = props.iconsBySlug[element.icon]
+
+      return {
+        id: element.id,
+        ...onFloor(element, icon, props.stage),
+        isFloor: Boolean(icon?.is_floor),
+        top: icon?.top_height ?? null
+      }
+    })
+  )
+)
+
 function elementStyle(element) {
-  return { ...footprintStyle(element), zIndex: props.iconsBySlug[element.icon]?.is_floor ? 0 : 1 }
+  return { ...footprintStyle(element), zIndex: drawingLevelById.value[element.id] }
 }
 
 /** A picture is its footprint plus its shadow, centred on the footprint. */

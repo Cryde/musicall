@@ -1,8 +1,23 @@
-// « Divers »: the riser, the musician and what stands around them.
+// « Divers »: the riser, the musician, the furniture and what stands around them.
 import * as THREE from 'three'
 import { RISER_HEIGHT } from '../../constants.js'
-import { add, boxG, cylG, facingUpstage, laptop, rboxG, tripod, tube } from '../../geometry.js'
-import { MAT, personMaterial } from '../../materials.js'
+import {
+  add,
+  boxG,
+  carryingTop,
+  chair,
+  cylG,
+  facingUpstage,
+  foldingTable,
+  highStool,
+  laptop,
+  lathe,
+  planOutlined,
+  rboxG,
+  tripod,
+  tube
+} from '../../geometry.js'
+import { fabricMaterial, leatherMaterial, MAT, personMaterial } from '../../materials.js'
 
 function buildPowerSocket(root) {
   add(root, rboxG(0.34, 0.045, 0.07, 0.012), MAT.whitePlastic, 0, 0.0225, 0)
@@ -39,6 +54,136 @@ function buildRiser(root, { width = 1, depth = 1 }) {
   }
 }
 
+/** « Table »: a folding stage table, its top carrying what is put on it. */
+function buildTable(root) {
+  planOutlined(carryingTop(foldingTable(root, 1.2, 0.6, 0.75)))
+}
+
+/** « Chaise »: the chair the accordion, the darbouka and the cello sit on, facing the audience. */
+function buildChair(root) {
+  chair(root, 0, 0, { outlined: true })
+}
+
+/** « Tabouret haut »: the stool the double bass has beside it. */
+function buildBarStool(root) {
+  highStool(root, 0, 0)
+}
+
+/** A turned wooden foot, `height` tall, its base at (x, y, z). */
+function turnedFoot(parent, x, y, z, height) {
+  const profile = [
+    [0, 0],
+    [0.022, 0],
+    [0.03, height / 3],
+    [0.024, (height * 2) / 3],
+    [0.03, height],
+    [0, height]
+  ]
+  add(parent, lathe(profile, 12), MAT.mahogany, x, y, z)
+}
+
+/**
+ * « Canapé vintage »: an old three-seat sofa with rolled arms, its back buttoned, on turned wooden
+ * feet. The fabric takes the element's colour.
+ */
+function buildSofa(root, { colour }) {
+  const fabric = fabricMaterial(colour)
+  const width = 2
+  const depth = 0.84
+  const feet = 0.09
+  for (const x of [-0.94, 0, 0.94]) {
+    for (const z of [-0.36, 0.36]) turnedFoot(root, x, 0, z, feet)
+  }
+  planOutlined(add(root, rboxG(width - 0.04, 0.2, depth - 0.04, 0.04), fabric, 0, feet + 0.1, 0))
+  // Three seat cushions between the arms.
+  for (const x of [-0.52, 0, 0.52])
+    planOutlined(add(root, rboxG(0.52, 0.13, 0.6, 0.045), fabric, x, feet + 0.26, 0.07))
+
+  // The arms: a block under a roll running front to back.
+  for (const side of [-1, 1]) {
+    const x = side * 0.89
+    add(root, rboxG(0.22, 0.36, depth, 0.05), fabric, x, feet + 0.38, 0)
+    planOutlined(add(root, cylG(0.11, 0.11, depth, 20), fabric, x, feet + 0.56, 0, Math.PI / 2))
+  }
+
+  // The back leans away from the seat, its face buttoned in a diamond pattern.
+  const back = new THREE.Group()
+  back.position.set(0, feet + 0.2, -0.3)
+  back.rotation.x = -0.14
+  root.add(back)
+  planOutlined(add(back, rboxG(1.56, 0.56, 0.2, 0.06), fabric, 0, 0.28, 0))
+  const button = cylG(0.016, 0.016, 0.014, 10).rotateX(Math.PI / 2)
+  for (const [row, y] of [0.3, 0.44].entries()) {
+    const count = 7 - row
+    for (let i = 0; i < count; i++)
+      add(back, button.clone(), fabric, (i - (count - 1) / 2) * 0.2, y, 0.1)
+  }
+}
+
+/**
+ * « Fauteuil vintage »: a leather armchair with rolled arms, a loose back cushion and brass
+ * nailheads, on turned feet with casters. The leather takes the element's colour.
+ */
+function buildArmchair(root, { colour }) {
+  const leather = leatherMaterial(colour)
+  const depth = 0.86
+  const feet = 0.14
+  for (const x of [-0.38, 0.38]) {
+    for (const z of [-0.36, 0.36]) {
+      add(root, cylG(0.016, 0.016, 0.012, 12), MAT.brass, x, 0.016, z, 0, 0, Math.PI / 2)
+      add(root, cylG(0.024, 0.02, 0.012, 12), MAT.brass, x, 0.03, z)
+      turnedFoot(root, x, 0.036, z, feet - 0.036)
+    }
+  }
+  planOutlined(add(root, rboxG(0.6, 0.22, depth - 0.02, 0.03), leather, 0, feet + 0.11, 0))
+  planOutlined(add(root, rboxG(0.6, 0.13, 0.62, 0.05), leather, 0, feet + 0.285, 0.08))
+
+  // Brass nailheads: along the foot of the front, up each arm's face, round its scroll, along its side.
+  const stud = cylG(0.007, 0.007, 0.005, 6)
+  const front = depth / 2 + 0.003
+  const studsBetween = (from, to, step) =>
+    Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
+  for (const x of studsBetween(-0.28, 0.28, 0.035))
+    add(root, stud, MAT.brass, x, feet + 0.025, front - 0.01, Math.PI / 2)
+
+  for (const side of [-1, 1]) {
+    const inner = side * 0.3
+    const outer = side * 0.46
+    add(root, rboxG(0.16, 0.42, depth, 0.03), leather, side * 0.38, feet + 0.21, 0)
+    const roll = { x: side * 0.395, y: feet + 0.45, radius: 0.095 }
+    planOutlined(
+      add(
+        root,
+        cylG(roll.radius, roll.radius, depth + 0.02, 20),
+        leather,
+        roll.x,
+        roll.y,
+        0.01,
+        Math.PI / 2
+      )
+    )
+    for (const y of studsBetween(feet + 0.025, feet + 0.39, 0.035)) {
+      add(root, stud, MAT.brass, inner + side * 0.012, y, front, Math.PI / 2)
+      add(root, stud, MAT.brass, outer - side * 0.012, y, front, Math.PI / 2)
+    }
+    for (let i = 0; i < 12; i++) {
+      const angle = THREE.MathUtils.degToRad(-50 + (i * 280) / 11)
+      const x = roll.x + side * Math.cos(angle) * 0.078
+      add(root, stud, MAT.brass, x, roll.y + Math.sin(angle) * 0.078, front + 0.02, Math.PI / 2)
+    }
+    for (const z of studsBetween(-0.4, 0.4, 0.04))
+      add(root, stud, MAT.brass, outer + side * 0.003, feet + 0.025, z, 0, 0, Math.PI / 2)
+  }
+
+  // The back frame leans away, its loose cushion in front of it.
+  const back = new THREE.Group()
+  back.position.set(0, feet + 0.22, -0.33)
+  back.rotation.x = -0.12
+  root.add(back)
+  planOutlined(add(back, rboxG(0.76, 0.58, 0.14, 0.05), leather, 0, 0.29, -0.03))
+  planOutlined(add(back, rboxG(0.58, 0.46, 0.16, 0.07), leather, 0, 0.3, 0.1))
+}
+
 function buildMusicStand(root) {
   const inner = facingUpstage(root)
   tripod(inner, 0, 0, 0.26, 0.25, MAT.plastic, 0.008)
@@ -59,6 +204,11 @@ function buildLaptop(root) {
   tube(inner, [0, 0.3, 0], [0, 0.92, 0], 0.012, MAT.plastic)
   add(inner, boxG(0.38, 0.016, 0.3), MAT.plastic, 0, 0.93, 0)
   laptop(inner, 0, 0.946, 0.02, -0.28)
+}
+
+/** « Ordinateur portable seul »: the laptop without its stand, open toward its player, to put on a table, a rack or an amp. */
+function buildLaptopAlone(root) {
+  laptop(facingUpstage(root), 0, 0.008, 0, -0.28)
 }
 
 function buildPerson(root, { colour }) {
@@ -85,12 +235,18 @@ function buildPerson(root, { colour }) {
 }
 
 /** The slugs whose model takes the element's colour, so the 3D view builds one per colour. */
-export const COLOURED = ['person_marker']
+export const COLOURED = ['sofa', 'armchair', 'person_marker']
 
 export const BUILDERS = {
   power_socket: buildPowerSocket,
   riser: buildRiser,
+  table: buildTable,
+  chair: buildChair,
+  bar_stool: buildBarStool,
+  sofa: buildSofa,
+  armchair: buildArmchair,
   music_stand: buildMusicStand,
   laptop: buildLaptop,
+  laptop_alone: buildLaptopAlone,
   person_marker: buildPerson
 }

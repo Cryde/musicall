@@ -12,6 +12,7 @@ import {
   cylG,
   facingUpstage,
   guitarNeck,
+  highStool,
   oneTexel,
   outlineUv,
   rboxG,
@@ -1218,32 +1219,6 @@ function buildAcousticBass(root) {
   })
   retint(guitar, MAT.whitePlastic, M.cream)
   onStand(root, guitar, ACOUSTIC_BASS)
-}
-
-/** A high stool: padded seat, four splayed legs, a foot ring. */
-function highStool(parent, x, z) {
-  const seat = 0.74
-  add(parent, cylG(0.17, 0.16, 0.06, 24), MAT.plastic, x, seat, z)
-  add(parent, cylG(0.12, 0.12, 0.02, 20), MAT.chrome, x, seat - 0.04, z)
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2
-    tube(
-      parent,
-      [x + Math.cos(a) * 0.1, seat - 0.045, z + Math.sin(a) * 0.1],
-      [x + Math.cos(a) * 0.2, 0.014, z + Math.sin(a) * 0.2],
-      0.011,
-      MAT.chrome
-    )
-    add(
-      parent,
-      cylG(0.014, 0.016, 0.014, 10),
-      MAT.rubber,
-      x + Math.cos(a) * 0.2,
-      0.007,
-      z + Math.sin(a) * 0.2
-    )
-  }
-  add(parent, new THREE.TorusGeometry(0.158, 0.008, 6, 32), MAT.chrome, x, 0.3, z, Math.PI / 2)
 }
 
 /** An upright bass on its endpin, leaning back a little, its high stool beside it: about 1.8 m. */

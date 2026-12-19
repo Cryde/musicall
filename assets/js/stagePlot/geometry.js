@@ -63,6 +63,13 @@ export function tripod(parent, x, z, hubY, spread, material, radius = 0.01, phas
   }
 }
 
+/** Four round feet under a cabinet, `y` tall. */
+export function feet(parent, halfX, halfZ, material, y) {
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1])
+      add(parent, cylG(0.018, 0.02, y, 12), material, sx * halfX, y / 2, sz * halfZ)
+}
+
 export function casters(parent, halfX, halfZ) {
   for (const [x, z] of [
     [-halfX, -halfZ],
@@ -86,6 +93,21 @@ export function facingUpstage(root) {
   inner.userData.facesUpstage = true
   root.add(inner)
   return inner
+}
+
+/**
+ * Marks the part whose top carries what stands on the model: a table top, an amp's head, a rack.
+ * bake() measures its height, which the artwork script writes to the manifest.
+ */
+export function carryingTop(mesh) {
+  mesh.userData.carries = true
+  return mesh
+}
+
+/** Marks a rounded part with no crease to ink: bake() outlines it as seen from above instead. */
+export function planOutlined(mesh) {
+  mesh.userData.planOutlined = true
+  return mesh
 }
 
 /** Names the part a catalogue tile frames instead of the whole model: a tambourine, not the stand it is clipped to. */
@@ -302,17 +324,65 @@ export function laptop(parent, x, y, z, lidTilt) {
   add(lid, new THREE.PlaneGeometry(0.29, 0.18), MAT.laptopScreen, 0, 0.108, 0.0045)
 }
 
+/** A folding table: a white top at height `top` on steel legs, braced at each end. Returns the top. */
+export function foldingTable(parent, width, depth, top) {
+  const board = add(parent, rboxG(width, 0.035, depth, 0.012), MAT.whitePlastic, 0, top - 0.0175, 0)
+  const hx = width / 2 - 0.05
+  const hz = depth / 2 - 0.05
+  for (const x of [-hx, hx]) {
+    for (const z of [-hz, hz]) {
+      tube(parent, [x, 0.01, z], [x, top - 0.035, z], 0.014, MAT.steel, 10)
+      add(parent, cylG(0.018, 0.018, 0.02, 10), MAT.steel, x, 0.01, z)
+    }
+    tube(parent, [x, 0.12, -hz], [x, 0.12, hz], 0.011, MAT.steel)
+    tube(parent, [x, 0.12, 0], [x * 0.55, top - 0.035, 0], 0.01, MAT.steel)
+  }
+  return board
+}
+
 export function throne(parent, x = 0, z = 0) {
   add(parent, cylG(0.18, 0.165, 0.09, 24), MAT.plastic, x, 0.53, z)
   add(parent, cylG(0.022, 0.022, 0.4, 10), MAT.chrome, x, 0.29, z)
   tripod(parent, x, z, 0.14, 0.27, MAT.chrome, 0.012, Math.PI / 2)
 }
 
-/** A stage chair without armrests, the backline's « Chaise sans accoudoirs », facing +z. Returns the seat's height. */
-export function chair(parent, x = 0, z = 0) {
+/** A high stool: padded seat, four splayed legs, a foot ring. */
+export function highStool(parent, x, z) {
+  const seat = 0.74
+  add(parent, cylG(0.17, 0.16, 0.06, 24), MAT.plastic, x, seat, z)
+  add(parent, cylG(0.12, 0.12, 0.02, 20), MAT.chrome, x, seat - 0.04, z)
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2
+    tube(
+      parent,
+      [x + Math.cos(a) * 0.1, seat - 0.045, z + Math.sin(a) * 0.1],
+      [x + Math.cos(a) * 0.2, 0.014, z + Math.sin(a) * 0.2],
+      0.011,
+      MAT.chrome
+    )
+    add(
+      parent,
+      cylG(0.014, 0.016, 0.014, 10),
+      MAT.rubber,
+      x + Math.cos(a) * 0.2,
+      0.007,
+      z + Math.sin(a) * 0.2
+    )
+  }
+  add(parent, new THREE.TorusGeometry(0.158, 0.008, 6, 32), MAT.chrome, x, 0.3, z, Math.PI / 2)
+}
+
+/**
+ * A stage chair without armrests, the backline's « Chaise sans accoudoirs », facing +z. Returns the
+ * seat's height. `outlined` draws its seat and back on the plan, for the chair on its own.
+ */
+export function chair(parent, x = 0, z = 0, { outlined = false } = {}) {
   const seat = 0.46
-  add(parent, rboxG(0.44, 0.05, 0.42, 0.016), MAT.plastic, x, seat - 0.025, z)
-  add(parent, rboxG(0.42, 0.22, 0.035, 0.014), MAT.plastic, x, 0.74, z - 0.225, -0.1)
+  const parts = [
+    add(parent, rboxG(0.44, 0.05, 0.42, 0.016), MAT.plastic, x, seat - 0.025, z),
+    add(parent, rboxG(0.42, 0.22, 0.035, 0.014), MAT.plastic, x, 0.74, z - 0.225, -0.1)
+  ]
+  if (outlined) parts.forEach(planOutlined)
   for (const side of [-1, 1]) {
     const sx = x + side * 0.2
     tube(parent, [sx, 0.012, z + 0.19], [sx, seat - 0.05, z + 0.19], 0.011, MAT.chrome)

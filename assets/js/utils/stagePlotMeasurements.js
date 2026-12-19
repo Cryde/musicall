@@ -15,8 +15,8 @@ import {
 /** How long the tick across each end of a dimension line is, in metres. */
 const MEASUREMENT_TICK_METRES = 0.09
 
-/** A document element as the measurements read it. */
-function onFloor(element, icon, stage) {
+/** A document element where it stands: its centre in metres, its footprint and its turn. */
+export function onFloor(element, icon, stage) {
   return {
     centre: toMetres(element, stage),
     size: footprintOf(element, icon, stageWidthOf(stage)),

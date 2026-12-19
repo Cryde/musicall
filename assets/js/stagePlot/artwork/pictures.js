@@ -31,8 +31,8 @@ const PUSHED_BACK = {
 }
 
 /**
- * Every picture of one slug, keyed by its path under the output directory, and the footprint the
- * manifest records. The plan pictures are centred on the model's footprint, which buildModel() puts
+ * Every picture of one slug, keyed by its path under the output directory, and the footprint and
+ * the top the manifest records. The plan pictures are centred on the model's footprint, which buildModel() puts
  * on the origin, and they are `pixelsPerMetre` dense.
  */
 export function renderPictures(
@@ -57,8 +57,8 @@ export function renderPictures(
   }
   shadow.texture.dispose()
   model.traverse((object) => object.geometry?.dispose())
-  const { size } = model.userData
-  return { files, footprint: { width: size.x, depth: size.z } }
+  const { size, top } = model.userData
+  return { files, footprint: { width: size.x, depth: size.z }, top }
 }
 
 function scaled({ width, height }, scale) {

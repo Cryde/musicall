@@ -15,6 +15,14 @@ export const TAGS = {
     fr: 'retour de scene wedge enceinte bain de pied',
     en: 'wedge monitor floor monitor speaker foldback'
   },
+  pa_speaker: {
+    fr: 'enceinte sur pied sono facade diffusion haut-parleur',
+    en: 'pa speaker on stand loudspeaker front of house tripod'
+  },
+  subwoofer: {
+    fr: 'caisson de basse sub subwoofer basses sono',
+    en: 'subwoofer sub bass bin pa'
+  },
   in_ear_pack: {
     fr: 'in-ear iem oreillettes retour hf',
     en: 'in-ear iem in ear monitors earpieces beltpack wireless rf'

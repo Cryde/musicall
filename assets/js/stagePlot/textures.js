@@ -41,6 +41,65 @@ export function knobRing(ctx, x, y, r) {
   }
 }
 
+/** A perforated metal grille over its speakers, painted for one baffle: cones and horns in metres from its centre. */
+export function speakerGrille(width, height, { metal, cones, horns = [], px = 512 }) {
+  return canvasTexture(px, Math.round((px * height) / width), (ctx, w, h) => {
+    const s = w / width
+    const at = (x, y) => [w / 2 + x * s, h / 2 - y * s]
+    ctx.fillStyle = '#0c0d0f'
+    ctx.fillRect(0, 0, w, h)
+    for (const { x, y, r } of cones) {
+      const [cx, cy] = at(x, y)
+      ctx.fillStyle = '#5d6067'
+      circle(ctx, cx, cy, r * s)
+      ctx.fillStyle = '#25272b'
+      circle(ctx, cx, cy, r * 0.92 * s)
+      const cone = ctx.createRadialGradient(cx, cy, r * 0.2 * s, cx, cy, r * 0.85 * s)
+      cone.addColorStop(0, '#1b1c20')
+      cone.addColorStop(1, '#3d4046')
+      ctx.fillStyle = cone
+      circle(ctx, cx, cy, r * 0.85 * s)
+      const cap = ctx.createRadialGradient(
+        cx - r * 0.07 * s,
+        cy - r * 0.07 * s,
+        0,
+        cx,
+        cy,
+        r * 0.25 * s
+      )
+      cap.addColorStop(0, '#80838a')
+      cap.addColorStop(1, '#2e3035')
+      ctx.fillStyle = cap
+      circle(ctx, cx, cy, r * 0.25 * s)
+    }
+    for (const horn of horns) {
+      const [cx, cy] = at(horn.x, horn.y)
+      ctx.fillStyle = '#5d6067'
+      ctx.fillRect(cx - (horn.w / 2) * s, cy - (horn.h / 2) * s, horn.w * s, horn.h * s)
+      ctx.fillStyle = '#141518'
+      ctx.fillRect(
+        cx - (horn.w / 2 - 0.007) * s,
+        cy - (horn.h / 2 - 0.007) * s,
+        (horn.w - 0.014) * s,
+        (horn.h - 0.014) * s
+      )
+    }
+    // The sheet: solid metal with staggered round holes punched out, laid over the speakers.
+    const sheet = document.createElement('canvas')
+    sheet.width = w
+    sheet.height = h
+    const m = sheet.getContext('2d')
+    m.fillStyle = metal
+    m.fillRect(0, 0, w, h)
+    m.globalCompositeOperation = 'destination-out'
+    const pitch = 0.008 * s
+    for (let row = 0, y = pitch / 2; y < h; y += pitch * 0.866, row++) {
+      for (let x = row % 2 ? pitch : pitch / 2; x < w; x += pitch) circle(m, x, y, pitch * 0.34)
+    }
+    ctx.drawImage(sheet, 0, 0)
+  })
+}
+
 export const TEXTURES = lazyRecord({
   grilleCloth: () =>
     canvasTexture(

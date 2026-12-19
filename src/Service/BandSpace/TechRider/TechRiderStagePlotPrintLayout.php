@@ -120,7 +120,18 @@ readonly class TechRiderStagePlotPrintLayout
             $elements[] = $this->element($printedElement, $channelsSide, $millimetresPerMetre, $workspace, $uploads);
         }
 
-        usort($elements, static fn (array $a, array $b): int => $b['floor'] <=> $a['floor']);
+        // A floor element under everything, and what stands on something over it, as the Plan draws them.
+        $levels = TechRiderStagePlotStacking::levels(array_map(fn (array $printedElement): array => [
+            'x' => $printedElement['frame']->centreX,
+            'y' => $printedElement['frame']->centreY,
+            'width' => $printedElement['footprint']['width'] * $millimetresPerMetre,
+            'depth' => $printedElement['footprint']['depth'] * $millimetresPerMetre,
+            'rotation' => $printedElement['rotation'],
+            'floor' => $printedElement['icon']->isFloor(),
+            'carries' => $this->artwork->topHeight($printedElement['icon']) !== null,
+        ], $printedElements));
+        uksort($elements, static fn (int $a, int $b): int => $levels[$a] <=> $levels[$b]);
+        $elements = array_values($elements);
 
         $legend = [];
         foreach (is_array($document['legend'] ?? null) ? $document['legend'] : [] as $entry) {
@@ -234,7 +245,6 @@ readonly class TechRiderStagePlotPrintLayout
             'rotation' => $printedElement['rotation'],
             'picture_width' => round($picture['width'] * $millimetresPerMetre, 3),
             'picture_height' => round($picture['depth'] * $millimetresPerMetre, 3),
-            'floor' => $icon->isFloor(),
             // A resizable element is outlined by a border in its ink, so it has no ink picture to print.
             'outline' => $isResizable ? round(self::RISER_OUTLINE_METRES * $millimetresPerMetre, 3) : null,
             'ink' => $ink,

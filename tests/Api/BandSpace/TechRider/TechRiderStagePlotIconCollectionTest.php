@@ -45,7 +45,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertCount(116, $body['member']);
+        $this->assertCount(124, $body['member']);
         $sections = [];
         foreach ($body['member'] as $entry) {
             $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
@@ -64,9 +64,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'winds' => ['label' => 'Vents', 'position' => 5, 'icons' => 13],
             'amps' => ['label' => 'Amplis et effets', 'position' => 6, 'icons' => 10],
             'machines' => ['label' => 'Machines et DJ', 'position' => 7, 'icons' => 4],
-            'audio' => ['label' => 'Son', 'position' => 8, 'icons' => 7],
+            'audio' => ['label' => 'Son', 'position' => 8, 'icons' => 9],
             'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 17],
-            'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 5],
+            'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 11],
         ], $sections);
     }
 
@@ -106,6 +106,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_depth' => 3.113,
             'is_resizable' => false,
             'is_floor' => false,
+            'top_height' => null,
         ], $drumKit[0]);
     }
 
@@ -193,6 +194,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_depth' => 3.113,
             'is_resizable' => false,
             'is_floor' => false,
+            'top_height' => null,
         ]);
     }
 
@@ -232,6 +234,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_depth' => 3.113,
             'is_resizable' => false,
             'is_floor' => false,
+            'top_height' => null,
         ]);
     }
 
@@ -300,6 +303,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_depth' => 1.821,
             'is_resizable' => true,
             'is_floor' => true,
+            'top_height' => null,
         ]);
     }
 
@@ -332,6 +336,40 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_depth' => 2.757,
             'is_resizable' => false,
             'is_floor' => true,
+            'top_height' => null,
+        ]);
+    }
+
+    /** The table carries what is put on it: the Plan and the 3D view read its top here. */
+    public function test_the_table_carries_at_its_top(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/table', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/table',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'table',
+            'label' => 'Table',
+            'document_labels' => ['fr' => 'Table', 'en' => 'Table'],
+            'category' => 'other',
+            'category_colour' => '#64748b',
+            'family' => 'other',
+            'family_label' => 'Divers',
+            'family_position' => 10,
+            'image_url' => '/images/band_space/stage_plot/plan/light/table.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/table.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/table.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/table.webp',
+            'footprint_width' => 1.2,
+            'footprint_depth' => 0.6,
+            'picture_width' => 2.115,
+            'picture_depth' => 1.515,
+            'is_resizable' => false,
+            'is_floor' => false,
+            'top_height' => 0.75,
         ]);
     }
 

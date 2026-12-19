@@ -35,6 +35,24 @@ function silhouette(mesh, into) {
   }
 }
 
+/**
+ * A rounded box has no crease sharp enough to ink either, so a table top or a cabinet would be a
+ * blank block on the plan. The part planOutlined() names gets the rectangle it covers from above.
+ */
+function outlineFromAbove(mesh, into) {
+  const { min, max } = new THREE.Box3().setFromObject(mesh, true)
+  const corners = [
+    [min.x, min.z],
+    [max.x, min.z],
+    [max.x, max.z],
+    [min.x, max.z]
+  ].map(([x, z]) => new THREE.Vector3(x, max.y, z))
+  corners.forEach((a, i) => {
+    const b = corners[(i + 1) % corners.length]
+    into.push(a.x, a.y, a.z, b.x, b.y, b.z)
+  })
+}
+
 /** A primitive's geometry in its model's frame, with the attributes every merged geometry shares. */
 function placed(object) {
   const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone()
@@ -61,9 +79,12 @@ export function bake(root) {
   const outline = []
   let facesUpstage = false
   let subject = null
+  let top = null
   root.traverse((object) => {
     if (object.userData.facesUpstage) facesUpstage = true
     if (object.userData.tileSubject) subject = new THREE.Box3().setFromObject(object, true)
+    if (object.userData.carries)
+      top = Math.max(top ?? 0, new THREE.Box3().setFromObject(object, true).max.y)
     if (!object.isMesh) return
     if (object.userData.lightsUp) {
       addTo(lit, object)
@@ -71,6 +92,7 @@ export function bake(root) {
     }
     if (object.geometry.type === 'SphereGeometry' || object.geometry.type === 'CapsuleGeometry')
       silhouette(object, outline)
+    if (object.userData.planOutlined) outlineFromAbove(object, outline)
     addTo(buckets, object)
   })
 
@@ -91,6 +113,8 @@ export function bake(root) {
     Math.abs(bounds.max.z)
   )
   baked.userData.facesUpstage = facesUpstage
+  // How high what stands on the model stands, or null when nothing does: carryingTop() names the part.
+  baked.userData.top = top
   // Not in userData, which clone() copies through JSON for every element.
   baked.planOutline = outline
   // What the catalogue tile frames: the part tileSubject() names, or the whole model.

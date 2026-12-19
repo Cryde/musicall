@@ -88,7 +88,7 @@ try {
   let totalBytes = 0
   let changed = 0
   for (const slug of slugs) {
-    const { files, footprint } = await page.evaluate(
+    const { files, footprint, top } = await page.evaluate(
       ([name, settings]) => window.stagePlotArtwork.renderPictures(name, settings),
       [slug, SETTINGS]
     )
@@ -103,6 +103,7 @@ try {
       totalBytes += bytes.length
     }
     footprints[slug] = { width: round(footprint.width), depth: round(footprint.depth) }
+    if (top !== null) footprints[slug].top = round(top)
   }
   await removeStale(written)
 
