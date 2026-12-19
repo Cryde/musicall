@@ -467,13 +467,15 @@ const availableLists = computed(() => Object.keys(plotRows.value))
  */
 const channelsByElement = computed(() => channelRangesByElement(plotRows.value.inputs ?? []))
 
+const riderLanguage = computed(() => techRidersStore.activeRiderLanguage)
+
 function plotWith(rows) {
   return {
     elements,
     stage,
     rows,
     iconsBySlug: iconsBySlug.value,
-    language: techRidersStore.activeRiderLanguage
+    language: riderLanguage.value
   }
 }
 
