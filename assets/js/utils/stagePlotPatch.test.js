@@ -6,7 +6,7 @@ import {
   linkedRow,
   placedEntries,
   placedSuggestions,
-  resizedRiserLine,
+  resizedLine,
   suggestedRows,
   suggestionsFor
 } from './stagePlotPatch.js'
@@ -28,9 +28,22 @@ const ICON_LABELS = {
   wedge_monitor: 'Retour de scène'
 }
 
-const ICONS = Object.fromEntries(
-  Object.entries(ICON_LABELS).map(([slug, label]) => [slug, { slug, label }])
-)
+const RUG_SIZES = { width: { min: 1, max: 6 }, depth: { min: 1, max: 6 } }
+const RISER_SIZES = { width: { min: 0.5, max: 12 }, depth: { min: 0.5, max: 12 } }
+
+const ICONS = {
+  ...Object.fromEntries(
+    Object.entries(ICON_LABELS).map(([slug, label]) => [slug, { slug, label }])
+  ),
+  drum_rug: {
+    slug: 'drum_rug',
+    label: 'Tapis de batterie',
+    footprint_width: 2,
+    footprint_depth: 1.8,
+    is_resizable: true,
+    size_ranges: RUG_SIZES
+  }
+}
 
 function element(id, icon, x, y, label = ICON_LABELS[icon] ?? '') {
   return { id, icon, x, y, label }
@@ -426,7 +439,7 @@ describe('the rules of the stage around an element', () => {
     assert.deepEqual(contextFor(rug, plot).hints, [
       {
         key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
-        params: { neighbours: 'Batterie', rows: 'Tapis de batterie 2 × 1,8 m' },
+        params: { neighbours: 'Batterie', rows: 'Tapis de batterie' },
         remove: null
       }
     ])
@@ -678,7 +691,9 @@ describe('the rows of an element', () => {
 })
 
 describe("a riser's line (#1490)", () => {
-  const RISER_ICONS = { riser: { slug: 'riser', label: 'Praticable', is_resizable: true } }
+  const RISER_ICONS = {
+    riser: { slug: 'riser', label: 'Praticable', is_resizable: true, size_ranges: RISER_SIZES }
+  }
   const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: RISER_ICONS })
   const riser = (size) => ({ ...element('r', 'riser', 0.5, 0.2, 'Praticable'), ...size })
   const line = (elementId, suggestion, name) => ({ element_id: elementId, suggestion, name })
@@ -706,7 +721,7 @@ describe("a riser's line (#1490)", () => {
 
     for (const name of ['Praticable 2 × 2 m', 'Praticable']) {
       const rows = [line('r', 'riser', name)]
-      assert.deepEqual(resizedRiserLine(resized, previous, plotWith(rows)), {
+      assert.deepEqual(resizedLine(resized, previous, plotWith(rows)), {
         row: rows[0],
         name: 'Praticable 2,5 × 2 m'
       })
@@ -717,17 +732,17 @@ describe("a riser's line (#1490)", () => {
     const rows = [line('r', 'riser', 'Praticable 2,4 × 2,4 m')]
     const resized = riser({ scale: 4, width: 3 })
 
-    assert.deepEqual(
-      resizedRiserLine(resized, { width: undefined, depth: undefined }, plotWith(rows)),
-      { row: rows[0], name: 'Praticable 3 × 2,4 m' }
-    )
+    assert.deepEqual(resizedLine(resized, { width: undefined, depth: undefined }, plotWith(rows)), {
+      row: rows[0],
+      name: 'Praticable 3 × 2,4 m'
+    })
   })
 
   it('renames nothing when the size did not change, a line made before #1490 included', () => {
     const riserNow = riser({ width: 2, depth: 2 })
     const rows = [line('r', 'riser', 'Praticable')]
 
-    assert.equal(resizedRiserLine(riserNow, { width: 2, depth: 2 }, plotWith(rows)), null)
+    assert.equal(resizedLine(riserNow, { width: 2, depth: 2 }, plotWith(rows)), null)
   })
 
   it('leaves a name the band typed alone', () => {
@@ -735,7 +750,7 @@ describe("a riser's line (#1490)", () => {
     const previous = { width: 2, depth: 2 }
 
     for (const name of ['Estrade batterie', 'Praticable 4 × 4 m', 'Praticable 3 × 2 m']) {
-      assert.equal(resizedRiserLine(resized, previous, plotWith([line('r', 'riser', name)])), null)
+      assert.equal(resizedLine(resized, previous, plotWith([line('r', 'riser', name)])), null)
     }
   })
 
@@ -747,10 +762,49 @@ describe("a riser's line (#1490)", () => {
       line('r', 'stand', 'Praticable 2 × 2 m')
     ]
 
-    assert.equal(resizedRiserLine(resized, previous, plotWith(others)), null)
+    assert.equal(resizedLine(resized, previous, plotWith(others)), null)
 
     const rows = [...others, line('r', 'riser', 'Praticable 2 × 2 m')]
-    assert.equal(resizedRiserLine(resized, previous, plotWith(rows)).row, rows[2])
+    assert.equal(resizedLine(resized, previous, plotWith(rows)).row, rows[2])
+  })
+})
+
+describe("a drum rug's line (#1527)", () => {
+  const rug = (size) => ({ ...element('rug', 'drum_rug', 0.5, 0.35), ...size })
+  const line = (name) => ({ element_id: 'rug', suggestion: 'rug', name })
+  const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: ICONS })
+
+  it('is named from its size, like a riser', () => {
+    const sized = rug({ width: 3, depth: 2.5 })
+
+    assert.deepEqual(
+      placing(sized, plotOf([sized], { backline: [] })).backline.map((row) => row.name),
+      ['Tapis de batterie 3 × 2,5 m']
+    )
+  })
+
+  it('names a drum rug saved before it could be sized from the 2 × 1,8 m it was drawn as', () => {
+    assert.equal(suggestionsFor(rug({}), ICONS, STAGE)[0].name, 'Tapis de batterie 2 × 1,8 m')
+  })
+
+  it('follows a resize, the line of a drum rug saved before it could be sized included', () => {
+    const rows = [line('Tapis de batterie 2 × 1,8 m')]
+
+    assert.deepEqual(
+      resizedLine(
+        rug({ width: 3, depth: 1.8 }),
+        { width: undefined, depth: undefined },
+        plotWith(rows)
+      ),
+      { row: rows[0], name: 'Tapis de batterie 3 × 1,8 m' }
+    )
+  })
+
+  it('leaves the line of a drum kit alone, which names no size', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const rows = [{ element_id: 'kit', suggestion: 'rug', name: 'Tapis de batterie' }]
+
+    assert.equal(resizedLine(kit, { width: 2, depth: 2 }, plotWith(rows)), null)
   })
 })
 
@@ -770,6 +824,7 @@ describe('on an English rider (#1498)', () => {
       slug: 'riser',
       label: 'Praticable',
       is_resizable: true,
+      size_ranges: RISER_SIZES,
       document_labels: { fr: 'Praticable', en: 'Riser' }
     }
   }
@@ -860,12 +915,9 @@ describe('on an English rider (#1498)', () => {
     })
 
     assert.equal(
-      resizedRiserLine(resized, { width: 2, depth: 2 }, plotWith('Riser 2 × 2 m')).name,
+      resizedLine(resized, { width: 2, depth: 2 }, plotWith('Riser 2 × 2 m')).name,
       'Riser 2.5 × 2 m'
     )
-    assert.equal(
-      resizedRiserLine(resized, { width: 2, depth: 2 }, plotWith('Praticable 2 × 2 m')),
-      null
-    )
+    assert.equal(resizedLine(resized, { width: 2, depth: 2 }, plotWith('Praticable 2 × 2 m')), null)
   })
 })

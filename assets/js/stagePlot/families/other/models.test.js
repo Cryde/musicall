@@ -27,3 +27,25 @@ describe('the furniture', () => {
       assert.equal(buildModel(slug).userData.top, null, slug)
   })
 })
+
+/** The decor (#1527), each one the plot sizes at the largest size it allows: its fringe and border grow with it. */
+const DECOR = {
+  rug: { width: 6, depth: 6 },
+  backdrop: { width: 12 },
+  roll_up_banner: {},
+  floor_lamp: {},
+  crt_tv: {},
+  flat_screen: {},
+  stage_fan: {}
+}
+
+describe('the decor', () => {
+  for (const [slug, size] of Object.entries(DECOR)) {
+    it(`${slug} stays within ${MAX_TRIANGLES} triangles and ${MAX_MATERIALS} materials`, () => {
+      const model = buildModel(slug, { colour: '#7a3b1e', ...size })
+
+      assert.ok(triangles(model) <= MAX_TRIANGLES, `${triangles(model)} triangles`)
+      assert.ok(meshes(model).length <= MAX_MATERIALS, `${meshes(model).length} materials`)
+    })
+  }
+})

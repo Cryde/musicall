@@ -70,7 +70,12 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $picture = $this->artwork->pictureSize($icon);
         $resource->pictureWidth = $picture['width'];
         $resource->pictureDepth = $picture['depth'];
-        $resource->isResizable = $icon->isResizable();
+        $resizable = $icon->isResizable();
+        $resource->isResizable = $resizable;
+        $resource->sizeRanges = $resizable ? $icon->sizeRanges() : null;
+        $slice = $resizable ? $this->artwork->sliceMargin($icon) : null;
+        $resource->sliceWidth = $slice === null ? null : round($slice['width'], 3);
+        $resource->sliceDepth = $slice === null ? null : round($slice['depth'], 3);
         $resource->isFloor = $icon->isFloor();
         $resource->topHeight = $this->artwork->topHeight($icon);
 

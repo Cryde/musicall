@@ -26,7 +26,9 @@ local Chrome (`playwright-core`, no browser download), encodes the pictures the 
   names with `tileSubject()`;
 - `manifest.json`: each model's footprint, `width` and `depth` in metres, and the pictures'
   `pixels_per_metre`. A plan picture is centred on its footprint, and its size in metres is its size
-  in pixels divided by `pixels_per_metre`: wider than the footprint, by its shadow.
+  in pixels divided by `pixels_per_metre`: wider than the footprint, by its shadow. A model that
+  carries what stands on it adds its `top`, and a resizable one the `ends` it keeps as it stretches
+  (`fixedEnds()`).
 
 The output is deterministic: a second run changes no file unless a model changed. It runs on a
 developer's machine, never in CI, and its output is committed. The light fill and the ink were
@@ -37,20 +39,20 @@ warns when it finds another.
 ## Formats, and their weight
 
 The pictures are committed, so the script warns when they pass 5 MiB (5,242,880 bytes) together,
-the manifest included. 102 models weigh 3,180,888 bytes (3.03 MiB): 2,061,992 bytes (1.97 MiB) under
-the budget, room for about 66 more models at today's average of 31,185 bytes (#1495).
+the manifest included. 133 models weigh 3,956,445 bytes (3.77 MiB): 1,286,435 bytes (1.23 MiB) under
+the budget, room for about 43 more models at today's average of 29,676 bytes (#1527).
 
 | Set | Format | Bytes |
 |---|---|---|
-| `plan/light` | lossless WebP, by cwebp | 1,875,048 |
-| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 887,296 |
-| `plan/ink` | lossless WebP, by cwebp | 247,914 |
-| `thumb` | lossy WebP, 168 pixels square | 163,546 |
-| `manifest.json` | JSON, counted in the budget too | 7,084 |
-| Total | | 3,180,888 |
+| `plan/light` | lossless WebP, by cwebp | 2,334,442 |
+| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,125,914 |
+| `plan/ink` | lossless WebP, by cwebp | 285,890 |
+| `thumb` | lossy WebP, 168 pixels square | 200,684 |
+| `manifest.json` | JSON, counted in the budget too | 9,515 |
+| Total | | 3,956,445 |
 
 - **The light fill and the ink mask are lossless**, because the PDF reads them with GD, which tints
-  the ink and puts the riser's slices together: every pixel has to come back as it was drawn. GD reads
+  the ink and puts a resizable element's slices together: every pixel has to come back as it was drawn. GD reads
   a lossless WebP with alpha as truecolour, which the ink's tint needs. They are encoded by libwebp's
   own encoder at its best effort (`cwebp -lossless -z 9`, `artwork/cwebp.js`), fed the grey and the
   alpha as a PAM. Chrome's lossless WebP is larger than a well filtered PNG of the same pixels, while
@@ -59,8 +61,8 @@ the budget, room for about 66 more models at today's average of 31,185 bytes (#1
   a quality of 0.8, which shows no artefact on their smooth shading, and are written without the
   colour profile Chrome tags them with (`artwork/webp.js`), since a browser draws an untagged picture
   as sRGB. The dark fill is at 0.4 of the light fill's density, which the Plan does not show: the ink
-  draws its edges at full density, the browser scales the fill to the same metres, and the riser's
-  slices are cut in percentages. The tile is a tile's width at 2x on a 390 px phone, 84 CSS pixels
+  draws its edges at full density, the browser scales the fill to the same metres, and a resizable
+  element's slices are cut in percentages. The tile is a tile's width at 2x on a 390 px phone, 84 CSS pixels
   three to a row; a desktop tile is narrower.
 
 ## How they are drawn at real scale (#1463)
@@ -75,12 +77,15 @@ picture size, so the editor needs no pixel arithmetic of its own.
   `TechRiderStagePlotArtwork` writes once per icon and colour under the cache directory. A CSS mask
   does not do: Gotenberg serves an uploaded one from `file://`, where Chromium never applies it, and
   one inlined as a data URI prints a hairline of its colour along the edges of its box.
-- **The riser** is the one element the plot sizes. Its picture is a 1 m square drawn from its nine
-  slices, so its shadow keeps its size around any width and depth, with its outline drawn as a border
-  of the ink's line width. The Plan slices it with CSS `border-image`; the PDF prints the slices put
-  together into one picture at the riser's size, because nine pictures side by side print a dark line
-  along every seam through the shadow. That picture is written in the export's own directory, which
-  the renderer deletes: any size a client sends would otherwise add a file the cache never drops.
+- **A resizable element** (the riser, the drum rug, the rug, the backdrop's width) is sized by the
+  plot, within the range its catalogue entry gives as `size_ranges`. Its picture is drawn from its
+  nine slices, so its shadow keeps its size around any width and depth, and so do the `ends` of its
+  model that must not stretch: a backdrop's stands, a rug's fringe and border. The catalogue serves
+  the slices' border as `slice_width` and `slice_depth`. Its outline is drawn as a border of the ink's
+  line width. The Plan slices it with CSS `border-image`; the PDF prints the slices put together into
+  one picture at the element's size, because nine pictures side by side print a dark line along every
+  seam through the shadow. That picture is written in the export's own directory, which the renderer
+  deletes: any size a client sends would otherwise add a file the cache never drops.
 
 ## Licence
 

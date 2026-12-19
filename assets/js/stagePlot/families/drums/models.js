@@ -11,6 +11,7 @@ import {
   cymbalGeometry,
   drum,
   facingUpstage,
+  fixedEnds,
   rboxG,
   throne,
   tripod,
@@ -825,16 +826,23 @@ function buildCymbalBoom(root) {
   centreFootprint(model)
 }
 
-/** « Tapis de batterie »: 2 x 1.8 m, a fringe on both short ends. */
-function buildDrumRug(root) {
-  const width = 1.92
-  const depth = 1.8
-  add(root, boxG(width, 0.012, depth), M.rug, 0, 0.006, 0)
+/** The fringe at a drum rug's two short ends, which keeps its length as the plot stretches the rug. */
+const DRUM_RUG_FRINGE = 0.04
+
+/**
+ * « Tapis de batterie »: 2 by 1.8 m fringes included until the plot sizes it (#1527), a fringe on
+ * both short ends. The rug stretches with its pattern, as the Plan's nine slices do; the fringe keeps
+ * its length.
+ */
+function buildDrumRug(root, { width = 2, depth = 1.8 }) {
+  const body = width - 2 * DRUM_RUG_FRINGE
+  add(root, boxG(body, 0.012, depth), M.rug, 0, 0.006, 0)
+  const strand = boxG(DRUM_RUG_FRINGE, 0.004, 0.012)
   for (const side of [-1, 1]) {
-    for (let z = -depth / 2 + 0.03; z < depth / 2 - 0.02; z += 0.045) {
-      add(root, boxG(0.04, 0.004, 0.012), MAT.head, side * (width / 2 + 0.02), 0.002, z)
-    }
+    for (let z = -depth / 2 + 0.03; z < depth / 2 - 0.02; z += 0.045)
+      add(root, strand, MAT.head, (side * (width - DRUM_RUG_FRINGE)) / 2, 0.002, z)
   }
+  fixedEnds(root, { width: DRUM_RUG_FRINGE })
 }
 
 /** « Paravent de batterie »: five hinged 0.6 x 1.5 m acrylic panels in an arc, open toward the drummer. */

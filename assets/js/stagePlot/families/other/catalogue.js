@@ -42,5 +42,33 @@ export const TAGS = {
   person_marker: {
     fr: 'musicien personne emplacement',
     en: 'musician person position spot'
+  },
+  rug: {
+    fr: 'tapis salon vintage decor sol',
+    en: 'rug carpet living room vintage decor floor'
+  },
+  backdrop: {
+    fr: 'toile de fond backdrop banniere logo decor fond de scene',
+    en: 'backdrop banner drape logo decor back of stage'
+  },
+  roll_up_banner: {
+    fr: 'kakemono roll up banniere enrouleur logo decor',
+    en: 'roll-up banner pull up banner stand logo decor'
+  },
+  floor_lamp: {
+    fr: 'lampadaire lampe abat-jour franges vintage salon decor',
+    en: 'floor lamp standard lamp lampshade fringe vintage living room decor'
+  },
+  crt_tv: {
+    fr: 'tele television cathodique vintage ecran decor',
+    en: 'crt tv television vintage tube screen decor'
+  },
+  flat_screen: {
+    fr: 'ecran plat television tv video projection pied roulettes',
+    en: 'flat screen television tv video display stand wheels'
+  },
+  stage_fan: {
+    fr: 'ventilateur scene ventilo vent cheveux',
+    en: 'stage fan wind machine blower hair'
   }
 }

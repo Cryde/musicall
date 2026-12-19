@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import * as THREE from 'three'
 import { LIGHTS_LAYER } from '../../constants.js'
+import { MAT } from '../../materials.js'
 import { buildModel } from '../../registry.js'
 import { TEXTURES } from '../../textures.js'
 import { BUILDERS, COLOURED } from './models.js'
@@ -44,10 +45,30 @@ describe('the lights', () => {
     })
   }
 
-  it('each has a beam, but the tube, which is the light', () => {
+  it('each has a beam, but the tube, which is the light, and the fog machines', () => {
     const withoutBeam = SLUGS.filter((slug) => !lit(buildModel(slug)).some(isBeam))
 
-    assert.deepEqual(withoutBeam, ['led_tube'])
+    assert.deepEqual(withoutBeam, ['led_tube', 'smoke_machine', 'hazer'])
+  })
+
+  it('rolls the same cloud out of every smoke machine, toward the audience and along the floor', () => {
+    const cloud = (model) => lit(model).filter((mesh) => mesh.material === MAT.smoke)
+    const [first] = cloud(buildModel('smoke_machine'))
+    const [second] = cloud(buildModel('smoke_machine'))
+    const bounds = new THREE.Box3().setFromObject(first)
+
+    assert.deepEqual(
+      first.geometry.attributes.position.array,
+      second.geometry.attributes.position.array
+    )
+    assert.ok(bounds.max.z > 3, `${bounds.max.z} m toward the audience`)
+    assert.ok(bounds.max.y < 1, `${bounds.max.y} m high`)
+  })
+
+  it('fills the stage with haze from the hazer only', () => {
+    const hazing = SLUGS.filter((slug) => buildModel(slug).userData.hazes)
+
+    assert.deepEqual(hazing, ['hazer'])
   })
 
   it("takes the element's colour in its lens and its beam", () => {

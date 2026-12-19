@@ -46,7 +46,22 @@ export const MAT = lazyRecord({
   deskScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.deskScreen }),
   laptopScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.laptopScreen }),
   ledRed: () => new THREE.MeshBasicMaterial({ color: '#ff453a' }),
-  ledBlue: () => new THREE.MeshBasicMaterial({ color: '#4cc2ff' })
+  ledBlue: () => new THREE.MeshBasicMaterial({ color: '#4cc2ff' }),
+  screenGlass: () => std('#1d2327', 0.18, 0.2),
+  whitewash: () => std('#e4dccf', 0.8),
+  fringe: () => std('#d2a443', 0.9),
+  cream: () => std('#e8dcbc', 0.95),
+  rugNavy: () => std('#1f2b45', 0.95),
+  // One colour for every puff, so the order they are drawn in changes nothing.
+  smoke: () =>
+    new THREE.MeshBasicMaterial({
+      color: '#dfe3e8',
+      alphaMap: TEXTURES.puff,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
 })
 
 export const WARM_LIGHT = '#ffd59a'
@@ -58,18 +73,15 @@ function tinted(kind, hex, create) {
   return tintedMaterials.get(key)
 }
 
+/** For a lit face drawn over the part it shares its geometry with: always in front, never flickering. */
+const DRAWN_OVER = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }
+
 /** A lens lit: drawn over its unlit glass, which shares its geometry, so it wins the depth test. */
 export const lensMaterial = (hex) =>
   tinted(
     'lens',
     hex ?? WARM_LIGHT,
-    (colour) =>
-      new THREE.MeshBasicMaterial({
-        color: colour,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -4
-      })
+    (colour) => new THREE.MeshBasicMaterial({ color: colour, ...DRAWN_OVER })
   )
 
 /** A lens switched off: frosted glass with a hint of its colour, the way the catalogue shows it. */
@@ -99,8 +111,22 @@ const fadingLight = (kind, hex, { alphaMap, opacity, additive = false }) =>
       })
   )
 
+const BEAM_OPACITY = 0.32
+/** In haze a beam is seen all along its way, so every beam reads stronger while a hazer is placed. */
+const HAZY_BEAM_OPACITY = 0.55
+let hazy = false
+const beamOpacity = () => (hazy ? HAZY_BEAM_OPACITY : BEAM_OPACITY)
+
 export const beamMaterial = (hex) =>
-  fadingLight('beam', hex, { alphaMap: TEXTURES.beamFade, opacity: 0.32 })
+  fadingLight('beam', hex, { alphaMap: TEXTURES.beamFade, opacity: beamOpacity() })
+
+/** Every beam drawn, and every beam built from now on, as haze shows it or as clear air does. */
+export function setBeamsHazy(on) {
+  hazy = on
+  for (const [key, material] of tintedMaterials) {
+    if (key.startsWith('beam|')) material.opacity = beamOpacity()
+  }
+}
 
 /** A laser's line: thin, so it is drawn bright, adding to what is behind it. */
 export const laserMaterial = (hex) =>
@@ -110,10 +136,11 @@ export const laserMaterial = (hex) =>
 export const poolMaterial = (hex) =>
   fadingLight('pool', hex, { alphaMap: TEXTURES.poolFade, opacity: 0.55, additive: true })
 
-/** Disposes the tinted materials and forgets them. */
+/** Disposes the tinted materials and forgets them, the haze with them. */
 export function releaseTintedMaterials() {
   for (const material of tintedMaterials.values()) material.dispose()
   tintedMaterials.clear()
+  hazy = false
 }
 
 /** Upholstery in the element's colour, a worn rust velvet without one. */
@@ -123,6 +150,33 @@ export const fabricMaterial = (hex) =>
 /** Leather in the element's colour, a worn brown without one. */
 export const leatherMaterial = (hex) =>
   tinted('leather', hex ?? '#3b2215', (colour) => std(colour, 0.5, 0.05))
+
+/** A printed banner or a backdrop in the element's colour, a charcoal one without. Seen from both sides. */
+export const bannerMaterial = (hex) =>
+  tinted('banner', hex ?? '#2f333b', (colour) => std(colour, 0.85, 0, { side: THREE.DoubleSide }))
+
+/** A rug's field in the element's colour, a faded red without one. */
+export const rugMaterial = (hex) => tinted('rug', hex ?? '#7d2a2a', (colour) => std(colour, 1))
+
+/** A lampshade's fabric in the element's colour, an old rose without one. Seen from inside too. */
+export const shadeMaterial = (hex) =>
+  tinted('shade', hex ?? '#d79a83', (colour) => std(colour, 0.9, 0, { side: THREE.DoubleSide }))
+
+/**
+ * A shade with the bulb on behind it: its fabric warmed and glowing, drawn over the shade it shares
+ * its geometry with.
+ */
+export const shadeGlowMaterial = (hex) =>
+  tinted(
+    'shadeGlow',
+    hex ?? '#d79a83',
+    (colour) =>
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(colour).lerp(new THREE.Color(WARM_LIGHT), 0.55),
+        side: THREE.DoubleSide,
+        ...DRAWN_OVER
+      })
+  )
 
 export const personMaterial = (hex) =>
   tinted('person', hex ?? '#a7b0bb', (colour) =>

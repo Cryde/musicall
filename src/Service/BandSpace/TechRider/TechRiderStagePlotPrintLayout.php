@@ -52,7 +52,7 @@ readonly class TechRiderStagePlotPrintLayout
     public const string DEFAULT_INK = '#23272e';
 
     /** A resizable element is drawn from its picture's nine slices, so its outline is drawn as a border this wide. */
-    public const float RISER_OUTLINE_METRES = 0.006;
+    public const float RESIZABLE_OUTLINE_METRES = 0.006;
 
     /** The scale bar takes the longest of these that fits SCALE_BAR_MAX_MM, or the shortest. */
     private const array SCALE_BAR_METRES = [10.0, 5.0, 2.0, 1.0, 0.5];
@@ -96,8 +96,8 @@ readonly class TechRiderStagePlotPrintLayout
         }
 
         // Every label keeps the side the editor stored, so the channels are placed around all of them,
-        // and around every footprint but a riser's or a drum rug's, which they may sit on. An element's
-        // own footprint never takes a side from it: its channels hang past it by the gap.
+        // and around every footprint but a floor element's (a riser, a rug), which they may sit on. An
+        // element's own footprint never takes a side from it: its channels hang past it by the gap.
         $taken = [];
         foreach ($printedElements as $printedElement) {
             if (!$printedElement['icon']->isFloor()) {
@@ -246,7 +246,7 @@ readonly class TechRiderStagePlotPrintLayout
             'picture_width' => round($picture['width'] * $millimetresPerMetre, 3),
             'picture_height' => round($picture['depth'] * $millimetresPerMetre, 3),
             // A resizable element is outlined by a border in its ink, so it has no ink picture to print.
-            'outline' => $isResizable ? round(self::RISER_OUTLINE_METRES * $millimetresPerMetre, 3) : null,
+            'outline' => $isResizable ? round(self::RESIZABLE_OUTLINE_METRES * $millimetresPerMetre, 3) : null,
             'ink' => $ink,
             'ink_image' => $isResizable ? null : $this->ink($icon, $ink, $uploads),
             'label' => $printedElement['label'],
@@ -357,8 +357,9 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * Every model has the size it was built at, except a resizable one, which the plot sizes. A riser
-     * saved before #1463 has only `scale`, and reads as the square the editor drew it as then.
+     * Every model has the size it was built at, except on the sides the plot sizes. A side not sized
+     * yet is its model's, but for a riser saved before #1463 with only `scale`, which reads as the
+     * square the editor drew it as then. storedSize() in stagePlotScale.js reads them the same way.
      *
      * @param array<array-key, mixed> $element
      *
@@ -366,25 +367,30 @@ readonly class TechRiderStagePlotPrintLayout
      */
     private function footprint(array $element, TechRiderStagePlotIcon $icon, float $stageWidth): array
     {
-        if (!$icon->isResizable()) {
-            return $this->artwork->footprint($icon);
+        $model = $this->artwork->footprint($icon);
+        $scale = is_numeric($element['scale'] ?? null) ? (float) $element['scale'] : 1.0;
+
+        $footprint = $model;
+        foreach ($icon->sizeRanges() as $side => $range) {
+            $unsized = $icon === TechRiderStagePlotIcon::Riser
+                ? TechRiderStagePlot::LEGACY_RISER_PERCENT / 100 * $scale * $stageWidth
+                : $model[$side];
+            $footprint[$side] = is_numeric($element[$side] ?? null) ? (float) $element[$side] : self::sizeWithin($unsized, $range);
         }
 
-        $scale = is_numeric($element['scale'] ?? null) ? (float) $element['scale'] : 1.0;
-        $legacySide = self::riserSide(TechRiderStagePlot::LEGACY_RISER_PERCENT / 100 * $scale * $stageWidth);
-
-        return [
-            'width' => is_numeric($element['width'] ?? null) ? (float) $element['width'] : $legacySide,
-            'depth' => is_numeric($element['depth'] ?? null) ? (float) $element['depth'] : $legacySide,
-        ];
+        return $footprint;
     }
 
-    /** Stepped and clamped as riserSide() in stagePlotScale.js, so the PDF prints the size the Plan draws. */
-    private static function riserSide(float $metres): float
+    /**
+     * Stepped and clamped as sizeWithin() in stagePlotScale.js, so the PDF prints the size the Plan draws.
+     *
+     * @param array{min: float, max: float} $range
+     */
+    private static function sizeWithin(float $metres, array $range): float
     {
         $stepped = round($metres / TechRiderStagePlot::SIZE_STEP) * TechRiderStagePlot::SIZE_STEP;
 
-        return round(min(TechRiderStagePlot::MAX_RISER_SIZE, max(TechRiderStagePlot::MIN_RISER_SIZE, $stepped)), 1);
+        return round(min($range['max'], max($range['min'], $stepped)), 1);
     }
 
     /**
@@ -396,7 +402,7 @@ readonly class TechRiderStagePlotPrintLayout
      */
     private function resizedPicture(TechRiderStagePlotIcon $icon, array $footprint): array
     {
-        $margin = $this->artwork->sliceMargin($icon);
+        $margin = $this->artwork->shadowMargin($icon);
 
         return [
             'width' => $footprint['width'] + 2 * $margin['width'],

@@ -47,7 +47,10 @@
     },
     "drum_rug": {
       "width": 2,
-      "depth": 1.8
+      "depth": 1.8,
+      "ends": {
+        "width": 0.04
+      }
     },
     "drum_shield": {
       "width": 2.305,
@@ -462,6 +465,14 @@
       "width": 0.2,
       "depth": 0.2
     },
+    "smoke_machine": {
+      "width": 0.26,
+      "depth": 0.572
+    },
+    "hazer": {
+      "width": 0.22,
+      "depth": 0.372
+    },
     "power_socket": {
       "width": 0.534,
       "depth": 0.161
@@ -506,6 +517,41 @@
     "person_marker": {
       "width": 0.63,
       "depth": 0.27
+    },
+    "rug": {
+      "width": 2,
+      "depth": 1.4,
+      "ends": {
+        "width": 0.2,
+        "depth": 0.14
+      }
+    },
+    "backdrop": {
+      "width": 3,
+      "depth": 0.7,
+      "ends": {
+        "width": 0.06
+      }
+    },
+    "roll_up_banner": {
+      "width": 0.87,
+      "depth": 0.34
+    },
+    "floor_lamp": {
+      "width": 0.556,
+      "depth": 0.556
+    },
+    "crt_tv": {
+      "width": 0.62,
+      "depth": 0.442
+    },
+    "flat_screen": {
+      "width": 1.24,
+      "depth": 0.58
+    },
+    "stage_fan": {
+      "width": 0.77,
+      "depth": 0.42
     }
   }
 }

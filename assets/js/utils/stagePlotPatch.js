@@ -122,23 +122,29 @@ export const NAMING_RULES = {
   'in-ear': (_label, upper) => `IEM ${upper.replace(/^IN-?EAR\s*/, '')}`.trim()
 }
 
-/** The line of backline a riser brings, which names the size the venue must provide (#1490). */
-const RISER_KEY = 'riser'
-
 /** « 2,5 » for 2.5 in French, "2.5" in English: a size as the rider prints it, one decimal at most. */
-const riserMetres = (language) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
+const sizeMetres = (language) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 
-/** « Praticable 2,5 × 1,5 m », width by depth, or the bare name while the catalogue is not there. */
-function riserName(name, element, iconsBySlug, stage, language) {
-  const { width, depth } = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
-  const metres = riserMetres(language)
+/**
+ * The line of backline a resizable element brings names the size the venue must provide (#1490):
+ * a riser's, a drum rug's. Known once the catalogue says the element is resizable.
+ */
+function isSizedLine(suggestion, element, iconsBySlug) {
+  return suggestion.list === 'backline' && Boolean(iconsBySlug[element.icon]?.size_ranges)
+}
 
-  return width === undefined ? name : `${name} ${metres.format(width)} × ${metres.format(depth)} m`
+/** « Praticable 2,5 × 1,5 m », width by depth, or only the width of an element sized along it. */
+function sizedName(name, element, iconsBySlug, stage, language) {
+  const size = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
+  const metres = sizeMetres(language)
+  const sides = [size.width, size.depth].filter((side) => side !== undefined)
+
+  return `${name} ${sides.map((side) => metres.format(side)).join(' × ')} m`
 }
 
 function suggestedName(element, suggestion, iconsBySlug, stage, language) {
-  if (suggestion.key === RISER_KEY) {
-    return riserName(suggestion.name, element, iconsBySlug, stage, language)
+  if (isSizedLine(suggestion, element, iconsBySlug)) {
+    return sizedName(suggestion.name, element, iconsBySlug, stage, language)
   }
   // A console's scribble strip is named after the element, a line of backline names the gear.
   if (suggestion.list === 'backline') return suggestion.name
@@ -166,25 +172,27 @@ export function suggestionsFor(
 }
 
 /**
- * The riser's line once the riser is resized (#1490): the row and the name of its new size, or null
- * when it has no line or keeps its name. A line is renamed only while its name is still one the plot
- * gives it in the rider's language, the previous size's or the bare « Praticable » of a line made
- * before sizes were named: a name the band typed stays, and so does one of another language.
+ * A resizable element's line once it is resized (#1490): the row and the name of its new size, or
+ * null when it has no line or keeps its name. A line is renamed only while its name is still one the
+ * plot gives it in the rider's language, the previous size's or the bare name of a line made before
+ * sizes were named: a name the band typed stays, and so does one of another language.
  *
- * @param {object}   element   the riser, at its new size
+ * @param {object}   element   the element, at its new size
  * @param {{width?: number, depth?: number}} previous its `width` and `depth` before, as stored:
- *                             undefined on a riser saved with only its `scale`
+ *                             undefined on an element not sized yet
  * @param {{rows: object, iconsBySlug: object, stage: object, language?: string}} plot
  * @returns {{ row: object, name: string } | null}
  */
-export function resizedRiserLine(element, previous, plot) {
+export function resizedLine(element, previous, plot) {
   const language = languageOf(plot)
-  const row = linkedRow(plot.rows.backline ?? [], element.id, RISER_KEY)
-  const suggestion = suggestionItems(element.icon, language).find(({ key }) => key === RISER_KEY)
-  if (!row || !suggestion) return null
+  const suggestion = suggestionItems(element.icon, language).find((candidate) =>
+    isSizedLine(candidate, element, plot.iconsBySlug)
+  )
+  const row = suggestion ? linkedRow(plot.rows.backline ?? [], element.id, suggestion.key) : null
+  if (!row) return null
 
-  const nameOf = (riser) =>
-    riserName(suggestion.name, riser, plot.iconsBySlug, plot.stage, language)
+  const nameOf = (sized) =>
+    sizedName(suggestion.name, sized, plot.iconsBySlug, plot.stage, language)
   const before = nameOf({ ...element, ...previous })
   const name = nameOf(element)
 

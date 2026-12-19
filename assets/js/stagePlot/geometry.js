@@ -104,6 +104,28 @@ export function carryingTop(mesh) {
   return mesh
 }
 
+/**
+ * How far in from its edges a resizable model keeps its size as the plot stretches it, in metres:
+ * a backdrop's stands, a rug's fringes. bake() keeps it, the artwork script writes it to the manifest,
+ * and the Plan and the PDF cut their nine slices there.
+ *
+ * @param {THREE.Object3D} root
+ * @param {{width?: number, depth?: number}} ends
+ */
+export function fixedEnds(root, ends) {
+  root.userData.fixedEnds = ends
+  return root
+}
+
+/**
+ * Marks a model that fills the stage with haze while the « Lumières » switch is on: the scene lays
+ * an even haze over the deck and strengthens every beam while one is placed.
+ */
+export function hazes(root) {
+  root.userData.hazes = true
+  return root
+}
+
 /** Marks a rounded part with no crease to ink: bake() outlines it as seen from above instead. */
 export function planOutlined(mesh) {
   mesh.userData.planOutlined = true

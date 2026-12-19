@@ -140,6 +140,8 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case Laser = 'laser';
     case LedTube = 'led_tube';
     case Uplight = 'uplight';
+    case SmokeMachine = 'smoke_machine';
+    case Hazer = 'hazer';
 
     case PowerSocket = 'power_socket';
     case Riser = 'riser';
@@ -148,6 +150,13 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case BarStool = 'bar_stool';
     case Sofa = 'sofa';
     case Armchair = 'armchair';
+    case Rug = 'rug';
+    case Backdrop = 'backdrop';
+    case RollUpBanner = 'roll_up_banner';
+    case FloorLamp = 'floor_lamp';
+    case CrtTv = 'crt_tv';
+    case FlatScreen = 'flat_screen';
+    case StageFan = 'stage_fan';
     case MusicStand = 'music_stand';
     case Laptop = 'laptop';
     case LaptopAlone = 'laptop_alone';
@@ -297,7 +306,9 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::LedEffect,
             self::Laser,
             self::LedTube,
-            self::Uplight => TechRiderStagePlotFamily::Lighting,
+            self::Uplight,
+            self::SmokeMachine,
+            self::Hazer => TechRiderStagePlotFamily::Lighting,
 
             self::PowerSocket,
             self::Riser,
@@ -306,6 +317,13 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::BarStool,
             self::Sofa,
             self::Armchair,
+            self::Rug,
+            self::Backdrop,
+            self::RollUpBanner,
+            self::FloorLamp,
+            self::CrtTv,
+            self::FlatScreen,
+            self::StageFan,
             self::MusicStand,
             self::Laptop,
             self::LaptopAlone,
@@ -434,6 +452,8 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::Laser => 'tech_rider_stage_plot_icon.laser',
             self::LedTube => 'tech_rider_stage_plot_icon.led_tube',
             self::Uplight => 'tech_rider_stage_plot_icon.uplight',
+            self::SmokeMachine => 'tech_rider_stage_plot_icon.smoke_machine',
+            self::Hazer => 'tech_rider_stage_plot_icon.hazer',
             self::PowerSocket => 'tech_rider_stage_plot_icon.power_socket',
             self::Riser => 'tech_rider_stage_plot_icon.riser',
             self::Table => 'tech_rider_stage_plot_icon.table',
@@ -441,6 +461,13 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::BarStool => 'tech_rider_stage_plot_icon.bar_stool',
             self::Sofa => 'tech_rider_stage_plot_icon.sofa',
             self::Armchair => 'tech_rider_stage_plot_icon.armchair',
+            self::Rug => 'tech_rider_stage_plot_icon.rug',
+            self::Backdrop => 'tech_rider_stage_plot_icon.backdrop',
+            self::RollUpBanner => 'tech_rider_stage_plot_icon.roll_up_banner',
+            self::FloorLamp => 'tech_rider_stage_plot_icon.floor_lamp',
+            self::CrtTv => 'tech_rider_stage_plot_icon.crt_tv',
+            self::FlatScreen => 'tech_rider_stage_plot_icon.flat_screen',
+            self::StageFan => 'tech_rider_stage_plot_icon.stage_fan',
             self::MusicStand => 'tech_rider_stage_plot_icon.music_stand',
             self::Laptop => 'tech_rider_stage_plot_icon.laptop',
             self::LaptopAlone => 'tech_rider_stage_plot_icon.laptop_alone',
@@ -449,17 +476,34 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     }
 
     /**
-     * Sized by the plot rather than by its model: it stores `width` and `depth`, is drawn from its
-     * picture's nine slices, and gets grips for both in the Plan.
+     * The sides the plot sizes, `width` then `depth`, each from `min` to `max` metres; none for an
+     * element its model sizes. A backdrop is sized in width only: its depth is its stands'.
+     *
+     * @return array<'width'|'depth', array{min: float, max: float}>
+     */
+    public function sizeRanges(): array
+    {
+        return match ($this) {
+            self::Riser => ['width' => ['min' => 0.5, 'max' => 12.0], 'depth' => ['min' => 0.5, 'max' => 12.0]],
+            self::DrumRug,
+            self::Rug => ['width' => ['min' => 1.0, 'max' => 6.0], 'depth' => ['min' => 1.0, 'max' => 6.0]],
+            self::Backdrop => ['width' => ['min' => 1.0, 'max' => 12.0]],
+            default => [],
+        };
+    }
+
+    /**
+     * Sized by the plot rather than by its model: it stores the sides sizeRanges() names, is drawn
+     * from its picture's nine slices, and gets a grip for each in the Plan.
      */
     public function isResizable(): bool
     {
-        return $this === self::Riser;
+        return $this->sizeRanges() !== [];
     }
 
     /** Lies on the floor, so it is drawn under every other element, whatever order they were placed in. */
     public function isFloor(): bool
     {
-        return $this === self::Riser || $this === self::DrumRug;
+        return $this === self::Riser || $this === self::DrumRug || $this === self::Rug;
     }
 }

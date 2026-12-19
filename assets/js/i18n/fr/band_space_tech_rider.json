@@ -374,7 +374,7 @@
     "rotate": "Faire pivoter {element}, actuellement {degrees} degrés",
     "rotate_tooltip": "Aligner sur le prochain quart de tour",
     "audience": "Face public",
-    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable se dimensionne avec les poignées de ses bords droit et bas."
+    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable ou un tapis se dimensionne avec les poignées de ses bords droit et bas, une toile de fond avec celle de son bord droit."
   },
   "stage_3d": {
     "view_switch": "Vue du plan de scène",

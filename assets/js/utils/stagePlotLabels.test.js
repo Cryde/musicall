@@ -245,7 +245,12 @@ describe('labelSides', () => {
     drum_kit: { slug: 'drum_kit', footprint_width: 1.8, footprint_depth: 1.6 },
     vocal_mic: { slug: 'vocal_mic', footprint_width: 0.533, footprint_depth: 0.879 },
     wedge_monitor: { slug: 'wedge_monitor', footprint_width: 0.584, footprint_depth: 0.524 },
-    riser: { slug: 'riser', is_resizable: true, is_floor: true }
+    riser: {
+      slug: 'riser',
+      is_resizable: true,
+      is_floor: true,
+      size_ranges: { width: { min: 0.5, max: 12 }, depth: { min: 0.5, max: 12 } }
+    }
   }
   const stage = { width: 8, aspect_ratio: 1.4 }
   const printed = { width: 182, fontSize: 2.1, gap: 0.8 }

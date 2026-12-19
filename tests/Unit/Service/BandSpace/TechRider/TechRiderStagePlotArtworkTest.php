@@ -100,6 +100,28 @@ class TechRiderStagePlotArtworkTest extends TestCase
     }
 
     /**
+     * A backdrop widens between its stands: 322 pixels of shadow and its 0.06 m T foot at each end are
+     * drawn as they were rendered, so a 2 m backdrop is its 3 m picture with only the banner shortened.
+     */
+    public function test_a_backdrop_keeps_its_stands_at_their_size_around_any_width(): void
+    {
+        $artwork = $this->artwork();
+        $source = $this->load($artwork->pictureFile(TechRiderStagePlotIcon::Backdrop, TechRiderStagePlotPicture::LightFill));
+        $backdrop = $this->load($artwork->resizedFile(TechRiderStagePlotIcon::Backdrop, 2, 0.7, $this->workspace));
+
+        self::assertSame([353 + 996 + 353, 1015], [imagesx($backdrop), imagesy($backdrop)]);
+        self::assertEqualsWithDelta(['width' => 0.666, 'depth' => 0.608], $artwork->sliceMargin(TechRiderStagePlotIcon::Backdrop), 0.001);
+        // Through the middle of each T foot, 338 pixels in from its end of the picture.
+        $alphas = static fn (\GdImage $picture, int $column): array => array_map(
+            static fn (int $row): int => imagecolorsforindex($picture, (int) imagecolorat($picture, $column, $row))['alpha'],
+            range(0, imagesy($picture) - 1),
+        );
+        self::assertSame($alphas($source, 338), $alphas($backdrop, 338));
+        self::assertSame($alphas($source, imagesx($source) - 339), $alphas($backdrop, imagesx($backdrop) - 339));
+        self::assertContains(0, $alphas($backdrop, 338), 'The foot is drawn there');
+    }
+
+    /**
      * Across the seam between two slices the shadow fades as smoothly as on either side of it. A row
      * drawn twice, the reason the riser is put together here, would show as a jump.
      */

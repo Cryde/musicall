@@ -20,6 +20,7 @@ import {
 import { withRollback } from '../utils/withRollback.js'
 import { DECK_HEIGHT, LIGHTS_LAYER, SCENE_LOOKS } from './constants.js'
 import { SHOW_WORK_LIGHT, stageLights } from './lights.js'
+import { setBeamsHazy } from './materials.js'
 import { BUILDERS, buildModel, COLOURED_SLUGS, releaseModelCaches } from './registry.js'
 import { TEXTURES } from './textures.js'
 
@@ -37,6 +38,9 @@ const ENVIRONMENT_INTENSITY = 0.5
 
 // Glows and the editing aids sit on layer 1, what lights up on LIGHTS_LAYER: drawn, never picked by a click.
 const DRAWN_ONLY = 1
+
+/** How high a hazer's haze fills the air over the deck, in metres. */
+const HAZE_HEIGHT = 4.5
 
 const LABEL_CLASS =
   'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-snug whitespace-nowrap shadow-sm bg-white/95 border-surface-200 text-surface-900 dark:bg-surface-900/95 dark:border-surface-700 dark:text-surface-0'
@@ -205,6 +209,19 @@ function buildStageScene(
   let dimensionLabels = []
   let audienceMark = null
 
+  // A hazer's haze: an even veil over the whole deck, shown with the « Lumières » switch while one is
+  // placed. Sized with the stage, which it is rebuilt with. Both faces, half as dense, so a camera
+  // zoomed in inside it still sees it, and one outside sees the same veil as through one face.
+  const hazeMaterial = new THREE.MeshBasicMaterial({
+    color: '#c9cfd8',
+    transparent: true,
+    opacity: 0.05,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  })
+  let haze = null
+  let hazy = false
+
   function clearStage() {
     for (const child of [...stageGroup.children]) {
       stageGroup.remove(child)
@@ -233,6 +250,12 @@ function buildStageScene(
     )
     edges.position.copy(deck.position)
     stageGroup.add(deck, edges)
+
+    haze = new THREE.Mesh(new THREE.BoxGeometry(W, HAZE_HEIGHT, D), hazeMaterial)
+    haze.position.y = DECK_HEIGHT + HAZE_HEIGHT / 2
+    haze.layers.set(LIGHTS_LAYER)
+    haze.visible = hazy
+    stageGroup.add(haze)
 
     // A line every tenth of the stage, as the Plan's grid.
     const top = DECK_HEIGHT + 0.002
@@ -371,6 +394,7 @@ function buildStageScene(
    */
   function setElements(items) {
     const present = new Set()
+    let hazes = false
     for (const item of items) {
       // An icon the server knows and this build does not draw yet stays on the Plan only.
       if (!BUILDERS[item.slug]) continue
@@ -385,12 +409,22 @@ function buildStageScene(
       if (view.key !== key) setModel(view, item, key)
       view.item = item
       fillLabel(view, item)
+      if (view.model.userData.hazes) hazes = true
     }
     for (const [id, view] of views) {
       if (!present.has(id)) removeView(id, view)
     }
     sweepPrototypes()
+    setHazy(hazes)
     layout()
+  }
+
+  /** While a hazer is placed the deck fills with haze, in which every beam reads stronger. */
+  function setHazy(on) {
+    if (on === hazy) return
+    hazy = on
+    if (haze) haze.visible = on
+    setBeamsHazy(on)
   }
 
   /** Each element on the deck, lifted onto what it stands on: a riser, a rug, a table, an amp. */
@@ -824,7 +858,7 @@ function buildStageScene(
     controls.dispose()
 
     const geometries = new Set([glowGeometry])
-    const materials = new Set([audienceMaterial, ringHitMaterial])
+    const materials = new Set([audienceMaterial, ringHitMaterial, hazeMaterial])
     const textures = new Set([audienceTexture])
     const collect = (object) => {
       if (object.geometry) geometries.add(object.geometry)

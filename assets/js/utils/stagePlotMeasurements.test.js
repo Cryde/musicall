@@ -168,7 +168,10 @@ describe('measurements', () => {
 describe('measurementsFor', () => {
   const icons = {
     guitar_amp: { is_resizable: false, footprint_width: 0.6, footprint_depth: 0.4 },
-    riser: { is_resizable: true }
+    riser: {
+      is_resizable: true,
+      size_ranges: { width: { min: 0.5, max: 12 }, depth: { min: 0.5, max: 12 } }
+    }
   }
 
   it('reads the plot in metres, each element with its model’s footprint', () => {

@@ -66,5 +66,13 @@ export const TAGS = {
   uplight: {
     fr: 'projecteur sur batterie accu sans fil uplight lumiere',
     en: 'battery uplight wireless uplighter light'
+  },
+  smoke_machine: {
+    fr: 'machine a fumee fumigene fumee lourde effet',
+    en: 'smoke machine fog machine fogger low fog effect'
+  },
+  hazer: {
+    fr: 'machine a brouillard hazer brume faisceaux effet',
+    en: 'hazer haze machine mist beams effect'
   }
 }

@@ -1,12 +1,11 @@
 import {
   DEFAULT_ASPECT_RATIO,
+  DEFAULT_RISER_SIZE,
   DEFAULT_STAGE_WIDTH,
   LEGACY_RISER_PERCENT,
   MAX_ASPECT_RATIO,
-  MAX_RISER_SIZE,
   MAX_STAGE_WIDTH,
   MIN_ASPECT_RATIO,
-  MIN_RISER_SIZE,
   MIN_STAGE_WIDTH,
   PDF_MAX_HEIGHT_MM,
   PDF_MAX_WIDTH_MM,
@@ -47,9 +46,9 @@ function steppedSize(value, min, max) {
   return Number(clamp(Math.round(value / SIZE_STEP) * SIZE_STEP, min, max).toFixed(1))
 }
 
-/** A resizable element's side as the server accepts it. */
-export function riserSide(value) {
-  return steppedSize(value, MIN_RISER_SIZE, MAX_RISER_SIZE)
+/** A side of a resizable element as the server accepts it, within the range the catalogue gives it. */
+export function sizeWithin(value, { min, max }) {
+  return steppedSize(value, min, max)
 }
 
 /** An angle in degrees as CSS rotate() turns it: clockwise, y growing down. */
@@ -59,34 +58,52 @@ export function cosSin(degrees) {
   return { cos: Math.cos(radians), sin: Math.sin(radians) }
 }
 
-/**
- * The square a riser saved with only `scale` was drawn as, `scale` times a share of the stage width,
- * kept within what a riser may measure so its next save is accepted.
- */
-export function legacyRiserSide(scale, stageWidth) {
-  return riserSide((LEGACY_RISER_PERCENT / 100) * (scale ?? 1) * stageWidth)
+const RISER = 'riser'
+
+/** The side of the square a riser saved with only `scale` was drawn as: `scale` times a share of the stage width. */
+function legacyRiserSide(scale, stageWidth) {
+  return (LEGACY_RISER_PERCENT / 100) * (scale ?? 1) * stageWidth
 }
 
 /**
- * The `width` and `depth` an element stores: its own when its icon is resizable, or for a riser saved
- * with only `scale`, the square that drew. Nothing for any other element, which its model sizes.
+ * The sides an element stores, as its catalogue entry's `size_ranges` names them: its own, or what it
+ * reads as before anyone sized it, within its range so its next save is accepted. That is its model's
+ * size, but for a riser saved with only `scale`, which reads as the square that drew. Nothing for an
+ * element its model sizes. TechRiderStagePlotPrintLayout reads them the same way.
  */
 export function storedSize(element, icon, stageWidth) {
-  if (!icon?.is_resizable) return {}
+  if (!icon?.size_ranges) return {}
 
-  const legacy = () => legacyRiserSide(element.scale, stageWidth)
+  const unsized = (side) =>
+    icon.slug === RISER
+      ? legacyRiserSide(element.scale, stageWidth)
+      : icon[side === 'width' ? 'footprint_width' : 'footprint_depth']
 
-  return { width: element.width ?? legacy(), depth: element.depth ?? legacy() }
+  return Object.fromEntries(
+    Object.entries(icon.size_ranges).map(([side, range]) => [
+      side,
+      element[side] ?? sizeWithin(unsized(side), range)
+    ])
+  )
+}
+
+/** The sides a new element stores: a riser starts as a drum riser's square, anything else at its model's size. */
+export function newElementSize(icon, stageWidth) {
+  const size = icon?.slug === RISER ? { width: DEFAULT_RISER_SIZE, depth: DEFAULT_RISER_SIZE } : {}
+
+  return storedSize(size, icon, stageWidth)
 }
 
 /**
- * What an element covers on the floor, in metres: its model's size, or the one the plot gives a
- * resizable element. An icon the catalogue does not know (yet) covers nothing.
+ * What an element covers on the floor, in metres: its model's size, but on the sides the plot sizes.
+ * An icon the catalogue does not know (yet) covers nothing.
  */
 export function footprintOf(element, icon, stageWidth) {
-  if (icon?.is_resizable) return storedSize(element, icon, stageWidth)
-
-  return { width: icon?.footprint_width ?? 0, depth: icon?.footprint_depth ?? 0 }
+  return {
+    width: icon?.footprint_width ?? 0,
+    depth: icon?.footprint_depth ?? 0,
+    ...storedSize(element, icon, stageWidth)
+  }
 }
 
 /**

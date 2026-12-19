@@ -135,15 +135,21 @@ describe('resizeDraggedElement', () => {
   const CENTRE = { x: 0, y: 0 }
   // 50 pixels to the metre: a 2 m riser is drawn 100 pixels wide, its width grip 50 pixels out.
   const PIXELS_PER_METRE = 50
+  const RISER_RANGE = { min: 0.5, max: 12 }
 
   function riser(id, values = {}) {
     return element(id, { icon: 'riser', width: 2, depth: 2, ...values })
   }
 
+  /** A drag of `axis` grabbed at `point`, within a riser's range unless told otherwise. */
+  function grab(grabbed, axis, point, range = RISER_RANGE) {
+    return startResizeDrag(grabbed, axis, range, CENTRE, point, PIXELS_PER_METRE, 1)
+  }
+
   it('resizes the riser the user grabbed after a reseed has replaced it', () => {
     const elements = [riser('a'), riser('b')]
     const grabbed = elements[0]
-    const drag = startResizeDrag(grabbed, 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
+    const drag = grab(grabbed, 'width', { x: 50, y: 0 })
 
     const reseeded = reseed(elements)
     const resized = resizeDraggedElement(drag, reseeded, { x: 100, y: 0 })
@@ -156,7 +162,7 @@ describe('resizeDraggedElement', () => {
 
   it('sizes the depth from the pointer along the depth, towards the audience', () => {
     const elements = [riser('a')]
-    const drag = startResizeDrag(elements[0], 'depth', CENTRE, { x: 0, y: 50 }, PIXELS_PER_METRE, 1)
+    const drag = grab(elements[0], 'depth', { x: 0, y: 50 })
 
     resizeDraggedElement(drag, elements, { x: 40, y: 75 })
 
@@ -167,7 +173,7 @@ describe('resizeDraggedElement', () => {
   it('follows the side turned with the riser', () => {
     // A quarter turn clockwise: the width now runs down the screen.
     const elements = [riser('a', { rotation: 90 })]
-    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 0, y: 50 }, PIXELS_PER_METRE, 1)
+    const drag = grab(elements[0], 'width', { x: 0, y: 50 })
 
     resizeDraggedElement(drag, elements, { x: 0, y: 75 })
     assert.equal(elements[0].width, 3)
@@ -178,7 +184,7 @@ describe('resizeDraggedElement', () => {
 
   it('does not jump when the grip is grabbed off its middle', () => {
     const elements = [riser('a')]
-    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 55, y: 0 }, PIXELS_PER_METRE, 1)
+    const drag = grab(elements[0], 'width', { x: 55, y: 0 })
 
     resizeDraggedElement(drag, elements, { x: 55, y: 0 })
     assert.equal(elements[0].width, 2)
@@ -189,7 +195,7 @@ describe('resizeDraggedElement', () => {
 
   it('steps by 10 cm and stays within what a riser may measure', () => {
     const elements = [riser('a')]
-    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
+    const drag = grab(elements[0], 'width', { x: 50, y: 0 })
 
     resizeDraggedElement(drag, elements, { x: 57, y: 0 })
     assert.equal(elements[0].width, 2.3)
@@ -201,9 +207,20 @@ describe('resizeDraggedElement', () => {
     assert.equal(elements[0].width, 0.5)
   })
 
+  it('stays within the range of the element grabbed, 1 to 6 m for a rug', () => {
+    const elements = [element('a', { icon: 'rug', width: 2, depth: 2 })]
+    const drag = grab(elements[0], 'width', { x: 50, y: 0 }, { min: 1, max: 6 })
+
+    resizeDraggedElement(drag, elements, { x: 5000, y: 0 })
+    assert.equal(elements[0].width, 6)
+
+    resizeDraggedElement(drag, elements, { x: -40, y: 0 })
+    assert.equal(elements[0].width, 1)
+  })
+
   it('reports nothing to resize once the riser has been deleted mid drag', () => {
     const elements = [riser('a'), riser('b')]
-    const drag = startResizeDrag(elements[0], 'width', CENTRE, { x: 50, y: 0 }, PIXELS_PER_METRE, 1)
+    const drag = grab(elements[0], 'width', { x: 50, y: 0 })
 
     assert.equal(resizeDraggedElement(drag, reseed([elements[1]]), { x: 100, y: 0 }), null)
   })
