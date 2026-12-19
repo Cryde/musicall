@@ -155,7 +155,8 @@ export const SUGGESTIONS = {
   drum_rug: {
     group: 'drums',
     role: 'kit-part',
-    items: [backline('rug', { fr: 'Tapis de batterie 2 × 1,8 m', en: 'Drum rug 2 × 1.8 m' })]
+    // Its size follows, the rug's own (#1527).
+    items: [backline('rug', { fr: 'Tapis de batterie', en: 'Drum rug' })]
   },
   drum_shield: {
     group: 'drums',

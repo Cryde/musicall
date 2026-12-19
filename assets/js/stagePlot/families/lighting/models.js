@@ -1,6 +1,6 @@
 // « Lumière »: the lights. Each is drawn facing +z and turned round by facingUpstage(), so at the
 // stage's front edge it is aimed at the band. Its lens and its beam take the element's colour; what
-// lights up shows only with the « Lumières » switch on.
+// lights up shows only with the « Lumières » switch on. The fog machines blow toward the audience.
 import * as THREE from 'three'
 import {
   add,
@@ -8,7 +8,9 @@ import {
   boxG,
   cylG,
   facingUpstage,
+  feet,
   floorPool,
+  hazes,
   lathe,
   lightsUp,
   rboxG,
@@ -444,6 +446,103 @@ function buildLaser(root, { colour }) {
   }
 }
 
+/** The same cloud every time, wherever and however often it is built. */
+const SMOKE_SEED = 1527
+
+/** A small seeded generator (mulberry32): the same numbers from 0 to 1 for the same seed. */
+function seeded(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * A puff of smoke `radius` wide at (x, y, z), squashed toward the floor: three soft squares across
+ * one another, so it reads as a ball from any side. Shown with the « Lumières » switch only.
+ */
+function puff(parent, x, y, z, radius) {
+  const square = new THREE.PlaneGeometry(radius * 2, radius * 2)
+  for (const [rx, ry] of [
+    [0, 0],
+    [0, Math.PI / 2],
+    [-Math.PI / 2, 0]
+  ]) {
+    const mesh = lightsUp(add(parent, square, MAT.smoke, x, y, z, rx, ry))
+    mesh.scale.set(1, 0.6, 1)
+  }
+}
+
+/** A box on rubber feet, `width` by `height` by `depth`, its front toward +z, with a nozzle there. */
+function fogBox(parent, { width, height, depth, nozzle }) {
+  feet(parent, width / 3, depth / 3, MAT.rubber, 0.02)
+  add(parent, rboxG(width, height, depth, 0.012), MAT.plastic, 0, 0.02 + height / 2, 0)
+  add(
+    parent,
+    new THREE.PlaneGeometry(width * 0.5, height * 0.35),
+    MAT.panel,
+    0,
+    0.02 + height * 0.55,
+    -depth / 2 - 0.001,
+    0,
+    Math.PI
+  )
+  add(
+    parent,
+    new THREE.PlaneGeometry(0.03, 0.012),
+    MAT.ledRed,
+    width * 0.3,
+    0.02 + height * 0.55,
+    -depth / 2 - 0.002,
+    0,
+    Math.PI
+  )
+  const y = 0.02 + height * 0.45
+  add(parent, cylG(nozzle, nozzle * 1.3, 0.05, 16), MAT.steel, 0, y, depth / 2 + 0.025, Math.PI / 2)
+  return { y, z: depth / 2 + 0.05 }
+}
+
+/**
+ * « Machine à fumée »: a box with its handle on top and its nozzle toward the audience. With the
+ * switch on, a cloud rolls out of the nozzle and along the floor, a few metres long: fixed, laid out
+ * from a seed, so it is the same in every view.
+ */
+function buildSmokeMachine(root) {
+  const nozzle = fogBox(root, { width: 0.26, height: 0.2, depth: 0.52, nozzle: 0.022 })
+  for (const z of [-0.14, 0.14]) add(root, boxG(0.02, 0.07, 0.02), MAT.plastic, 0, 0.25, z)
+  tube(root, [0, 0.28, -0.14], [0, 0.28, 0.14], 0.012, MAT.rubber)
+
+  const random = seeded(SMOKE_SEED)
+  const puffs = 34
+  const length = 3.4
+  for (let i = 0; i < puffs; i++) {
+    const along = i / (puffs - 1)
+    const radius = 0.08 + along * 0.55 + random() * 0.12
+    const drift = (random() - 0.5) * along * 1.4
+    // Out of the nozzle, then down onto the floor it rolls along.
+    const y = Math.max(radius * 0.45, nozzle.y * (1 - along * 4))
+    puff(root, drift, y, nozzle.z + radius * 0.5 + along * length, radius)
+  }
+}
+
+/**
+ * « Machine à brouillard (hazer) »: a smaller box, a thin plume at its nozzle. With the switch on it
+ * fills the stage with an even haze, which the scene lays while one is placed.
+ */
+function buildHazer(root) {
+  hazes(root)
+  const nozzle = fogBox(root, { width: 0.22, height: 0.18, depth: 0.32, nozzle: 0.016 })
+  const random = seeded(SMOKE_SEED + 1)
+  for (let i = 0; i < 4; i++) {
+    const radius = 0.06 + i * 0.05
+    puff(root, (random() - 0.5) * 0.05, nozzle.y + i * 0.04, nozzle.z + 0.05 + i * 0.12, radius)
+  }
+}
+
 export const BUILDERS = {
   par_can: buildParCan,
   led_par: buildLedPar,
@@ -461,8 +560,13 @@ export const BUILDERS = {
   led_effect: buildLedEffect,
   laser: buildLaser,
   led_tube: buildLedTube,
-  uplight: buildUplight
+  uplight: buildUplight,
+  smoke_machine: buildSmokeMachine,
+  hazer: buildHazer
 }
 
-/** The slugs whose model takes the element's colour, so the 3D view builds one per colour: all but the strobe, always white. */
-export const COLOURED = Object.keys(BUILDERS).filter((slug) => slug !== 'strobe')
+/** Always white: the strobe, and the fog machines, which light nothing up but smoke and haze. */
+const UNCOLOURED = ['strobe', 'smoke_machine', 'hazer']
+
+/** The slugs whose model takes the element's colour, so the 3D view builds one per colour. */
+export const COLOURED = Object.keys(BUILDERS).filter((slug) => !UNCOLOURED.includes(slug))

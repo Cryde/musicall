@@ -525,12 +525,15 @@ export const TEXTURES = lazyRecord({
   /** Opaque at the lens (v = 1), gone at the beam's end (v = 0). */
   beamFade: () => alphaTexture(1, 128, (_u, v) => v),
   /** A pool of light: full in the middle, gone at the rim. */
-  poolFade: () =>
-    alphaTexture(64, 64, (u, v) => {
-      const fromMiddle = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2)
-      return (1 - fromMiddle) ** 1.6
-    })
+  poolFade: () => alphaTexture(64, 64, (u, v) => (1 - fromMiddle(u, v)) ** 1.6),
+  /** A puff of smoke: a soft ball, no edge to see from any side. */
+  puff: () => alphaTexture(64, 64, (u, v) => (1 + Math.cos(Math.PI * fromMiddle(u, v))) / 2)
 })
+
+/** How far (u, v) is from the texture's middle: 0 there, 1 at the rim and past it. */
+function fromMiddle(u, v) {
+  return Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2)
+}
 
 /** A texture read as an alphaMap: `alpha(u, v)` from 0 to 1 at each texel's centre. */
 function alphaTexture(width, height, alpha) {

@@ -3,11 +3,11 @@ import { describe, it } from 'node:test'
 import {
   cosSin,
   footprintOf,
-  legacyRiserSide,
+  newElementSize,
   pdfPlotWidth,
   percentOfStageWidth,
-  riserSide,
   rotatedHalfExtent,
+  sizeWithin,
   stageDepthOf,
   stageSizeFrom,
   stageWidthOf,
@@ -17,7 +17,27 @@ import {
 } from './stagePlotScale.js'
 
 const KIT = { slug: 'drum_kit', footprint_width: 1.8, footprint_depth: 1.6, is_resizable: false }
-const RISER = { slug: 'riser', footprint_width: 1, footprint_depth: 1, is_resizable: true }
+const RISER = {
+  slug: 'riser',
+  footprint_width: 1,
+  footprint_depth: 1,
+  is_resizable: true,
+  size_ranges: { width: { min: 0.5, max: 12 }, depth: { min: 0.5, max: 12 } }
+}
+const DRUM_RUG = {
+  slug: 'drum_rug',
+  footprint_width: 2,
+  footprint_depth: 1.8,
+  is_resizable: true,
+  size_ranges: { width: { min: 1, max: 6 }, depth: { min: 1, max: 6 } }
+}
+const BACKDROP = {
+  slug: 'backdrop',
+  footprint_width: 3,
+  footprint_depth: 0.6,
+  is_resizable: true,
+  size_ranges: { width: { min: 1, max: 12 } }
+}
 
 describe('stageWidthOf and stageDepthOf', () => {
   it('reads a plot saved before the width existed as 8 m wide', () => {
@@ -51,30 +71,18 @@ describe('percentOfStageWidth', () => {
   })
 })
 
-describe('riserSide', () => {
+describe('sizeWithin', () => {
   it('rounds to the step', () => {
-    assert.equal(riserSide(2.04), 2)
-    assert.equal(riserSide(2.06), 2.1)
+    assert.equal(sizeWithin(2.04, RISER.size_ranges.width), 2)
+    assert.equal(sizeWithin(2.06, RISER.size_ranges.width), 2.1)
   })
 
-  it('keeps a side within what the server accepts', () => {
-    assert.equal(riserSide(0.1), 0.5)
-    assert.equal(riserSide(30), 12)
-  })
-})
-
-describe('legacyRiserSide', () => {
-  it('reads a riser saved with a scale as 6% of the stage width per unit of scale', () => {
-    assert.equal(legacyRiserSide(1, 10), 0.6)
-    assert.equal(legacyRiserSide(2.5, 8), 1.2)
-  })
-
-  it('reads a riser with no scale at all as scale 1', () => {
-    assert.equal(legacyRiserSide(undefined, 10), 0.6)
-  })
-
-  it('keeps a tiny legacy riser above the smallest size the server accepts', () => {
-    assert.equal(legacyRiserSide(0.5, 4), 0.5)
+  it('keeps a side within the range of its element', () => {
+    assert.equal(sizeWithin(0.1, RISER.size_ranges.width), 0.5)
+    assert.equal(sizeWithin(30, RISER.size_ranges.width), 12)
+    assert.equal(sizeWithin(0.5, DRUM_RUG.size_ranges.width), 1)
+    assert.equal(sizeWithin(8, DRUM_RUG.size_ranges.depth), 6)
+    assert.equal(sizeWithin(30, BACKDROP.size_ranges.width), 12)
   })
 })
 
@@ -86,8 +94,32 @@ describe('storedSize', () => {
     })
   })
 
-  it('reads a legacy riser as a square', () => {
+  it('reads a riser saved with a scale as 6% of the stage width per unit of scale, square', () => {
     assert.deepEqual(storedSize({ icon: 'riser', scale: 2 }, RISER, 10), { width: 1.2, depth: 1.2 })
+    assert.deepEqual(storedSize({ icon: 'riser', scale: 2.5 }, RISER, 8), {
+      width: 1.2,
+      depth: 1.2
+    })
+  })
+
+  it('reads a riser with no scale at all as scale 1', () => {
+    assert.deepEqual(storedSize({ icon: 'riser' }, RISER, 10), { width: 0.6, depth: 0.6 })
+  })
+
+  it('keeps a tiny legacy riser above the smallest size the server accepts', () => {
+    assert.deepEqual(storedSize({ icon: 'riser', scale: 0.5 }, RISER, 4), {
+      width: 0.5,
+      depth: 0.5
+    })
+  })
+
+  it('reads a drum rug saved before it could be sized as its model, fringes included', () => {
+    assert.deepEqual(storedSize({ icon: 'drum_rug' }, DRUM_RUG, 8), { width: 2, depth: 1.8 })
+  })
+
+  it('stores only the width of a backdrop, whose depth its model keeps', () => {
+    assert.deepEqual(storedSize({ icon: 'backdrop', width: 6 }, BACKDROP, 8), { width: 6 })
+    assert.deepEqual(storedSize({ icon: 'backdrop' }, BACKDROP, 8), { width: 3 })
   })
 
   it('stores no size for an element its model sizes', () => {
@@ -114,8 +146,30 @@ describe('footprintOf', () => {
     })
   })
 
+  it('takes a backdrop its width from the plot and its depth from its model', () => {
+    assert.deepEqual(footprintOf({ icon: 'backdrop', width: 7.5 }, BACKDROP, 8), {
+      width: 7.5,
+      depth: 0.6
+    })
+  })
+
   it('covers nothing while the catalogue has not loaded', () => {
     assert.deepEqual(footprintOf({ icon: 'drum_kit' }, undefined, 8), { width: 0, depth: 0 })
+  })
+})
+
+describe('newElementSize', () => {
+  it('starts a riser as a drum riser, 2 m square', () => {
+    assert.deepEqual(newElementSize(RISER, 8), { width: 2, depth: 2 })
+  })
+
+  it('starts any other resizable element at its model size', () => {
+    assert.deepEqual(newElementSize(DRUM_RUG, 8), { width: 2, depth: 1.8 })
+    assert.deepEqual(newElementSize(BACKDROP, 8), { width: 3 })
+  })
+
+  it('gives an element its model sizes nothing to store', () => {
+    assert.deepEqual(newElementSize(KIT, 8), {})
   })
 })
 

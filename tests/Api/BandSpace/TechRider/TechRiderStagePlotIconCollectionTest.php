@@ -6,6 +6,7 @@ use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -45,7 +46,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertCount(124, $body['member']);
+        $this->assertCount(133, $body['member']);
         $sections = [];
         foreach ($body['member'] as $entry) {
             $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
@@ -65,8 +66,8 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'amps' => ['label' => 'Amplis et effets', 'position' => 6, 'icons' => 10],
             'machines' => ['label' => 'Machines et DJ', 'position' => 7, 'icons' => 4],
             'audio' => ['label' => 'Son', 'position' => 8, 'icons' => 9],
-            'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 17],
-            'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 11],
+            'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 19],
+            'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 18],
         ], $sections);
     }
 
@@ -105,6 +106,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_width' => 3.313,
             'picture_depth' => 3.113,
             'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
         ], $drumKit[0]);
@@ -193,6 +197,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_width' => 3.313,
             'picture_depth' => 3.113,
             'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
         ]);
@@ -233,6 +240,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_width' => 3.313,
             'picture_depth' => 3.113,
             'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
         ]);
@@ -302,23 +312,50 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_width' => 1.821,
             'picture_depth' => 1.821,
             'is_resizable' => true,
+            'size_ranges' => ['width' => ['min' => 0.5, 'max' => 12], 'depth' => ['min' => 0.5, 'max' => 12]],
+            // Its shadow, in whole pixels of its picture.
+            'slice_width' => 0.409,
+            'slice_depth' => 0.409,
             'is_floor' => true,
             'top_height' => null,
         ]);
     }
 
-    /** The drum rug lies under the kit, as the riser does, but keeps its own size. */
-    public function test_the_drum_rug_is_on_the_floor_at_a_fixed_size(): void
+    /**
+     * A drum rug and a rug lie under what stands on them and are sized by the plot, from 1 to 6 m. Their
+     * slices take in what keeps its size as they stretch: a fringe, the rug's patterned border.
+     *
+     * @param array<string, mixed> $entry
+     */
+    #[DataProvider('resizableDecor')]
+    public function test_a_resizable_entry_names_its_ranges_and_its_slices(string $slug, array $entry): void
     {
         $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
-        $this->client->request('GET', self::URL . '/drum_rug', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+        $this->client->request('GET', self::URL . '/' . $slug, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
 
         $this->assertResponseIsSuccessful();
         $this->assertJsonEquals([
             '@context' => '/api/contexts/TechRiderStagePlotIcon',
-            '@id' => self::URL . '/drum_rug',
+            '@id' => self::URL . '/' . $slug,
             '@type' => 'TechRiderStagePlotIcon',
-            'slug' => 'drum_rug',
+            'slug' => $slug,
+            ...$entry,
+            'image_url' => "/images/band_space/stage_plot/plan/light/$slug.webp",
+            'dark_image_url' => "/images/band_space/stage_plot/plan/dark/$slug.webp",
+            'ink_mask_url' => "/images/band_space/stage_plot/plan/ink/$slug.webp",
+            'thumbnail_url' => "/images/band_space/stage_plot/thumb/$slug.webp",
+            'is_resizable' => true,
+            'top_height' => null,
+        ]);
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function resizableDecor(): iterable
+    {
+        $other = ['category' => 'other', 'category_colour' => '#64748b', 'family' => 'other', 'family_label' => 'Divers', 'family_position' => 10];
+        $rugSizes = ['width' => ['min' => 1, 'max' => 6], 'depth' => ['min' => 1, 'max' => 6]];
+
+        yield 'the drum rug, its fringe kept' => ['drum_rug', [
             'label' => 'Tapis de batterie',
             'document_labels' => ['fr' => 'Tapis de batterie', 'en' => 'Drum rug'],
             'category' => 'instrument',
@@ -326,18 +363,42 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'family' => 'drums',
             'family_label' => 'Batterie',
             'family_position' => 0,
-            'image_url' => '/images/band_space/stage_plot/plan/light/drum_rug.webp',
-            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/drum_rug.webp',
-            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/drum_rug.webp',
-            'thumbnail_url' => '/images/band_space/stage_plot/thumb/drum_rug.webp',
             'footprint_width' => 2,
             'footprint_depth' => 1.8,
             'picture_width' => 2.957,
             'picture_depth' => 2.757,
-            'is_resizable' => false,
+            'size_ranges' => $rugSizes,
+            'slice_width' => 0.517,
+            'slice_depth' => 0.477,
             'is_floor' => true,
-            'top_height' => null,
-        ]);
+        ]];
+        yield 'the rug, its border and its fringe kept' => ['rug', [
+            'label' => 'Tapis',
+            'document_labels' => ['fr' => 'Tapis', 'en' => 'Rug'],
+            ...$other,
+            'footprint_width' => 2,
+            'footprint_depth' => 1.4,
+            'picture_width' => 2.883,
+            'picture_depth' => 2.283,
+            'size_ranges' => $rugSizes,
+            'slice_width' => 0.642,
+            'slice_depth' => 0.581,
+            'is_floor' => true,
+        ]];
+        // Sized along its width only, its stands kept; it stands, so nothing lies under it.
+        yield 'the backdrop, its stands kept' => ['backdrop', [
+            'label' => 'Toile de fond',
+            'document_labels' => ['fr' => 'Toile de fond', 'en' => 'Backdrop'],
+            ...$other,
+            'footprint_width' => 3,
+            'footprint_depth' => 0.7,
+            'picture_width' => 4.215,
+            'picture_depth' => 1.915,
+            'size_ranges' => ['width' => ['min' => 1, 'max' => 12]],
+            'slice_width' => 0.666,
+            'slice_depth' => 0.608,
+            'is_floor' => false,
+        ]];
     }
 
     /** The table carries what is put on it: the Plan and the 3D view read its top here. */
@@ -368,6 +429,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'picture_width' => 2.115,
             'picture_depth' => 1.515,
             'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
             'is_floor' => false,
             'top_height' => 0.75,
         ]);

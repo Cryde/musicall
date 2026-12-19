@@ -26,11 +26,10 @@ export const MIN_STAGE_WIDTH = 2
 export const MAX_STAGE_WIDTH = 40
 export const DEFAULT_STAGE_WIDTH = 8
 
-/** A riser is the one element the plot sizes, in metres. Every other one has its model's size. */
-export const MIN_RISER_SIZE = 0.5
-export const MAX_RISER_SIZE = 12
-
-/** A new riser's width and depth: a drum riser's common 2 m square. */
+/**
+ * A new riser's width and depth: a drum riser's common 2 m square. What each resizable element may
+ * measure comes with the catalogue, as `size_ranges`.
+ */
 export const DEFAULT_RISER_SIZE = 2
 
 /** What every size the editor offers steps by, in metres. */
@@ -44,10 +43,10 @@ export const SIZE_STEP = 0.1
 export const LEGACY_RISER_PERCENT = 6
 
 /**
- * The riser is drawn from its picture's nine slices so its shadow keeps its size, which leaves its
- * outline to a border this wide: the line every other picture is inked with.
+ * A resizable element is drawn from its picture's nine slices so its shadow keeps its size, which
+ * leaves its outline to a border this wide: the line every other picture is inked with.
  */
-export const RISER_OUTLINE_METRES = 0.006
+export const RESIZABLE_OUTLINE_METRES = 0.006
 
 /** The stage size's shortcuts, as width and depth in metres. */
 export const STAGE_PRESETS = Object.freeze([

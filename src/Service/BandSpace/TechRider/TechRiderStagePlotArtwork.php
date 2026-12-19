@@ -15,7 +15,7 @@ use Symfony\Component\Filesystem\Filesystem;
  *
  * Read once per process: the files only change with a deploy.
  *
- * @phpstan-type Manifest array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float, top?: int|float}>}
+ * @phpstan-type Manifest array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float, top?: int|float, ends?: array{width?: int|float, depth?: int|float}}>}
  */
 class TechRiderStagePlotArtwork
 {
@@ -30,8 +30,8 @@ class TechRiderStagePlotArtwork
     /** @var Manifest|null */
     private ?array $manifest = null;
 
-    /** @var array<string, array{width: float, depth: float}> */
-    private array $pictureSizes = [];
+    /** @var array<string, array{int, int}> */
+    private array $pixelSizes = [];
 
     public function __construct(
         #[Autowire('%kernel.project_dir%')]
@@ -65,20 +65,17 @@ class TechRiderStagePlotArtwork
      */
     public function pictureSize(TechRiderStagePlotIcon $icon): array
     {
-        if (!isset($this->pictureSizes[$icon->value])) {
-            [$width, $depth] = $this->pixelSize($icon);
-            $this->pictureSizes[$icon->value] = [
-                'width' => round($width / $this->pixelsPerMetre(), 3),
-                'depth' => round($depth / $this->pixelsPerMetre(), 3),
-            ];
-        }
+        [$width, $depth] = $this->pixelSize($icon);
 
-        return $this->pictureSizes[$icon->value];
+        return [
+            'width' => round($width / $this->pixelsPerMetre(), 3),
+            'depth' => round($depth / $this->pixelsPerMetre(), 3),
+        ];
     }
 
     /**
-     * A resizable picture's margin around its model, in metres: its shadow, which keeps this size
-     * however wide or deep the element.
+     * A resizable picture's border that keeps its size however wide or deep the element, in metres:
+     * its shadow, and the ends of its model that are not stretched (a backdrop's stands).
      *
      * @return array{width: float, depth: float}
      */
@@ -87,6 +84,20 @@ class TechRiderStagePlotArtwork
         [$sliceX, $sliceY] = $this->slices($icon);
 
         return ['width' => $sliceX / $this->pixelsPerMetre(), 'depth' => $sliceY / $this->pixelsPerMetre()];
+    }
+
+    /**
+     * A resizable picture's margin around its footprint, in metres: its shadow, to the whole pixel
+     * resizedFile() puts it together at.
+     *
+     * @return array{width: float, depth: float}
+     */
+    public function shadowMargin(TechRiderStagePlotIcon $icon): array
+    {
+        $slice = $this->sliceMargin($icon);
+        $ends = $this->ends($icon);
+
+        return ['width' => $slice['width'] - $ends['width'], 'depth' => $slice['depth'] - $ends['depth']];
     }
 
     public function pictureFile(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): string
@@ -137,8 +148,9 @@ class TechRiderStagePlotArtwork
         $sourceColumns = [0, $sliceX, imagesx($source) - $sliceX, imagesx($source)];
         $sourceRows = [0, $sliceY, imagesy($source) - $sliceY, imagesy($source)];
 
-        $centreWidth = $width * $this->pixelsPerMetre();
-        $centreDepth = $depth * $this->pixelsPerMetre();
+        $ends = $this->ends($icon);
+        $centreWidth = ($width - 2 * $ends['width']) * $this->pixelsPerMetre();
+        $centreDepth = ($depth - 2 * $ends['depth']) * $this->pixelsPerMetre();
         $scale = min(1.0, self::MAX_RESIZED_PIXELS / max(2 * $sliceX + $centreWidth, 2 * $sliceY + $centreDepth));
         $columns = self::sliceEdges($sliceX, $centreWidth, $scale);
         $rows = self::sliceEdges($sliceY, $centreDepth, $scale);
@@ -176,7 +188,7 @@ class TechRiderStagePlotArtwork
     }
 
     /**
-     * A resizable picture's margin around its model, in whole pixels, so no row of it is drawn twice.
+     * A resizable picture's border kept at its size, in whole pixels, so no row of it is drawn twice.
      *
      * @return array{int, int}
      */
@@ -184,11 +196,25 @@ class TechRiderStagePlotArtwork
     {
         [$width, $depth] = $this->pixelSize($icon);
         $model = $this->footprint($icon);
+        $ends = $this->ends($icon);
 
         return [
-            (int) floor(($width - $model['width'] * $this->pixelsPerMetre()) / 2),
-            (int) floor(($depth - $model['depth'] * $this->pixelsPerMetre()) / 2),
+            (int) floor(($width - ($model['width'] - 2 * $ends['width']) * $this->pixelsPerMetre()) / 2),
+            (int) floor(($depth - ($model['depth'] - 2 * $ends['depth']) * $this->pixelsPerMetre()) / 2),
         ];
+    }
+
+    /**
+     * How far in from each edge a resizable model keeps its size, in metres: what stands at its ends,
+     * which stretching would widen with the element.
+     *
+     * @return array{width: float, depth: float}
+     */
+    private function ends(TechRiderStagePlotIcon $icon): array
+    {
+        $ends = $this->manifest()['footprints'][$icon->value]['ends'] ?? [];
+
+        return ['width' => (float) ($ends['width'] ?? 0), 'depth' => (float) ($ends['depth'] ?? 0)];
     }
 
     /**
@@ -205,15 +231,22 @@ class TechRiderStagePlotArtwork
         return [0, $edge, $edge + $middle, 2 * $edge + $middle];
     }
 
-    /** @return array{int, int} */
+    /**
+     * Read once per icon: the catalogue asks for every size and slice on each request.
+     *
+     * @return array{int, int}
+     */
     private function pixelSize(TechRiderStagePlotIcon $icon): array
     {
-        $size = getimagesize($this->pictureFile($icon, TechRiderStagePlotPicture::LightFill));
-        if ($size === false) {
-            throw new \RuntimeException(sprintf('The plan picture of %s is not readable.', $icon->value));
+        if (!isset($this->pixelSizes[$icon->value])) {
+            $size = getimagesize($this->pictureFile($icon, TechRiderStagePlotPicture::LightFill));
+            if ($size === false) {
+                throw new \RuntimeException(sprintf('The plan picture of %s is not readable.', $icon->value));
+            }
+            $this->pixelSizes[$icon->value] = [$size[0], $size[1]];
         }
 
-        return [$size[0], $size[1]];
+        return $this->pixelSizes[$icon->value];
     }
 
     private function load(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): \GdImage

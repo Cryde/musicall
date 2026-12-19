@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Validator\BandSpace\TechRider;
 
+use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Enum\BandSpace\TechRiderStagePlotLabelSide;
 use App\Service\BandSpace\TechRider\TechRiderStagePlotPrintLayout;
 use App\Validator\BandSpace\TechRider\TechRiderStagePlot;
@@ -10,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The stage plot editor repeats the server's limits so a control can refuse a value where the user
  * is looking rather than after a round trip: the element cap greys out placement, the size ranges
- * bound the stage and riser fields, the rotations fill a button group.
+ * bound the stage fields, the rotations fill a button group. An element's own size range is served
+ * with the catalogue, as `size_ranges`.
  *
  * Duplicated on purpose, for the same reason as the colour palette and the patch list limits: the
  * numbers are PHP constants, so changing them is a deploy and the bundle rebuilds in the same
@@ -36,18 +38,16 @@ class TechRiderStagePlotLimitsTest extends TestCase
             'MAX_STAGE_WIDTH' => TechRiderStagePlot::MAX_STAGE_WIDTH,
             'DEFAULT_STAGE_WIDTH' => TechRiderStagePlot::DEFAULT_STAGE_WIDTH,
             'DEFAULT_ASPECT_RATIO' => TechRiderStagePlot::DEFAULT_ASPECT_RATIO,
-            'MIN_RISER_SIZE' => TechRiderStagePlot::MIN_RISER_SIZE,
-            'MAX_RISER_SIZE' => TechRiderStagePlot::MAX_RISER_SIZE,
             'SIZE_STEP' => TechRiderStagePlot::SIZE_STEP,
             'LEGACY_RISER_PERCENT' => TechRiderStagePlot::LEGACY_RISER_PERCENT,
             // Not limits but geometry: the editor decides each label's side at the printed size, and
-            // draws the riser's outline as the PDF does, so a drift here prints labels over each other.
+            // draws a resizable element's outline as the PDF does, so a drift here prints labels over each other.
             'PDF_MAX_WIDTH_MM' => TechRiderStagePlotPrintLayout::MAX_WIDTH_MM,
             'PDF_MAX_HEIGHT_MM' => TechRiderStagePlotPrintLayout::MAX_HEIGHT_MM,
             'PDF_LABEL_FONT_SIZE_MM' => TechRiderStagePlotPrintLayout::LABEL_FONT_SIZE_MM,
             'PDF_LABEL_GAP_MM' => TechRiderStagePlotPrintLayout::LABEL_GAP_MM,
             'PDF_FRONT_BAR_MM' => TechRiderStagePlotPrintLayout::FRONT_BAR_MM,
-            'RISER_OUTLINE_METRES' => TechRiderStagePlotPrintLayout::RISER_OUTLINE_METRES,
+            'RESIZABLE_OUTLINE_METRES' => TechRiderStagePlotPrintLayout::RESIZABLE_OUTLINE_METRES,
             // The editor measures a label with these to choose its side, the PDF its channel boxes.
             'LABEL_CHARACTER_EM' => TechRiderStagePlotPrintLayout::LABEL_CHARACTER_EM,
             'LABEL_LINE_HEIGHT' => TechRiderStagePlotPrintLayout::LABEL_LINE_HEIGHT,
@@ -199,8 +199,10 @@ class TechRiderStagePlotLimitsTest extends TestCase
         preg_match('/export const DEFAULT_RISER_SIZE = ([0-9.]+)/', $this->read(), $matches);
         self::assertNotEmpty($matches, sprintf('No DEFAULT_RISER_SIZE export found in %s.', self::CONSTANTS_PATH));
 
-        $this->assertGreaterThanOrEqual(TechRiderStagePlot::MIN_RISER_SIZE, $matches[1] + 0);
-        $this->assertLessThanOrEqual(TechRiderStagePlot::MAX_RISER_SIZE, $matches[1] + 0);
+        foreach (TechRiderStagePlotIcon::Riser->sizeRanges() as $range) {
+            $this->assertGreaterThanOrEqual($range['min'], $matches[1] + 0);
+            $this->assertLessThanOrEqual($range['max'], $matches[1] + 0);
+        }
     }
 
     private function read(): string

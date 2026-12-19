@@ -33,7 +33,7 @@
         @focus="emit('select', element.id)"
         @dblclick.stop="emit('edit-label', element.id)"
       >
-        <template v-if="iconsBySlug[element.icon]?.is_resizable">
+        <template v-if="iconsBySlug[element.icon]?.size_ranges">
           <!-- Nine slices, so the shadow keeps its size around any width and depth, and an outline
                of the ink every other picture is drawn with. -->
           <span
@@ -136,20 +136,20 @@
             @pointerdown.stop="handleRotatePointerDown($event, selectedElement)"
           />
 
-          <!-- A resizable element's width and depth, on the middle of the edge each one moves.
+          <!-- The sides a resizable element names, on the middle of the edge each one moves.
                aria-hidden for the same reason: the inspector's fields are the keyboard path. -->
-          <template v-if="iconsBySlug[selectedElement.icon]?.is_resizable">
-            <span
-              class="absolute top-1/2 -right-1.5 -mt-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ew-resize pointer-events-auto"
-              aria-hidden="true"
-              @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'width')"
-            />
-            <span
-              class="absolute left-1/2 -bottom-1.5 -ml-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ns-resize pointer-events-auto"
-              aria-hidden="true"
-              @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'depth')"
-            />
-          </template>
+          <span
+            v-if="iconsBySlug[selectedElement.icon]?.size_ranges?.width"
+            class="absolute top-1/2 -right-1.5 -mt-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ew-resize pointer-events-auto"
+            aria-hidden="true"
+            @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'width')"
+          />
+          <span
+            v-if="iconsBySlug[selectedElement.icon]?.size_ranges?.depth"
+            class="absolute left-1/2 -bottom-1.5 -ml-1.5 w-3 h-3 rounded-sm bg-primary border border-surface-0 dark:border-surface-950 cursor-ns-resize pointer-events-auto"
+            aria-hidden="true"
+            @pointerdown.stop="handleResizePointerDown($event, selectedElement, 'depth')"
+          />
         </template>
       </div>
 
@@ -201,7 +201,7 @@ import {
   describePosition,
   findAlignmentGuides,
   nextQuarterTurn,
-  RISER_OUTLINE_METRES,
+  RESIZABLE_OUTLINE_METRES,
   SNAP_STEP,
   toFraction
 } from '../../../../constants/stagePlot.js'
@@ -225,7 +225,8 @@ import {
   percentOfStageWidth,
   rotatedHalfExtent,
   stageDepthOf,
-  stageWidthOf
+  stageWidthOf,
+  storedSize
 } from '../../../../utils/stagePlotScale.js'
 import { drawingLevels } from '../../../../utils/stagePlotStacking.js'
 import StagePlotIcon from './StagePlotIcon.vue'
@@ -377,23 +378,25 @@ function pictureStyle(element) {
   }
 }
 
-/** The margin of a resizable picture around its model is its shadow, the slices' border. */
+/**
+ * The slices' border is what keeps its size around any width and depth: the shadow, drawn outside the
+ * footprint, and the ends of the model that do not stretch (a backdrop's stands), drawn inside it.
+ */
 function slicedFillStyle(icon) {
-  const marginX = (icon.picture_width - icon.footprint_width) / 2
-  const marginY = (icon.picture_depth - icon.footprint_depth) / 2
-  const margins = `${cqw(marginY)} ${cqw(marginX)}`
+  const shadowX = (icon.picture_width - icon.footprint_width) / 2
+  const shadowY = (icon.picture_depth - icon.footprint_depth) / 2
 
   return {
     borderImageSource: `url("${isDarkMode.value ? icon.dark_image_url : icon.image_url}")`,
-    borderImageSlice: `${(marginY / icon.picture_depth) * 100}% ${(marginX / icon.picture_width) * 100}% fill`,
-    borderImageWidth: margins,
-    borderImageOutset: margins
+    borderImageSlice: `${(icon.slice_depth / icon.picture_depth) * 100}% ${(icon.slice_width / icon.picture_width) * 100}% fill`,
+    borderImageWidth: `${cqw(icon.slice_depth)} ${cqw(icon.slice_width)}`,
+    borderImageOutset: `${cqw(shadowY)} ${cqw(shadowX)}`
   }
 }
 
 function outlineStyle(element) {
   return {
-    border: `max(1px, ${cqw(RISER_OUTLINE_METRES)}) solid ${inkColour(techRiderColourHex(element.colour), isDarkMode.value)}`
+    border: `max(1px, ${cqw(RESIZABLE_OUTLINE_METRES)}) solid ${inkColour(techRiderColourHex(element.colour), isDarkMode.value)}`
   }
 }
 
@@ -642,8 +645,9 @@ function handleRotatePointerUp(event) {
 function handleResizePointerDown(event, element, axis) {
   if (props.readOnly || isGestureRunning()) return
 
-  // A riser saved with only its scale takes the size it is drawn at, so the grip starts from there.
-  Object.assign(element, footprint(element))
+  // An element not sized yet takes the size it is drawn at, so the grip starts from there.
+  const icon = props.iconsBySlug[element.icon]
+  Object.assign(element, storedSize(element, icon, stageWidth.value))
 
   const point = { x: event.clientX, y: event.clientY }
   // The content width, which `cqw` sizes against: the bordered box is a percent or so wider.
@@ -651,12 +655,13 @@ function handleResizePointerDown(event, element, axis) {
   resizeDrag = startResizeDrag(
     element,
     axis,
+    icon.size_ranges[axis],
     clientCentre(element),
     point,
     pixelsPerMetre,
     event.pointerId
   )
-  // The size it had when grabbed, which the riser's line was named after.
+  // The size it had when grabbed, which its backline line was named after.
   resizeDrag.previous = { width: element.width, depth: element.depth }
 
   stageRef.value.setPointerCapture(event.pointerId)

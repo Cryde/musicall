@@ -10,19 +10,22 @@ use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
     private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend'];
     private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side'];
-
-    /** Only a resizable element is sized by the plot; every other one takes its size from its model. */
-    private const array SIZE_KEYS = ['width', 'depth'];
     private const array LEGEND_KEYS = ['icon', 'label'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
     /** How far from a whole number of steps a size may fall: in binary, 2.3 m is 22.999999999999996 steps. */
     private const float STEP_TOLERANCE = 1e-9;
+
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+    ) {
+    }
 
     public function validate(mixed $value, Constraint $constraint): void
     {
@@ -146,9 +149,10 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             return;
         }
 
-        $isResizable = TechRiderStagePlotIcon::tryFrom(is_string($element['icon'] ?? null) ? $element['icon'] : '')?->isResizable() ?? false;
-        $allowedKeys = $isResizable ? [...self::ELEMENT_KEYS, ...self::SIZE_KEYS] : self::ELEMENT_KEYS;
-        if (!$this->rejectUnknownKeys($element, $allowedKeys, $path, $constraint)) {
+        // Only the sides the plot sizes may be stored: every other element takes its size from its model.
+        $icon = TechRiderStagePlotIcon::tryFrom(is_string($element['icon'] ?? null) ? $element['icon'] : '');
+        $sizeRanges = $icon?->sizeRanges() ?? [];
+        if (!$this->rejectUnknownKeys($element, [...self::ELEMENT_KEYS, ...array_keys($sizeRanges)], $path, $constraint)) {
             return;
         }
 
@@ -180,17 +184,11 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $constraint,
         );
 
-        if ($isResizable) {
-            foreach (self::SIZE_KEYS as $key) {
-                $this->validateSize(
-                    $element,
-                    $key,
-                    TechRiderStagePlot::MIN_RISER_SIZE,
-                    TechRiderStagePlot::MAX_RISER_SIZE,
-                    $constraint->riserSizeOutOfRangeMessage,
-                    $path,
-                    $constraint,
-                );
+        if ($icon !== null && $sizeRanges !== []) {
+            // Named by the catalogue rather than its label, which can say anything.
+            $named = ['{{ element }}' => $icon->trans($this->translator)];
+            foreach ($sizeRanges as $side => ['min' => $min, 'max' => $max]) {
+                $this->validateSize($element, $side, $min, $max, $constraint->sizeOutOfRangeMessage, $path, $constraint, $named);
             }
         }
 
@@ -296,6 +294,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
      * optional.
      *
      * @param array<array-key, mixed> $subject
+     * @param array<string, string>   $parameters what else the message names
      *
      * @return float|null the value when present and accepted
      */
@@ -307,6 +306,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         string $message,
         string $path,
         TechRiderStagePlot $constraint,
+        array $parameters = [],
     ): ?float {
         if (!array_key_exists($key, $subject)) {
             return null;
@@ -315,8 +315,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         $value = $this->toFloat($subject[$key]);
         if ($value === null || $value < $min || $value > $max) {
             $this->violation($message, "$path.$key", $constraint)
-                ->setParameter('{{ min }}', (string) $min)
-                ->setParameter('{{ max }}', (string) $max)
+                ->setParameters(['{{ min }}' => (string) $min, '{{ max }}' => (string) $max, ...$parameters])
                 ->addViolation();
 
             return null;
@@ -330,6 +329,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
      * 2.37 m riser. A value out of range is not reported off the step as well.
      *
      * @param array<array-key, mixed> $subject
+     * @param array<string, string>   $parameters what else the range message names
      */
     private function validateSize(
         array $subject,
@@ -339,8 +339,9 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         string $rangeMessage,
         string $path,
         TechRiderStagePlot $constraint,
+        array $parameters = [],
     ): void {
-        $value = $this->validateRange($subject, $key, $min, $max, $rangeMessage, $path, $constraint);
+        $value = $this->validateRange($subject, $key, $min, $max, $rangeMessage, $path, $constraint, $parameters);
         if ($value === null) {
             return;
         }

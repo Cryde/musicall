@@ -344,7 +344,7 @@ class TechRiderStagePlotTest extends ApiTestCase
             ]],
         ]);
 
-        $this->assertViolation("plot.elements[0].$side", "La taille d'un praticable doit être comprise entre 0.5 et 12 m");
+        $this->assertViolation("plot.elements[0].$side", 'La taille de « Praticable » doit être comprise entre 0.5 et 12 m');
     }
 
     /** @return iterable<string, array{string, float}> */
@@ -437,6 +437,99 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'either end of the range' => [0.5, 12];
         // 6.999999999999999 and 23.999999999999996 steps in binary: both on the step.
         yield 'steps binary cannot divide exactly' => [0.7, 2.4];
+    }
+
+    /**
+     * @param array<string, float> $size
+     */
+    #[DataProvider('outOfRangeElementSizes')]
+    public function test_a_size_outside_the_range_of_its_element_is_refused(string $icon, array $size, string $side, string $message): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => $icon, 'x' => 0.5, 'y' => 0.5, ...$size],
+            ]],
+        ]);
+
+        $this->assertViolation("plot.elements[0].$side", $message);
+    }
+
+    /** @return iterable<string, array{string, array<string, float>, string, string}> */
+    public static function outOfRangeElementSizes(): iterable
+    {
+        $drumRug = 'La taille de « Tapis de batterie » doit être comprise entre 1 et 6 m';
+        $rug = 'La taille de « Tapis » doit être comprise entre 1 et 6 m';
+        $backdrop = 'La taille de « Toile de fond » doit être comprise entre 1 et 12 m';
+
+        yield 'a drum rug too narrow' => ['drum_rug', ['width' => 0.9, 'depth' => 1.8], 'width', $drumRug];
+        yield 'a drum rug too wide' => ['drum_rug', ['width' => 6.1, 'depth' => 1.8], 'width', $drumRug];
+        yield 'a drum rug too shallow' => ['drum_rug', ['width' => 2.0, 'depth' => 0.9], 'depth', $drumRug];
+        yield 'a rug too narrow' => ['rug', ['width' => 0.9, 'depth' => 1.4], 'width', $rug];
+        // A riser may be 12 m wide, a rug may not.
+        yield 'a rug as wide as the widest riser' => ['rug', ['width' => 12.0, 'depth' => 1.4], 'width', $rug];
+        yield 'a rug too deep' => ['rug', ['width' => 2.0, 'depth' => 6.1], 'depth', $rug];
+        yield 'a backdrop too narrow' => ['backdrop', ['width' => 0.9], 'width', $backdrop];
+        yield 'a backdrop too wide' => ['backdrop', ['width' => 12.1], 'width', $backdrop];
+    }
+
+    /**
+     * @param array<string, float> $size
+     */
+    #[DataProvider('sizedFloorAndDecor')]
+    public function test_a_resizable_element_keeps_the_size_it_was_saved_with(string $icon, array $size): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $element = ['id' => 'el-1', 'icon' => $icon, 'x' => 0.5, 'y' => 0.5, ...$size];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => ['version' => 1, 'elements' => [$element]]]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => ['version' => 1, 'elements' => [$element]],
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /** @return iterable<string, array{string, array<string, float>}> */
+    public static function sizedFloorAndDecor(): iterable
+    {
+        yield 'a drum rug' => ['drum_rug', ['width' => 3.0, 'depth' => 2.5]];
+        yield 'a rug at either end of its range' => ['rug', ['width' => 1.0, 'depth' => 6.0]];
+        yield 'a backdrop, sized along its width only' => ['backdrop', ['width' => 12.0]];
+        // A drum rug saved before it could be sized reads as its model, 2 by 1.8 m.
+        yield 'a drum rug without a size' => ['drum_rug', []];
+    }
+
+    /** A backdrop's depth is its stands', so a depth on it would be stored and never drawn. */
+    public function test_a_depth_on_a_backdrop_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'backdrop', 'x' => 0.5, 'y' => 0.5, 'width' => 4.0, 'depth' => 1.0],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0]', 'Champ inconnu dans le plan de scène');
     }
 
     /** Every other element has its model's real size, so a size on it would be stored and never drawn. */

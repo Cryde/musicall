@@ -80,8 +80,12 @@ export function bake(root) {
   let facesUpstage = false
   let subject = null
   let top = null
+  let ends = null
+  let hazy = false
   root.traverse((object) => {
     if (object.userData.facesUpstage) facesUpstage = true
+    if (object.userData.fixedEnds) ends = object.userData.fixedEnds
+    if (object.userData.hazes) hazy = true
     if (object.userData.tileSubject) subject = new THREE.Box3().setFromObject(object, true)
     if (object.userData.carries)
       top = Math.max(top ?? 0, new THREE.Box3().setFromObject(object, true).max.y)
@@ -115,6 +119,9 @@ export function bake(root) {
   baked.userData.facesUpstage = facesUpstage
   // How high what stands on the model stands, or null when nothing does: carryingTop() names the part.
   baked.userData.top = top
+  // What the plot does not stretch of a resizable model, or null: fixedEnds() names it.
+  baked.userData.ends = ends
+  baked.userData.hazes = hazy
   // Not in userData, which clone() copies through JSON for every element.
   baked.planOutline = outline
   // What the catalogue tile frames: the part tileSubject() names, or the whole model.

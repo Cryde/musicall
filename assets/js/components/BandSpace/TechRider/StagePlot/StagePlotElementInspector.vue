@@ -116,17 +116,18 @@
         </Select>
       </div>
 
-      <!-- Only a resizable element is sized by the plot: every other one has its model's real size. -->
-      <div v-if="icon?.is_resizable" class="grid grid-cols-2 gap-2">
-        <div v-for="{ axis, labelKey } in SIZE_FIELDS" :key="axis" class="min-w-0">
+      <!-- Only the sides a resizable element names are sized by the plot: everything else is its
+           model's real size, a backdrop's depth included. -->
+      <div v-if="sizeFields.length > 0" class="grid grid-cols-2 gap-2">
+        <div v-for="{ axis, labelKey, range } in sizeFields" :key="axis" class="min-w-0">
           <label :for="`${uid}-element-${axis}`" class="block text-xs font-medium mb-1">{{ t(labelKey) }}</label>
           <InputNumber
             v-bind="metreField"
             :input-id="`${uid}-element-${axis}`"
             :model-value="elementSize[axis]"
-            :min="MIN_RISER_SIZE"
-            :max="MAX_RISER_SIZE"
-            @update:model-value="(value) => value !== null && update({ [axis]: riserSide(value) })"
+            :min="range.min"
+            :max="range.max"
+            @update:model-value="(value) => value !== null && update({ [axis]: sizeWithin(value, range) })"
           />
         </div>
       </div>
@@ -204,11 +205,9 @@ import {
   describePosition,
   FINE_ROTATION_STEP,
   MAX_LABEL_LENGTH,
-  MAX_RISER_SIZE,
   MAX_ROTATION,
   MAX_STAGE_WIDTH,
   MIN_ASPECT_RATIO,
-  MIN_RISER_SIZE,
   MIN_ROTATION,
   MIN_STAGE_WIDTH,
   ROTATIONS,
@@ -222,7 +221,7 @@ import {
 } from '../../../../constants/techRiderColours.js'
 import { intlLocale, separator } from '../../../../i18n/formatLocale.js'
 import {
-  riserSide,
+  sizeWithin,
   stageDepthOf,
   stageSizeFrom,
   stageWidthOf,
@@ -270,7 +269,14 @@ const metreField = computed(() => ({
 
 const stageWidth = computed(() => stageWidthOf(props.stage))
 
-/** A riser saved with only its scale shows the size it is drawn at. */
+const sizeFields = computed(() =>
+  SIZE_FIELDS.filter(({ axis }) => props.icon?.size_ranges?.[axis]).map((field) => ({
+    ...field,
+    range: props.icon.size_ranges[field.axis]
+  }))
+)
+
+/** An element not sized yet shows the size it is drawn at. */
 const elementSize = computed(() => storedSize(props.element ?? {}, props.icon, stageWidth.value))
 /** Shown to the step the field offers; the document keeps the exact ratio. */
 const stageDepth = computed(() => Math.round(stageDepthOf(props.stage) * 10) / 10)

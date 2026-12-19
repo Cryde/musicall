@@ -96,8 +96,24 @@ class TechRiderStagePlotIconResource
 
     public float $pictureDepth;
 
-    /** Sized by the plot: the element stores `width` and `depth`. */
+    /** Sized by the plot: the element stores the sides `sizeRanges` names. */
     public bool $isResizable;
+
+    /**
+     * The sides the plot sizes, each from `min` to `max` metres, or null when the model sizes it all.
+     * A side left out (a backdrop's depth) is its model's.
+     *
+     * @var array<string, array{min: float, max: float}>|null
+     */
+    public ?array $sizeRanges;
+
+    /**
+     * A resizable picture's border kept at its size, in metres, or null: its shadow, and the ends of
+     * its model that are not stretched (a backdrop's stands). The Plan cuts its nine slices there.
+     */
+    public ?float $sliceWidth;
+
+    public ?float $sliceDepth;
 
     /** Drawn under every other element. */
     public bool $isFloor;

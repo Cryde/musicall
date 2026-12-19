@@ -226,6 +226,13 @@ describe('modelKey', () => {
       modelKey({ slug: 'riser', colour: null, size: { width: 3, depth: 2 } }, false)
     )
   })
+
+  it('builds a backdrop per width, the only side the plot sizes', () => {
+    assert.equal(
+      modelKey({ slug: 'backdrop', colour: '#dc2626', size: { width: 6 } }, true),
+      'backdrop|#dc2626|6x'
+    )
+  })
 })
 
 describe('standingHeights', () => {

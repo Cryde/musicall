@@ -41,7 +41,8 @@ export const COLOURED_SLUGS = new Set(FAMILIES.flatMap((family) => family.COLOUR
 
 /**
  * The baked model of a slug. `options` reach its builder: `colour` tints the lights and the musician,
- * `width` and `depth` size a riser, and each builder has its own default.
+ * `width` and `depth` size a resizable model (a riser, a rug, a backdrop's width), and each builder
+ * has its own default.
  * Its footprint is centred on the origin, so a picture centred on an element shows the model where
  * the 3D view stands it.
  */

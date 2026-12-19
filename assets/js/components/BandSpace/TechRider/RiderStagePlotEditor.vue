@@ -169,7 +169,7 @@
             @place="placeAt"
             @edit-label="focusLabelFor"
             @delete="removeElement"
-            @resized="followRiserSize"
+            @resized="followSizedLine"
             @gesture-end="commitStep"
           />
 
@@ -262,6 +262,7 @@ import {
   onBeforeUnmount,
   reactive,
   ref,
+  shallowRef,
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -276,7 +277,6 @@ import {
 } from '../../../constants/plotRowSections.js'
 import {
   DEFAULT_ASPECT_RATIO,
-  DEFAULT_RISER_SIZE,
   DEFAULT_STAGE_WIDTH,
   describePosition,
   MAX_ELEMENTS,
@@ -300,13 +300,18 @@ import {
   linkedRow,
   placedEntries,
   ROW_LISTS,
-  resizedRiserLine,
+  resizedLine,
   rowMatcher,
   suggestedRows,
   suggestionsFor
 } from '../../../utils/stagePlotPatch.js'
 import { linkedRowsBySection, rowSectionItems } from '../../../utils/stagePlotRowSections.js'
-import { pdfPlotWidth, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
+import {
+  newElementSize,
+  pdfPlotWidth,
+  stageWidthOf,
+  storedSize
+} from '../../../utils/stagePlotScale.js'
 import { isWebglAvailable } from '../../../utils/webglSupport.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
@@ -337,9 +342,6 @@ const StagePlot3dView = defineAsyncComponent({
       )
   }
 })
-
-/** What a new resizable element measures, before anyone sizes it. */
-const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAULT_RISER_SIZE })
 
 /** The panels a musician hid, kept from one rider to the next. */
 const PANELS_STORAGE_KEY = 'stage_plot_panels'
@@ -587,10 +589,10 @@ function removeHintRow({ elementId, list, key }) {
   recordStep(() => removeRowsOf(list, rowMatcher(elementId, key)))
 }
 
-/** A riser's line names its new size, unless the band named it (#1490). */
-function followRiserSize({ id, previous }) {
+/** A resizable element's line names its new size, unless the band named it (#1490). */
+function followSizedLine({ id, previous }) {
   const element = elements.find((candidate) => candidate.id === id)
-  const line = element ? resizedRiserLine(element, previous, plotWith(plotRows.value)) : null
+  const line = element ? resizedLine(element, previous, plotWith(plotRows.value)) : null
   if (line) dockRef.value?.renameBacklineRow(line.row, line.name)
 }
 
@@ -638,10 +640,10 @@ function offerUndo(message) {
 }
 
 /**
- * The catalogue as the document reads it, to know which elements keep a size. A plain variable, out
- * of reactivity: the catalogue arriving is not an edit, so it must not wake the autosave.
+ * The catalogue as the document reads it, to know which elements keep a size. Reactive, so the
+ * autosave watches the sizes once they are known: before, a resize made first was never sent.
  */
-let documentIcons = iconsBySlug.value
+const documentIcons = shallowRef(iconsBySlug.value)
 
 /**
  * The document as it will be stored. Keys are snake_case and coordinates are fractions, matching
@@ -653,8 +655,8 @@ function toPlot() {
 
 /**
  * Shared by the editor's own state and the server's, so the two compare as equal when they are. A
- * plot saved before #1463 reads here as it is drawn: 8 m wide, and its risers as the squares their
- * `scale` drew, so opening one does not save it.
+ * plot saved before #1463 reads here as it is drawn: 8 m wide, its risers as the squares their
+ * `scale` drew, and a drum rug saved before #1527 at its model's size, so opening one does not save it.
  */
 function plotDocument(plotElements, plotLegend, plotStage) {
   const stageWidth = stageWidthOf(plotStage)
@@ -670,7 +672,7 @@ function plotDocument(plotElements, plotLegend, plotStage) {
       rotation: element.rotation ?? 0,
       label: element.label?.trim() ? element.label.trim() : null,
       colour: element.colour ?? null,
-      ...storedSize(element, documentIcons[element.icon], stageWidth)
+      ...storedSize(element, documentIcons.value[element.icon], stageWidth)
     })),
     legend: plotLegend.map((entry) => ({
       icon: entry.icon,
@@ -778,7 +780,7 @@ function addElement(slug, x, y, overrides = {}) {
     // placeholder that says nothing on a printed page. In the rider's language, the page's.
     label: icon?.document_labels?.[riderLanguage.value] ?? icon?.label ?? '',
     colour: null,
-    ...storedSize(NEW_ELEMENT_SIZE, icon, stage.width),
+    ...newElementSize(icon, stage.width),
     ...overrides
   }
   elements.push(element)
@@ -899,7 +901,7 @@ function updateElement({ id, ...patch }) {
 
   const previous = { width: element.width, depth: element.depth }
   Object.assign(element, patch)
-  if ('width' in patch || 'depth' in patch) followRiserSize({ id, previous })
+  if ('width' in patch || 'depth' in patch) followSizedLine({ id, previous })
 }
 
 function duplicateElement(id) {
@@ -1085,10 +1087,11 @@ watch(
 watch(() => props.itemId, seed)
 
 // A catalogue arriving after the seed changes how the document reads: unless the plot was edited
-// meanwhile, what is on screen is still the server's plot, so it is still saved.
+// meanwhile, what is on screen is still the server's plot, so it is still saved. Marked saved in
+// the same tick, so the autosave the new catalogue wakes finds nothing to send.
 watch(iconsBySlug, (bySlug) => {
   const untouched = serialise() === serialiseServerPlot()
-  documentIcons = bySlug
+  documentIcons.value = bySlug
   if (untouched) markSaved()
   // A step read before it would not come back as it was.
   resetHistory()

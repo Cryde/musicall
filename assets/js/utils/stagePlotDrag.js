@@ -7,7 +7,7 @@ import {
   snapFraction,
   toFraction
 } from '../constants/stagePlot.js'
-import { cosSin, riserSide } from './stagePlotScale.js'
+import { cosSin, sizeWithin } from './stagePlotScale.js'
 
 /**
  * The three stage plot pointer gestures, held as plain data keyed by element id.
@@ -55,7 +55,7 @@ export function startMoveDrag(element, start, pointerId) {
 }
 
 /**
- * The screen direction of a riser's width or depth, turned with it: CSS rotate() turns clockwise with
+ * The screen direction of an element's width or depth, turned with it: CSS rotate() turns clockwise with
  * y growing down, so the width runs along (cos, sin) and the depth along (-sin, cos).
  */
 function resizeDirection(axis, rotation) {
@@ -72,18 +72,20 @@ function alongDirection(drag, point) {
  * The pivot is measured once at pointerdown, as for rotate: a reseed that moves the element leaves the
  * rest of that one gesture around its old place. Cosmetic, and the next gesture measures again.
  *
- * @param {{id: string, rotation?: number, width?: number, depth?: number}} element A riser.
+ * @param {{id: string, rotation?: number, width?: number, depth?: number}} element A resizable element.
  * @param {'width'|'depth'} axis The side the grabbed grip sizes.
- * @param {{x: number, y: number}} centre The riser's centre in client pixels.
+ * @param {{min: number, max: number}} range What that side may measure, in metres.
+ * @param {{x: number, y: number}} centre The element's centre in client pixels.
  * @param {{x: number, y: number}} point Where the grip was grabbed, in client pixels.
  * @param {number} pixelsPerMetre How big the stage is drawn.
  * @param {number} pointerId
  */
-export function startResizeDrag(element, axis, centre, point, pixelsPerMetre, pointerId) {
+export function startResizeDrag(element, axis, range, centre, point, pixelsPerMetre, pointerId) {
   const drag = {
     elementId: element.id,
     pointerId,
     axis,
+    range,
     centre,
     pixelsPerMetre,
     direction: resizeDirection(axis, element.rotation)
@@ -97,17 +99,17 @@ export function startResizeDrag(element, axis, centre, point, pixelsPerMetre, po
 }
 
 /**
- * Both edges move, so the riser keeps its place. Stepped and clamped like the inspector's fields, so
- * a drag cannot produce a size the server would refuse.
+ * Both edges move, so the element keeps its place. Stepped and clamped like the inspector's fields,
+ * so a drag cannot produce a size the server would refuse.
  *
- * @returns The riser resized, or null when it is no longer in the list.
+ * @returns The element resized, or null when it is no longer in the list.
  */
 export function resizeDraggedElement(drag, elements, point) {
   const element = draggedElement(drag, elements)
   if (!element) return null
 
   const halfSize = alongDirection(drag, point) + drag.grabOffset
-  element[drag.axis] = riserSide((2 * halfSize) / drag.pixelsPerMetre)
+  element[drag.axis] = sizeWithin((2 * halfSize) / drag.pixelsPerMetre, drag.range)
 
   return element
 }

@@ -812,6 +812,33 @@ class TechRiderPdfExportTest extends ApiTestCase
     }
 
     /**
+     * A drum rug, a rug and a backdrop print at the size the plot gives them, a drum rug saved before
+     * it could be sized at its model's 2 by 1.8 m, and a backdrop as deep as its stands.
+     */
+    public function test_a_drum_rug_a_rug_and_a_backdrop_are_drawn_at_their_size(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'a', 'icon' => 'drum_rug', 'x' => 0.3, 'y' => 0.5],
+            ['id' => 'b', 'icon' => 'rug', 'x' => 0.7, 'y' => 0.5, 'width' => 3, 'depth' => 2],
+            ['id' => 'c', 'icon' => 'backdrop', 'x' => 0.5, 'y' => 0.1, 'width' => 6],
+        ]]);
+
+        $call = $this->render($bandSpace, $rider)->lastCall();
+        $html = $call['documents']['index.html'];
+
+        // 18.2 mm a metre, each picture its footprint with its shadow around it, its kept ends inside it.
+        $this->assertSame(['backdrop-600x70.png', 'drum_rug-200x180.png', 'rug-300x200.png'], $this->stagePlotAssets($call['assets']));
+        $this->assertStringContainsString('width:36.4mm;height:32.76mm', $html);
+        $this->assertStringContainsString('<span class="stage-picture" style="width:53.762mm;height:50.136mm">', $html);
+        $this->assertStringContainsString('width:54.6mm;height:36.4mm', $html);
+        $this->assertStringContainsString('<span class="stage-picture" style="width:70.671mm;height:52.457mm">', $html);
+        $this->assertStringContainsString('width:109.2mm;height:12.74mm', $html);
+        $this->assertStringContainsString('<span class="stage-picture" style="width:131.26mm;height:34.855mm">', $html);
+        $this->assertSame(3, substr_count($html, 'border:0.109mm solid #23272e'));
+    }
+
+    /**
      * The Plan rounds an old riser's square to the editor's step and keeps it in a riser's range, so
      * the page does too: a scale of 0.25 on a 2 m stage would otherwise print a 3 cm dot.
      *

@@ -104,15 +104,15 @@ export function yaw(rotation) {
 
 /**
  * What a built model is shared by: its slug, its colour when the model takes one (a light, the
- * musician), and its size when the plot sizes it (a riser).
+ * musician), and the sides the plot sizes (a riser's two, a backdrop's width).
  *
- * @param {{slug: string, colour: string|null, size: {width: number, depth: number}|null}} item
+ * @param {{slug: string, colour: string|null, size: {width?: number, depth?: number}|null}} item
  * @param {boolean} takesColour
  */
 export function modelKey({ slug, colour, size }, takesColour) {
-  return [slug, takesColour ? (colour ?? '') : '', size ? `${size.width}x${size.depth}` : ''].join(
-    '|'
-  )
+  const sides = size ? `${size.width ?? ''}x${size.depth ?? ''}` : ''
+
+  return [slug, takesColour ? (colour ?? '') : '', sides].join('|')
 }
 
 /**
