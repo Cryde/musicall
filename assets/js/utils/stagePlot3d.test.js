@@ -166,16 +166,20 @@ describe('the deck and the document', () => {
     assert.deepEqual(toPlanAxes({ x: 1.5, z: -2 }), { x: 1.5, y: -2 })
   })
 
-  it('drags on the floor with the Plan’s rules: snapped to the grid, free with Alt', () => {
+  it('drags on the floor with the Plan’s rules: on the 10 cm grid when it snaps, free when not', () => {
     const plot = [{ id: 'amp', x: 0.5, y: 0.5, rotation: 0 }]
+    const documentStage = { width: 8, aspect_ratio: 1.6 }
     const grabbed = { x: 0.1, z: 0 }
     const drag = startMoveDrag(plot[0], stageFractions(grabbed, stage), 1)
+    const pointer = stageFractions({ x: 1.313, z: 0.71 }, stage)
 
-    moveDraggedElement(drag, plot, stageFractions({ x: 1.313, z: 0.71 }, stage), false)
-    assert.deepEqual([plot[0].x, plot[0].y], [0.65, 0.65])
+    // 1.213 m right of the centre line and 1.79 m from the front: 1.2 m and 1.8 m.
+    moveDraggedElement(drag, plot, pointer, documentStage, true)
+    assert.deepEqual([plot[0].x, plot[0].y], [0.65, 0.64])
 
-    moveDraggedElement(drag, plot, stageFractions({ x: 1.313, z: 0.71 }, stage), true)
-    assert.deepEqual([plot[0].x, plot[0].y], [0.652, 0.642])
+    // Kept to 4 decimals.
+    moveDraggedElement(drag, plot, pointer, documentStage, false)
+    assert.deepEqual([plot[0].x, plot[0].y], [0.6516, 0.642])
   })
 
   it('turns an element clockwise seen from above, as the Plan does', () => {
@@ -475,7 +479,7 @@ describe('CAMERA_KEYS', () => {
           metaKey: false
         }
 
-        assert.equal(elementKeyAction(event, { x: 0.5, y: 0.5 }), null, code)
+        assert.equal(elementKeyAction(event, { x: 0.5, y: 0.5 }, { width: 8 }, true), null, code)
         assert.equal(keySelection(event, ['kit'], null), null, code)
       }
     }

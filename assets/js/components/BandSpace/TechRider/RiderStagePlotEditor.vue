@@ -87,6 +87,20 @@
             size="small"
             :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
           />
+          <!-- In every view, since elements move in each. -->
+          <Button
+            v-if="!readOnly"
+            severity="secondary"
+            size="small"
+            :outlined="!magnetism"
+            :aria-pressed="magnetism"
+            :aria-label="t('band_space_tech_rider.stage_plot.magnetism')"
+            :title="t('band_space_tech_rider.stage_plot.magnetism_hint')"
+            @click="magnetism = !magnetism"
+          >
+            <i class="pi pi-hashtag" aria-hidden="true" />
+            <span class="max-sm:hidden">{{ t('band_space_tech_rider.stage_plot.magnetism') }}</span>
+          </Button>
           <Button
             v-if="view !== 'plan'"
             severity="secondary"
@@ -142,6 +156,7 @@
             ref="stage3dRef"
             :view="view"
             :lights="lights"
+            :magnetism="magnetism"
             :elements="elements"
             :stage="stage"
             :icons-by-slug="iconsBySlug"
@@ -158,6 +173,7 @@
           <StagePlotCanvas
             v-else
             ref="canvasRef"
+            :magnetism="magnetism"
             :elements="elements"
             :stage="stage"
             :icons-by-slug="iconsBySlug"
@@ -180,7 +196,7 @@
               {{ t('band_space_tech_rider.stage_plot.text_description', { count: elements.length }) }}
             </summary>
             <ul v-if="elements.length > 0" class="mt-2 flex flex-col gap-0.5">
-              <li v-for="element in elements" :key="element.id">{{ describeElement(element) }}</li>
+              <li v-for="element in elements" :key="element.id">{{ describeElement(element, iconsBySlug) }}</li>
             </ul>
             <p v-else class="mt-2 text-surface-600 dark:text-surface-300">
               {{ t('band_space_tech_rider.stage_plot.empty_stage') }}
@@ -249,7 +265,7 @@
 </template>
 
 <script setup>
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import Button from 'primevue/button'
 import ButtonGroup from 'primevue/buttongroup'
 import Message from 'primevue/message'
@@ -278,13 +294,11 @@ import {
 import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_STAGE_WIDTH,
-  describePosition,
   MAX_ELEMENTS,
   PDF_FRONT_BAR_MM,
   PDF_LABEL_FONT_SIZE_MM,
   PDF_LABEL_GAP_MM,
-  STAGE_PLOT_SCHEMA_VERSION,
-  snapFraction
+  STAGE_PLOT_SCHEMA_VERSION
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { lineupPlacements } from '../../../stagePlot/lineups.js'
@@ -292,9 +306,10 @@ import { modelOf } from '../../../stagePlot/variants.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
 import { placedCounts } from '../../../utils/stagePlotDock.js'
+import { duplicatePlacement, placePoint } from '../../../utils/stagePlotDrag.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
-import { elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
+import { describeElement, elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
 import { parsePanels } from '../../../utils/stagePlotPanels.js'
 import {
   contextFor,
@@ -350,6 +365,9 @@ const PANELS_STORAGE_KEY = 'stage_plot_panels'
 
 /** Whether the musician left the « Lumières » on, kept from one rider to the next like the panels. */
 const LIGHTS_STORAGE_KEY = 'stage_plot_lights'
+
+/** Whether the musician turned « Magnétisme » off, kept like the « Lumières ». */
+const MAGNETISM_STORAGE_KEY = 'stage_plot_magnetism'
 
 /** How the toast after a place counts each list. */
 const PLACED_ROWS_KEYS = {
@@ -475,6 +493,10 @@ function setLights(on) {
     // Only the preference is lost.
   }
 }
+
+// « Magnétisme » (#1535): moves land on the 10 cm grid while it is on, and Alt flips it for one gesture.
+// A blocked storage only loses the preference, as for « Lumières ».
+const magnetism = useLocalStorage(MAGNETISM_STORAGE_KEY, true, { onError: () => {} })
 
 useEventListener(document, 'keydown', (event) => {
   const step = escapeStep(event, {
@@ -676,6 +698,8 @@ function plotDocument(plotElements, plotLegend, plotStage) {
       colour: element.colour ?? null,
       // Only on a version away from the default (#1528), so a plot saved before reads unchanged.
       ...(element.variant ? { variant: element.variant } : {}),
+      // Left out when false (#1535), for the same reason.
+      ...(element.locked ? { locked: true } : {}),
       ...storedSize(element, documentIcons.value[element.icon], stageWidth)
     })),
     legend: plotLegend.map((entry) => ({
@@ -742,13 +766,6 @@ function applyPlot(plot) {
 function seedPlot() {
   applyPlot(props.content ?? {})
   globalError.value = null
-}
-
-function describeElement(element) {
-  return t('band_space_tech_rider.stage_plot.element_description', {
-    name: elementName(element, iconsBySlug.value),
-    position: describePosition(element.x, element.y)
-  })
 }
 
 /**
@@ -875,7 +892,7 @@ function placeAt({ slug, x, y }) {
  * fixed spot is deliberate, because a pointerless user has no cursor position to place at.
  */
 function placeInMiddle(slug) {
-  placeAt({ slug, x: snapFraction(0.5), y: snapFraction(0.5) })
+  placeAt({ slug, ...placePoint({ x: 0.5, y: 0.5 }, stage, magnetism.value) })
 }
 
 function activeView() {
@@ -921,9 +938,11 @@ function duplicateElement(id) {
   const source = elements.find((element) => element.id === id)
   if (!source) return
 
-  // Offset, so the copy is visible instead of sitting exactly on top of the original.
+  // Offset, so the copy is visible instead of sitting on top of the original. Never locked: the
+  // lock is not among the keys copied.
+  const { x, y } = duplicatePlacement(source, stage, magnetism.value)
   const copyOf = () =>
-    addElement(source.icon, snapFraction(source.x + 0.05), snapFraction(source.y + 0.05), {
+    addElement(source.icon, x, y, {
       rotation: source.rotation,
       label: source.label,
       colour: source.colour,

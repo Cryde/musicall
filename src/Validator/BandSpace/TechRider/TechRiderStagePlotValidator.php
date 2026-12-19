@@ -15,7 +15,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
     private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend'];
-    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant'];
+    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant', 'locked'];
     private const array LEGEND_KEYS = ['icon', 'label'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
@@ -206,6 +206,11 @@ class TechRiderStagePlotValidator extends ConstraintValidator
 
         if ($icon !== null && array_key_exists('variant', $element)) {
             $this->validateVariant($element['variant'], $icon, "$path.variant", $constraint);
+        }
+
+        // Pins the element in the editor (#1535). The editor leaves it out when false; the PDF ignores it.
+        if (array_key_exists('locked', $element) && !is_bool($element['locked'])) {
+            $this->violation($constraint->invalidEntryMessage, "$path.locked", $constraint)->addViolation();
         }
 
         $this->validateLabel($element['label'] ?? null, "$path.label", $constraint);

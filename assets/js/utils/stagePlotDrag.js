@@ -1,13 +1,24 @@
 import {
-  COARSE_NUDGE_STEP,
-  FINE_NUDGE_STEP,
-  NUDGE_STEP,
+  ALIGNMENT_TOLERANCE_METRES,
+  COARSE_NUDGE_METRES,
+  DUPLICATE_OFFSET_METRES,
+  FINE_NUDGE_METRES,
+  GRID_STEP_METRES,
+  gridOrigin,
+  NUDGE_METRES,
   rotationFromPointer,
   rotationGrabOffset,
-  snapFraction,
   toFraction
 } from '../constants/stagePlot.js'
-import { cosSin, sizeWithin } from './stagePlotScale.js'
+import {
+  clamp,
+  cosSin,
+  fromMetres,
+  sizeWithin,
+  stageDepthOf,
+  stageWidthOf,
+  toMetres
+} from './stagePlotScale.js'
 
 /**
  * The three stage plot pointer gestures, held as plain data keyed by element id.
@@ -28,15 +39,88 @@ import { cosSin, sizeWithin } from './stagePlotScale.js'
  *
  * The arithmetic lives here rather than in the component because a pointer gesture needs a browser
  * and the numbers behind it do not. See stagePlotDrag.test.js.
+ *
+ * Every helper that places takes the stage as the document stores it, `{ width, aspect_ratio }`: the
+ * grid is in metres while positions are fractions of the stage.
  */
 
+/** Float noise, so an edge that falls on a grid line keeps it: 2.3 / 0.1 is 22.999999999999996. */
+const GRID_EPSILON = 1e-9
+
 /**
- * Alt places freely; without it everything lands on the grid, because a plot where nothing lines up
- * looks careless on a printed page. Shared by the move drag and by the picker's drop, so the two
- * cannot drift apart on what Alt means.
+ * Whether a drag, a drop or a turn lands on the grid: the « Magnétisme » switch, flipped for as long
+ * as Alt is held. On a tablet, which has no Alt, the switch is how to place freely.
  */
-export function placeFraction(value, freePlacement) {
-  return freePlacement ? toFraction(value) : snapFraction(value)
+export function snapsWith(magnetism, altKey) {
+  return magnetism !== Boolean(altKey)
+}
+
+/** The whole steps from 0 nearest `metres`, never past `maxSteps` either way. */
+function stepsWithin(metres, minSteps, maxSteps) {
+  return clamp(Math.round(metres / GRID_STEP_METRES), minSteps, maxSteps)
+}
+
+/**
+ * The grid point nearest `point`: across from the centre line, in depth from the front edge, and
+ * never off the stage, so a stage whose edge falls between two lines keeps the last line inside it.
+ *
+ * @param {{x: number, y: number}} point In fractions of the stage, unclamped.
+ * @param {{width?: number, aspect_ratio?: number}} stage
+ */
+export function snapPoint(point, stage) {
+  const origin = gridOrigin({ width: stageWidthOf(stage), depth: stageDepthOf(stage) })
+  const metres = toMetres(point, stage)
+  const stepsAcross = Math.floor(origin.x / GRID_STEP_METRES + GRID_EPSILON)
+  const stepsInDepth = Math.floor(origin.y / GRID_STEP_METRES + GRID_EPSILON)
+  const across = stepsWithin(metres.x - origin.x, -stepsAcross, stepsAcross)
+  const fromFront = stepsWithin(origin.y - metres.y, 0, stepsInDepth)
+  const snapped = fromMetres(
+    { x: origin.x + across * GRID_STEP_METRES, y: origin.y - fromFront * GRID_STEP_METRES },
+    stage
+  )
+
+  return { x: toFraction(snapped.x), y: toFraction(snapped.y) }
+}
+
+/**
+ * Where a drag or a drop puts an element: on the grid when it snaps, otherwise where it was let go,
+ * to the stored precision. Inside the stage either way.
+ */
+export function placePoint(point, stage, snap) {
+  return snap ? snapPoint(point, stage) : { x: toFraction(point.x), y: toFraction(point.y) }
+}
+
+/** `point` moved by `metres` on each axis, in fractions of the stage and unclamped. */
+function offsetBy(point, metres, stage) {
+  const shift = fromMetres(metres, stage)
+
+  return { x: point.x + shift.x, y: point.y + shift.y }
+}
+
+/** ALIGNMENT_TOLERANCE_METRES as a fraction of the stage on each axis, for findAlignmentGuides(). */
+export function alignmentTolerance(stage) {
+  return fromMetres({ x: ALIGNMENT_TOLERANCE_METRES, y: ALIGNMENT_TOLERANCE_METRES }, stage)
+}
+
+/**
+ * Where « Dupliquer » puts a copy of `source`: DUPLICATE_OFFSET_METRES to the right and toward the
+ * audience, and the other way on an axis where that would leave the stage, so a copy never covers
+ * its source. On the grid when it snaps; the offset is five steps, so snapping cannot undo it.
+ */
+export function duplicatePlacement(source, stage, snap) {
+  const moved = offsetBy(source, { x: DUPLICATE_OFFSET_METRES, y: DUPLICATE_OFFSET_METRES }, stage)
+  const back = offsetBy(source, { x: -DUPLICATE_OFFSET_METRES, y: -DUPLICATE_OFFSET_METRES }, stage)
+
+  return placePoint(
+    { x: moved.x <= 1 ? moved.x : back.x, y: moved.y <= 1 ? moved.y : back.y },
+    stage,
+    snap
+  )
+}
+
+/** Whether an element stays where it is: a locked one is moved, turned or resized by nothing. */
+export function isLocked(element) {
+  return element?.locked === true
 }
 
 /**
@@ -102,7 +186,7 @@ export function startResizeDrag(element, axis, range, centre, point, pixelsPerMe
  * Both edges move, so the element keeps its place. Stepped and clamped like the inspector's fields,
  * so a drag cannot produce a size the server would refuse.
  *
- * @returns The element resized, or null when it is no longer in the list.
+ * @returns The element resized, or null when the gesture has nothing left to act on.
  */
 export function resizeDraggedElement(drag, elements, point) {
   const element = draggedElement(drag, elements)
@@ -131,23 +215,28 @@ export function startRotateDrag(element, centre, point, pointerId) {
   }
 }
 
-/** The element a gesture is acting on as the list stands now, or null once it is gone. */
+/**
+ * The element a gesture is acting on as the list stands now, or null once it is gone or locked, a
+ * reseed included: either way the gesture is over.
+ */
 export function draggedElement(drag, elements) {
-  return elements.find((element) => element.id === drag.elementId) ?? null
+  return elements.find((element) => element.id === drag.elementId && !isLocked(element)) ?? null
 }
 
 /**
- * Moves the grabbed element to where the pointer is, offset included.
+ * Moves the grabbed element to where the pointer is, offset included, on the grid when `snap` says so.
  *
- * @returns The element moved, so the caller can line the guides up against it, or null when it is
- *   no longer in the list and the gesture has nothing left to act on.
+ * @returns The element moved, so the caller can line the guides up against it, or null when the
+ *   gesture has nothing left to act on.
  */
-export function moveDraggedElement(drag, elements, position, freePlacement) {
+export function moveDraggedElement(drag, elements, position, stage, snap) {
   const element = draggedElement(drag, elements)
   if (!element) return null
 
-  element.x = placeFraction(position.x + drag.offsetX, freePlacement)
-  element.y = placeFraction(position.y + drag.offsetY, freePlacement)
+  Object.assign(
+    element,
+    placePoint({ x: position.x + drag.offsetX, y: position.y + drag.offsetY }, stage, snap)
+  )
 
   return element
 }
@@ -155,7 +244,7 @@ export function moveDraggedElement(drag, elements, position, freePlacement) {
 /**
  * Turns the grabbed element to the pointer's bearing around its own centre.
  *
- * @returns The element turned, or null when it is no longer in the list.
+ * @returns The element turned, or null when the gesture has nothing left to act on.
  */
 export function rotateDraggedElement(drag, elements, point, snapRotation) {
   const element = draggedElement(drag, elements)
@@ -167,12 +256,8 @@ export function rotateDraggedElement(drag, elements, point, snapRotation) {
 }
 
 /** The picker's drop, placed by the same rule as a move. */
-export function dropPlacement(slug, position, freePlacement) {
-  return {
-    slug,
-    x: placeFraction(position.x, freePlacement),
-    y: placeFraction(position.y, freePlacement)
-  }
+export function dropPlacement(slug, position, stage, snap) {
+  return { slug, ...placePoint(position, stage, snap) }
 }
 
 const NUDGES = {
@@ -183,32 +268,33 @@ const NUDGES = {
 }
 
 /**
- * What a key does to the selected element, the same in the Plan and the 3D views: Delete or Backspace
- * removes it, Enter edits its label, an arrow moves it one grid step, Alt a fine one, Shift a coarse
- * one, as the pointer does. Ctrl and Meta are left to the browser, whose shortcuts they start.
+ * What a key does to the selected element, the same in the Plan and the 3D views. Alt + arrow is a
+ * fine step that never snaps, whatever « Magnétisme » says: on the keyboard Alt cannot flip the
+ * switch, or there would be no way off the grid. Ctrl and Meta are left to the browser's shortcuts.
  *
  * @param {{key: string, altKey: boolean, shiftKey: boolean, ctrlKey: boolean, metaKey: boolean}} event
- * @param {{x: number, y: number}} element
+ * @param {{x: number, y: number, locked?: boolean}} element
+ * @param {{width?: number, aspect_ratio?: number}} stage
+ * @param {boolean} magnetism
  * @returns {{type: 'delete'}|{type: 'edit-label'}|{type: 'moved', position: {x: number, y: number}}|null}
  */
-export function elementKeyAction({ key, altKey, shiftKey, ctrlKey, metaKey }, element) {
+export function elementKeyAction(
+  { key, altKey, shiftKey, ctrlKey, metaKey },
+  element,
+  stage,
+  magnetism
+) {
   if (ctrlKey || metaKey) return null
   if (key === 'Delete' || key === 'Backspace') return { type: 'delete' }
   if (key === 'Enter') return { type: 'edit-label' }
 
   const direction = NUDGES[key]
   if (!direction) return null
+  // Taken all the same, so the page does not scroll under a locked element.
+  if (isLocked(element)) return { type: 'moved', position: { x: element.x, y: element.y } }
 
-  const step = altKey ? FINE_NUDGE_STEP : shiftKey ? COARSE_NUDGE_STEP : NUDGE_STEP
-  // Re-snapped on the grid steps, so repeated presses cannot accumulate a fractional offset that
-  // leaves the element permanently a hair off the line.
-  const place = altKey ? toFraction : snapFraction
+  const metres = altKey ? FINE_NUDGE_METRES : shiftKey ? COARSE_NUDGE_METRES : NUDGE_METRES
+  const target = offsetBy(element, { x: direction[0] * metres, y: direction[1] * metres }, stage)
 
-  return {
-    type: 'moved',
-    position: {
-      x: place(element.x + direction[0] * step),
-      y: place(element.y + direction[1] * step)
-    }
-  }
+  return { type: 'moved', position: placePoint(target, stage, magnetism && !altKey) }
 }

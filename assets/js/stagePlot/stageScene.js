@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { gridLines } from '../constants/stagePlot.js'
 import {
   CAMERA_KEYS,
   cameraPose,
@@ -164,6 +165,7 @@ function buildStageScene(
     side: new THREE.MeshStandardMaterial({ roughness: 0.95 }),
     edge: new THREE.LineBasicMaterial(),
     grid: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45 }),
+    gridCentre: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.85 }),
     dimension: new THREE.LineBasicMaterial()
   }
   // BoxGeometry's faces: +x, -x, +y (the deck's floor), -y, +z, -z.
@@ -257,17 +259,22 @@ function buildStageScene(
     haze.visible = hazy
     stageGroup.add(haze)
 
-    // A line every tenth of the stage, as the Plan's grid.
+    // The Plan's lines, every metre from the centre line and from the front edge, the centre stronger.
     const top = DECK_HEIGHT + 0.002
-    const grid = []
-    for (let i = 1; i < 10; i++) {
-      const x = (i / 10 - 0.5) * W
-      const z = (i / 10 - 0.5) * D
-      grid.push(x, top, -D / 2, x, top, D / 2, -W / 2, top, z, W / 2, top, z)
+    const { centre, across, depth } = gridLines({ width: W, depth: D })
+    const acrossLine = (x) => [x - W / 2, top, -D / 2, x - W / 2, top, D / 2]
+    const grid = [
+      ...across.flatMap(acrossLine),
+      ...depth.flatMap((z) => [-W / 2, top, z - D / 2, W / 2, top, z - D / 2])
+    ]
+    const addDeckLines = (points, material) => {
+      const deckLines = lines(points, material)
+      deckLines.layers.set(DRAWN_ONLY)
+      stageGroup.add(deckLines)
     }
-    const gridLines = lines(grid, stageMaterials.grid)
-    gridLines.layers.set(DRAWN_ONLY)
-    stageGroup.add(gridLines)
+    // A small stage may have no line but its centre.
+    if (grid.length > 0) addDeckLines(grid, stageMaterials.grid)
+    addDeckLines(acrossLine(centre), stageMaterials.gridCentre)
 
     // The stage's width and depth, on the floor in front of it and to its left.
     const gap = 0.75
@@ -391,7 +398,7 @@ function buildStageScene(
   }
 
   /**
-   * @param {Array<{id: string, slug: string, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean, top: number|null}>} items
+   * @param {Array<{id: string, slug: string, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean, top: number|null, locked: boolean}>} items
    */
   function setElements(items) {
     const present = new Set()
@@ -478,6 +485,7 @@ function buildStageScene(
   const ringHitMaterial = new THREE.MeshBasicMaterial({ visible: false })
   let ringRadius = 0
   let ringHit = null
+  let ringGrip = null
 
   function buildRing(radius) {
     for (const child of [...selection.children]) {
@@ -488,6 +496,7 @@ function buildStageScene(
     ring.rotation.x = -Math.PI / 2
     const grip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), ringMaterial)
     grip.position.set(0, 0, radius)
+    ringGrip = grip
     for (const mesh of [ring, grip]) {
       mesh.layers.set(DRAWN_ONLY)
       mesh.renderOrder = 10
@@ -507,6 +516,8 @@ function buildStageScene(
 
     const wanted = selectionRingRadius(view.radius)
     if (Math.abs(wanted - ringRadius) > 0.001) buildRing(wanted)
+    // A locked element keeps the ring that marks it selected, without the grip that turns it.
+    ringGrip.visible = !view.item.locked
     const { position, rotation } = view.group
     selection.position.set(position.x, position.y + 0.012, position.z)
     selection.rotation.y = rotation.y
@@ -681,8 +692,13 @@ function buildStageScene(
     return null
   }
 
+  /** Selected like any other element, but nothing moves or turns it. */
+  function isLockedView(id) {
+    return Boolean(views.get(id)?.item.locked)
+  }
+
   function isOnRing(event) {
-    if (!selection.visible) return false
+    if (!selection.visible || isLockedView(selectedId)) return false
     aim(event)
     return raycaster.intersectObject(ringHit, false).length > 0
   }
@@ -714,7 +730,8 @@ function buildStageScene(
     hoverFrame ||= requestAnimationFrame(() => {
       hoverFrame = 0
       if (gestureRunning) return
-      const cursor = isOnRing(hoverEvent) ? 'grab' : elementAt(hoverEvent) ? 'move' : ''
+      const id = elementAt(hoverEvent)
+      const cursor = isOnRing(hoverEvent) ? 'grab' : id && !isLockedView(id) ? 'move' : ''
       renderer.domElement.style.cursor = cursor
     })
   }
@@ -763,6 +780,7 @@ function buildStageScene(
     stageMaterials.side.color.set(look.deckSide)
     stageMaterials.edge.color.set(look.deckEdge)
     stageMaterials.grid.color.set(look.deckGrid)
+    stageMaterials.gridCentre.color.set(look.deckGrid)
     stageMaterials.dimension.color.set(look.dimension)
     for (const label of dimensionLabels) label.element.style.color = labelLook.dimension
     for (const material of [ringMaterial, pointerMaterial, guideMaterial]) {

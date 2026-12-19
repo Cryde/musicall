@@ -317,6 +317,7 @@
     "too_many_elements": "A stage plot cannot have more than {max} items.",
     "icons_failed": "The icons could not be loaded: {message}",
     "element_description": "{name}, {position}",
+    "element_description_locked": "{name}, {position}, locked",
     "metres": "{value} m",
     "full_screen": "Full screen",
     "full_screen_hint": "Hide the Band Space menu and the page around the plot",
@@ -329,7 +330,9 @@
     "panel_properties": "Properties",
     "panel_properties_hint": "Show or hide the item's properties and the legend",
     "panel_patch": "Patch",
-    "panel_patch_hint": "Show or hide the patch list and backline"
+    "panel_patch_hint": "Show or hide the patch list and backline",
+    "magnetism": "Snap",
+    "magnetism_hint": "Align items on a 10 cm grid (Alt inverts)"
   },
   "lineups": {
     "title": "Start from a line-up",
@@ -374,7 +377,7 @@
     "rotate": "Rotate {element}, currently {degrees} degrees",
     "rotate_tooltip": "Snap to the next quarter turn",
     "audience": "Audience",
-    "help": "Drag an icon from the list, or select it and press Enter. Arrow keys to move, Shift + arrows to move faster, Alt + arrows for fine adjustment, Alt while dragging with the mouse to ignore the grid, Delete to remove, Esc to deselect. On the selected item, the top left handle sets the angle (in 15° steps, or hold Alt for a free angle) and the top right button snaps it to the next quarter turn. A riser or a rug is sized with the handles on its right and bottom edges, a backdrop with the one on its right edge."
+    "help": "Drag an icon from the list, or select it and press Enter. With Snap on, an item lands on a 10 cm grid and turns in 15° steps; Alt inverts it for one drag, drop or turn. Arrow keys move 10 cm, Shift + arrows 50 cm, Alt + arrows 1 cm off the grid, Delete to remove, Esc to deselect. On the selected item, the top left handle sets the angle and the top right button snaps it to the next quarter turn. A riser or a rug is sized with the handles on its right and bottom edges, a backdrop with the one on its right edge. Lock, in the properties, pins an item: it no longer moves, turns or resizes, and a padlock replaces its handles."
   },
   "stage_3d": {
     "view_switch": "Stage plot view",
@@ -384,7 +387,7 @@
     "lights": "Lights",
     "lights_hint": "Turn the lights on the stage on or off",
     "label": "Stage plot in 3D, {count} items. Space selects the next item, then the arrow keys move it. I, J, K and L move the view, with Shift to orbit the stage.",
-    "help": "Drag an item to move it (Alt to ignore the grid) and the ring around the selected item to turn it (in 15° steps, or Alt for any angle). Drag anywhere else to orbit the stage, scroll or pinch to zoom. From the keyboard, Space selects the next item (Shift + Space the previous one), arrow keys move it, Enter edits its label, Delete removes it, Esc deselects it. I, J, K and L move the view, Shift + I, J, K or L orbits the stage.",
+    "help": "Drag an item to move it and the ring around the selected item to turn it: with Snap on, on a 10 cm grid and in 15° steps, Alt inverting it for that gesture. A locked item does not move. Drag anywhere else to orbit the stage, scroll or pinch to zoom. From the keyboard, Space selects the next item (Shift + Space the previous one), arrow keys move it 10 cm (Shift + arrows 50 cm, Alt + arrows 1 cm), Enter edits its label, Delete removes it, Esc deselects it. I, J, K and L move the view, Shift + I, J, K or L orbits the stage.",
     "load_failed": "The 3D view could not be loaded. The plan is still available."
   },
   "stage_size": {
@@ -402,6 +405,9 @@
     "title": "Item",
     "empty": "Select an item on the stage to edit it.",
     "label_field": "Label",
+    "from_left_edge": "From the left edge (m)",
+    "from_front_edge": "From the front edge (m)",
+    "locked": "Lock",
     "rotation": "Rotation ({degrees}°)",
     "rotation_aria": "Rotation of {icon}",
     "quarter_turns": "Quarter turns",

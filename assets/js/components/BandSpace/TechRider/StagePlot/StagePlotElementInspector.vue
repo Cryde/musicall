@@ -61,6 +61,35 @@
         {{ iconLabel }} {{ separator() }} {{ describePosition(element.x, element.y) }}
       </p>
 
+      <!-- The gaps the Plan's dimension lines show, from the left edge and from the front edge to
+           the element's turned footprint. A typed value is kept as typed, off the grid. -->
+      <div class="grid grid-cols-2 gap-2">
+        <div v-for="{ edge, labelKey } in POSITION_FIELDS" :key="edge" class="min-w-0">
+          <label :for="`${uid}-position-${edge}`" class="block text-xs font-medium mb-1">{{
+            t(labelKey)
+          }}</label>
+          <InputNumber
+            v-bind="positionField"
+            :input-id="`${uid}-position-${edge}`"
+            :model-value="gaps[edge]"
+            @update:model-value="(value) => value !== null && moveToGap(edge, value)"
+          />
+        </div>
+      </div>
+
+      <!-- A real label, as for every switch of the rider: the text is on screen anyway. -->
+      <div class="flex items-center gap-2">
+        <ToggleSwitch
+          :model-value="locked"
+          :disabled="readOnly"
+          :input-id="`${uid}-locked`"
+          @update:model-value="(value) => update({ locked: value })"
+        />
+        <label :for="`${uid}-locked`" class="text-xs font-medium">
+          {{ t('band_space_tech_rider.inspector.locked') }}
+        </label>
+      </div>
+
       <div>
         <label :for="`${uid}-label`" class="block text-xs font-medium mb-1">{{
           t('band_space_tech_rider.inspector.label_field')
@@ -147,6 +176,7 @@
             :model-value="elementSize[axis]"
             :min="range.min"
             :max="range.max"
+            :disabled="frozen"
             @update:model-value="(value) => value !== null && update({ [axis]: sizeWithin(value, range) })"
           />
         </div>
@@ -165,7 +195,7 @@
           :min="MIN_ROTATION"
           :max="MAX_ROTATION"
           :step="FINE_ROTATION_STEP"
-          :disabled="readOnly"
+          :disabled="frozen"
           class="w-full"
           :aria-label="t('band_space_tech_rider.inspector.rotation_aria', { icon: iconLabel })"
           @update:model-value="(value) => update({ rotation: value })"
@@ -182,7 +212,7 @@
             :severity="(element.rotation ?? 0) === rotation ? 'primary' : 'secondary'"
             :outlined="(element.rotation ?? 0) !== rotation"
             text
-            :disabled="readOnly"
+            :disabled="frozen"
             :aria-pressed="(element.rotation ?? 0) === rotation"
             @click="update({ rotation })"
           />
@@ -219,6 +249,7 @@ import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Slider from 'primevue/slider'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -227,6 +258,7 @@ import {
   MAX_LABEL_LENGTH,
   MAX_ROTATION,
   MAX_STAGE_WIDTH,
+  METRE_FRACTION_DIGITS,
   MIN_ASPECT_RATIO,
   MIN_ROTATION,
   MIN_STAGE_WIDTH,
@@ -242,6 +274,8 @@ import {
 import { intlLocale, separator } from '../../../../i18n/formatLocale.js'
 import { ICON_VARIANTS } from '../../../../stagePlot/catalogue.js'
 import { choicesIn, variantFrom } from '../../../../stagePlot/variants.js'
+import { isLocked } from '../../../../utils/stagePlotDrag.js'
+import { edgeGaps, isNewGap, positionAtGap } from '../../../../utils/stagePlotMeasurements.js'
 import {
   sizeWithin,
   stageDepthOf,
@@ -255,6 +289,14 @@ const SIZE_FIELDS = [
   { axis: 'width', labelKey: 'band_space_tech_rider.stage_size.width' },
   { axis: 'depth', labelKey: 'band_space_tech_rider.stage_size.depth' }
 ]
+
+const POSITION_FIELDS = [
+  { edge: 'left', labelKey: 'band_space_tech_rider.inspector.from_left_edge' },
+  { edge: 'front', labelKey: 'band_space_tech_rider.inspector.from_front_edge' }
+]
+
+/** What the up and down keys add to a position field: a centimetre, as it is shown. */
+const POSITION_STEP = 10 ** -METRE_FRACTION_DIGITS
 
 const props = defineProps({
   element: { type: Object, default: null },
@@ -289,7 +331,29 @@ const metreField = computed(() => ({
   fluid: true
 }))
 
+/** « Verrouiller »: nothing moves, turns or resizes it, these fields included. */
+const locked = computed(() => isLocked(props.element))
+const frozen = computed(() => props.readOnly || locked.value)
+
+/** Two decimals, as the dimension lines read; read only, like every move, on a locked element. */
+const positionField = computed(() => ({
+  ...metreField.value,
+  step: POSITION_STEP,
+  minFractionDigits: METRE_FRACTION_DIGITS,
+  maxFractionDigits: METRE_FRACTION_DIGITS,
+  disabled: frozen.value
+}))
+
 const stageWidth = computed(() => stageWidthOf(props.stage))
+
+/** Follows a move, a turn and a resize as they happen. */
+const gaps = computed(() => edgeGaps(props.element, props.icon, props.stage))
+
+function moveToGap(edge, gap) {
+  if (!isNewGap(gap, gaps.value[edge])) return
+
+  update(positionAtGap(edge, gap, props.element, props.icon, props.stage))
+}
 
 const sizeFields = computed(() =>
   SIZE_FIELDS.filter(({ axis }) => props.icon?.size_ranges?.[axis]).map((field) => ({

@@ -99,46 +99,46 @@ export const MAX_ROTATION = 359
 export const ROTATIONS = Object.freeze([0, 90, 180, 270])
 
 /**
- * What the on-canvas rotation grip snaps to, with Alt giving whole degrees, mirroring how Alt frees
- * a move drag from the position grid. Fifteen divides 90, so snapped dragging can always land on a
- * quarter turn, which is what TechRiderStagePlotLimitsTest pins.
+ * What the on-canvas rotation grip snaps to while « Magnétisme » is on, whole degrees while it is
+ * off, as for a move. Fifteen divides 90, so snapped dragging can always land on a quarter turn,
+ * which is what TechRiderStagePlotLimitsTest pins.
  */
 export const ROTATION_SNAP_STEP = 15
 export const FINE_ROTATION_STEP = 1
 
 /**
- * The snap grid, as a fraction of the stage. A plot where nothing lines up looks careless on a
- * printed page, so snapping is the default and holding Alt places freely.
+ * The snap grid (#1535): a square of 10 cm whatever the stage measures, counted from the stage's
+ * centre line across and from its front edge in depth, so centre stage and « 1 m from the front »
+ * are on it on every stage. Positions stay fractions of the stage, only the steps are metric.
  */
-export const SNAP_STEP = 0.025
+export const GRID_STEP_METRES = 0.1
+
+/** The Plan and the 3D deck draw a line every metre, from the same two references. */
+const GRID_LINE_METRES = 1
+
+/** Lengths are written to the centimetre: the dimension lines, the stage size and the position fields. */
+export const METRE_FRACTION_DIGITS = 2
 
 /**
- * How far one arrow key press moves a selected element.
- *
- * Deliberately one grid step, not something smaller: a snapping editor whose keyboard path drifts
- * off the grid produces exactly the misaligned page snapping exists to prevent. Holding Alt gives
- * the fine step, mirroring how Alt frees a pointer drag from the grid, so the keyboard has the
- * same three modes the pointer does.
+ * How far one arrow press moves the selected element, in metres: Shift a coarse step and Alt a fine
+ * one. The fine step is never snapped, so it is the keyboard's way off the grid.
  */
-export const NUDGE_STEP = SNAP_STEP
-export const FINE_NUDGE_STEP = 0.005
-export const COARSE_NUDGE_STEP = 0.1
+export const NUDGE_METRES = GRID_STEP_METRES
+export const COARSE_NUDGE_METRES = 0.5
+export const FINE_NUDGE_METRES = 0.01
 
 /**
- * How near two centres have to be before a guide is drawn between them.
- *
- * Half a grid step, so it can never fight the grid: two positions that are both on the grid are
- * either identical or a whole step apart, which is further than this, so a guide between two snapped
- * elements always means exactly aligned.
- *
- * That is as far as the guarantee goes, and it is worth being precise about. It does not extend to
- * the whole document, because an element can legitimately sit off the grid: Alt frees a drag from it,
- * and FINE_NUDGE_STEP is 0.005, which is not a multiple of SNAP_STEP. So a snapped element dragged
- * next to a neighbour nudged one fine step off 0.5 is 0.005 away, inside this tolerance and not
- * aligned. The guide then slightly overstates the precision, which is tolerable only because guides
- * inform and never move anything.
+ * How near two centres have to be, on each axis, before a guide is drawn between them: half a grid
+ * step, so two snapped centres are either the same or a whole step apart and a guide between them
+ * always means exactly aligned. Guides inform and never move anything.
  */
-export const ALIGNMENT_TOLERANCE = SNAP_STEP / 2
+export const ALIGNMENT_TOLERANCE_METRES = GRID_STEP_METRES / 2
+
+/** How far « Dupliquer » puts the copy to the right and toward the audience, in metres. */
+export const DUPLICATE_OFFSET_METRES = 0.5
+
+/** The stored precision: 4 mm on a 40 m stage, so a fine nudge moves on every stage size. */
+const FRACTION_PRECISION = 10000
 
 const BAND_LIMITS = [1 / 3, 2 / 3, Number.POSITIVE_INFINITY]
 
@@ -194,15 +194,37 @@ export function describePosition(x, y) {
 
 /** Rounded to the stored precision so a drag does not write fifteen decimal places. */
 export function toFraction(value) {
-  return Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000
-}
-
-export function snapFraction(value) {
-  return toFraction(Math.round(value / SNAP_STEP) * SNAP_STEP)
+  return Math.round(Math.min(1, Math.max(0, value)) * FRACTION_PRECISION) / FRACTION_PRECISION
 }
 
 /**
- * The centres the dragged element lines up with, as `{ x, y }`, either being null for no alignment.
+ * Where both grids count from, in metres from the stage's back left corner: the centre line across
+ * and the front edge in depth, so the drawn lines always fall on snap points.
+ *
+ * @param {{width: number, depth: number}} size The stage in metres.
+ */
+export function gridOrigin(size) {
+  return { x: size.width / 2, y: size.depth }
+}
+
+/** The lines the Plan and the 3D deck draw, in metres: every metre from the origin, inside the stage. */
+export function gridLines(size) {
+  const origin = gridOrigin(size)
+  const across = []
+  for (let offset = GRID_LINE_METRES; offset < origin.x; offset += GRID_LINE_METRES) {
+    across.push(origin.x - offset, origin.x + offset)
+  }
+  const depth = []
+  for (let offset = GRID_LINE_METRES; offset < origin.y; offset += GRID_LINE_METRES) {
+    depth.push(origin.y - offset)
+  }
+
+  return { centre: origin.x, across, depth }
+}
+
+/**
+ * The centres the dragged element lines up with, as `{ x, y }`, either being null for no alignment,
+ * within `tolerance`, a fraction of the stage on each axis: see alignmentTolerance().
  *
  * Returns the *other* element's coordinate rather than the dragged one's, because the line has to be
  * drawn where the reference sits: it says "the batterie is on this line", which is information. A
@@ -213,7 +235,7 @@ export function snapFraction(value) {
  *
  * Nothing is moved here. Guides inform; the grid is what keeps a plot tidy.
  */
-export function findAlignmentGuides(dragged, others, tolerance = ALIGNMENT_TOLERANCE) {
+export function findAlignmentGuides(dragged, others, tolerance) {
   let x = null
   let y = null
   let nearestX = Number.POSITIVE_INFINITY
@@ -229,13 +251,13 @@ export function findAlignmentGuides(dragged, others, tolerance = ALIGNMENT_TOLER
     }
 
     const dx = Math.abs(other.x - dragged.x)
-    if (dx <= tolerance && dx < nearestX) {
+    if (dx <= tolerance.x && dx < nearestX) {
       nearestX = dx
       x = other.x
     }
 
     const dy = Math.abs(other.y - dragged.y)
-    if (dy <= tolerance && dy < nearestY) {
+    if (dy <= tolerance.y && dy < nearestY) {
       nearestY = dy
       y = other.y
     }
@@ -272,7 +294,7 @@ export function rotationGrabOffset(centre, point, currentRotation) {
   return (currentRotation ?? 0) - pointerBearing(centre, point)
 }
 
-/** Where a rotation drag lands. Snapping is the default; Alt asks for whole degrees. */
+/** Where a rotation drag lands: on the steps when it snaps, to the degree when it does not. */
 export function rotationFromPointer(centre, point, grabOffset, snap = true) {
   const step = snap ? ROTATION_SNAP_STEP : FINE_ROTATION_STEP
   const bearing = pointerBearing(centre, point) + grabOffset

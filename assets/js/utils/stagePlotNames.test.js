@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { elementName, elementNamesOf } from './stagePlotNames.js'
+import { describeElement, elementName, elementNamesOf } from './stagePlotNames.js'
 
 const ICONS = { vocal_mic: { slug: 'vocal_mic', label: 'Micro chant sur pied' } }
 
@@ -18,5 +18,17 @@ describe('the name of a stage plot element', () => {
     ]
 
     assert.deepEqual(elementNamesOf(elements, ICONS), { a: 'Chœurs', b: 'Micro chant sur pied' })
+  })
+})
+
+describe('what a screen reader hears of a stage plot element', () => {
+  it('is its name and its place, and says when it is locked', () => {
+    const mic = { icon: 'vocal_mic', label: 'Chant lead', x: 0.5, y: 0.9 }
+
+    assert.equal(describeElement(mic, ICONS), "Chant lead, à l'avant au centre")
+    assert.equal(
+      describeElement({ ...mic, locked: true }, ICONS),
+      "Chant lead, à l'avant au centre, verrouillé"
+    )
   })
 })

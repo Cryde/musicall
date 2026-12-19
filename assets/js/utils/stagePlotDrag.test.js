@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { gridLines, toFraction } from '../constants/stagePlot.js'
 import {
+  alignmentTolerance,
   draggedElement,
   dropPlacement,
+  duplicatePlacement,
   elementKeyAction,
   moveDraggedElement,
-  placeFraction,
+  placePoint,
   resizeDraggedElement,
   rotateDraggedElement,
+  snapPoint,
+  snapsWith,
   startMoveDrag,
   startResizeDrag,
   startRotateDrag
 } from './stagePlotDrag.js'
+import { stageDepthOf } from './stagePlotScale.js'
 
 /**
  * These pin the fix for the mid gesture reseed: the three drags used to hold the element object
@@ -27,6 +33,24 @@ import {
 
 function element(id, values = {}) {
   return { id, icon: 'ampli', x: 0.5, y: 0.5, rotation: 0, ...values }
+}
+
+/** 8 m by 5 m: a grid step is 0.0125 of the stage across and 0.02 in depth. */
+const STAGE = { width: 8, aspect_ratio: 1.6 }
+
+/** Where a point sits in metres, across from the centre line and in depth from the front edge. */
+function fromReferences(point, stage) {
+  return { across: (point.x - 0.5) * stage.width, fromFront: (1 - point.y) * stageDepthOf(stage) }
+}
+
+/**
+ * Whether `metres` is a whole number of 10 cm steps, give or take what rounding a fraction of a
+ * `length` metres side to 4 decimals can move it.
+ */
+function onGrid(metres, length) {
+  const steps = metres / 0.1
+
+  return Math.abs(steps - Math.round(steps)) * 0.1 <= 0.00005 * length + 1e-12
 }
 
 /** What seed() does to the list: the same document, rebuilt as brand new objects. */
@@ -77,7 +101,7 @@ describe('moveDraggedElement', () => {
 
     // The save from a previous edit lands, the editor reseeds, and the drag is still running.
     const reseeded = reseed(elements)
-    const moved = moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, false)
+    const moved = moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, STAGE, false)
 
     assert.equal(moved, reseeded[0])
     assert.equal(reseeded[0].x, 0.6)
@@ -92,7 +116,7 @@ describe('moveDraggedElement', () => {
     const drag = startMoveDrag(elements[0], { x: 0.35, y: 0.35 }, 1)
 
     const reseeded = reseed(elements)
-    moveDraggedElement(drag, reseeded, { x: 0.55, y: 0.55 }, false)
+    moveDraggedElement(drag, reseeded, { x: 0.55, y: 0.55 }, STAGE, false)
 
     assert.equal(reseeded[0].x, 0.6)
     assert.equal(reseeded[0].y, 0.6)
@@ -103,20 +127,33 @@ describe('moveDraggedElement', () => {
     const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1)
 
     const reseeded = reseed(elements)
-    const moved = moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, false)
+    const moved = moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, STAGE, false)
 
     assert.ok(reseeded.includes(moved))
   })
 
-  it('snaps to the grid, and places freely when the pointer asks for it', () => {
+  it('snaps to the grid, and places freely when the gesture does not snap', () => {
     const elements = [element('a', { x: 0.4, y: 0.4 })]
     const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1)
 
-    moveDraggedElement(drag, elements, { x: 0.61, y: 0.61 }, false)
-    assert.deepEqual({ x: elements[0].x, y: elements[0].y }, { x: 0.6, y: 0.6 })
+    // 0.88 m right of the centre line and 1.935 m from the front: 0.9 m and 1.9 m.
+    moveDraggedElement(drag, elements, { x: 0.61, y: 0.613 }, STAGE, true)
+    assert.deepEqual({ x: elements[0].x, y: elements[0].y }, { x: 0.6125, y: 0.62 })
 
-    moveDraggedElement(drag, elements, { x: 0.61, y: 0.61 }, true)
-    assert.deepEqual({ x: elements[0].x, y: elements[0].y }, { x: 0.61, y: 0.61 })
+    moveDraggedElement(drag, elements, { x: 0.61, y: 0.613 }, STAGE, false)
+    assert.deepEqual({ x: elements[0].x, y: elements[0].y }, { x: 0.61, y: 0.613 })
+  })
+
+  it('leaves a locked element where it is and ends the drag, even locked by a reseed mid drag', () => {
+    const elements = [element('a', { x: 0.4, y: 0.4 })]
+    const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1)
+
+    const reseeded = reseed([{ ...elements[0], locked: true }])
+    const moved = moveDraggedElement(drag, reseeded, { x: 0.61, y: 0.61 }, STAGE, true)
+
+    assert.equal(moved, null)
+    assert.equal(draggedElement(drag, reseeded), null)
+    assert.deepEqual({ x: reseeded[0].x, y: reseeded[0].y }, { x: 0.4, y: 0.4 })
   })
 
   it('reports nothing to move once the element has been deleted mid drag', () => {
@@ -126,7 +163,7 @@ describe('moveDraggedElement', () => {
     // Deleted server side, so the reseed comes back without it.
     const reseeded = reseed([elements[1]])
 
-    assert.equal(moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, false), null)
+    assert.equal(moveDraggedElement(drag, reseeded, { x: 0.6, y: 0.5 }, STAGE, false), null)
     assert.deepEqual(reseeded, [element('b')])
   })
 })
@@ -218,6 +255,14 @@ describe('resizeDraggedElement', () => {
     assert.equal(elements[0].width, 1)
   })
 
+  it('keeps the size of a locked riser', () => {
+    const elements = [riser('a', { locked: true })]
+    const drag = grab(elements[0], 'width', { x: 50, y: 0 })
+
+    assert.equal(resizeDraggedElement(drag, elements, { x: 100, y: 0 }), null)
+    assert.equal(elements[0].width, 2)
+  })
+
   it('reports nothing to resize once the riser has been deleted mid drag', () => {
     const elements = [riser('a'), riser('b')]
     const drag = grab(elements[0], 'width', { x: 50, y: 0 })
@@ -265,6 +310,14 @@ describe('rotateDraggedElement', () => {
     assert.equal(elements[0].rotation, 20)
   })
 
+  it('keeps the turn of a locked element', () => {
+    const elements = [element('a', { rotation: 0, locked: true })]
+    const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
+
+    assert.equal(rotateDraggedElement(drag, elements, { x: 0, y: 100 }, true), null)
+    assert.equal(elements[0].rotation, 0)
+  })
+
   it('reports nothing to turn once the element has been deleted mid drag', () => {
     const elements = [element('a'), element('b')]
     const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
@@ -273,34 +326,192 @@ describe('rotateDraggedElement', () => {
   })
 })
 
-describe('placeFraction', () => {
-  it('lands on the grid by default', () => {
-    assert.equal(placeFraction(0.61, false), 0.6)
-    assert.equal(placeFraction(0.64, false), 0.65)
+describe('snapsWith', () => {
+  it('follows the switch, and Alt flips it for the gesture it is held on', () => {
+    assert.equal(snapsWith(true, false), true)
+    assert.equal(snapsWith(true, true), false)
+    assert.equal(snapsWith(false, false), false)
+    assert.equal(snapsWith(false, true), true)
   })
 
-  it('places freely when Alt is held', () => {
-    assert.equal(placeFraction(0.61, true), 0.61)
+  it('reads a missing modifier as not held', () => {
+    assert.equal(snapsWith(true, undefined), true)
+  })
+})
+
+describe('snapPoint', () => {
+  it('steps 10 cm on both axes, so the cells are square whatever the stage', () => {
+    // On 8 m by 5 m a step is 0.0125 of the width and 0.02 of the depth: 10 cm either way.
+    assert.deepEqual(snapPoint({ x: 0.513, y: 0.487 }, STAGE), { x: 0.5125, y: 0.48 })
+  })
+
+  it('counts across from the centre line, so centre stage is on the grid on every width', () => {
+    for (const width of [8, 7.5, 12, 8.4, 2.3]) {
+      const stage = { width, aspect_ratio: 1.4 }
+
+      assert.equal(snapPoint({ x: 0.5, y: 0.5 }, stage).x, 0.5, `${width} m`)
+    }
+  })
+
+  it('puts the lines on a 7.5 m stage 5 cm off each 10 cm from the left edge, as from the centre', () => {
+    const stage = { width: 7.5, aspect_ratio: 1.5 }
+
+    // 0.62 m right of the centre line lands 0.6 m right of it, 4.35 m from the left edge.
+    assert.equal(snapPoint({ x: 0.5 + 0.62 / 7.5, y: 0.5 }, stage).x, toFraction(4.35 / 7.5))
+  })
+
+  it('lands on whole metres from the left edge of a 12 m stage, whose centre is at 6 m', () => {
+    const stage = { width: 12, aspect_ratio: 1.5 }
+
+    assert.equal(snapPoint({ x: 2.03 / 12, y: 0.5 }, stage).x, toFraction(2 / 12))
+  })
+
+  it('counts in depth from the front edge, so 1 m from the front is a grid line', () => {
+    // 8 m wide at the default ratio: 5.714 m deep, a depth no whole number of steps divides.
+    const stage = { width: 8, aspect_ratio: 1.4 }
+    const oneMetreFromTheFront = 1 - 1 / (8 / 1.4)
+
+    assert.equal(snapPoint({ x: 0.5, y: oneMetreFromTheFront + 0.004 }, stage).y, 0.825)
+    assert.equal(toFraction(oneMetreFromTheFront), 0.825)
+  })
+
+  it('lands on the grid of every stage, on each axis', () => {
+    for (const stage of [
+      { width: 8, aspect_ratio: 1.4 },
+      { width: 7.5, aspect_ratio: 1.3 },
+      { width: 12, aspect_ratio: 1.5 }
+    ]) {
+      for (const [x, y] of [
+        [0.137, 0.911],
+        [0.49, 0.33],
+        [0.8123, 0.0571]
+      ]) {
+        const { across, fromFront } = fromReferences(snapPoint({ x, y }, stage), stage)
+
+        assert.ok(onGrid(across, stage.width), `${across} m across on ${stage.width} m`)
+        assert.ok(
+          onGrid(fromFront, stageDepthOf(stage)),
+          `${fromFront} m from the front on ${stage.width} m`
+        )
+      }
+    }
+  })
+
+  it('keeps the last line inside a stage whose edge falls between two lines', () => {
+    // 3.75 m either side of the centre: the last lines are 3.7 m out, 5 cm inside each edge.
+    const stage = { width: 7.5, aspect_ratio: 1.5 }
+
+    assert.deepEqual(snapPoint({ x: 1.2, y: 0.5 }, stage).x, toFraction(0.5 + 3.7 / 7.5))
+    assert.deepEqual(snapPoint({ x: -0.2, y: 0.5 }, stage).x, toFraction(0.5 - 3.7 / 7.5))
+  })
+
+  it('has every line the Plan and the 3D deck draw on a snap point', () => {
+    for (const stage of [
+      { width: 8, aspect_ratio: 1.4 },
+      { width: 7.5, aspect_ratio: 1.3 }
+    ]) {
+      const width = stage.width
+      const depth = stageDepthOf(stage)
+      const { centre, across, depth: inDepth } = gridLines({ width, depth })
+
+      for (const line of [centre, ...across]) {
+        assert.equal(snapPoint({ x: line / width, y: 0.5 }, stage).x, toFraction(line / width))
+      }
+      for (const line of inDepth) {
+        assert.equal(snapPoint({ x: 0.5, y: line / depth }, stage).y, toFraction(line / depth))
+      }
+    }
+  })
+
+  it('keeps the front edge and the back line inside the stage', () => {
+    // 5.714 m deep: the back line is 5.7 m from the front, 1.4 cm in front of the back wall.
+    const stage = { width: 8, aspect_ratio: 1.4 }
+
+    assert.equal(snapPoint({ x: 0.5, y: 1.3 }, stage).y, 1)
+    assert.equal(snapPoint({ x: 0.5, y: -0.3 }, stage).y, toFraction(1 - 5.7 / (8 / 1.4)))
+  })
+})
+
+describe('placePoint', () => {
+  it('lands on the grid when it snaps', () => {
+    assert.deepEqual(placePoint({ x: 0.613, y: 0.613 }, STAGE, true), { x: 0.6125, y: 0.62 })
+  })
+
+  it('places freely to the stored precision when it does not', () => {
+    assert.deepEqual(placePoint({ x: 0.61234, y: 0.61236 }, STAGE, false), {
+      x: 0.6123,
+      y: 0.6124
+    })
   })
 
   it('keeps a placement inside the stage either way', () => {
-    assert.equal(placeFraction(1.4, false), 1)
-    assert.equal(placeFraction(-0.3, true), 0)
+    assert.deepEqual(placePoint({ x: 1.4, y: -0.3 }, STAGE, false), { x: 1, y: 0 })
+    assert.deepEqual(placePoint({ x: 1.4, y: 1.3 }, STAGE, true), { x: 1, y: 1 })
+  })
+})
+
+describe('alignmentTolerance', () => {
+  it('is 5 cm on each axis, as a fraction of the stage', () => {
+    assert.deepEqual(alignmentTolerance(STAGE), { x: 0.05 / 8, y: 0.05 / 5 })
   })
 })
 
 describe('dropPlacement', () => {
-  it('places a dropped icon on the grid, or freely with Alt', () => {
-    assert.deepEqual(dropPlacement('ampli', { x: 0.61, y: 0.64 }, false), {
+  it('places a dropped icon on the grid when it snaps, freely when it does not', () => {
+    assert.deepEqual(dropPlacement('ampli', { x: 0.613, y: 0.643 }, STAGE, true), {
       slug: 'ampli',
-      x: 0.6,
-      y: 0.65
+      x: 0.6125,
+      y: 0.64
     })
-    assert.deepEqual(dropPlacement('ampli', { x: 0.61, y: 1.2 }, true), {
+    assert.deepEqual(dropPlacement('ampli', { x: 0.613, y: 1.2 }, STAGE, false), {
       slug: 'ampli',
-      x: 0.61,
+      x: 0.613,
       y: 1
     })
+  })
+})
+
+describe('duplicatePlacement', () => {
+  it('puts the copy 50 cm right and 50 cm toward the audience, on the grid when it snaps', () => {
+    assert.deepEqual(duplicatePlacement({ x: 0.5, y: 0.5 }, STAGE, true), { x: 0.5625, y: 0.6 })
+    assert.deepEqual(duplicatePlacement({ x: 0.503, y: 0.5 }, STAGE, true), {
+      x: 0.5625,
+      y: 0.6
+    })
+    assert.deepEqual(duplicatePlacement({ x: 0.503, y: 0.5 }, STAGE, false), {
+      x: 0.5655,
+      y: 0.6
+    })
+  })
+
+  it('goes the other way on an axis where the copy would leave the stage', () => {
+    // At the right edge, it goes left; at the front, it goes back; in the corner, both.
+    assert.deepEqual(duplicatePlacement({ x: 0.98, y: 0.5 }, STAGE, false), { x: 0.9175, y: 0.6 })
+    assert.deepEqual(duplicatePlacement({ x: 0.5, y: 0.95 }, STAGE, false), { x: 0.5625, y: 0.85 })
+    assert.deepEqual(duplicatePlacement({ x: 1, y: 1 }, STAGE, true), { x: 0.9375, y: 0.9 })
+  })
+
+  it('never puts a copy on its source, at any edge of any stage', () => {
+    for (const stage of [
+      STAGE,
+      { width: 4, aspect_ratio: 4 / 3 },
+      { width: 12, aspect_ratio: 1.5 }
+    ]) {
+      const depth = stageDepthOf(stage)
+      for (const x of [0, 0.02, 0.5, 0.97, 1]) {
+        for (const y of [0, 0.03, 0.5, 0.98, 1]) {
+          for (const snap of [true, false]) {
+            const copy = duplicatePlacement({ x, y }, stage, snap)
+            const where = `(${x}, ${y}) on ${stage.width} m, ${snap ? 'snapped' : 'free'}`
+
+            // The offset is 50 cm, snapping moves it 5 cm at most.
+            assert.ok(Math.abs(copy.x - x) * stage.width >= 0.44, `across from ${where}`)
+            assert.ok(Math.abs(copy.y - y) * depth >= 0.44, `in depth from ${where}`)
+            assert.ok(copy.x >= 0 && copy.x <= 1 && copy.y >= 0 && copy.y <= 1, where)
+          }
+        }
+      }
+    }
   })
 })
 
@@ -309,65 +520,124 @@ describe('elementKeyAction', () => {
     return { key, altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, ...modifiers }
   }
 
-  it('moves one grid step per arrow, back toward the top and the audience toward the bottom', () => {
+  it('moves 10 cm per arrow, back toward the top and the audience toward the bottom', () => {
     const plotted = element('amp', { x: 0.5, y: 0.5 })
 
-    assert.deepEqual(elementKeyAction(press('ArrowRight'), plotted), {
+    assert.deepEqual(elementKeyAction(press('ArrowRight'), plotted, STAGE, true), {
       type: 'moved',
-      position: { x: 0.525, y: 0.5 }
+      position: { x: 0.5125, y: 0.5 }
     })
-    assert.deepEqual(elementKeyAction(press('ArrowUp'), plotted), {
+    assert.deepEqual(elementKeyAction(press('ArrowUp'), plotted, STAGE, true), {
       type: 'moved',
-      position: { x: 0.5, y: 0.475 }
+      position: { x: 0.5, y: 0.48 }
     })
   })
 
-  it('steps coarse with Shift and fine, off the grid, with Alt', () => {
+  it('moves 50 cm with Shift', () => {
     const plotted = element('amp', { x: 0.5, y: 0.5 })
 
-    assert.deepEqual(elementKeyAction(press('ArrowLeft', { shiftKey: true }), plotted).position, {
-      x: 0.4,
+    assert.deepEqual(
+      elementKeyAction(press('ArrowLeft', { shiftKey: true }), plotted, STAGE, true),
+      {
+        type: 'moved',
+        position: { x: 0.4375, y: 0.5 }
+      }
+    )
+    assert.deepEqual(
+      elementKeyAction(press('ArrowDown', { shiftKey: true }), plotted, STAGE, false),
+      { type: 'moved', position: { x: 0.5, y: 0.6 } }
+    )
+  })
+
+  it('lands on the grid while the switch is on, from an element placed off it', () => {
+    // 2.4 cm right of the centre line and 2.5 cm in front of a line.
+    const plotted = element('amp', { x: 0.503, y: 0.505 })
+
+    assert.deepEqual(elementKeyAction(press('ArrowRight'), plotted, STAGE, true).position, {
+      x: 0.5125,
       y: 0.5
     })
-    assert.deepEqual(elementKeyAction(press('ArrowDown', { altKey: true }), plotted).position, {
-      x: 0.5,
+  })
+
+  it('moves from where the element is while the switch is off', () => {
+    const plotted = element('amp', { x: 0.503, y: 0.505 })
+
+    assert.deepEqual(elementKeyAction(press('ArrowRight'), plotted, STAGE, false).position, {
+      x: 0.5155,
       y: 0.505
     })
   })
 
-  it('snaps back onto the grid on a plain arrow after a fine step', () => {
-    const plotted = element('amp', { x: 0.505, y: 0.5 })
+  it('moves 1 cm with Alt, never snapped, whatever the switch', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5 })
 
-    assert.equal(elementKeyAction(press('ArrowRight'), plotted).position.x, 0.525)
+    for (const magnetism of [true, false]) {
+      assert.deepEqual(
+        elementKeyAction(press('ArrowDown', { altKey: true }), plotted, STAGE, magnetism).position,
+        { x: 0.5, y: 0.502 }
+      )
+    }
+  })
+
+  it('moves 1 cm on the largest stage, with positions kept to 4 decimals', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5 })
+    const festival = { width: 40, aspect_ratio: 0.5 }
+
+    const across = elementKeyAction(press('ArrowRight', { altKey: true }), plotted, festival, true)
+    const inDepth = elementKeyAction(press('ArrowDown', { altKey: true }), plotted, festival, true)
+
+    assert.notEqual(across.position.x, 0.5)
+    assert.notEqual(inDepth.position.y, 0.5)
   })
 
   it('leaves the element itself to the caller', () => {
     const plotted = element('amp', { x: 0.5, y: 0.5 })
 
-    elementKeyAction(press('ArrowRight'), plotted)
+    elementKeyAction(press('ArrowRight'), plotted, STAGE, true)
 
     assert.deepEqual([plotted.x, plotted.y], [0.5, 0.5])
+  })
+
+  it('keeps a locked element where it is, taking the arrow so the page does not scroll', () => {
+    const plotted = element('amp', { x: 0.5, y: 0.5, locked: true })
+
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      for (const modifiers of [{}, { shiftKey: true }, { altKey: true }]) {
+        assert.deepEqual(elementKeyAction(press(key, modifiers), plotted, STAGE, true), {
+          type: 'moved',
+          position: { x: 0.5, y: 0.5 }
+        })
+      }
+    }
+    assert.deepEqual(elementKeyAction(press('Delete'), plotted, STAGE, true), { type: 'delete' })
+    assert.deepEqual(elementKeyAction(press('Enter'), plotted, STAGE, true), {
+      type: 'edit-label'
+    })
   })
 
   it('deletes on Delete and on Backspace, and edits the label on Enter', () => {
     const plotted = element('amp')
 
-    assert.deepEqual(elementKeyAction(press('Delete'), plotted), { type: 'delete' })
-    assert.deepEqual(elementKeyAction(press('Backspace'), plotted), { type: 'delete' })
-    assert.deepEqual(elementKeyAction(press('Enter'), plotted), { type: 'edit-label' })
+    assert.deepEqual(elementKeyAction(press('Delete'), plotted, STAGE, true), { type: 'delete' })
+    assert.deepEqual(elementKeyAction(press('Backspace'), plotted, STAGE, true), {
+      type: 'delete'
+    })
+    assert.deepEqual(elementKeyAction(press('Enter'), plotted, STAGE, true), {
+      type: 'edit-label'
+    })
   })
 
   it('leaves Ctrl and Meta to the browser, whatever the key', () => {
     const plotted = element('amp')
 
     for (const key of ['ArrowLeft', 'Delete', 'Backspace', 'Enter']) {
-      assert.equal(elementKeyAction(press(key, { ctrlKey: true }), plotted), null)
-      assert.equal(elementKeyAction(press(key, { metaKey: true }), plotted), null)
+      assert.equal(elementKeyAction(press(key, { ctrlKey: true }), plotted, STAGE, true), null)
+      assert.equal(elementKeyAction(press(key, { metaKey: true }), plotted, STAGE, true), null)
     }
   })
 
   it('does nothing on any other key', () => {
-    assert.equal(elementKeyAction(press('a'), element('amp')), null)
-    assert.equal(elementKeyAction(press('Escape'), element('amp')), null)
+    assert.equal(elementKeyAction(press('a'), element('amp'), STAGE, true), null)
+    assert.equal(elementKeyAction(press('Escape'), element('amp'), STAGE, true), null)
   })
 })
