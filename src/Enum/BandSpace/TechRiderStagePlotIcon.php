@@ -122,8 +122,22 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case IoRack = 'io_rack';
 
     case ParCan = 'par_can';
+    case LedPar = 'led_par';
+    case LedParBarSet = 'led_par_bar_set';
     case LightBar = 'light_bar';
+    case MovingHead = 'moving_head';
+    case MovingHeadBar = 'moving_head_bar';
+    case Blinder = 'blinder';
     case Strobe = 'strobe';
+    case Followspot = 'followspot';
+    case ProfileSpot = 'profile_spot';
+    case Fresnel = 'fresnel';
+    case LedWash = 'led_wash';
+    case Pinspot = 'pinspot';
+    case LedEffect = 'led_effect';
+    case Laser = 'laser';
+    case LedTube = 'led_tube';
+    case Uplight = 'uplight';
 
     case PowerSocket = 'power_socket';
     case Riser = 'riser';
@@ -258,8 +272,22 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::IoRack => TechRiderStagePlotFamily::Audio,
 
             self::ParCan,
+            self::LedPar,
+            self::LedParBarSet,
             self::LightBar,
-            self::Strobe => TechRiderStagePlotFamily::Lighting,
+            self::MovingHead,
+            self::MovingHeadBar,
+            self::Blinder,
+            self::Strobe,
+            self::Followspot,
+            self::ProfileSpot,
+            self::Fresnel,
+            self::LedWash,
+            self::Pinspot,
+            self::LedEffect,
+            self::Laser,
+            self::LedTube,
+            self::Uplight => TechRiderStagePlotFamily::Lighting,
 
             self::PowerSocket,
             self::Riser,
@@ -372,8 +400,22 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::MixingDesk => 'tech_rider_stage_plot_icon.mixing_desk',
             self::IoRack => 'tech_rider_stage_plot_icon.io_rack',
             self::ParCan => 'tech_rider_stage_plot_icon.par_can',
+            self::LedPar => 'tech_rider_stage_plot_icon.led_par',
+            self::LedParBarSet => 'tech_rider_stage_plot_icon.led_par_bar_set',
             self::LightBar => 'tech_rider_stage_plot_icon.light_bar',
+            self::MovingHead => 'tech_rider_stage_plot_icon.moving_head',
+            self::MovingHeadBar => 'tech_rider_stage_plot_icon.moving_head_bar',
+            self::Blinder => 'tech_rider_stage_plot_icon.blinder',
             self::Strobe => 'tech_rider_stage_plot_icon.strobe',
+            self::Followspot => 'tech_rider_stage_plot_icon.followspot',
+            self::ProfileSpot => 'tech_rider_stage_plot_icon.profile_spot',
+            self::Fresnel => 'tech_rider_stage_plot_icon.fresnel',
+            self::LedWash => 'tech_rider_stage_plot_icon.led_wash',
+            self::Pinspot => 'tech_rider_stage_plot_icon.pinspot',
+            self::LedEffect => 'tech_rider_stage_plot_icon.led_effect',
+            self::Laser => 'tech_rider_stage_plot_icon.laser',
+            self::LedTube => 'tech_rider_stage_plot_icon.led_tube',
+            self::Uplight => 'tech_rider_stage_plot_icon.uplight',
             self::PowerSocket => 'tech_rider_stage_plot_icon.power_socket',
             self::Riser => 'tech_rider_stage_plot_icon.riser',
             self::MusicStand => 'tech_rider_stage_plot_icon.music_stand',

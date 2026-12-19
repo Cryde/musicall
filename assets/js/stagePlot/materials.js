@@ -46,8 +46,7 @@ export const MAT = lazyRecord({
   deskScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.deskScreen }),
   laptopScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.laptopScreen }),
   ledRed: () => new THREE.MeshBasicMaterial({ color: '#ff453a' }),
-  ledBlue: () => new THREE.MeshBasicMaterial({ color: '#4cc2ff' }),
-  strobeLens: () => new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+  ledBlue: () => new THREE.MeshBasicMaterial({ color: '#4cc2ff' })
 })
 
 export const WARM_LIGHT = '#ffd59a'
@@ -59,23 +58,57 @@ function tinted(kind, hex, create) {
   return tintedMaterials.get(key)
 }
 
+/** A lens lit: drawn over its unlit glass, which shares its geometry, so it wins the depth test. */
 export const lensMaterial = (hex) =>
-  tinted('lens', hex ?? WARM_LIGHT, (colour) => new THREE.MeshBasicMaterial({ color: colour }))
-
-export const beamMaterial = (hex) =>
   tinted(
-    'beam',
+    'lens',
     hex ?? WARM_LIGHT,
     (colour) =>
       new THREE.MeshBasicMaterial({
         color: colour,
-        alphaMap: TEXTURES.beamFade,
-        transparent: true,
-        opacity: 0.32,
-        depthWrite: false,
-        side: THREE.DoubleSide
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -4
       })
   )
+
+/** A lens switched off: frosted glass with a hint of its colour, the way the catalogue shows it. */
+export const unlitLensMaterial = (hex) =>
+  tinted('unlitLens', hex ?? WARM_LIGHT, (colour) =>
+    std(new THREE.Color('#c9ced6').lerp(new THREE.Color(colour), 0.3), 0.3, 0.1)
+  )
+
+/**
+ * Light seen in the air or on the floor: its colour faded by `alphaMap`, both faces drawn. Added
+ * light needs no back to front order, so it is drawn in one pass rather than one per face.
+ */
+const fadingLight = (kind, hex, { alphaMap, opacity, additive = false }) =>
+  tinted(
+    kind,
+    hex ?? WARM_LIGHT,
+    (colour) =>
+      new THREE.MeshBasicMaterial({
+        color: colour,
+        alphaMap,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        side: THREE.DoubleSide,
+        forceSinglePass: additive
+      })
+  )
+
+export const beamMaterial = (hex) =>
+  fadingLight('beam', hex, { alphaMap: TEXTURES.beamFade, opacity: 0.32 })
+
+/** A laser's line: thin, so it is drawn bright, adding to what is behind it. */
+export const laserMaterial = (hex) =>
+  fadingLight('laser', hex, { alphaMap: TEXTURES.beamFade, opacity: 0.9, additive: true })
+
+/** Where a beam lands on the floor: light adds to what is under it. Cast along a beam, a pool may be laid face down. */
+export const poolMaterial = (hex) =>
+  fadingLight('pool', hex, { alphaMap: TEXTURES.poolFade, opacity: 0.55, additive: true })
 
 /** Disposes the tinted materials and forgets them. */
 export function releaseTintedMaterials() {

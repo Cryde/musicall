@@ -74,7 +74,9 @@ const props = defineProps({
   pointedElement: { type: Object, default: null },
   readOnly: { type: Boolean, default: false },
   /** « 3D » orbits above the stage, « Public » stands in the audience. */
-  view: { type: String, default: '3d', validator: (value) => ['3d', 'front'].includes(value) }
+  view: { type: String, default: '3d', validator: (value) => ['3d', 'front'].includes(value) },
+  /** « Lumières »: the lights shine and the stage goes dark. Shown only, never saved. */
+  lights: { type: Boolean, default: false }
 })
 
 /** `gesture-end` once a move or a turn by the pointer is over, the step the history keeps. */
@@ -153,6 +155,7 @@ onMounted(() => {
     scene = createStageScene(containerRef.value, {
       view: props.view,
       dark: isDarkMode.value,
+      lights: props.lights,
       audienceText: t('band_space_tech_rider.stage_canvas.audience').toLocaleUpperCase(
         intlLocale()
       ),
@@ -176,6 +179,10 @@ watch(pointedId, (id) => scene?.setPointed(id))
 watch(
   () => props.view,
   (view) => scene?.setMode(view)
+)
+watch(
+  () => props.lights,
+  (on) => scene?.setLights(on)
 )
 
 defineExpose({
