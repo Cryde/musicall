@@ -1,19 +1,28 @@
-import { LABEL_CHARACTER_EM, LABEL_LINE_HEIGHT, LABEL_SIDES } from '../constants/stagePlot.js'
+import {
+  LABEL_CHARACTER_EM,
+  LABEL_LINE_HEIGHT,
+  LABEL_SIDES,
+  OPPOSITE_SIDES
+} from '../constants/stagePlot.js'
 import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './stagePlotScale.js'
 
 /**
  * Where each label of a stage plot goes, so that no two cover each other, by the rule of the proof
- * of concept's declutterLabels(). Pure, and measured on an estimate rather than the DOM, so the
- * editor can run it at the PDF's size as easily as at the Plan's.
+ * of concept's declutterLabels(), and each element's channels around them, by the PDF's. Pure, and
+ * measured on an estimate rather than the DOM, so the editor can run it at the PDF's size as easily
+ * as at the Plan's.
  */
 
 const DEFAULT_LABEL_SIDE = LABEL_SIDES[0]
 
-/** A label's box from its characters and its font size, both in the unit the plot is laid out in. */
-export function estimateLabelSize(text, fontSize, padding = 0) {
+/**
+ * A label's box from its characters and its font size, both in the unit the plot is laid out in, with
+ * its padding left and right and, for a channel box, its border all round.
+ */
+export function estimateLabelSize(text, fontSize, padding = 0, border = 0) {
   return {
-    width: [...text].length * fontSize * LABEL_CHARACTER_EM + padding * 2,
-    height: fontSize * LABEL_LINE_HEIGHT
+    width: [...text].length * fontSize * LABEL_CHARACTER_EM + (padding + border) * 2,
+    height: fontSize * LABEL_LINE_HEIGHT + border * 2
   }
 }
 
@@ -73,6 +82,31 @@ function inside(box, bounds) {
 }
 
 /**
+ * Hangs each text, in the order given, on the first side of its element that stays on the stage and
+ * covers nothing taken: its preferred side, then the others in LABEL_SIDES order. With none free, its
+ * preferred side. Each text placed is taken for the ones after it.
+ */
+function placeInOrder(texts, bounds, gap, alreadyTaken) {
+  const taken = [...alreadyTaken]
+  const sides = {}
+  for (const text of texts) {
+    const boxOn = (side) => labelBox(side, text.centre, text.halfExtent, text.size, gap)
+    const candidates = [text.preferred, ...LABEL_SIDES.filter((side) => side !== text.preferred)]
+    const side =
+      candidates.find((candidate) => {
+        const box = boxOn(candidate)
+
+        return inside(box, bounds) && !taken.some((other) => boxesOverlap(box, other))
+      }) ?? text.preferred
+
+    sides[text.id] = side
+    taken.push(boxOn(side))
+  }
+
+  return sides
+}
+
+/**
  * The side each label takes. The selected element places its label first, then the bigger elements:
  * a label tries below, then the other sides of its element, and takes the first one that stays on the
  * stage and covers no footprint and no label already placed. When no side is free it stays below.
@@ -83,11 +117,7 @@ function inside(box, bounds) {
  * @param {{gap: number, selectedId?: string|null, taken?: Array<{left: number, top: number, right: number, bottom: number}>}} options Boxes no label may cover.
  * @returns {Object<string, string>} The side per element id.
  */
-export function declutterLabels(
-  labels,
-  bounds,
-  { gap, selectedId = null, taken: alreadyTaken = [] }
-) {
+export function declutterLabels(labels, bounds, { gap, selectedId = null, taken = [] }) {
   const ordered = labels
     .map((label, index) => ({ label, index }))
     .sort((a, b) => {
@@ -95,34 +125,36 @@ export function declutterLabels(
 
       return selected || b.label.area - a.label.area || a.index - b.index
     })
+    .map(({ label }) => ({ ...label, preferred: DEFAULT_LABEL_SIDE }))
 
-  const taken = [...alreadyTaken]
-  const sides = {}
-  for (const { label } of ordered) {
-    const free = LABEL_SIDES.find((side) => {
-      const box = labelBox(side, label.centre, label.halfExtent, label.size, gap)
-
-      return inside(box, bounds) && !taken.some((other) => boxesOverlap(box, other))
-    })
-    const side = free ?? DEFAULT_LABEL_SIDE
-
-    sides[label.id] = side
-    taken.push(labelBox(side, label.centre, label.halfExtent, label.size, gap))
-  }
-
-  return sides
+  return placeInOrder(ordered, bounds, gap, taken)
 }
 
 /**
- * The plot's labels laid out at one size: the Plan's own in pixels, or the printed page's in
- * millimetres. Every length is that unit, `width` being the stage's.
+ * The side each element's channels take, as TechRiderStagePlotPrintLayout::placeChannels() places
+ * them on the PDF: across from the label first, then the other sides in LABEL_SIDES order, the first
+ * that stays on the stage and covers no box taken nor channels placed before. When no side is free
+ * they stay across from the label. Placed in the plot's order, as the PDF places them.
+ *
+ * @param {Array<{id: string, centre: {x: number, y: number}, halfExtent: {x: number, y: number}, size: {width: number, height: number}, labelSide: string}>} channels
+ * @param {{width: number, height: number}} bounds The stage, in the boxes' unit.
+ * @param {{gap: number, taken?: Array<{left: number, top: number, right: number, bottom: number}>}} options Boxes no channels may cover: footprints and labels.
+ * @returns {Object<string, string>} The side per element id.
  */
-export function labelSides(
-  elements,
-  iconsBySlug,
-  stage,
-  { width, fontSize, gap, padding = 0, frontBar = 0, selectedId = null }
-) {
+export function placeChannels(channels, bounds, { gap, taken = [] }) {
+  const preferring = channels.map((channel) => ({
+    ...channel,
+    preferred: OPPOSITE_SIDES[channel.labelSide]
+  }))
+
+  return placeInOrder(preferring, bounds, gap, taken)
+}
+
+/**
+ * Each element where it stands at one size, the footprints no text may cover, and the stage a text
+ * has to stay on, all in that unit.
+ */
+function layOut(elements, iconsBySlug, stage, width, frontBar) {
   const stageWidth = stageWidthOf(stage)
   const unitsPerMetre = width / stageWidth
   const height = stageDepthOf(stage) * unitsPerMetre
@@ -139,23 +171,76 @@ export function labelSides(
     }
   })
 
-  const labels = placements
+  // A text may sit on a riser or a drum rug, which lie under everything, but on no other picture.
+  const footprints = placements
+    .filter(({ element }) => !iconsBySlug[element.icon]?.is_floor)
+    .map(({ centre, halfExtent }) => footprintBox(centre, halfExtent))
+
+  // The « Face public » bar covers the front of the stage, and would hide a text placed under it.
+  return { placements, footprints, bounds: { width, height: height - frontBar } }
+}
+
+/** The labelled elements, each with its label's box size. */
+function labelled(placements, fontSize, padding) {
+  return placements
     .filter(({ element }) => element.label?.trim())
     .map(({ element, ...placement }) => ({
       id: element.id,
       ...placement,
       size: estimateLabelSize(element.label.trim(), fontSize, padding)
     }))
+}
 
-  // A label may sit on a riser or a drum rug, which lie under everything, but on no other picture.
-  const footprints = placements
-    .filter(({ element }) => !iconsBySlug[element.icon]?.is_floor)
-    .map(({ centre, halfExtent }) => footprintBox(centre, halfExtent))
+/**
+ * The plot's labels, then its channels around them, laid out at one size: the Plan's own in pixels,
+ * or the printed page's in millimetres. Every length is that unit, `width` being the stage's.
+ * `channelsById` is each element's channels as they read, « 1-9 », boxed with `channelPadding` and
+ * `channelBorder`. An element with no label counts its label as below.
+ *
+ * @returns {{labels: Object<string, string>, channels: Object<string, string>}} The sides per element id.
+ */
+export function textSides(
+  elements,
+  iconsBySlug,
+  stage,
+  {
+    width,
+    fontSize,
+    gap,
+    padding = 0,
+    frontBar = 0,
+    selectedId = null,
+    channelsById = {},
+    channelPadding = padding,
+    channelBorder = 0
+  }
+) {
+  const { placements, footprints, bounds } = layOut(elements, iconsBySlug, stage, width, frontBar)
+  const labels = labelled(placements, fontSize, padding)
+  const labelSideById = declutterLabels(labels, bounds, { gap, selectedId, taken: footprints })
+  const labelSideOf = (id) => labelSideById[id] ?? DEFAULT_LABEL_SIDE
 
-  // The « Face public » bar covers the front of the stage, and would hide a label placed under it.
-  return declutterLabels(
-    labels,
-    { width, height: height - frontBar },
-    { gap, selectedId, taken: footprints }
+  const labelBoxes = labels.map((label) =>
+    labelBox(labelSideOf(label.id), label.centre, label.halfExtent, label.size, gap)
   )
+
+  const channels = placements
+    .filter(({ element }) => channelsById[element.id])
+    .map(({ element, centre, halfExtent }) => ({
+      id: element.id,
+      centre,
+      halfExtent,
+      labelSide: labelSideOf(element.id),
+      size: estimateLabelSize(channelsById[element.id], fontSize, channelPadding, channelBorder)
+    }))
+
+  return {
+    labels: labelSideById,
+    channels: placeChannels(channels, bounds, { gap, taken: [...footprints, ...labelBoxes] })
+  }
+}
+
+/** The plot's labels alone, as textSides() lays them out. */
+export function labelSides(elements, iconsBySlug, stage, options) {
+  return textSides(elements, iconsBySlug, stage, options).labels
 }

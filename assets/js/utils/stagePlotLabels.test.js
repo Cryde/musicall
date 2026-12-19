@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { declutterLabels, estimateLabelSize, labelBox, labelSides } from './stagePlotLabels.js'
+import {
+  declutterLabels,
+  estimateLabelSize,
+  labelBox,
+  labelSides,
+  placeChannels,
+  textSides
+} from './stagePlotLabels.js'
 
 const BOUNDS = { width: 100, height: 100 }
 const GAP = 1
@@ -21,6 +28,10 @@ describe('estimateLabelSize', () => {
 
   it('counts an accented letter once', () => {
     assert.equal(estimateLabelSize('Clé', 10).width, estimateLabelSize('Cle', 10).width)
+  })
+
+  it('adds a channel box border all round', () => {
+    assert.deepEqual(estimateLabelSize('1-9', 10, 4, 1), { width: 28, height: 14.5 })
   })
 })
 
@@ -158,6 +169,77 @@ describe('declutterLabels', () => {
   })
 })
 
+describe('placeChannels', () => {
+  /** An element 10 units square whose label sits on that side, with channels 6 wide and 4 high. */
+  function channels(id, centre, labelSide) {
+    return { id, centre, halfExtent: { x: 5, y: 5 }, size: { width: 6, height: 4 }, labelSide }
+  }
+
+  const spot = { x: 50, y: 50 }
+
+  for (const [labelSide, expected] of [
+    ['below', 'above'],
+    ['above', 'below'],
+    ['right', 'left'],
+    ['left', 'right']
+  ]) {
+    it(`puts the channels ${expected} when the label is ${labelSide}, across from it`, () => {
+      assert.deepEqual(placeChannels([channels('a', spot, labelSide)], BOUNDS, { gap: GAP }), {
+        a: expected
+      })
+    })
+  }
+
+  it("takes the next free side when a neighbour's label covers the one across", () => {
+    const ownLabel = labelBox('below', spot, { x: 5, y: 5 }, { width: 20, height: 5 }, GAP)
+    const neighboursLabel = { left: 40, top: 38, right: 60, bottom: 43 }
+
+    assert.deepEqual(
+      placeChannels([channels('a', spot, 'below')], BOUNDS, {
+        gap: GAP,
+        taken: [ownLabel, neighboursLabel]
+      }),
+      { a: 'right' }
+    )
+  })
+
+  it('follows the label sides in order after the one across', () => {
+    // Across from a label on the right is left, then below comes first.
+    const neighboursLabel = { left: 30, top: 47, right: 44, bottom: 53 }
+
+    assert.deepEqual(
+      placeChannels([channels('a', spot, 'right')], BOUNDS, { gap: GAP, taken: [neighboursLabel] }),
+      { a: 'below' }
+    )
+  })
+
+  it('stays across from the label when every side is taken', () => {
+    const taken = [
+      { left: 45, top: 56, right: 55, bottom: 60 },
+      { left: 45, top: 40, right: 55, bottom: 44 },
+      { left: 56, top: 48, right: 62, bottom: 52 },
+      { left: 38, top: 48, right: 44, bottom: 52 }
+    ]
+
+    assert.deepEqual(placeChannels([channels('a', spot, 'below')], BOUNDS, { gap: GAP, taken }), {
+      a: 'above'
+    })
+  })
+
+  it('moves channels that would fall off the stage', () => {
+    assert.deepEqual(
+      placeChannels([channels('a', { x: 50, y: 7 }, 'below')], BOUNDS, { gap: GAP }),
+      { a: 'below' }
+    )
+  })
+
+  it('keeps channels off the ones placed before, in the order of the plot', () => {
+    const elements = [channels('b', spot, 'below'), channels('a', spot, 'below')]
+
+    assert.deepEqual(placeChannels(elements, BOUNDS, { gap: GAP }), { b: 'above', a: 'below' })
+  })
+})
+
 describe('labelSides', () => {
   const icons = {
     drum_kit: { slug: 'drum_kit', footprint_width: 1.8, footprint_depth: 1.6 },
@@ -226,5 +308,94 @@ describe('labelSides', () => {
     ]
 
     assert.deepEqual(labelSides(elements, icons, stage, printed), {})
+  })
+})
+
+describe('textSides', () => {
+  // The catalogue's footprints, and the printed page of TechRiderStagePlotPrintLayoutTest: a 10 m
+  // stage 182 by 130 mm, so the Plan's rule can be read against the PDF's on the same plots.
+  const icons = {
+    drum_kit: { slug: 'drum_kit', footprint_width: 2, footprint_depth: 1.8 },
+    guitar_amp: { slug: 'guitar_amp', footprint_width: 0.76, footprint_depth: 0.37 },
+    di_box: { slug: 'di_box', footprint_width: 0.1, footprint_depth: 0.156 },
+    rug: { slug: 'rug', footprint_width: 2, footprint_depth: 1, is_floor: true }
+  }
+  const stage = { width: 10, aspect_ratio: 1.4 }
+  const printed = {
+    width: 182,
+    fontSize: 2.1,
+    gap: 0.8,
+    frontBar: 5,
+    channelPadding: 0.6,
+    channelBorder: 0.2
+  }
+
+  it("moves the channels off a neighbour's label, as the PDF does", () => {
+    // The DI just upstage hangs its label where the amp's channels would go, above the amp.
+    const elements = [
+      { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 0, label: 'Ampli' },
+      { id: 'di', icon: 'di_box', x: 0.5, y: 0.42, rotation: 0, label: 'DI' }
+    ]
+
+    assert.deepEqual(
+      textSides(elements, icons, stage, {
+        ...printed,
+        channelsById: { amp: '1-2' }
+      }),
+      { labels: { amp: 'below', di: 'below' }, channels: { amp: 'right' } }
+    )
+  })
+
+  it('keeps the channels across from the label when no side is free, as the PDF does', () => {
+    const elements = [
+      { id: 'kit', icon: 'drum_kit', x: 0.5, y: 0.5, rotation: 0, label: 'Batterie' }
+    ]
+    // Narrower and shallower than the kit, so no side of it is on the stage.
+    const twoMetres = { ...stage, width: 2 }
+
+    assert.deepEqual(
+      textSides(elements, icons, twoMetres, {
+        ...printed,
+        channelsById: { kit: '1-8' }
+      }).channels,
+      { kit: 'above' }
+    )
+  })
+
+  it('counts an element with no label as labelled below', () => {
+    const elements = [{ id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 0 }]
+
+    assert.deepEqual(
+      textSides(elements, icons, stage, {
+        ...printed,
+        channelsById: { amp: '1-2' }
+      }).channels,
+      { amp: 'above' }
+    )
+  })
+
+  it('keeps the channels off the « Face public » bar, as the PDF does', () => {
+    // Downstage enough that below would sit under the bar, though still on the stage.
+    const elements = [
+      { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.93, rotation: 0, label: 'Ampli' }
+    ]
+
+    assert.deepEqual(
+      textSides(elements, icons, stage, { ...printed, channelsById: { amp: '1-2' } }),
+      { labels: { amp: 'above' }, channels: { amp: 'right' } }
+    )
+  })
+
+  it('lets the channels sit on a rug, which lies under everything, as the PDF does', () => {
+    // The rug just upstage covers where the channels go, above the amp, and nothing else.
+    const elements = [
+      { id: 'rug', icon: 'rug', x: 0.5, y: 0.396, rotation: 0 },
+      { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 0, label: 'Ampli' }
+    ]
+
+    assert.deepEqual(
+      textSides(elements, icons, stage, { ...printed, channelsById: { amp: '1-2' } }),
+      { labels: { amp: 'below' }, channels: { amp: 'above' } }
+    )
   })
 })

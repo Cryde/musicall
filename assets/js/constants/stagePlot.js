@@ -60,6 +60,14 @@ export const STAGE_PRESETS = Object.freeze([
 /** Where a label may sit, in the order a crowded one tries them. `below` is the default. */
 export const LABEL_SIDES = Object.freeze(['below', 'above', 'right', 'left'])
 
+/** The side across from each label side, where an element's channels go first: TechRiderStagePlotLabelSide::opposite(). */
+export const OPPOSITE_SIDES = Object.freeze({
+  below: 'above',
+  above: 'below',
+  right: 'left',
+  left: 'right'
+})
+
 /**
  * How a label is measured, on the Plan and on the PDF: a character's average advance in ems, a little
  * wide for Inter so the estimate errs roomy, and the line height. The PDF measures its channel boxes

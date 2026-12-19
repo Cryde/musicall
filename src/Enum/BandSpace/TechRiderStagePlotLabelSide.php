@@ -17,6 +17,7 @@ enum TechRiderStagePlotLabelSide: string
     case Right = 'right';
     case Left = 'left';
 
+    /** Where an element's channels go first. OPPOSITE_SIDES in stagePlot.js, pinned by TechRiderStagePlotLimitsTest. */
     public function opposite(): self
     {
         return match ($this) {

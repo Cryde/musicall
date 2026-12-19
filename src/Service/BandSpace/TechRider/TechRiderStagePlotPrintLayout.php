@@ -254,7 +254,7 @@ readonly class TechRiderStagePlotPrintLayout
     /**
      * The first side whose box stays on the stage and covers nothing taken (a footprint, a label or a
      * channel box), the preferred one first and then LABEL_SIDES order, which the enum's cases follow.
-     * With none free, the preferred one.
+     * With none free, the preferred one. placeChannels() in stagePlotLabels.js places the Plan's the same way.
      *
      * @param list<TechRiderStagePlotPrintBox> $taken
      *
