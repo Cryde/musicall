@@ -7,16 +7,17 @@ import { rowMatcher } from './stagePlotPatch.js'
  */
 
 /**
- * What a place added, as the toast says it: the rows linked to the element, which a place gives a
- * new id. Input channels, a stereo row taking two, then monitor rows and lines of backline; a list
+ * What a place added, as the toast says it: the rows linked to the elements, which a place gives
+ * new ids. Input channels, a stereo row taking two, then monitor rows and lines of backline; a list
  * that took nothing is left out.
  *
  * @param {Object<string, object[]>} rowsByList
- * @param {string} elementId
+ * @param {string[]} elementIds
  * @returns {Array<{ list: string, count: number }>}
  */
-export function placedCounts(rowsByList, elementId) {
-  const linked = (list) => (rowsByList[list] ?? []).filter(rowMatcher(elementId))
+export function placedCounts(rowsByList, elementIds) {
+  const ids = new Set(elementIds)
+  const linked = (list) => (rowsByList[list] ?? []).filter((row) => ids.has(row.element_id))
 
   return [
     { list: 'inputs', count: channelCount(linked('inputs')) },

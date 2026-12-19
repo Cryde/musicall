@@ -22,7 +22,7 @@ describe('placedCounts', () => {
   }
 
   it('counts the element input channels, a stereo row taking two, then monitor rows and lines of backline', () => {
-    assert.deepEqual(placedCounts(rows, 'kit'), [
+    assert.deepEqual(placedCounts(rows, ['kit']), [
       { list: 'inputs', count: 4 },
       { list: 'outputs', count: 1 },
       { list: 'backline', count: 3 }
@@ -30,12 +30,22 @@ describe('placedCounts', () => {
   })
 
   it('leaves out a list without a row of the element, or that the rider has no section for', () => {
-    assert.deepEqual(placedCounts({ inputs: rows.inputs }, 'bass'), [{ list: 'inputs', count: 1 }])
+    assert.deepEqual(placedCounts({ inputs: rows.inputs }, ['bass']), [
+      { list: 'inputs', count: 1 }
+    ])
+  })
+
+  it('counts the rows of every element placed at once', () => {
+    assert.deepEqual(placedCounts(rows, ['kit', 'bass']), [
+      { list: 'inputs', count: 5 },
+      { list: 'outputs', count: 1 },
+      { list: 'backline', count: 3 }
+    ])
   })
 
   it('says nothing when the element has no row', () => {
-    assert.deepEqual(placedCounts(rows, 'stool'), [])
-    assert.deepEqual(placedCounts({}, 'kit'), [])
+    assert.deepEqual(placedCounts(rows, ['stool']), [])
+    assert.deepEqual(placedCounts({}, ['kit']), [])
   })
 })
 

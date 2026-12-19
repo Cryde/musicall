@@ -333,6 +333,14 @@
     "panel_patch": "Patch",
     "panel_patch_hint": "Afficher ou masquer la patch list et la backline"
   },
+  "lineups": {
+    "title": "Partir d'une formation",
+    "hint": "La scène est vide : posez un groupe entier en un clic, puis ajustez-le.",
+    "rock_four_piece": "Rock 4 pièces",
+    "rock_five_piece_keys": "Rock 5 pièces + clavier",
+    "acoustic_trio": "Trio acoustique",
+    "solo_voice_guitar": "Solo voix et guitare"
+  },
   "history": {
     "label": "Historique",
     "undo": "Annuler",
@@ -345,7 +353,10 @@
     "placed_with_rows": "{element} : {rows}.",
     "placed_inputs": "{count} entrée | {count} entrées",
     "placed_outputs": "{count} retour | {count} retours",
-    "placed_backline": "{count} ligne de backline | {count} lignes de backline"
+    "placed_backline": "{count} ligne de backline | {count} lignes de backline",
+    "placed_lineup": "Ajouté au plan : « {lineup} », {elements}.",
+    "placed_lineup_with_rows": "{lineup} : {elements}, {rows}.",
+    "placed_elements": "{count} élément | {count} éléments"
   },
   "stage_position": {
     "back_left": "au fond à gauche",

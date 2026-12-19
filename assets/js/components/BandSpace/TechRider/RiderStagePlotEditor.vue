@@ -119,6 +119,9 @@
 
       <div class="grid grid-cols-1 gap-4" :class="{ 'lg:grid-cols-[minmax(0,1fr)_16rem]': hasSideColumn }">
         <div class="flex flex-col gap-3 min-w-0">
+          <!-- On an empty plot only: a line-up is placed beside nothing, so it never replaces what the
+               band placed. -->
+          <StagePlotLineupPicker v-if="canStartFromLineup" @place="placeLineup" />
           <!-- The same document in every view, edited the same way, so the autosave sees no difference.
                Leaving « 3D » or « Public » unmounts the scene, which gives its WebGL context back. -->
           <StagePlot3dView
@@ -223,7 +226,7 @@
         :element-names="elementNames"
         :highlighted-element-id="selectedId"
         @row-hover="(id) => (pointedId = id)"
-        @select-element="selectFromRow"
+        @select-element="selectAndFocus"
         @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
         @reseeded="resetHistory"
       />
@@ -266,6 +269,7 @@ import {
   snapFraction
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
+import { lineupPlacements } from '../../../stagePlot/lineups.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
 import { placedCounts } from '../../../utils/stagePlotDock.js'
@@ -291,6 +295,7 @@ import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue
 import StagePlotElementPatch from './StagePlot/StagePlotElementPatch.vue'
 import StagePlotIconPicker from './StagePlot/StagePlotIconPicker.vue'
 import StagePlotLegendEditor from './StagePlot/StagePlotLegendEditor.vue'
+import StagePlotLineupPicker from './StagePlot/StagePlotLineupPicker.vue'
 import StagePlotPatchDock from './StagePlot/StagePlotPatchDock.vue'
 
 /**
@@ -450,6 +455,9 @@ const selectedElement = computed(
 )
 const pointedElement = computed(
   () => elements.find((element) => element.id === pointedId.value) ?? null
+)
+const canStartFromLineup = computed(
+  () => !props.readOnly && elements.length === 0 && icons.value.length > 0
 )
 
 // The patch list and the backline built from the plot (#1466, #1467) ------------------------
@@ -681,7 +689,11 @@ function nextElementId() {
   return `${props.itemId.slice(0, 8)}-${Date.now().toString(36)}-${elementCounter++}`
 }
 
-function addElement(slug, x, y) {
+/**
+ * A new element at its catalogue size and named after its icon, but for `overrides`, which are set
+ * before it is placed: its rows are proposed next, and a voice's row is named after its label.
+ */
+function addElement(slug, x, y, overrides = {}) {
   if (elements.length >= MAX_ELEMENTS) {
     globalError.value = t('band_space_tech_rider.stage_plot.too_many_elements', {
       max: MAX_ELEMENTS
@@ -701,36 +713,44 @@ function addElement(slug, x, y) {
     // placeholder that says nothing on a printed page. In the rider's language, the page's.
     label: icon?.document_labels?.[riderLanguage.value] ?? icon?.label ?? '',
     colour: null,
-    ...storedSize(NEW_ELEMENT_SIZE, icon, stage.width)
+    ...storedSize(NEW_ELEMENT_SIZE, icon, stage.width),
+    ...overrides
   }
   elements.push(element)
-  selectedId.value = element.id
   globalError.value = null
 
   return element
 }
 
 /**
- * The element `place()` adds and the rows it brings, one step, which a toast says and offers to
- * undo. Nothing when `place()` adds none.
+ * The elements `place()` adds and all their rows, one step: the first is selected, and
+ * `announce(placed)` says what was added in a toast that offers to undo it. Nothing when `place()`
+ * adds none.
  */
-function recordPlace(place) {
-  let element = null
+function recordPlace(place, announce) {
+  let placed = []
   recordStep(() => {
-    element = place()
-    if (!element) return
-    focusElement(element.id)
-    proposeRows([element])
+    placed = place()
+    if (placed.length === 0) return
+    selectAndFocus(placed[0].id)
+    proposeRows(placed)
   })
-  if (element) announcePlaced(element)
+  if (placed.length > 0) announce(placed)
+}
+
+/** « 9 entrées, 2 retours, 3 lignes de backline » for the rows `placed` brought, or '' for none. */
+function placedRowsText(placed) {
+  const ids = placed.map(({ id }) => id)
+
+  return placedCounts(plotRows.value, ids)
+    .map(({ list, count }) => t(PLACED_ROWS_KEYS[list], count))
+    .join(', ')
 }
 
 /** « Batterie : 9 entrées, 2 retours, 3 lignes de backline ». */
-function announcePlaced(element) {
+function announcePlaced([element]) {
   const name = elementName(element, iconsBySlug.value)
-  const rows = placedCounts(plotRows.value, element.id)
-    .map(({ list, count }) => t(PLACED_ROWS_KEYS[list], count))
-    .join(', ')
+  const rows = placedRowsText([element])
 
   offerUndo(
     rows
@@ -739,8 +759,44 @@ function announcePlaced(element) {
   )
 }
 
+/**
+ * A starter line-up (#798), one step like a single place: its elements, up to the cap, and all their
+ * rows at once, so they come in the usual order of a patch list.
+ */
+function placeLineup(lineup) {
+  recordPlace(
+    () => {
+      const placed = []
+      for (const { icon, x, y, rotation, label } of lineupPlacements(lineup, riderLanguage.value)) {
+        const element = addElement(icon, x, y, label === null ? { rotation } : { rotation, label })
+        if (!element) break
+        placed.push(element)
+      }
+
+      return placed
+    },
+    (placed) => announceLineup(lineup, placed)
+  )
+}
+
+/** « Rock 4 pièces : 11 éléments, 14 entrées, 3 retours, 11 lignes de backline ». */
+function announceLineup(lineup, placed) {
+  const name = t(lineup.nameKey)
+  const count = t('band_space_tech_rider.history.placed_elements', placed.length)
+  const rows = placedRowsText(placed)
+  offerUndo(
+    rows
+      ? t('band_space_tech_rider.history.placed_lineup_with_rows', {
+          lineup: name,
+          elements: count,
+          rows
+        })
+      : t('band_space_tech_rider.history.placed_lineup', { lineup: name, elements: count })
+  )
+}
+
 function placeAt({ slug, x, y }) {
-  recordPlace(() => addElement(slug, x, y))
+  recordPlace(() => [addElement(slug, x, y)].filter(Boolean), announcePlaced)
 }
 
 /**
@@ -760,8 +816,8 @@ function focusElement(id) {
   requestAnimationFrame(() => activeView()?.focusElement(id))
 }
 
-/** A row's link in the dock: its element, selected and focused as if clicked on the plot. */
-function selectFromRow(id) {
+/** An element selected and focused as if clicked on the plot: a row's link in the dock, a place. */
+function selectAndFocus(id) {
   selectedId.value = id
   focusElement(id)
 }
@@ -785,25 +841,15 @@ function duplicateElement(id) {
   const source = elements.find((element) => element.id === id)
   if (!source) return
 
-  recordPlace(() => {
-    // Offset, so the copy is visible instead of sitting exactly on top of the original.
-    const copy = addElement(
-      source.icon,
-      snapFraction(source.x + 0.05),
-      snapFraction(source.y + 0.05)
-    )
-    // Before its rows are proposed, since a vocal's row is named after its label.
-    if (copy) {
-      Object.assign(copy, {
-        rotation: source.rotation,
-        label: source.label,
-        colour: source.colour,
-        ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
-      })
-    }
-
-    return copy
-  })
+  // Offset, so the copy is visible instead of sitting exactly on top of the original.
+  const copyOf = () =>
+    addElement(source.icon, snapFraction(source.x + 0.05), snapFraction(source.y + 0.05), {
+      rotation: source.rotation,
+      label: source.label,
+      colour: source.colour,
+      ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
+    })
+  recordPlace(() => [copyOf()].filter(Boolean), announcePlaced)
 }
 
 /**
