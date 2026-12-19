@@ -15,24 +15,28 @@ use Symfony\Component\Translation\LocaleSwitcher;
 class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
 {
     /**
-     * @return iterable<string, array{list<int>, string|null}>
+     * One group per patch list giving the element input rows, in the order the lists print (#1486).
+     *
+     * @return iterable<string, array{list<list<int>>, string|null}>
      */
     public static function channelTextProvider(): iterable
     {
-        yield 'a run' => [[1, 2, 3, 4, 5, 6, 7, 8], '1-8'];
-        yield 'a run and a gap' => [[1, 2, 3, 4, 5, 6, 7, 8, 12], '1-8, 12'];
-        yield 'unsorted, with a channel twice' => [[9, 3, 1, 2, 2], '1-3, 9'];
-        yield 'one channel' => [[17], '17'];
+        yield 'a run' => [[[1, 2, 3, 4, 5, 6, 7, 8]], '1-8'];
+        yield 'a run and a gap' => [[[1, 2, 3, 4, 5, 6, 7, 8, 12]], '1-8, 12'];
+        yield 'unsorted, with a channel twice' => [[[9, 3, 1, 2, 2]], '1-3, 9'];
+        yield 'one channel' => [[[17]], '17'];
+        yield 'two lists, each read on its own' => [[[1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6]], '1-8 / 1-6'];
+        yield 'two lists, in the order given' => [[[4, 5], [1, 2, 3, 12]], '4-5 / 1-3, 12'];
         yield 'none' => [[], null];
     }
 
     /**
-     * @param list<int> $channels
+     * @param list<list<int>> $channelGroups
      */
     #[DataProvider('channelTextProvider')]
-    public function test_the_channels_read_as_ranges(array $channels, ?string $expected): void
+    public function test_the_channels_read_as_ranges(array $channelGroups, ?string $expected): void
     {
-        $element = $this->layOut(['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5], ['kit' => $channels]);
+        $element = $this->layOut(['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5], ['kit' => $channelGroups]);
 
         $this->assertSame($expected, $element['channels']);
     }
@@ -58,7 +62,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
             $element['label_side'] = $labelSide;
         }
 
-        $laidOut = $this->layOut($element, ['kit' => [1, 2]]);
+        $laidOut = $this->layOut($element, ['kit' => [[1, 2]]]);
 
         $this->assertSame($expected, $laidOut['channels_side']);
         $this->assertSame(
@@ -76,7 +80,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         [$amp] = $this->layOutPlot([
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'below'],
             ['id' => 'di', 'icon' => 'di_box', 'x' => 0.5, 'y' => 0.42, 'label' => 'DI', 'label_side' => 'below'],
-        ], ['amp' => [1, 2]]);
+        ], ['amp' => [[1, 2]]]);
 
         $this->assertSame(['side' => 'right', 'left' => 98.716, 'top' => 65.0], $this->channelsPlacement($amp));
     }
@@ -86,7 +90,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     {
         [$amp] = $this->layOutPlot([
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.03, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'right'],
-        ], ['amp' => [1, 2]]);
+        ], ['amp' => [[1, 2]]]);
 
         $this->assertSame(['side' => 'below', 'left' => 5.46, 'top' => 69.167], $this->channelsPlacement($amp));
     }
@@ -96,7 +100,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     {
         [$amp] = $this->layOutPlot([
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.93, 'label' => 'Ampli', 'label_side' => 'above'],
-        ], ['amp' => [1, 2]]);
+        ], ['amp' => [[1, 2]]]);
 
         $this->assertSame(['side' => 'right', 'left' => 98.716, 'top' => 120.9], $this->channelsPlacement($amp));
     }
@@ -107,7 +111,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         [, $di] = $this->layOutPlot([
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5, 'label' => 'Ampli', 'label_side' => 'below'],
             ['id' => 'di', 'icon' => 'di_box', 'x' => 0.5, 'y' => 0.414, 'label' => 'DI', 'label_side' => 'above'],
-        ], ['amp' => [1, 2], 'di' => [3]]);
+        ], ['amp' => [[1, 2]], 'di' => [[3]]]);
 
         $this->assertSame(['side' => 'right', 'left' => 92.71, 'top' => 53.82], $this->channelsPlacement($di));
     }
@@ -118,7 +122,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         [$amp] = $this->layOutPlot([
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5],
             ['id' => 'wedge', 'icon' => 'wedge_monitor', 'x' => 0.5, 'y' => 0.418],
-        ], ['amp' => [1, 2]]);
+        ], ['amp' => [[1, 2]]]);
 
         $this->assertSame(['side' => 'below', 'left' => 91.0, 'top' => 69.167], $this->channelsPlacement($amp));
     }
@@ -129,7 +133,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         [, $amp] = $this->layOutPlot([
             ['id' => 'rug', 'icon' => 'drum_rug', 'x' => 0.5, 'y' => 0.34],
             ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.5, 'y' => 0.5],
-        ], ['amp' => [1, 2]]);
+        ], ['amp' => [[1, 2]]]);
 
         $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => 60.833], $this->channelsPlacement($amp));
     }
@@ -139,7 +143,7 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     {
         [$kit] = $this->layOutPlot([
             ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie', 'label_side' => 'below'],
-        ], ['kit' => [1, 2, 3, 4, 5, 6, 7, 8]], stageWidth: 2);
+        ], ['kit' => [[1, 2, 3, 4, 5, 6, 7, 8]]], stageWidth: 2);
 
         $this->assertSame(['side' => 'above', 'left' => 91.0, 'top' => -17.7], $this->channelsPlacement($kit));
     }
@@ -182,8 +186,8 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     }
 
     /**
-     * @param array<string, mixed>     $element
-     * @param array<string, list<int>> $channels
+     * @param array<string, mixed>           $element
+     * @param array<string, list<list<int>>> $channels
      *
      * @return array<string, mixed>
      */
@@ -196,8 +200,8 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
      * The stage prints 182 by 130 mm, the « Face public » bar over its last 5 mm, and at 10 m wide
      * a metre is 18.2 mm.
      *
-     * @param list<array<string, mixed>> $elements
-     * @param array<string, list<int>>   $channels
+     * @param list<array<string, mixed>>     $elements
+     * @param array<string, list<list<int>>> $channels
      *
      * @return list<array<string, mixed>>
      */

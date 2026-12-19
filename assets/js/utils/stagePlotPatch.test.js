@@ -4,7 +4,6 @@ import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import {
   contextFor,
   linkedRow,
-  linkedRowCounts,
   placedEntries,
   placedSuggestions,
   resizedRiserLine,
@@ -670,21 +669,11 @@ describe('several elements placed at once', () => {
 })
 
 describe('the rows of an element', () => {
-  it('finds a row by its element and its suggestion, and counts the rows of an element by list', () => {
-    const rows = {
-      inputs: [linked('kit', 'kick-in', 1), linked('gtr', 'di', 2)],
-      outputs: [linked('kit', 'monitor', 1)],
-      backline: [linked('kit', 'throne', null), linked('kit', 'rug', null)]
-    }
+  it('finds a row by its element and its suggestion', () => {
+    const inputs = [linked('kit', 'kick-in', 1), linked('gtr', 'di', 2)]
 
-    assert.equal(linkedRow(rows.inputs, 'gtr', 'di'), rows.inputs[1])
-    assert.equal(linkedRow(rows.inputs, 'gtr', 'stereo'), null)
-    assert.deepEqual(linkedRowCounts(rows, 'kit'), { inputs: 1, outputs: 1, backline: 2 })
-    // Only the lists the rider has a section for.
-    assert.deepEqual(linkedRowCounts({ inputs: rows.inputs, outputs: [] }, 'gtr'), {
-      inputs: 1,
-      outputs: 0
-    })
+    assert.equal(linkedRow(inputs, 'gtr', 'di'), inputs[1])
+    assert.equal(linkedRow(inputs, 'gtr', 'stereo'), null)
   })
 })
 

@@ -284,9 +284,7 @@
     "section": "Section",
     "none": "Ce rider n'a pas encore de patch list. Crée-la : chaque élément posé y ajoutera ses lignes.",
     "create": "Créer la patch list",
-    "limit": "La limite de {max} lignes est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes est atteinte : {count} lignes n'ont pas été ajoutées.",
-    "rows_in_patch_list": "{count} ligne dans la patch list | {count} lignes dans la patch list",
-    "rows_in_backline": "{count} ligne dans le backline | {count} lignes dans le backline"
+    "limit": "La limite de {max} lignes est atteinte : {count} ligne n'a pas été ajoutée. | La limite de {max} lignes est atteinte : {count} lignes n'ont pas été ajoutées."
   },
   "backline_column": {
     "quantity": "Qté",
@@ -349,6 +347,8 @@
     "redo_shortcut": "Rétablir (Ctrl+Maj+Z)",
     "removed": "Retiré du plan : « {element} ».",
     "removed_with_rows": "Retiré du plan : « {element} », avec {rows}.",
+    "rows_in_section": "{count} ligne dans « {section} » | {count} lignes dans « {section} »",
+    "section_not_changed": "Les lignes de « {section} » n'ont pas été modifiées",
     "placed": "Ajouté au plan : « {element} ».",
     "placed_with_rows": "{element} : {rows}.",
     "placed_inputs": "{count} entrée | {count} entrées",

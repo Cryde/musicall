@@ -953,6 +953,47 @@ class TechRiderPdfExportTest extends ApiTestCase
         );
     }
 
+    /**
+     * Each patch list numbers its own channels, so an element patched in two prints a group for each,
+     * in the order the lists print, rather than one merged run (#1486). A list left out adds none.
+     */
+    public function test_an_element_in_two_patch_lists_prints_a_channel_group_for_each(): void
+    {
+        [, $bandSpace, $rider] = $this->seed();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie', 'label_side' => 'above'],
+        ]]);
+        // Created before the electric list but printed after it: the order is the outline's.
+        $lists = [
+            ['Acoustique', 2, true, 6],
+            ['Électrique', 1, true, 8],
+            ['Secours', 3, false, 4],
+        ];
+        foreach ($lists as [$title, $position, $isIncluded, $channels]) {
+            $list = TechRiderItemFactory::new([
+                'techRider' => $rider,
+                'type' => TechRiderItemType::PatchList,
+                'title' => $title,
+                'position' => $position,
+                'isIncluded' => $isIncluded,
+            ])->create();
+            foreach (range(1, $channels) as $channel) {
+                TechRiderPatchRowFactory::new([
+                    'item' => $list,
+                    'direction' => TechRiderPatchDirection::Input,
+                    'channel' => $channel,
+                    'elementId' => 'kit',
+                    'position' => $channel - 1,
+                ])->create();
+            }
+        }
+
+        $html = $this->render($bandSpace, $rider)->sentHtml();
+
+        preg_match_all('#<span\s+class="stage-channels[^"]*"[^>]*>([^<]*)</span>#', $html, $matches);
+        $this->assertSame(['1-8 / 1-6'], $matches[1]);
+    }
+
     /** Reachable before a file is picked, and again after the referenced file is deleted (SET NULL). */
     /** A document with no file has nothing to print, so it is left out like any empty item (#1090). */
     public function test_a_document_item_with_no_file_is_left_out(): void

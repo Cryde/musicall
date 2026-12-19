@@ -83,6 +83,7 @@ import { PLOT_ROW_SECTIONS } from '../../../../constants/plotRowSections.js'
 import { riderSectionTypeLabel } from '../../../../constants/techRider.js'
 import { useBandTechRidersStore } from '../../../../store/bandSpace/bandSpaceTechRiders.js'
 import { dockListFor, scrollTopToShow } from '../../../../utils/stagePlotDock.js'
+import { rowSectionItems } from '../../../../utils/stagePlotRowSections.js'
 import RiderBacklineEditor from '../RiderBacklineEditor.vue'
 import RiderPatchListEditor from '../RiderPatchListEditor.vue'
 import RiderTabLabel from '../RiderTabLabel.vue'
@@ -151,10 +152,20 @@ function listBinding(section) {
 }
 
 function itemsOfType(type) {
-  return (techRidersStore.activeTechRider?.items ?? [])
-    .filter((item) => item.type === type)
-    .sort((a, b) => a.position - b.position)
+  return rowSectionItems(techRidersStore.activeTechRider?.items ?? [], [type])
 }
+
+/** The section a type shows, as StagePlotDockSection picks it: the one picked, else its first. */
+function shownItem(type) {
+  const items = itemsOfType(type)
+
+  return items.find((item) => item.id === chosenIds[type]) ?? items[0] ?? null
+}
+
+/** The sections the dock shows, whose rows its editors save (#1486). */
+const shownItemIds = computed(() =>
+  PLOT_ROW_SECTIONS.map(({ type }) => shownItem(type)?.id).filter(Boolean)
+)
 
 /** The rows of each list on screen, a list left out while the rider has no section for it. */
 const rows = computed(() =>
@@ -257,5 +268,13 @@ async function createSection(section) {
   }
 }
 
-defineExpose({ rows, addRows, removeRows, renameBacklineRow, rowsSnapshot, restoreRows })
+defineExpose({
+  rows,
+  shownItemIds,
+  addRows,
+  removeRows,
+  renameBacklineRow,
+  rowsSnapshot,
+  restoreRows
+})
 </script>

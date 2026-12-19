@@ -72,16 +72,6 @@ export function linkedRow(rows, elementId, key) {
   return rows.find(rowMatcher(elementId, key)) ?? null
 }
 
-/** How many rows an element brought to each list of `rows`. */
-export function linkedRowCounts(rows, elementId) {
-  return Object.fromEntries(
-    Object.entries(rows).map(([list, listRows]) => [
-      list,
-      listRows.filter(rowMatcher(elementId)).length
-    ])
-  )
-}
-
 /** The rider's language, French on a plot read without one. */
 const languageOf = (plot) => plot.language ?? DEFAULT_RIDER_LANGUAGE
 

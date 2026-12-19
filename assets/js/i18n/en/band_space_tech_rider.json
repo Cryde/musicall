@@ -284,9 +284,7 @@
     "section": "Section",
     "none": "This rider has no patch list yet. Create it: every element placed will add its rows to it.",
     "create": "Create the patch list",
-    "limit": "The limit of {max} rows has been reached: {count} row was not added. | The limit of {max} rows has been reached: {count} rows were not added.",
-    "rows_in_patch_list": "{count} row in the patch list | {count} rows in the patch list",
-    "rows_in_backline": "{count} row in the backline | {count} rows in the backline"
+    "limit": "The limit of {max} rows has been reached: {count} row was not added. | The limit of {max} rows has been reached: {count} rows were not added."
   },
   "backline_column": {
     "quantity": "Qty",
@@ -349,6 +347,8 @@
     "redo_shortcut": "Redo (Ctrl+Shift+Z)",
     "removed": "Removed from the plot: \"{element}\".",
     "removed_with_rows": "Removed from the plot: \"{element}\", with {rows}.",
+    "rows_in_section": "{count} row in \"{section}\" | {count} rows in \"{section}\"",
+    "section_not_changed": "The rows of \"{section}\" were not changed",
     "placed": "Added to the plot: \"{element}\".",
     "placed_with_rows": "{element}: {rows}.",
     "placed_inputs": "{count} input | {count} inputs",
