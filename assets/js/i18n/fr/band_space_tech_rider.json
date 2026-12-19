@@ -315,6 +315,7 @@
     "text_description": "Description textuelle du plan ({count})",
     "empty_stage": "La scène est vide.",
     "too_many_elements": "Un plan de scène ne peut pas dépasser {max} éléments.",
+    "too_many_groups": "Un plan de scène ne peut pas dépasser {max} groupes.",
     "icons_failed": "Les icônes n'ont pas pu être chargées : {message}",
     "element_description": "{name}, {position}",
     "element_description_locked": "{name}, {position}, verrouillé",
@@ -332,7 +333,10 @@
     "panel_patch": "Patch",
     "panel_patch_hint": "Afficher ou masquer la patch list et la backline",
     "magnetism": "Magnétisme",
-    "magnetism_hint": "Aligner les éléments sur une grille de 10 cm (Alt inverse)"
+    "magnetism_hint": "Aligner les éléments sur une grille de 10 cm (Alt inverse)",
+    "group_size": "{count} élément | {count} éléments",
+    "group_description": "Groupe « {label} », {elements}, {position}",
+    "group_description_unlabelled": "Groupe de {elements}, {position}"
   },
   "lineups": {
     "title": "Partir d'une formation",
@@ -359,7 +363,11 @@
     "placed_backline": "{count} ligne de backline | {count} lignes de backline",
     "placed_lineup": "Ajouté au plan : « {lineup} », {elements}.",
     "placed_lineup_with_rows": "{lineup} : {elements}, {rows}.",
-    "placed_elements": "{count} élément | {count} éléments"
+    "placed_elements": "{count} élément | {count} éléments",
+    "removed_several": "Retiré du plan : {elements}.",
+    "removed_several_with_rows": "Retiré du plan : {elements}, avec {rows}.",
+    "placed_several": "Ajouté au plan : {elements}.",
+    "placed_several_with_rows": "{elements} : {rows}."
   },
   "stage_position": {
     "back_left": "au fond à gauche",
@@ -377,7 +385,9 @@
     "rotate": "Faire pivoter {element}, actuellement {degrees} degrés",
     "rotate_tooltip": "Aligner sur le prochain quart de tour",
     "audience": "Face public",
-    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Avec « Magnétisme », un élément se pose sur une grille de 10 cm et pivote par pas de 15° ; Alt inverse ce réglage le temps d'un déplacement, d'un dépôt ou d'une rotation. Flèches pour déplacer de 10 cm, Maj + flèches de 50 cm, Alt + flèches de 1 cm hors de la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable ou un tapis se dimensionne avec les poignées de ses bords droit et bas, une toile de fond avec celle de son bord droit. « Verrouiller », dans les propriétés, fige un élément : il ne se déplace plus, ne pivote plus et ne change plus de taille, et un cadenas remplace ses poignées."
+    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Avec « Magnétisme », un élément se pose sur une grille de 10 cm et pivote par pas de 15° ; Alt inverse ce réglage le temps d'un déplacement, d'un dépôt ou d'une rotation. Flèches pour déplacer de 10 cm, Maj + flèches de 50 cm, Alt + flèches de 1 cm hors de la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable ou un tapis se dimensionne avec les poignées de ses bords droit et bas, une toile de fond avec celle de son bord droit. « Verrouiller », dans les propriétés, fige un élément : il ne se déplace plus, ne pivote plus et ne change plus de taille, et un cadenas remplace ses poignées.",
+    "turn_selection": "Faire pivoter la sélection d'un quart de tour",
+    "help_selection": "Maj ou Ctrl + clic ajoute un élément à la sélection ou l'en retire, un glisser depuis la scène vide sélectionne les éléments du cadre et Ctrl + A sélectionne tout : la sélection se déplace et pivote d'un bloc. Un élément d'un groupe sélectionne tout le groupe ; un double-clic le sélectionne seul, Échap revient au groupe."
   },
   "stage_3d": {
     "view_switch": "Vue du plan de scène",
@@ -388,7 +398,8 @@
     "lights_hint": "Allumer ou éteindre les lumières sur la scène",
     "label": "Plan de scène en 3D, {count} éléments. Espace sélectionne l'élément suivant, puis les flèches le déplacent. I, J, K et L déplacent la vue, avec Maj pour tourner autour de la scène.",
     "help": "Glisse un élément pour le déplacer et l'anneau autour de l'élément sélectionné pour le faire pivoter : avec « Magnétisme », sur une grille de 10 cm et par pas de 15°, Alt inversant ce réglage le temps du geste. Un élément verrouillé ne bouge plus. Glisse ailleurs pour tourner autour de la scène, molette ou pincement pour zoomer. Au clavier, Espace pour sélectionner l'élément suivant (Maj + Espace pour le précédent), flèches pour le déplacer de 10 cm (Maj + flèches de 50 cm, Alt + flèches de 1 cm), Entrée pour modifier son libellé, Suppr pour le retirer, Échap pour le désélectionner. I, J, K et L pour déplacer la vue, Maj + I, J, K ou L pour tourner autour de la scène.",
-    "load_failed": "La vue 3D n'a pas pu être chargée. Le plan reste disponible."
+    "load_failed": "La vue 3D n'a pas pu être chargée. Le plan reste disponible.",
+    "help_selection": "Maj + clic ajoute un élément à la sélection ou l'en retire, Ctrl + A sélectionne tout, et l'anneau autour de la sélection la fait pivoter d'un bloc. Un élément d'un groupe sélectionne tout le groupe ; un double-clic le sélectionne seul, Échap revient au groupe."
   },
   "stage_size": {
     "title": "Scène",
@@ -423,6 +434,46 @@
       "one_tom": "1 tom",
       "two_toms": "2 toms"
     }
+  },
+  "selection": {
+    "label": "Éléments sélectionnés",
+    "title": "Sélection",
+    "count": "{count} élément sélectionné | {count} éléments sélectionnés",
+    "group": "Grouper",
+    "group_hint": "Un groupe se sélectionne, se déplace et pivote d'un bloc",
+    "align": "Aligner",
+    "align_across": "Aligner en largeur",
+    "align_depth": "Aligner en profondeur",
+    "align_left": "À gauche",
+    "align_centre": "Au centre",
+    "align_right": "À droite",
+    "align_back": "Au fond",
+    "align_middle": "Au milieu",
+    "align_front": "À l'avant",
+    "distribute": "Répartir",
+    "distribute_x": "En largeur",
+    "distribute_y": "En profondeur",
+    "distribute_hint": "Le premier et le dernier restent en place, les autres sont espacés également entre leurs centres. Un groupe compte pour un.",
+    "duplicate_aria": "Dupliquer les {count} éléments sélectionnés",
+    "remove_aria": "Retirer les {count} éléments sélectionnés"
+  },
+  "group": {
+    "label": "Groupe sélectionné",
+    "title": "Groupe",
+    "label_field": "Libellé du groupe",
+    "label_hint": "Remplace les libellés de ses éléments sur le plan et le PDF. Vide, chacun garde le sien.",
+    "rotation_aria": "Rotation du groupe",
+    "ungroup": "Dégrouper",
+    "members": "Éléments du groupe",
+    "select_member": "Sélectionner seul",
+    "select_member_aria": "Sélectionner « {name} » seul",
+    "leave": "Sortir du groupe",
+    "leave_aria": "Sortir « {name} » du groupe",
+    "remove_member_aria": "Retirer « {name} »",
+    "duplicate_aria": "Dupliquer le groupe",
+    "remove_aria": "Retirer le groupe et ses éléments",
+    "size": "{width} × {depth} m",
+    "width": "{width} m de large"
   },
   "legend": {
     "title": "Légende",

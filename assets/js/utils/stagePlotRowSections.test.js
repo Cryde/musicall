@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { rowMatcher } from './stagePlotPatch.js'
-import { linkedRowsBySection, rowSectionItems, rowsWithout } from './stagePlotRowSections.js'
+import {
+  linkedRowsBySection,
+  rowMatcher,
+  rowSectionItems,
+  rowsWithout
+} from './stagePlotRowSections.js'
 
 const TYPES = ['patch_list', 'backline']
 
@@ -53,21 +57,29 @@ describe('linkedRowsBySection', () => {
   }
 
   it('counts the rows of every list of each section, in the order given', () => {
-    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], 'kit'), [
+    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], ['kit']), [
       { section: electric, count: 3 },
       { section: backline, count: 1 }
     ])
   })
 
   it('names a section that is not the first of its type', () => {
-    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], 'cajon'), [
+    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], ['cajon']), [
       { section: acoustic, count: 1 }
     ])
   })
 
+  it('counts the rows of several elements together, as the removal of a selection does (#1536)', () => {
+    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], ['kit', 'cajon']), [
+      { section: electric, count: 3 },
+      { section: acoustic, count: 1 },
+      { section: backline, count: 1 }
+    ])
+  })
+
   it('says nothing of an element without a row', () => {
-    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], 'stool'), [])
-    assert.deepEqual(linkedRowsBySection([], 'kit'), [])
+    assert.deepEqual(linkedRowsBySection([electric, acoustic, backline], ['stool']), [])
+    assert.deepEqual(linkedRowsBySection([], ['kit']), [])
   })
 })
 
@@ -82,7 +94,7 @@ describe('rowsWithout', () => {
   }
 
   it("drops the element's rows from every list and keeps the others in order", () => {
-    assert.deepEqual(rowsWithout(rows, rowMatcher('kit')), {
+    assert.deepEqual(rowsWithout(rows, rowMatcher(['kit'])), {
       inputs: [{ element_id: 'bass', name: 'BASS' }],
       outputs: []
     })
@@ -96,12 +108,12 @@ describe('rowsWithout', () => {
   })
 
   it('is null when no row goes, so the section is not saved again', () => {
-    assert.equal(rowsWithout(rows, rowMatcher('stool')), null)
-    assert.equal(rowsWithout({ backline: [] }, rowMatcher('kit')), null)
+    assert.equal(rowsWithout(rows, rowMatcher(['stool'])), null)
+    assert.equal(rowsWithout({ backline: [] }, rowMatcher(['kit'])), null)
   })
 
   it('leaves the rows given as they were', () => {
-    rowsWithout(rows, rowMatcher('kit'))
+    rowsWithout(rows, rowMatcher(['kit']))
 
     assert.equal(rows.inputs.length, 3)
   })

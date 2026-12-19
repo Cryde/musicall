@@ -10,6 +10,7 @@ import {
   modelKey,
   POINTER_PULSE_MS,
   pointerPulse,
+  radiusAround,
   scenePoint,
   selectionRingRadius,
   stageFractions,
@@ -22,9 +23,9 @@ import {
 import {
   elementKeyAction,
   moveDraggedElement,
-  rotateDraggedElement,
   startMoveDrag,
-  startRotateDrag
+  startTurnDrag,
+  turnDraggedSelection
 } from './stagePlotDrag.js'
 
 const FOV = 40
@@ -182,15 +183,19 @@ describe('the deck and the document', () => {
     assert.deepEqual([plot[0].x, plot[0].y], [0.6516, 0.642])
   })
 
+  // The amp's own centre, in the Plan's metres: one element turns about it.
+  const plotStage = { width: 8, aspect_ratio: 1.6 }
+  const ampCentre = { x: 4, y: 2.5 }
+
   it('turns an element clockwise seen from above, as the Plan does', () => {
     const plot = [{ id: 'amp', x: 0.5, y: 0.5, rotation: 0 }]
     const centre = toPlanAxes({ x: 0, z: 0 })
-    const drag = startRotateDrag(plot[0], centre, toPlanAxes({ x: 1, z: 0 }), 1)
+    const drag = startTurnDrag(plot, centre, toPlanAxes({ x: 1, z: 0 }), 1, ampCentre)
 
     // A quarter turn of the pointer toward the audience.
-    rotateDraggedElement(drag, plot, toPlanAxes({ x: 0, z: 1 }), true)
+    turnDraggedSelection(drag, plot, toPlanAxes({ x: 0, z: 1 }), true, plotStage)
 
-    assert.equal(plot[0].rotation, 90)
+    assert.deepEqual(plot[0], { id: 'amp', x: 0.5, y: 0.5, rotation: 90 })
     // Turned by three.js, the element's right now points toward the audience: +z.
     assert.ok(Math.abs(Math.cos(yaw(90))) < 1e-12)
     assert.ok(Math.abs(-Math.sin(yaw(90)) - 1) < 1e-12)
@@ -198,13 +203,13 @@ describe('the deck and the document', () => {
 
   it('snaps a rotation to 15 degrees, and frees it with Alt', () => {
     const plot = [{ id: 'amp', x: 0.5, y: 0.5, rotation: 0 }]
-    const drag = startRotateDrag(plot[0], { x: 0, y: 0 }, { x: 1, y: 0 }, 1)
+    const drag = startTurnDrag(plot, { x: 0, y: 0 }, { x: 1, y: 0 }, 1, ampCentre)
     const pointer = { x: Math.cos(0.33), y: Math.sin(0.33) }
 
-    rotateDraggedElement(drag, plot, pointer, true)
+    turnDraggedSelection(drag, plot, pointer, true, plotStage)
     assert.equal(plot[0].rotation, 15)
 
-    rotateDraggedElement(drag, plot, pointer, false)
+    turnDraggedSelection(drag, plot, pointer, false, plotStage)
     assert.equal(plot[0].rotation, 19)
   })
 })
@@ -566,5 +571,21 @@ describe('pointerPulse', () => {
 
   it('starts again at every beat', () => {
     assert.deepEqual(pointerPulse(3 * POINTER_PULSE_MS + 200, 0.6), pointerPulse(200, 0.6))
+  })
+})
+
+describe('radiusAround', () => {
+  it('circles one element about its centre as its own ring would', () => {
+    assert.equal(radiusAround({ x: 1, z: -2 }, [{ x: 1, z: -2, radius: 0.5 }]), 0.5)
+  })
+
+  it('reaches the furthest edge of several from the centre given (#1536)', () => {
+    const items = [
+      { x: -2, z: 0, radius: 1 },
+      { x: 2, z: 0, radius: 0.5 },
+      { x: 0, z: 1, radius: 0.5 }
+    ]
+
+    assert.equal(radiusAround({ x: 0, z: 0.5 }, items), Math.hypot(2, 0.5) + 1)
   })
 })

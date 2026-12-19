@@ -13,6 +13,9 @@ export const MAX_ELEMENTS = 120
 export const MAX_LEGEND_ENTRIES = 20
 export const MAX_LABEL_LENGTH = 60
 
+/** Element groups (#1536), two members or more each: MAX_ELEMENTS never fills more. */
+export const MAX_GROUPS = 60
+
 export const MIN_ASPECT_RATIO = 0.5
 export const MAX_ASPECT_RATIO = 3.0
 

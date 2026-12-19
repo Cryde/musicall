@@ -3,19 +3,24 @@ import { describe, it } from 'node:test'
 import { gridLines, toFraction } from '../constants/stagePlot.js'
 import {
   alignmentTolerance,
-  draggedElement,
+  anyLocked,
+  applyPlacements,
+  carriedElements,
   dropPlacement,
-  duplicatePlacement,
+  duplicatePlacements,
   elementKeyAction,
   moveDraggedElement,
   placePoint,
   resizeDraggedElement,
-  rotateDraggedElement,
+  selectionKeyAction,
+  shiftedTogether,
   snapPoint,
   snapsWith,
   startMoveDrag,
   startResizeDrag,
-  startRotateDrag
+  startTurnDrag,
+  turnDraggedSelection,
+  turnedTogether
 } from './stagePlotDrag.js'
 import { stageDepthOf } from './stagePlotScale.js'
 
@@ -58,12 +63,12 @@ function reseed(elements) {
   return elements.map((entry) => ({ ...entry }))
 }
 
-describe('draggedElement', () => {
+describe('carriedElements', () => {
   it('resolves the element a gesture was started on', () => {
     const elements = [element('a'), element('b')]
     const drag = startMoveDrag(elements[1], { x: 0.5, y: 0.5 }, 1)
 
-    assert.equal(draggedElement(drag, elements), elements[1])
+    assert.deepEqual(carriedElements(drag, elements), [elements[1]])
   })
 
   it('resolves the fresh object after a reseed, never the one the gesture started on', () => {
@@ -73,15 +78,15 @@ describe('draggedElement', () => {
 
     const reseeded = reseed(elements)
 
-    assert.equal(draggedElement(drag, reseeded), reseeded[0])
-    assert.notEqual(draggedElement(drag, reseeded), grabbed)
+    assert.equal(carriedElements(drag, reseeded)[0], reseeded[0])
+    assert.notEqual(carriedElements(drag, reseeded)[0], grabbed)
   })
 
   it('returns null when the element left the list, rather than throwing', () => {
     const drag = startMoveDrag(element('a'), { x: 0.5, y: 0.5 }, 1)
 
-    assert.equal(draggedElement(drag, [element('b')]), null)
-    assert.equal(draggedElement(drag, []), null)
+    assert.equal(carriedElements(drag, [element('b')]), null)
+    assert.equal(carriedElements(drag, []), null)
   })
 })
 
@@ -89,7 +94,13 @@ describe('startMoveDrag', () => {
   it('holds the id and not the element, so a reseed has nothing to orphan', () => {
     const drag = startMoveDrag(element('a', { x: 0.5, y: 0.75 }), { x: 0.25, y: 0.75 }, 7)
 
-    assert.deepEqual(drag, { elementId: 'a', pointerId: 7, offsetX: 0.25, offsetY: 0 })
+    assert.deepEqual(drag, {
+      elementId: 'a',
+      pointerId: 7,
+      offsetX: 0.25,
+      offsetY: 0,
+      starts: [{ id: 'a', x: 0.5, y: 0.75 }]
+    })
   })
 })
 
@@ -152,7 +163,7 @@ describe('moveDraggedElement', () => {
     const moved = moveDraggedElement(drag, reseeded, { x: 0.61, y: 0.61 }, STAGE, true)
 
     assert.equal(moved, null)
-    assert.equal(draggedElement(drag, reseeded), null)
+    assert.equal(carriedElements(drag, reseeded), null)
     assert.deepEqual({ x: reseeded[0].x, y: reseeded[0].y }, { x: 0.4, y: 0.4 })
   })
 
@@ -271,58 +282,64 @@ describe('resizeDraggedElement', () => {
   })
 })
 
-describe('rotateDraggedElement', () => {
+describe('one element turned by the grip', () => {
   const CENTRE = { x: 0, y: 0 }
   const GRABBED_AT = { x: 100, y: 0 }
+  // The element's own centre, in metres: a selection of one turns about it.
+  const PIVOT = { x: 4, y: 2.5 }
+  const turn = (drag, elements, point, snap = true) =>
+    turnDraggedSelection(drag, elements, point, snap, STAGE)
 
-  it('turns the element the user grabbed after a reseed has replaced it', () => {
+  it('turns the element the user grabbed after a reseed has replaced it, where it stands', () => {
     const elements = [element('a', { rotation: 0 }), element('b', { rotation: 0 })]
     const grabbed = elements[0]
-    const drag = startRotateDrag(grabbed, CENTRE, GRABBED_AT, 1)
+    const drag = startTurnDrag([grabbed], CENTRE, GRABBED_AT, 1, PIVOT)
 
     const reseeded = reseed(elements)
-    const turned = rotateDraggedElement(drag, reseeded, { x: 0, y: 100 }, true)
+    const turned = turn(drag, reseeded, { x: 0, y: 100 })
 
     assert.equal(turned, reseeded[0])
-    assert.equal(reseeded[0].rotation, 90)
+    assert.deepEqual(placesOf([reseeded[0]], ['x', 'y', 'rotation']), {
+      a: { x: 0.5, y: 0.5, rotation: 90 }
+    })
     assert.equal(grabbed.rotation, 0)
   })
 
   it('keeps the grab offset across a reseed, so the icon does not swing to meet the pointer', () => {
     const elements = [element('a', { rotation: 45 })]
-    const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
+    const drag = startTurnDrag(elements, CENTRE, GRABBED_AT, 1, PIVOT)
 
     const reseeded = reseed(elements)
-    rotateDraggedElement(drag, reseeded, GRABBED_AT, true)
+    turn(drag, reseeded, GRABBED_AT)
 
     assert.equal(reseeded[0].rotation, 45)
   })
 
   it('snaps to fifteen degrees, and takes whole degrees when the pointer asks for it', () => {
     const elements = [element('a', { rotation: 0 })]
-    const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
+    const drag = startTurnDrag(elements, CENTRE, GRABBED_AT, 1, PIVOT)
     const twentyDegrees = { x: Math.cos(Math.PI / 9), y: Math.sin(Math.PI / 9) }
 
-    rotateDraggedElement(drag, elements, twentyDegrees, true)
+    turn(drag, elements, twentyDegrees)
     assert.equal(elements[0].rotation, 15)
 
-    rotateDraggedElement(drag, elements, twentyDegrees, false)
+    turn(drag, elements, twentyDegrees, false)
     assert.equal(elements[0].rotation, 20)
   })
 
   it('keeps the turn of a locked element', () => {
     const elements = [element('a', { rotation: 0, locked: true })]
-    const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
+    const drag = startTurnDrag(elements, CENTRE, GRABBED_AT, 1, PIVOT)
 
-    assert.equal(rotateDraggedElement(drag, elements, { x: 0, y: 100 }, true), null)
+    assert.equal(turn(drag, elements, { x: 0, y: 100 }), null)
     assert.equal(elements[0].rotation, 0)
   })
 
   it('reports nothing to turn once the element has been deleted mid drag', () => {
     const elements = [element('a'), element('b')]
-    const drag = startRotateDrag(elements[0], CENTRE, GRABBED_AT, 1)
+    const drag = startTurnDrag([elements[0]], CENTRE, GRABBED_AT, 1, PIVOT)
 
-    assert.equal(rotateDraggedElement(drag, reseed([elements[1]]), { x: 0, y: 100 }, true), null)
+    assert.equal(turn(drag, reseed([elements[1]]), { x: 0, y: 100 }), null)
   })
 })
 
@@ -471,7 +488,14 @@ describe('dropPlacement', () => {
   })
 })
 
-describe('duplicatePlacement', () => {
+/** Where the copy of one element goes. */
+function duplicatePlacement(source, stage, snap) {
+  const [{ x, y }] = duplicatePlacements([{ id: 'a', ...source }], stage, snap)
+
+  return { x, y }
+}
+
+describe('duplicatePlacements of one element', () => {
   it('puts the copy 50 cm right and 50 cm toward the audience, on the grid when it snaps', () => {
     assert.deepEqual(duplicatePlacement({ x: 0.5, y: 0.5 }, STAGE, true), { x: 0.5625, y: 0.6 })
     assert.deepEqual(duplicatePlacement({ x: 0.503, y: 0.5 }, STAGE, true), {
@@ -639,5 +663,275 @@ describe('elementKeyAction', () => {
   it('does nothing on any other key', () => {
     assert.equal(elementKeyAction(press('a'), element('amp'), STAGE, true), null)
     assert.equal(elementKeyAction(press('Escape'), element('amp'), STAGE, true), null)
+  })
+})
+
+/** Each element's place, by id, as the assertions read it. */
+function placesOf(elements, fields = ['x', 'y']) {
+  return Object.fromEntries(
+    elements.map((entry) => [
+      entry.id,
+      Object.fromEntries(fields.map((field) => [field, entry[field]]))
+    ])
+  )
+}
+
+describe('a selection moved together (#1536)', () => {
+  it('carries the rest of the selection, each keeping its place in the shape', () => {
+    const elements = [element('a', { x: 0.4, y: 0.4 }), element('b', { x: 0.5, y: 0.45 })]
+    const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1, [elements[1]])
+
+    moveDraggedElement(drag, elements, { x: 0.45, y: 0.5 }, STAGE, false)
+
+    assert.deepEqual(placesOf(elements), { a: { x: 0.45, y: 0.5 }, b: { x: 0.55, y: 0.55 } })
+  })
+
+  it('stops where the first centre reaches an edge, instead of clamping each and breaking the shape', () => {
+    const elements = [element('a', { x: 0.4, y: 0.4 }), element('b', { x: 0.5, y: 0.45 })]
+    const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1, [elements[1]])
+
+    // b reaches the right edge first, a reaches the front edge first.
+    moveDraggedElement(drag, elements, { x: 0.95, y: 0.98 }, STAGE, false)
+
+    assert.deepEqual(placesOf(elements), { a: { x: 0.9, y: 0.95 }, b: { x: 1, y: 1 } })
+  })
+
+  it('lands the grabbed element on the grid and keeps the others where they stand around it', () => {
+    const elements = [element('a', { x: 0.4, y: 0.4 }), element('b', { x: 0.503, y: 0.411 })]
+    const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1, [elements[1]])
+
+    moveDraggedElement(drag, elements, { x: 0.61, y: 0.613 }, STAGE, true)
+
+    assert.deepEqual(placesOf(elements), { a: { x: 0.6125, y: 0.62 }, b: { x: 0.7155, y: 0.631 } })
+  })
+
+  it('moves nothing and ends the drag once one of the selection is locked or gone', () => {
+    const elements = [element('a', { x: 0.4, y: 0.4 }), element('b', { x: 0.5, y: 0.45 })]
+    const drag = startMoveDrag(elements[0], { x: 0.4, y: 0.4 }, 1, [elements[1]])
+
+    const locked = reseed([elements[0], { ...elements[1], locked: true }])
+    assert.equal(moveDraggedElement(drag, locked, { x: 0.6, y: 0.6 }, STAGE, false), null)
+    assert.deepEqual(placesOf(locked), { a: { x: 0.4, y: 0.4 }, b: { x: 0.5, y: 0.45 } })
+
+    assert.equal(
+      moveDraggedElement(drag, reseed([elements[0]]), { x: 0.6, y: 0.6 }, STAGE, false),
+      null
+    )
+  })
+})
+
+describe('shiftedTogether', () => {
+  it('shifts every element as the anchor goes to its target', () => {
+    const moving = [
+      { id: 'a', x: 0.2, y: 0.3 },
+      { id: 'b', x: 0.3, y: 0.5 }
+    ]
+
+    assert.deepEqual(shiftedTogether(moving[0], { x: 0.25, y: 0.2 }, moving), [
+      { id: 'a', x: 0.25, y: 0.2 },
+      { id: 'b', x: 0.35, y: 0.4 }
+    ])
+  })
+
+  it('cuts the shift short on each axis at the first centre to reach an edge', () => {
+    const moving = [
+      { id: 'a', x: 0.2, y: 0.3 },
+      { id: 'b', x: 0.05, y: 0.9 }
+    ]
+
+    assert.deepEqual(shiftedTogether(moving[0], { x: 0, y: 0.6 }, moving), [
+      { id: 'a', x: 0.15, y: 0.4 },
+      { id: 'b', x: 0, y: 1 }
+    ])
+  })
+})
+
+describe('applyPlacements', () => {
+  it('writes each placement onto the element of its id, and skips an id no longer there', () => {
+    const elements = [element('a'), element('b')]
+
+    applyPlacements(elements, [
+      { id: 'b', x: 0.1, rotation: 90 },
+      { id: 'gone', x: 0.9 }
+    ])
+
+    assert.deepEqual(placesOf(elements, ['x', 'rotation']), {
+      a: { x: 0.5, rotation: 0 },
+      b: { x: 0.1, rotation: 90 }
+    })
+  })
+})
+
+describe('turnedTogether', () => {
+  // 8 m by 5 m: a is 1 m left of the pivot at (4, 2.5), b 1 m right of it.
+  const pair = [
+    { id: 'a', x: 0.375, y: 0.5, rotation: 0 },
+    { id: 'b', x: 0.625, y: 0.5, rotation: 350 }
+  ]
+  const PIVOT = { x: 4, y: 2.5 }
+
+  it('turns the centres about the pivot clockwise, and each rotation by as much', () => {
+    assert.deepEqual(turnedTogether(pair, PIVOT, 90, STAGE), [
+      { id: 'a', x: 0.5, y: 0.3, rotation: 90 },
+      { id: 'b', x: 0.5, y: 0.7, rotation: 80 }
+    ])
+  })
+
+  it('is null when a centre would leave the stage', () => {
+    const wide = [
+      { id: 'a', x: 0.05, y: 0.5 },
+      { id: 'b', x: 0.95, y: 0.5 }
+    ]
+
+    assert.equal(turnedTogether(wide, PIVOT, 90, STAGE), null)
+    assert.deepEqual(turnedTogether(wide, PIVOT, 180, STAGE), [
+      { id: 'a', x: 0.95, y: 0.5, rotation: 180 },
+      { id: 'b', x: 0.05, y: 0.5, rotation: 180 }
+    ])
+  })
+})
+
+describe('a selection turned by the grip (#1536)', () => {
+  // The pivot drawn at (100, 100) on screen, the grip grabbed to its right.
+  const CENTRE = { x: 100, y: 100 }
+
+  it('turns the selection about the box centre in the steps of one element', () => {
+    const elements = [element('a', { x: 0.375 }), element('b', { x: 0.625, rotation: 10 })]
+    const drag = startTurnDrag(elements, CENTRE, { x: 200, y: 100 }, 1, { x: 4, y: 2.5 })
+
+    turnDraggedSelection(drag, elements, { x: 100, y: 200 }, true, STAGE)
+    assert.deepEqual(placesOf(elements, ['x', 'y', 'rotation']), {
+      a: { x: 0.5, y: 0.3, rotation: 90 },
+      b: { x: 0.5, y: 0.7, rotation: 100 }
+    })
+
+    // 31 degrees down from the grab: 30 on the steps, 31 off them.
+    const point = {
+      x: 100 + 100 * Math.cos((31 * Math.PI) / 180),
+      y: 100 + 100 * Math.sin((31 * Math.PI) / 180)
+    }
+    turnDraggedSelection(drag, elements, point, true, STAGE)
+    assert.equal(elements[0].rotation, 30)
+    turnDraggedSelection(drag, elements, point, false, STAGE)
+    assert.equal(elements[0].rotation, 31)
+  })
+
+  it('keeps the last angle that fit once the next one would take a centre off the stage', () => {
+    const elements = [element('a', { x: 0.05 }), element('b', { x: 0.95 })]
+    const drag = startTurnDrag(elements, CENTRE, { x: 200, y: 100 }, 1, { x: 4, y: 2.5 })
+
+    turnDraggedSelection(drag, elements, { x: 200, y: 105 }, true, STAGE)
+    assert.equal(elements[0].rotation, 0)
+    const turned = turnDraggedSelection(drag, elements, { x: 100, y: 200 }, true, STAGE)
+
+    assert.equal(turned, elements[0])
+    assert.deepEqual(placesOf(elements, ['x', 'y', 'rotation']), {
+      a: { x: 0.05, y: 0.5, rotation: 0 },
+      b: { x: 0.95, y: 0.5, rotation: 0 }
+    })
+  })
+
+  it('ends once one of the selection is locked or gone', () => {
+    const elements = [element('a', { x: 0.375 }), element('b', { x: 0.625 })]
+    const drag = startTurnDrag(elements, CENTRE, { x: 200, y: 100 }, 1, { x: 4, y: 2.5 })
+
+    const locked = reseed([elements[0], { ...elements[1], locked: true }])
+    assert.equal(turnDraggedSelection(drag, locked, { x: 100, y: 200 }, true, STAGE), null)
+    assert.equal(locked[0].rotation, 0)
+  })
+})
+
+describe('duplicatePlacements of several elements', () => {
+  it('puts the copies 50 cm right and toward the audience, keeping their shape', () => {
+    const sources = [
+      { id: 'a', x: 0.5, y: 0.5 },
+      { id: 'b', x: 0.9, y: 0.4 }
+    ]
+
+    assert.deepEqual(duplicatePlacements(sources, STAGE, false), [
+      { id: 'a', x: 0.5625, y: 0.6 },
+      { id: 'b', x: 0.9625, y: 0.5 }
+    ])
+  })
+
+  it('goes the other way on an axis where one copy would leave the stage', () => {
+    const sources = [
+      { id: 'a', x: 0.5, y: 0.5 },
+      { id: 'b', x: 0.96, y: 0.95 }
+    ]
+
+    assert.deepEqual(duplicatePlacements(sources, STAGE, false), [
+      { id: 'a', x: 0.4375, y: 0.4 },
+      { id: 'b', x: 0.8975, y: 0.85 }
+    ])
+  })
+
+  it('lands the first copy on the grid when it snaps, the others around it', () => {
+    const sources = [
+      { id: 'a', x: 0.503, y: 0.5 },
+      { id: 'b', x: 0.603, y: 0.5 }
+    ]
+
+    assert.deepEqual(duplicatePlacements(sources, STAGE, true), [
+      { id: 'a', x: 0.5625, y: 0.6 },
+      { id: 'b', x: 0.6625, y: 0.6 }
+    ])
+  })
+})
+
+describe('anyLocked', () => {
+  it('holds a selection still as soon as one element is locked', () => {
+    assert.equal(anyLocked([element('a'), element('b')]), false)
+    assert.equal(anyLocked([element('a'), element('b', { locked: true })]), true)
+  })
+})
+
+describe('selectionKeyAction', () => {
+  const press = (key, values = {}) => ({
+    key,
+    altKey: false,
+    shiftKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    ...values
+  })
+  const pair = () => [element('a', { x: 0.4, y: 0.4 }), element('b', { x: 0.503, y: 0.411 })]
+
+  it('moves the selection as one, the first element on the grid and the others around it', () => {
+    assert.deepEqual(selectionKeyAction(press('ArrowRight'), pair(), STAGE, true), {
+      type: 'moved',
+      placements: [
+        { id: 'a', x: 0.4125, y: 0.4 },
+        { id: 'b', x: 0.5155, y: 0.411 }
+      ]
+    })
+  })
+
+  it('moves nothing while one of them is locked, the key still taken', () => {
+    const [a, b] = pair()
+
+    assert.deepEqual(
+      selectionKeyAction(press('ArrowLeft'), [a, { ...b, locked: true }], STAGE, true),
+      {
+        type: 'moved',
+        placements: []
+      }
+    )
+  })
+
+  it('removes them all, and edits the label of the first', () => {
+    assert.deepEqual(selectionKeyAction(press('Delete'), pair(), STAGE, true), {
+      type: 'delete',
+      ids: ['a', 'b']
+    })
+    assert.deepEqual(selectionKeyAction(press('Enter'), pair(), STAGE, true), {
+      type: 'edit-label',
+      id: 'a'
+    })
+  })
+
+  it('does nothing without a selection or on any other key', () => {
+    assert.equal(selectionKeyAction(press('ArrowLeft'), [], STAGE, true), null)
+    assert.equal(selectionKeyAction(press('a'), pair(), STAGE, true), null)
   })
 })

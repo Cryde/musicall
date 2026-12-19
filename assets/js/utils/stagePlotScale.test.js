@@ -6,6 +6,7 @@ import {
   newElementSize,
   pdfPlotWidth,
   percentOfStageWidth,
+  percentStyle,
   rotatedHalfExtent,
   sizeWithin,
   stageDepthOf,
@@ -247,5 +248,16 @@ describe('pdfPlotWidth', () => {
 
   it('narrows a deep stage so it fits the page height', () => {
     assert.equal(pdfPlotWidth(0.5), 100)
+  })
+})
+
+describe('percentStyle', () => {
+  it('places a rectangle in fractions of the stage as CSS percentages', () => {
+    assert.deepEqual(percentStyle({ left: 0.25, top: 0.5, right: 0.75, bottom: 1 }), {
+      left: '25%',
+      top: '50%',
+      width: '50%',
+      height: '50%'
+    })
   })
 })

@@ -10,6 +10,7 @@ import { blankPatchRow, nextChannelFor } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { DEFAULT_RIDER_LANGUAGE, inRiderLanguage } from './riderLanguage.js'
 import { elementName } from './stagePlotNames.js'
+import { rowMatcher } from './stagePlotRowSections.js'
 import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
 /**
@@ -62,14 +63,9 @@ function roleOf(element) {
   return SUGGESTIONS[element.icon]?.role ?? null
 }
 
-/** The rows an element made, or only the one its suggestion `key` made. Rows carry the API's field names. */
-export function rowMatcher(elementId, key = null) {
-  return (row) => row.element_id === elementId && (key === null || row.suggestion === key)
-}
-
 /** The row an element's suggestion `key` made in one list, or null. */
 export function linkedRow(rows, elementId, key) {
-  return rows.find(rowMatcher(elementId, key)) ?? null
+  return rows.find(rowMatcher([elementId], key)) ?? null
 }
 
 /** The rider's language, French on a plot read without one. */
@@ -251,7 +247,7 @@ function nearestElement(element, plot, test, within) {
 const hasRow = (plot, element, list, key) =>
   linkedRow(plot.rows[list] ?? [], element.id, key) !== null
 
-const hasInputs = (plot, element) => (plot.rows.inputs ?? []).some(rowMatcher(element.id))
+const hasInputs = (plot, element) => (plot.rows.inputs ?? []).some(rowMatcher([element.id]))
 
 // Whole keys, written out, so the catalogue tests find each one in use.
 function hint(key, params, remove = null) {

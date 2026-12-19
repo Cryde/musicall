@@ -37,6 +37,16 @@ export function fromMetres(point, stage) {
   return { x: point.x / stageWidthOf(stage), y: point.y / stageDepthOf(stage) }
 }
 
+/** A rectangle in fractions of the stage, as the CSS that draws it over the stage. */
+export function percentStyle({ left, top, right, bottom }) {
+  return {
+    left: `${left * 100}%`,
+    top: `${top * 100}%`,
+    width: `${(right - left) * 100}%`,
+    height: `${(bottom - top) * 100}%`
+  }
+}
+
 /** A length in metres as a share of the stage width, which is what CSS sizes an element in. */
 export function percentOfStageWidth(metres, stageWidth) {
   return (metres / stageWidth) * 100

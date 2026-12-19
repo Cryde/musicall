@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { createOffDockRowsSync } from './offDockRowsSync.js'
-import { rowMatcher } from './stagePlotPatch.js'
+import { rowMatcher } from './stagePlotRowSections.js'
 
 const row = (elementId, name) => ({ element_id: elementId, name })
 
@@ -95,7 +95,7 @@ describe('createOffDockRowsSync', () => {
   })
 
   it("removes an element's rows and saves only the sections that held some, over their revision", async () => {
-    await sync.removeRows(rowMatcher('kit'))
+    await sync.removeRows(rowMatcher(['kit']))
 
     assert.deepEqual(server.saves, [
       {
@@ -111,7 +111,7 @@ describe('createOffDockRowsSync', () => {
 
   it('puts the rows back on an undo, over the revision the removal left', async () => {
     const before = structuredClone(rowsById)
-    await sync.removeRows(rowMatcher('kit'))
+    await sync.removeRows(rowMatcher(['kit']))
 
     await sync.restore(before)
 
@@ -122,7 +122,7 @@ describe('createOffDockRowsSync', () => {
 
   it('saves nothing for a step that leaves the rows as they are', async () => {
     await sync.restore(structuredClone(rowsById))
-    await sync.removeRows(rowMatcher('stool'))
+    await sync.removeRows(rowMatcher(['stool']))
 
     assert.deepEqual(server.saves, [])
   })
@@ -130,7 +130,7 @@ describe('createOffDockRowsSync', () => {
   it('sends a change made during a save once it is answered, over the new revision', async () => {
     const before = structuredClone(rowsById)
     const release = server.hold()
-    const removal = sync.removeRows(rowMatcher('kit'))
+    const removal = sync.removeRows(rowMatcher(['kit']))
     const undo = sync.restore(before)
     release()
     await Promise.all([removal, undo])
@@ -146,7 +146,7 @@ describe('createOffDockRowsSync', () => {
   it('reads a refused section again, leaves it as the server holds it and says so', async () => {
     server.saveElsewhere('acoustic', { inputs: [row('kit', 'KICK IN')], outputs: [] })
 
-    await sync.removeRows(rowMatcher('kit'))
+    await sync.removeRows(rowMatcher(['kit']))
 
     assert.deepEqual(server.reloads, ['acoustic'])
     assert.deepEqual(refused, [['Patch acoustique', 'Modifié par un autre membre']])
@@ -158,7 +158,7 @@ describe('createOffDockRowsSync', () => {
     server.saveElsewhere('acoustic', { inputs: [row('kit', 'KICK IN')], outputs: [] })
 
     sync.follow()
-    await sync.removeRows(rowMatcher('kit'))
+    await sync.removeRows(rowMatcher(['kit']))
 
     assert.equal(replacedCount, 1)
     assert.deepEqual(server.saves, [
@@ -168,7 +168,7 @@ describe('createOffDockRowsSync', () => {
 
   it('waits for the answer of a save before following the server', async () => {
     const release = server.hold()
-    const removal = sync.removeRows(rowMatcher('kit'))
+    const removal = sync.removeRows(rowMatcher(['kit']))
     server.sections[0].revision = 99
 
     sync.follow()

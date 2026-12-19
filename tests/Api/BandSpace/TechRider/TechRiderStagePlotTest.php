@@ -718,6 +718,276 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'a list' => [[true]];
     }
 
+    /**
+     * Element groups (#1536): a root list of groups, each named by its members' `group`, comes back
+     * as sent. A group's label may be empty, and its side is stored as an element's is.
+     */
+    public function test_a_plot_with_two_groups_is_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 8.0],
+            'elements' => [
+                ['id' => 'el-1', 'icon' => 'person_marker', 'x' => 0.3, 'y' => 0.7, 'rotation' => 0, 'label' => 'Guitariste', 'colour' => null, 'group' => 'gr-1'],
+                ['id' => 'el-2', 'icon' => 'pedalboard', 'x' => 0.3, 'y' => 0.8, 'rotation' => 0, 'label' => 'Pédalier', 'colour' => null, 'group' => 'gr-1'],
+                ['id' => 'el-3', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.5, 'rotation' => 0, 'label' => 'Ampli', 'colour' => null, 'group' => 'gr-1'],
+                ['id' => 'el-4', 'icon' => 'kick_drum', 'x' => 0.6, 'y' => 0.3, 'rotation' => 0, 'label' => null, 'colour' => null, 'group' => 'gr-2'],
+                ['id' => 'el-5', 'icon' => 'snare_drum', 'x' => 0.65, 'y' => 0.35, 'rotation' => 0, 'label' => null, 'colour' => null, 'group' => 'gr-2'],
+                ['id' => 'el-6', 'icon' => 'vocal_mic', 'x' => 0.5, 'y' => 0.9, 'rotation' => 0, 'label' => 'Chant', 'colour' => null],
+            ],
+            'legend' => [],
+            'groups' => [
+                ['id' => 'gr-1', 'label' => 'Guitare 1', 'label_side' => 'right'],
+                ['id' => 'gr-2', 'label' => null],
+            ],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
+    /** A member names a group the list does not hold: the PDF would have nothing to place it with. */
+    public function test_an_element_naming_a_group_not_listed_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => [
+                    ['id' => 'el-1', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.5, 'group' => 'gr-1'],
+                    ['id' => 'el-2', 'icon' => 'pedalboard', 'x' => 0.3, 'y' => 0.8, 'group' => 'gr-1'],
+                    ['id' => 'el-3', 'icon' => 'vocal_mic', 'x' => 0.5, 'y' => 0.9, 'group' => 'gr-9'],
+                ],
+                'groups' => [['id' => 'gr-1', 'label' => 'Guitare 1']],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.elements[2].group',
+                    'message' => "Ce groupe n'existe pas dans le plan de scène",
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => "plot.elements[2].group: Ce groupe n'existe pas dans le plan de scène",
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => "plot.elements[2].group: Ce groupe n'existe pas dans le plan de scène",
+        ]);
+    }
+
+    /** The editor undoes a group left with one member, so a plot never holds one. */
+    public function test_a_group_with_one_member_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => [
+                    ['id' => 'el-1', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.5, 'group' => 'gr-1'],
+                    ['id' => 'el-2', 'icon' => 'pedalboard', 'x' => 0.3, 'y' => 0.8, 'group' => 'gr-1'],
+                    ['id' => 'el-3', 'icon' => 'vocal_mic', 'x' => 0.5, 'y' => 0.9, 'group' => 'gr-2'],
+                ],
+                'groups' => [['id' => 'gr-1', 'label' => 'Guitare 1'], ['id' => 'gr-2', 'label' => 'Chant']],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.groups[1]',
+                    'message' => 'Un groupe doit compter au moins deux éléments',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.groups[1]: Un groupe doit compter au moins deux éléments',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.groups[1]: Un groupe doit compter au moins deux éléments',
+        ]);
+    }
+
+    /** A refused element list is reported once, not again as groups left without members. */
+    public function test_groups_beside_an_element_list_that_is_not_a_list_report_the_list_only(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => 'not a list',
+                'groups' => [['id' => 'gr-1', 'label' => 'Guitare 1']],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.elements',
+                    'message' => 'Ce champ doit être une liste',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.elements: Ce champ doit être une liste',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.elements: Ce champ doit être une liste',
+        ]);
+    }
+
+    /** Members name their group by id, so two groups sharing one could not be told apart. */
+    public function test_two_groups_sharing_an_id_are_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => [
+                    ['id' => 'el-1', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.5, 'group' => 'same'],
+                    ['id' => 'el-2', 'icon' => 'pedalboard', 'x' => 0.3, 'y' => 0.8, 'group' => 'same'],
+                    ['id' => 'el-3', 'icon' => 'bass_amp', 'x' => 0.7, 'y' => 0.5, 'group' => 'same'],
+                    ['id' => 'el-4', 'icon' => 'vocal_mic', 'x' => 0.7, 'y' => 0.8, 'group' => 'same'],
+                ],
+                'groups' => [['id' => 'same', 'label' => 'Guitare 1'], ['id' => 'same', 'label' => 'Basse']],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.groups',
+                    'message' => 'Chaque groupe doit avoir un identifiant unique',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.groups: Chaque groupe doit avoir un identifiant unique',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.groups: Chaque groupe doit avoir un identifiant unique',
+        ]);
+    }
+
+    /** A group's label is printed in place of its members', so it is bounded as theirs are. */
+    public function test_an_over_length_group_label_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => [
+                    ['id' => 'el-1', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.5, 'group' => 'gr-1'],
+                    ['id' => 'el-2', 'icon' => 'pedalboard', 'x' => 0.3, 'y' => 0.8, 'group' => 'gr-1'],
+                ],
+                'groups' => [['id' => 'gr-1', 'label' => str_repeat('é', TechRiderStagePlot::MAX_LABEL_LENGTH + 1)]],
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.groups[0].label',
+                    'message' => 'Le libellé ne peut pas dépasser 60 caractères',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.groups[0].label: Le libellé ne peut pas dépasser 60 caractères',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.groups[0].label: Le libellé ne peut pas dépasser 60 caractères',
+        ]);
+    }
+
+    /** One more group than the cap, which no plot of MAX_ELEMENTS could need. */
+    public function test_more_groups_than_the_cap_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => [
+                'version' => 1,
+                'elements' => [],
+                'groups' => array_map(
+                    static fn (int $index): array => ['id' => 'gr-' . $index, 'label' => null],
+                    range(0, TechRiderStagePlot::MAX_GROUPS),
+                ),
+            ],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.groups',
+                    'message' => 'Un plan de scène ne peut pas dépasser 60 groupes',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.groups: Un plan de scène ne peut pas dépasser 60 groupes',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.groups: Un plan de scène ne peut pas dépasser 60 groupes',
+        ]);
+    }
+
     public function test_an_unknown_label_side_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();

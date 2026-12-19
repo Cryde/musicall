@@ -230,6 +230,16 @@ export function keySelection({ key, shiftKey, altKey, ctrlKey, metaKey }, ids, s
   return ids[(from + step + ids.length) % ids.length]
 }
 
+/**
+ * How far from `centre` a ring reaches to circle every item `{ x, z, radius }`, on the deck in metres
+ * (#1536): centred on the selection's centre, it circles the point the selection turns about.
+ */
+export function radiusAround(centre, items) {
+  return Math.max(
+    ...items.map((item) => Math.hypot(item.x - centre.x, item.z - centre.z) + item.radius)
+  )
+}
+
 /** The selection ring round an element of `elementRadius` metres, kept clear of a small one. */
 export function selectionRingRadius(elementRadius) {
   return Math.max(elementRadius + 0.2, 0.42)

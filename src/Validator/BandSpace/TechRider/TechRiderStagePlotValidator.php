@@ -14,9 +14,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
-    private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend'];
-    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant', 'locked'];
+    private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend', 'groups'];
+    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant', 'locked', 'group'];
     private const array LEGEND_KEYS = ['icon', 'label'];
+    private const array GROUP_KEYS = ['id', 'label', 'label_side'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
     /** How far from a whole number of steps a size may fall: in binary, 2.3 m is 22.999999999999996 steps. */
@@ -64,6 +65,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         $this->validateStage($plot['stage'] ?? null, $constraint);
         $this->validateElements($plot['elements'] ?? null, $constraint);
         $this->validateLegend($plot['legend'] ?? null, $constraint);
+        $this->validateGroups($plot['groups'] ?? null, $plot['elements'] ?? null, $constraint);
     }
 
     private function validateStage(mixed $stage, TechRiderStagePlot $constraint): void
@@ -156,14 +158,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             return;
         }
 
-        $id = $element['id'] ?? null;
-        if (!$this->isNonEmptyString($id)) {
-            $this->violation($constraint->invalidEntryMessage, "$path.id", $constraint)->addViolation();
-        } elseif (mb_strlen($id) > TechRiderStagePlot::MAX_ELEMENT_ID_LENGTH) {
-            $this->violation($constraint->tooLongIdMessage, "$path.id", $constraint)
-                ->setParameter('{{ limit }}', (string) TechRiderStagePlot::MAX_ELEMENT_ID_LENGTH)
-                ->addViolation();
-        }
+        $this->validateId($element['id'] ?? null, "$path.id", $constraint);
 
         $this->validateIcon($element['icon'] ?? null, "$path.icon", $constraint);
 
@@ -216,10 +211,7 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         $this->validateLabel($element['label'] ?? null, "$path.label", $constraint);
         $this->validateColour($element['colour'] ?? null, "$path.colour", $constraint);
 
-        $labelSide = $element['label_side'] ?? null;
-        if ($labelSide !== null && (!is_string($labelSide) || TechRiderStagePlotLabelSide::tryFrom($labelSide) === null)) {
-            $this->violation($constraint->unknownLabelSideMessage, "$path.label_side", $constraint)->addViolation();
-        }
+        $this->validateLabelSide($element['label_side'] ?? null, "$path.label_side", $constraint);
     }
 
     private function validateLegend(mixed $legend, TechRiderStagePlot $constraint): void
@@ -257,6 +249,118 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $this->validateIcon($entry['icon'] ?? null, "$path.icon", $constraint);
             $this->validateLabel($entry['label'] ?? null, "$path.label", $constraint);
         }
+    }
+
+    /**
+     * Element groups (#1536), each `{id, label, label_side}` and named by its members' `group`. A
+     * group of one is refused: the editor undoes it, so no plot ever means one.
+     */
+    private function validateGroups(mixed $groups, mixed $elements, TechRiderStagePlot $constraint): void
+    {
+        $groupIds = $this->validateGroupList($groups, $constraint);
+        $elements ??= [];
+        // A refused element list is not walked again: its own violation is the one to report.
+        if ($groupIds === null || !is_array($elements) || count($elements) > TechRiderStagePlot::MAX_ELEMENTS) {
+            return;
+        }
+
+        $memberCounts = array_fill_keys($groupIds, 0);
+        foreach ($elements as $index => $element) {
+            if (!is_array($element) || !array_key_exists('group', $element)) {
+                continue;
+            }
+
+            $group = $element['group'];
+            if (!is_string($group) || !array_key_exists($group, $memberCounts)) {
+                $this->violation($constraint->unknownGroupMessage, "plot.elements[$index].group", $constraint)->addViolation();
+
+                continue;
+            }
+
+            ++$memberCounts[$group];
+        }
+
+        foreach ($groupIds as $index => $id) {
+            if ($memberCounts[$id] < 2) {
+                $this->violation($constraint->tooSmallGroupMessage, "plot.groups[$index]", $constraint)->addViolation();
+            }
+        }
+    }
+
+    /**
+     * @return array<int, string>|null each well formed group's id by its index, or null when the list
+     *                                 itself is refused, so its members are not reported as well
+     */
+    private function validateGroupList(mixed $groups, TechRiderStagePlot $constraint): ?array
+    {
+        if ($groups === null) {
+            return [];
+        }
+
+        if (!$this->isList($groups)) {
+            $this->violation($constraint->invalidListMessage, 'plot.groups', $constraint)->addViolation();
+
+            return null;
+        }
+
+        if (count($groups) > TechRiderStagePlot::MAX_GROUPS) {
+            $this->violation($constraint->tooManyGroupsMessage, 'plot.groups', $constraint)
+                ->setParameter('{{ limit }}', (string) TechRiderStagePlot::MAX_GROUPS)
+                ->addViolation();
+
+            return null;
+        }
+
+        $groupIds = [];
+        foreach ($groups as $index => $group) {
+            $path = "plot.groups[$index]";
+            if (!$this->isMap($group)) {
+                $this->violation($constraint->invalidEntryMessage, $path, $constraint)->addViolation();
+
+                continue;
+            }
+
+            if (!$this->rejectUnknownKeys($group, self::GROUP_KEYS, $path, $constraint)) {
+                continue;
+            }
+
+            $id = $this->validateId($group['id'] ?? null, "$path.id", $constraint);
+            if ($id !== null) {
+                $groupIds[$index] = $id;
+            }
+
+            $this->validateLabel($group['label'] ?? null, "$path.label", $constraint);
+            $this->validateLabelSide($group['label_side'] ?? null, "$path.label_side", $constraint);
+        }
+
+        // Members name their group by id, so two groups sharing one could not be told apart.
+        if (count(array_unique($groupIds)) !== count($groupIds)) {
+            $this->violation($constraint->duplicateGroupIdMessage, 'plot.groups', $constraint)->addViolation();
+
+            return null;
+        }
+
+        return $groupIds;
+    }
+
+    /** The id of an element or a group when it is well formed, else null and the violation that says why. */
+    private function validateId(mixed $id, string $path, TechRiderStagePlot $constraint): ?string
+    {
+        if (!$this->isNonEmptyString($id)) {
+            $this->violation($constraint->invalidEntryMessage, $path, $constraint)->addViolation();
+
+            return null;
+        }
+
+        if (mb_strlen($id) > TechRiderStagePlot::MAX_ELEMENT_ID_LENGTH) {
+            $this->violation($constraint->tooLongIdMessage, $path, $constraint)
+                ->setParameter('{{ limit }}', (string) TechRiderStagePlot::MAX_ELEMENT_ID_LENGTH)
+                ->addViolation();
+
+            return null;
+        }
+
+        return $id;
     }
 
     private function validateIcon(mixed $icon, string $path, TechRiderStagePlot $constraint): void
@@ -297,6 +401,13 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $this->violation($constraint->tooLongLabelMessage, $path, $constraint)
                 ->setParameter('{{ limit }}', (string) TechRiderStagePlot::MAX_LABEL_LENGTH)
                 ->addViolation();
+        }
+    }
+
+    private function validateLabelSide(mixed $labelSide, string $path, TechRiderStagePlot $constraint): void
+    {
+        if ($labelSide !== null && (!is_string($labelSide) || TechRiderStagePlotLabelSide::tryFrom($labelSide) === null)) {
+            $this->violation($constraint->unknownLabelSideMessage, $path, $constraint)->addViolation();
         }
     }
 

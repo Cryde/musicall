@@ -32,6 +32,21 @@ final readonly class TechRiderStagePlotPrintBox
     }
 
     /**
+     * The box around them all: an element group's members (#1536), whose label hangs from it.
+     *
+     * @param non-empty-list<self> $boxes
+     */
+    public static function around(array $boxes): self
+    {
+        $left = min(array_map(static fn (self $box): float => $box->left(), $boxes));
+        $right = max(array_map(static fn (self $box): float => $box->right(), $boxes));
+        $top = min(array_map(static fn (self $box): float => $box->top(), $boxes));
+        $bottom = max(array_map(static fn (self $box): float => $box->bottom(), $boxes));
+
+        return new self(($left + $right) / 2, ($top + $bottom) / 2, ($right - $left) / 2, ($bottom - $top) / 2);
+    }
+
+    /**
      * Just past the box on that side, centred on it: where a label hangs from.
      *
      * @return array{float, float}

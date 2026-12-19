@@ -11,6 +11,7 @@
       role="application"
       :aria-label="t('band_space_tech_rider.stage_canvas.label', { count: elements.length })"
       @pointerdown="handleStagePointerDown"
+      @keydown="handleStageKeydown"
       @dragover.prevent
       @drop.prevent="handleDrop"
     >
@@ -48,14 +49,15 @@
         class="absolute rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
         :class="readOnly || isLocked(element) ? '' : 'cursor-move'"
         :style="elementStyle(element)"
-        :tabindex="readOnly ? -1 : 0"
+        :tabindex="readOnly || !tabStops.has(element.id) ? -1 : 0"
         role="button"
-        :aria-label="describeElement(element, iconsBySlug)"
-        :aria-pressed="element.id === selectedElement?.id"
+        :aria-label="ariaLabels[element.id]"
+        :aria-pressed="selectedIdSet.has(element.id)"
         @pointerdown.stop="handleElementPointerDown($event, element)"
+        @mousedown="keepFocusOnToggle"
         @keydown="handleElementKeydown($event, element)"
-        @focus="emit('select', element.id)"
-        @dblclick.stop="emit('edit-label', element.id)"
+        @focus="handleElementFocus(element)"
+        @dblclick.stop="emit('double-click', element.id)"
       >
         <template v-if="iconsBySlug[element.icon]?.size_ranges">
           <!-- Nine slices, so the shadow keeps its size around any width and depth, and an outline
@@ -98,7 +100,8 @@
         {{ channels.text }}
       </span>
 
-      <!-- The selected element's distances to each edge and to its nearest neighbour, in metres. -->
+      <!-- The selection's distances to each edge and to its nearest neighbour, in metres: one
+           element's footprint, or the box around several. -->
       <template v-if="measurementLines.length > 0">
         <svg
           class="absolute inset-0 z-20 w-full h-full pointer-events-none text-primary-600 dark:text-primary-300"
@@ -156,7 +159,7 @@
             "
             v-tooltip.top="t('band_space_tech_rider.stage_canvas.rotate_tooltip')"
             @pointerdown.stop
-            @click.stop="rotateElement(selectedElement)"
+            @click.stop="turnSelectionQuarter"
           >
             <i class="pi pi-refresh text-[8px]" aria-hidden="true" />
           </button>
@@ -166,7 +169,7 @@
           <span
             class="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-primary border border-surface-0 dark:border-surface-950 cursor-grab pointer-events-auto"
             aria-hidden="true"
-            @pointerdown.stop="handleRotatePointerDown($event, selectedElement)"
+            @pointerdown.stop="handleTurnPointerDown"
           />
 
           <!-- The sides a resizable element names, on the middle of the edge each one moves.
@@ -185,6 +188,48 @@
           />
         </template>
       </div>
+
+      <!-- Several elements (#1536): one dashed box around them all, with the same grips as one element
+           but the resize ones. They turn about its centre; a locked one holds them all still. -->
+      <div
+        v-else-if="selectedElements.length > 1"
+        class="absolute z-30 rounded-sm outline-2 outline-dashed outline-offset-2 outline-primary-500 pointer-events-none"
+        :style="selectionBoxStyle"
+      >
+        <span
+          v-if="isSelectionLocked"
+          class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow"
+          aria-hidden="true"
+        >
+          <i class="pi pi-lock text-[8px]" />
+        </span>
+        <template v-else-if="!readOnly">
+          <button
+            type="button"
+            class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500"
+            :aria-label="t('band_space_tech_rider.stage_canvas.turn_selection')"
+            v-tooltip.top="t('band_space_tech_rider.stage_canvas.turn_selection')"
+            @pointerdown.stop
+            @click.stop="turnSelectionQuarter"
+          >
+            <i class="pi pi-refresh text-[8px]" aria-hidden="true" />
+          </button>
+          <span
+            class="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full bg-primary border border-surface-0 dark:border-surface-950 cursor-grab pointer-events-auto"
+            aria-hidden="true"
+            @pointerdown.stop="handleTurnPointerDown"
+          />
+        </template>
+      </div>
+
+      <!-- What the rectangle being drawn would select, and the rectangle itself. -->
+      <StagePlotMarquee
+        ref="marqueeRef"
+        :elements="elements"
+        :stage="stage"
+        :icons-by-slug="iconsBySlug"
+        :footprint-style="footprintStyle"
+      />
 
       <!-- The element of the patch list row under the pointer, so a row can be found on the stage. -->
       <div
@@ -221,6 +266,7 @@
 
     <p class="text-xs text-surface-600 dark:text-surface-300">
       {{ t('band_space_tech_rider.stage_canvas.help') }}
+      {{ t('band_space_tech_rider.stage_canvas.help_selection') }}
     </p>
   </div>
 </template>
@@ -233,7 +279,6 @@ import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.j
 import {
   findAlignmentGuides,
   gridLines,
-  nextQuarterTurn,
   RESIZABLE_OUTLINE_METRES,
   toFraction
 } from '../../../../constants/stagePlot.js'
@@ -241,31 +286,60 @@ import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
 import { modelOf } from '../../../../stagePlot/variants.js'
 import {
   alignmentTolerance,
+  anyLocked,
+  applyPlacements,
+  carriedElements,
   dropPlacement,
-  elementKeyAction,
   isLocked,
   moveDraggedElement,
+  quarterTurned,
   resizeDraggedElement,
-  rotateDraggedElement,
+  selectionKeyAction,
   snapsWith,
   startMoveDrag,
   startResizeDrag,
-  startRotateDrag
+  startTurnDrag,
+  turnDraggedSelection
 } from '../../../../utils/stagePlotDrag.js'
+import {
+  groupMembers,
+  idsLabelledByGroup,
+  labelledGroups
+} from '../../../../utils/stagePlotElementGroups.js'
 import { inkColour } from '../../../../utils/stagePlotInk.js'
-import { labelAnchor, textSides } from '../../../../utils/stagePlotLabels.js'
-import { endTicks, measurementsFor, onFloor } from '../../../../utils/stagePlotMeasurements.js'
-import { describeElement } from '../../../../utils/stagePlotNames.js'
+import { groupLabelKey, labelAnchor, textSides } from '../../../../utils/stagePlotLabels.js'
+import {
+  boxCentre,
+  endTicks,
+  onFloor,
+  selectionBox,
+  selectionCentre,
+  selectionMeasurements
+} from '../../../../utils/stagePlotMeasurements.js'
+import { describeElement, describeGroup } from '../../../../utils/stagePlotNames.js'
 import {
   footprintOf,
+  fromMetres,
   percentOfStageWidth,
+  percentStyle,
   rotatedHalfExtent,
   stageDepthOf,
   stageWidthOf,
   storedSize
 } from '../../../../utils/stagePlotScale.js'
+import {
+  isSelectAllKey,
+  isToggleKey,
+  pressedSelection,
+  rectangleBetween,
+  selectedGroupId,
+  selectionAfterPress,
+  selectionAfterRectangle,
+  selectionStops
+} from '../../../../utils/stagePlotSelection.js'
 import { drawingLevels } from '../../../../utils/stagePlotStacking.js'
 import StagePlotIcon from './StagePlotIcon.vue'
+import StagePlotMarquee from './StagePlotMarquee.vue'
 
 /** The Plan's labels, in pixels: what the label rule measures them by on screen. */
 const LABEL_FONT_SIZE_PX = 10
@@ -289,6 +363,9 @@ const LABEL_HANG = {
 /** A grip under this is too small to hit, so a footprint never draws smaller. */
 const MIN_HIT_PIXELS = 20
 
+/** A press that travels less than this, in pixels, is a click rather than a rectangle. */
+const CLICK_SLOP = 4
+
 const props = defineProps({
   /** Mutated in place: the parent owns the plot so it can diff the whole document at once. */
   elements: { type: Array, required: true },
@@ -296,7 +373,10 @@ const props = defineProps({
   stage: { type: Object, required: true },
   /** The catalogue by slug, for an icon's pictures, its footprint, its traits and its label. */
   iconsBySlug: { type: Object, default: () => ({}) },
-  selectedElement: { type: Object, default: null },
+  /** The selected elements' ids, in plot order (#1536). */
+  selectedIds: { type: Array, default: () => [] },
+  /** The plot's element groups, `{ id, label }`, whose label stands for their members'. */
+  groups: { type: Array, default: () => [] },
   /** The element a patch list row points at (#1466). */
   pointedElement: { type: Object, default: null },
   /** Each element's input channels as they read beside it, « 1-9 », by its id. */
@@ -307,31 +387,79 @@ const props = defineProps({
 })
 
 /**
+ * `select` with the ids the selection is now. `delete` with the ids to remove. `double-click` and
+ * `edit-label` with an element's id, the editor deciding what they open.
  * `gesture-end` once a move, a turn or a resize by the pointer is over, the step the history keeps.
  * `resized` just before it at the end of a resize, with `{ id, previous }`, its size when grabbed.
  */
-const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'resized', 'gesture-end'])
+const emit = defineEmits([
+  'select',
+  'place',
+  'double-click',
+  'edit-label',
+  'delete',
+  'resized',
+  'gesture-end'
+])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
 const metres = useStagePlotMetres()
 
 const stageRef = ref(null)
+const marqueeRef = ref(null)
 const elementRefs = new Map()
+
+const selectedIdSet = computed(() => new Set(props.selectedIds))
+const selectedElements = computed(() =>
+  props.elements.filter((element) => selectedIdSet.value.has(element.id))
+)
+const selectedElement = computed(() =>
+  selectedElements.value.length === 1 ? selectedElements.value[0] : null
+)
+/** A selection holding a locked element neither moves nor turns. */
+const isSelectionLocked = computed(() => anyLocked(selectedElements.value))
+
+/** Tab stops once on a group, at its first member (#1536). */
+const tabStops = computed(() => new Set(selectionStops(props.elements)))
+
+/** What a screen reader hears of each element, of a group where Tab stops on it. */
+const ariaLabels = computed(() => {
+  const labelOf = new Map(props.groups.map((group) => [group.id, group.label]))
+
+  return Object.fromEntries(
+    props.elements.map((element) => {
+      const members = groupMembers(props.elements, element.group)
+
+      return [
+        element.id,
+        members.length > 1 && tabStops.value.has(element.id)
+          ? describeGroup(members, labelOf.get(element.group))
+          : describeElement(element, props.iconsBySlug)
+      ]
+    })
+  )
+})
 
 // Focus is the selection here: an element keeping focus once deselected (Échap, a delete) would still
 // answer the arrows with an empty inspector, so focus moves to the stage. Before the render, which
 // may take the focused element away.
 watch(
-  () => props.selectedElement,
-  (selected) => {
-    if (!selected && stageRef.value?.contains(document.activeElement)) stageRef.value.focus()
+  () => props.selectedIds.length === 0,
+  (none) => {
+    if (none && stageRef.value?.contains(document.activeElement)) stageRef.value.focus()
   }
 )
 
 let drag = null
 let resizeDrag = null
 let rotateDrag = null
+
+/**
+ * The rectangle being drawn from an empty part of the stage, or from a locked element. Not reactive:
+ * StagePlotMarquee draws it, so a move of the pointer does not redraw the stage.
+ */
+let marquee = null
 
 /** Frozen because the same reference is assigned on every drag end; nothing may mutate it. */
 const NO_GUIDES = Object.freeze({ x: null, y: null })
@@ -382,6 +510,21 @@ function cqw(metres) {
 function footprint(element) {
   return footprintOf(element, modelOf(element, props.iconsBySlug), stageWidth.value)
 }
+
+const selectionBoxStyle = computed(() => {
+  const { left, right, back, front } = selectionBox(
+    selectedElements.value,
+    props.iconsBySlug,
+    props.stage
+  )
+
+  return percentStyle({
+    left: left / stageWidth.value,
+    right: right / stageWidth.value,
+    top: back / stageDepth.value,
+    bottom: front / stageDepth.value
+  })
+})
 
 /** Where an element covers the floor, turned with it. */
 function footprintStyle(element) {
@@ -448,9 +591,16 @@ function outlineStyle(element) {
   }
 }
 
+/** The label the rule keeps where it is: the selected group's, else the selected element's. */
+const selectedLabelKey = computed(() => {
+  const groupId = selectedGroupId(props.selectedIds, props.elements)
+
+  return groupId ? groupLabelKey(groupId) : (selectedElement.value?.id ?? null)
+})
+
 /** The side each element's label and channels take: the label rule's, then the PDF's for channels. */
 const sidesById = computed(() => {
-  if (stagePixels.value === 0) return { labels: {}, channels: {} }
+  if (stagePixels.value === 0) return { labels: {}, groupLabels: {}, channels: {} }
 
   return textSides(props.elements, props.iconsBySlug, props.stage, {
     width: stagePixels.value,
@@ -458,16 +608,19 @@ const sidesById = computed(() => {
     gap: LABEL_GAP_PX,
     padding: LABEL_PADDING_PX,
     frontBar: FRONT_BAR_PX,
-    selectedId: props.selectedElement?.id ?? null,
+    selectedId: selectedLabelKey.value,
     channelsById: props.channelsByElement,
-    channelBorder: CHANNELS_BORDER_PX
+    channelBorder: CHANNELS_BORDER_PX,
+    groups: props.groups
   })
 })
 
-/** Where a text hangs from beside its element, in pixels: the very point the label rule checked. */
-function anchorStyle(element, side) {
+/**
+ * Where a text hangs from beside a box, in pixels: the very point the label rule checked. `centre` in
+ * stage fractions, `halfExtent` in metres.
+ */
+function anchorStyleAt(centre, halfExtent, side) {
   const pixelsPerMetre = stagePixels.value / stageWidth.value
-  const halfExtent = rotatedHalfExtent(footprint(element), element.rotation)
   // An offset from where the element itself is placed: the bordered stage is not exactly its width
   // over its aspect ratio tall, so a centre worked out in pixels would sit up to a pixel off it.
   const offset = labelAnchor(
@@ -478,11 +631,29 @@ function anchorStyle(element, side) {
   )
 
   return {
-    left: `calc(${element.x * 100}% + ${offset.x}px)`,
-    top: `calc(${element.y * 100}% + ${offset.y}px)`,
+    left: `calc(${centre.x * 100}% + ${offset.x}px)`,
+    top: `calc(${centre.y * 100}% + ${offset.y}px)`,
     transform: LABEL_HANG[side]
   }
 }
+
+function anchorStyle(element, side) {
+  return anchorStyleAt(element, rotatedHalfExtent(footprint(element), element.rotation), side)
+}
+
+/** A group's label hangs from the box around its members. */
+function groupAnchorStyle(members, side) {
+  const box = selectionBox(members, props.iconsBySlug, props.stage)
+
+  return anchorStyleAt(
+    fromMetres(boxCentre(box), props.stage),
+    { x: (box.right - box.left) / 2, y: (box.front - box.back) / 2 },
+    side
+  )
+}
+
+/** The groups whose label stands for their members' (#1536). */
+const groupsWithLabel = computed(() => labelledGroups(props.elements, props.groups))
 
 function labelStyle(element) {
   const hex = techRiderColourHex(element.colour)
@@ -497,13 +668,22 @@ const labels = computed(() => {
   // Laid out once the stage has been measured: before that, every anchor is its corner.
   if (stagePixels.value === 0) return []
 
-  return props.elements
-    .filter((element) => element.label?.trim())
-    .map((element) => ({
-      id: element.id,
-      text: element.label.trim(),
-      style: labelStyle(element)
+  const byGroup = idsLabelledByGroup(groupsWithLabel.value)
+
+  return [
+    ...props.elements
+      .filter((element) => element.label?.trim() && !byGroup.has(element.id))
+      .map((element) => ({
+        id: element.id,
+        text: element.label.trim(),
+        style: labelStyle(element)
+      })),
+    ...groupsWithLabel.value.map(({ id, label, members }) => ({
+      id: `group-${id}`,
+      text: label,
+      style: groupAnchorStyle(members, sidesById.value.groupLabels[id])
     }))
+  ]
 })
 
 const channelTexts = computed(() => {
@@ -526,10 +706,14 @@ function dimensionPath(line) {
 }
 
 const measurementLines = computed(() => {
-  const selected = props.selectedElement
-  if (!selected) return []
+  if (selectedElements.value.length === 0) return []
 
-  const { lines } = measurementsFor(selected, props.elements, props.iconsBySlug, props.stage)
+  const { lines } = selectionMeasurements(
+    selectedElements.value,
+    props.elements,
+    props.iconsBySlug,
+    props.stage
+  )
 
   return lines.map((line) => ({
     side: line.side,
@@ -556,35 +740,81 @@ function stageFractions(event) {
   }
 }
 
-/** An element's centre in client pixels, the pivot of a rotation or a resize. */
-function clientCentre(element) {
+/** A point of the stage, in fractions, in client pixels: an element's centre, the pivot of a turn. */
+function clientCentre(point) {
   const box = stageRef.value.getBoundingClientRect()
 
   return {
-    x: box.left + box.width * element.x,
-    y: box.top + box.height * element.y
+    x: box.left + box.width * point.x,
+    y: box.top + box.height * point.y
   }
 }
 
+/** Whether a move, a turn or a resize is running: the step the history waits for. */
 function isGestureRunning() {
   return Boolean(drag || resizeDrag || rotateDrag)
 }
 
-function handleStagePointerDown() {
-  if (props.readOnly) return
-  emit('select', null)
+/** One gesture at a time, the rectangle included, which changes nothing the history keeps. */
+function isBusy() {
+  return isGestureRunning() || marquee !== null
+}
+
+function select(ids) {
+  if (ids !== props.selectedIds) emit('select', ids)
+}
+
+/** Ctrl or Cmd + A selects every element, wherever the focus is on the stage (#1536). */
+function handleStageKeydown(event) {
+  if (props.readOnly || !isSelectAllKey(event)) return
+
+  event.preventDefault()
+  select(props.elements.map(({ id }) => id))
+}
+
+function handleStagePointerDown(event) {
+  if (props.readOnly || event.button !== 0 || isBusy()) return
+  startMarquee(event, false)
+}
+
+/** A focus on an element selects it as a press does: Tab lands on a group's first member, the group. */
+function handleElementFocus(element) {
+  select(selectionAfterPress(props.selectedIds, element.id, props.elements))
+}
+
+/** A Shift, Ctrl or Cmd press toggles an element without the focus, which would select it again. */
+function keepFocusOnToggle(event) {
+  if (isToggleKey(event)) event.preventDefault()
 }
 
 function handleElementPointerDown(event, element) {
   if (props.readOnly || event.button !== 0) return
   // One drag at a time. A second pointer starting on another element would overwrite this state,
   // freezing the first element and leaving its stage listeners attached but inert.
-  if (isGestureRunning()) return
+  if (isBusy()) return
 
-  emit('select', element.id)
-  // Selected, but nothing to drag: a press on a riser locked under a kit no longer moves it.
-  if (isLocked(element)) return
-  drag = startMoveDrag(element, stageFractions(event), event.pointerId)
+  const toggle = isToggleKey(event)
+  const { selectedIds, moving, locked } = pressedSelection(
+    props.selectedIds,
+    element.id,
+    props.elements,
+    toggle
+  )
+  select(selectedIds)
+  if (toggle) return
+
+  // Nothing to drag: a press on a riser locked under a kit, or on a selection holding a locked
+  // element, draws a rectangle instead, so the pieces standing on it can be caught.
+  if (locked) {
+    startMarquee(event, true)
+    return
+  }
+  drag = startMoveDrag(
+    element,
+    stageFractions(event),
+    event.pointerId,
+    moving.filter((candidate) => candidate !== element)
+  )
 
   // Captured on the stage, so a fast drag that outruns the pointer keeps moving the element
   // instead of dropping it the moment the cursor leaves the icon.
@@ -623,7 +853,68 @@ function handlePointerMove(event) {
     return
   }
 
-  alignmentGuides.value = findAlignmentGuides(moved, props.elements, guideTolerance.value)
+  alignmentGuides.value = movedGuides()
+}
+
+/**
+ * The guides of what a drag moves, by the centre of its box, which is an element's own centre, lined
+ * up with the elements left where they stand.
+ */
+function movedGuides() {
+  const moving = carriedElements(drag, props.elements)
+  const centre = fromMetres(selectionCentre(moving, props.iconsBySlug, props.stage), props.stage)
+
+  return findAlignmentGuides(
+    centre,
+    props.elements.filter((element) => !moving.includes(element)),
+    guideTolerance.value
+  )
+}
+
+/** The rectangle (#1536): from an empty part of the stage, or from a locked element. */
+function startMarquee(event, fromElement) {
+  marquee = {
+    from: stageFractions(event),
+    start: { x: event.clientX, y: event.clientY },
+    pointerId: event.pointerId,
+    additive: isToggleKey(event),
+    before: props.selectedIds,
+    fromElement
+  }
+
+  stageRef.value.setPointerCapture(event.pointerId)
+  stageRef.value.addEventListener('pointermove', handleMarqueeMove)
+  stageRef.value.addEventListener('pointerup', handleMarqueeUp)
+  stageRef.value.addEventListener('pointercancel', handleMarqueeUp)
+}
+
+function handleMarqueeMove(event) {
+  if (event.pointerId !== marquee?.pointerId) return
+  marqueeRef.value.draw(rectangleBetween(marquee.from, stageFractions(event)))
+}
+
+function handleMarqueeUp(event) {
+  const drawn = marquee
+  if (event.pointerId !== drawn?.pointerId) return
+
+  // What the rectangle drawn last caught, before it goes.
+  const caught = marqueeRef.value.caughtIds()
+  marquee = null
+  marqueeRef.value.draw(null)
+  stageRef.value.releasePointerCapture(event.pointerId)
+  stageRef.value.removeEventListener('pointermove', handleMarqueeMove)
+  stageRef.value.removeEventListener('pointerup', handleMarqueeUp)
+  stageRef.value.removeEventListener('pointercancel', handleMarqueeUp)
+
+  const travelled = Math.hypot(event.clientX - drawn.start.x, event.clientY - drawn.start.y)
+  if (travelled < CLICK_SLOP) {
+    // A click: on an empty part of the stage it deselects, on a locked element it selected it already.
+    if (!drawn.fromElement && !drawn.additive && event.type === 'pointerup') select([])
+    return
+  }
+  if (event.type !== 'pointerup') return
+
+  select(selectionAfterRectangle(drawn.before, caught, drawn.additive, props.elements))
 }
 
 function handlePointerUp(event) {
@@ -637,20 +928,38 @@ function handlePointerUp(event) {
   elementRefs.get(id)?.focus()
 }
 
-/** The shortcut button: on to the next quarter turn, from wherever the element currently sits. */
-function rotateElement(element) {
-  element.rotation = nextQuarterTurn(element.rotation ?? 0)
+/** The pivot a selection turns about: the centre of its box, an element's own centre for one. */
+function selectionPivot() {
+  return selectionCentre(selectedElements.value, props.iconsBySlug, props.stage)
 }
 
 /**
- * Rotation by drag: the element follows the pointer's bearing around its own centre, by 15 degrees
- * while « Magnétisme » is on and to the degree while it is off, Alt flipping it as for a move.
+ * The shortcut button: the first element on to its next quarter turn, the others with it, unless it
+ * would take one off the stage.
  */
-function handleRotatePointerDown(event, element) {
-  if (props.readOnly || isGestureRunning() || isLocked(element)) return
+function turnSelectionQuarter() {
+  if (isSelectionLocked.value) return
 
-  const point = { x: event.clientX, y: event.clientY }
-  rotateDrag = startRotateDrag(element, clientCentre(element), point, event.pointerId)
+  const placements = quarterTurned(selectedElements.value, selectionPivot(), props.stage)
+  if (placements) applyPlacements(props.elements, placements)
+}
+
+/**
+ * Rotation by drag, one element or several: the first follows the pointer's bearing about the
+ * selection's centre, by 15 degrees while « Magnétisme » is on and to the degree while it is off,
+ * Alt flipping it as for a move. The others turn by as much.
+ */
+function handleTurnPointerDown(event) {
+  if (props.readOnly || isBusy() || isSelectionLocked.value) return
+
+  const pivot = selectionPivot()
+  rotateDrag = startTurnDrag(
+    selectedElements.value,
+    clientCentre(fromMetres(pivot, props.stage)),
+    { x: event.clientX, y: event.clientY },
+    event.pointerId,
+    pivot
+  )
 
   stageRef.value.setPointerCapture(event.pointerId)
   stageRef.value.addEventListener('pointermove', handleRotatePointerMove)
@@ -672,7 +981,7 @@ function handleRotatePointerMove(event) {
   if (!rotateDrag || event.pointerId !== rotateDrag.pointerId) return
 
   const point = { x: event.clientX, y: event.clientY }
-  const turned = rotateDraggedElement(rotateDrag, props.elements, point, snaps(event))
+  const turned = turnDraggedSelection(rotateDrag, props.elements, point, snaps(event), props.stage)
   if (!turned) endRotateDrag(event.pointerId)
 }
 
@@ -687,7 +996,7 @@ function handleRotatePointerUp(event) {
 
 /** A resizable element's width or depth by drag, both edges moving so it keeps its place. */
 function handleResizePointerDown(event, element, axis) {
-  if (props.readOnly || isGestureRunning() || isLocked(element)) return
+  if (props.readOnly || isBusy() || isLocked(element)) return
 
   // An element not sized yet takes the size it is drawn at, so the grip starts from there.
   const icon = props.iconsBySlug[element.icon]
@@ -755,18 +1064,20 @@ function handleDrop(event) {
 
 /**
  * The keyboard half of every pointer gesture. A canvas that only responds to dragging is unusable
- * without a mouse, which #688 treated as a defect elsewhere in the app.
+ * without a mouse, which #688 treated as a defect elsewhere in the app. The arrows and Delete act on
+ * the whole selection the element is in (#1536).
  */
 function handleElementKeydown(event, element) {
   if (props.readOnly) return
 
-  const action = elementKeyAction(event, element, props.stage, props.magnetism)
+  const selection = selectedIdSet.value.has(element.id) ? selectedElements.value : [element]
+  const action = selectionKeyAction(event, selection, props.stage, props.magnetism)
   if (!action) return
 
   event.preventDefault()
   // 'delete' and 'edit-label' are the events the editor listens for.
-  if (action.type === 'moved') Object.assign(element, action.position)
-  else emit(action.type, element.id)
+  if (action.type === 'moved') applyPlacements(props.elements, action.placements)
+  else emit(action.type, action.ids ?? action.id)
 }
 
 defineExpose({

@@ -26,6 +26,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *     label_side: TechRiderStagePlotLabelSide,
  *     channels: string|null,
  * }
+ * @phpstan-type GroupLabel array{label: string, label_side: TechRiderStagePlotLabelSide}
  */
 readonly class TechRiderStagePlotPrintLayout
 {
@@ -85,7 +86,11 @@ readonly class TechRiderStagePlotPrintLayout
         /** @var array<string, string> $uploads every picture the page prints, by the name Gotenberg serves it under */
         $uploads = [];
 
+        $groupLabels = self::groupLabels($document['groups'] ?? null);
+
         $printedElements = [];
+        /** @var array<string, non-empty-list<TechRiderStagePlotPrintBox>> $groupFrames each labelled group's members' frames */
+        $groupFrames = [];
         foreach (is_array($document['elements'] ?? null) ? $document['elements'] : [] as $element) {
             $icon = is_array($element) ? $this->icon($element['icon'] ?? null) : null;
             if (!is_array($element) || $icon === null) {
@@ -93,7 +98,21 @@ readonly class TechRiderStagePlotPrintLayout
             }
 
             $channelGroups = is_string($element['id'] ?? null) ? ($channelsByElement[$element['id']] ?? []) : [];
-            $printedElements[] = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channelGroups);
+            $printedElement = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channelGroups);
+
+            // A group's label stands for its members': theirs are kept in the plot, not printed.
+            $group = is_string($element['group'] ?? null) ? $element['group'] : null;
+            if ($group !== null && isset($groupLabels[$group])) {
+                $printedElement['label'] = null;
+                $groupFrames[$group][] = $printedElement['frame'];
+            }
+            $printedElements[] = $printedElement;
+        }
+
+        $printedGroupLabels = [];
+        foreach ($groupFrames as $group => $frames) {
+            ['label' => $label, 'label_side' => $side] = $groupLabels[$group];
+            $printedGroupLabels[] = ['label' => $label, 'label_side' => $side, 'frame' => TechRiderStagePlotPrintBox::around($frames)];
         }
 
         // Every label keeps the side the editor stored, so the channels are placed around all of them,
@@ -107,6 +126,9 @@ readonly class TechRiderStagePlotPrintLayout
             if ($printedElement['label'] !== null) {
                 $taken[] = self::textBox($printedElement['frame'], $printedElement['label_side'], trim($printedElement['label']));
             }
+        }
+        foreach ($printedGroupLabels as $groupLabel) {
+            $taken[] = self::textBox($groupLabel['frame'], $groupLabel['label_side'], trim($groupLabel['label']));
         }
 
         $elements = [];
@@ -166,10 +188,48 @@ readonly class TechRiderStagePlotPrintLayout
                 'channels_border' => self::CHANNELS_BORDER_MM,
                 'front_bar_height' => self::FRONT_BAR_MM,
                 'elements' => $elements,
+                'group_labels' => array_map(static function (array $groupLabel): array {
+                    [$left, $top] = $groupLabel['frame']->anchor($groupLabel['label_side'], self::LABEL_GAP_MM);
+
+                    return [
+                        'label' => $groupLabel['label'],
+                        'label_side' => $groupLabel['label_side']->value,
+                        'label_left' => round($left, 3),
+                        'label_top' => round($top, 3),
+                    ];
+                }, $printedGroupLabels),
                 'legend' => $legend,
             ],
             'assets' => array_values($uploads),
         ];
+    }
+
+    /**
+     * The element groups that have a label (#1536), by id, with the side the editor stored for it.
+     *
+     * @return array<string, GroupLabel>
+     */
+    private static function groupLabels(mixed $groups): array
+    {
+        $labels = [];
+        foreach (is_array($groups) ? $groups : [] as $group) {
+            if (!is_array($group) || !is_string($group['id'] ?? null) || !is_string($group['label'] ?? null) || trim($group['label']) === '') {
+                continue;
+            }
+
+            $labels[$group['id']] = [
+                'label' => $group['label'],
+                'label_side' => self::labelSide($group['label_side'] ?? null),
+            ];
+        }
+
+        return $labels;
+    }
+
+    /** The side a label prints on, below when none is stored. */
+    private static function labelSide(mixed $side): TechRiderStagePlotLabelSide
+    {
+        return TechRiderStagePlotLabelSide::tryFrom(is_string($side) ? $side : '') ?? TechRiderStagePlotLabelSide::Below;
     }
 
     /**
@@ -209,8 +269,7 @@ readonly class TechRiderStagePlotPrintLayout
                 $rotation,
             ),
             'label' => $label,
-            'label_side' => TechRiderStagePlotLabelSide::tryFrom(is_string($element['label_side'] ?? null) ? $element['label_side'] : '')
-                ?? TechRiderStagePlotLabelSide::Below,
+            'label_side' => self::labelSide($element['label_side'] ?? null),
             'channels' => self::channelGroups($channelGroups),
         ];
     }

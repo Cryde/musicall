@@ -5,6 +5,7 @@ import {
   OPPOSITE_SIDES
 } from '../constants/stagePlot.js'
 import { modelOf } from '../stagePlot/variants.js'
+import { idsLabelledByGroup, labelledGroups } from './stagePlotElementGroups.js'
 import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './stagePlotScale.js'
 
 /**
@@ -181,10 +182,10 @@ function layOut(elements, iconsBySlug, stage, width, frontBar) {
   return { placements, footprints, bounds: { width, height: height - frontBar } }
 }
 
-/** The labelled elements, each with its label's box size. */
-function labelled(placements, fontSize, padding) {
+/** The labelled elements, each with its label's box size, but for those a group's label stands for. */
+function labelled(placements, byGroup, fontSize, padding) {
   return placements
-    .filter(({ element }) => element.label?.trim())
+    .filter(({ element }) => element.label?.trim() && !byGroup.has(element.id))
     .map(({ element, ...placement }) => ({
       id: element.id,
       ...placement,
@@ -192,13 +193,59 @@ function labelled(placements, fontSize, padding) {
     }))
 }
 
+/** Keys a group's label apart from an element's in the rule, whatever ids the document holds. */
+const GROUP_KEY = 'group:'
+
+/** A group's label as textSides() names it, for its `selectedId`. */
+export function groupLabelKey(groupId) {
+  return `${GROUP_KEY}${groupId}`
+}
+
+/**
+ * Each labelled group (#1536) as a label of its own, around the box its members' footprints fill,
+ * as big as they are together.
+ */
+function labelledGroupPlacements(placements, groups, fontSize, padding) {
+  const placementById = new Map(placements.map((placement) => [placement.element.id, placement]))
+
+  return groups.map(({ id, label, members }) => {
+    const around = members.map((member) => placementById.get(member.id))
+    const left = Math.min(...around.map(({ centre, halfExtent }) => centre.x - halfExtent.x))
+    const right = Math.max(...around.map(({ centre, halfExtent }) => centre.x + halfExtent.x))
+    const top = Math.min(...around.map(({ centre, halfExtent }) => centre.y - halfExtent.y))
+    const bottom = Math.max(...around.map(({ centre, halfExtent }) => centre.y + halfExtent.y))
+
+    return {
+      id: groupLabelKey(id),
+      centre: { x: (left + right) / 2, y: (top + bottom) / 2 },
+      halfExtent: { x: (right - left) / 2, y: (bottom - top) / 2 },
+      area: around.reduce((sum, { area }) => sum + area, 0),
+      size: estimateLabelSize(label, fontSize, padding)
+    }
+  })
+}
+
+/** The sides by key split back into the elements' and the groups'. */
+function splitSides(sides) {
+  const labels = {}
+  const groupLabels = {}
+  for (const [key, side] of Object.entries(sides)) {
+    if (key.startsWith(GROUP_KEY)) groupLabels[key.slice(GROUP_KEY.length)] = side
+    else labels[key] = side
+  }
+
+  return { labels, groupLabels }
+}
+
 /**
  * The plot's labels, then its channels around them, laid out at one size: the Plan's own in pixels,
  * or the printed page's in millimetres. Every length is that unit, `width` being the stage's.
  * `channelsById` is each element's channels as they read, « 1-9 », boxed with `channelPadding` and
- * `channelBorder`. An element with no label counts its label as below.
+ * `channelBorder`. An element with no label counts its label as below. A labelled group's label stands
+ * for its members' (#1536); `selectedId` is an element's id or a groupLabelKey().
  *
- * @returns {{labels: Object<string, string>, channels: Object<string, string>}} The sides per element id.
+ * @returns {{labels: Object<string, string>, groupLabels: Object<string, string>, channels: Object<string, string>}}
+ *   The sides per element id, and per group id.
  */
 export function textSides(
   elements,
@@ -213,13 +260,18 @@ export function textSides(
     selectedId = null,
     channelsById = {},
     channelPadding = padding,
-    channelBorder = 0
+    channelBorder = 0,
+    groups = []
   }
 ) {
   const { placements, footprints, bounds } = layOut(elements, iconsBySlug, stage, width, frontBar)
-  const labels = labelled(placements, fontSize, padding)
-  const labelSideById = declutterLabels(labels, bounds, { gap, selectedId, taken: footprints })
-  const labelSideOf = (id) => labelSideById[id] ?? DEFAULT_LABEL_SIDE
+  const withLabel = labelledGroups(elements, groups)
+  const labels = [
+    ...labelled(placements, idsLabelledByGroup(withLabel), fontSize, padding),
+    ...labelledGroupPlacements(placements, withLabel, fontSize, padding)
+  ]
+  const sides = declutterLabels(labels, bounds, { gap, selectedId, taken: footprints })
+  const labelSideOf = (id) => sides[id] ?? DEFAULT_LABEL_SIDE
 
   const labelBoxes = labels.map((label) =>
     labelBox(labelSideOf(label.id), label.centre, label.halfExtent, label.size, gap)
@@ -236,12 +288,14 @@ export function textSides(
     }))
 
   return {
-    labels: labelSideById,
+    ...splitSides(sides),
     channels: placeChannels(channels, bounds, { gap, taken: [...footprints, ...labelBoxes] })
   }
 }
 
-/** The plot's labels alone, as textSides() lays them out. */
+/** The plot's labels alone, the elements' and the groups', as textSides() lays them out. */
 export function labelSides(elements, iconsBySlug, stage, options) {
-  return textSides(elements, iconsBySlug, stage, options).labels
+  const { labels, groupLabels } = textSides(elements, iconsBySlug, stage, options)
+
+  return { labels, groupLabels }
 }

@@ -27,6 +27,9 @@ class TechRiderStagePlot extends Constraint
     public const int MAX_LEGEND_ENTRIES = 20;
     public const int MAX_LABEL_LENGTH = 60;
 
+    /** Element groups (#1536): each has two members or more, so MAX_ELEMENTS can never fill more. */
+    public const int MAX_GROUPS = 60;
+
     /**
      * The element id is a short client generated key, not content. Bounded because this constraint
      * is the only one on the plot: unlike a generic content write there is no byte ceiling behind
@@ -95,6 +98,10 @@ class TechRiderStagePlot extends Constraint
     public string $sizeOffStepMessage = 'band_space.tech_rider.stage_plot.size_off_step';
     public string $unknownLabelSideMessage = 'band_space.tech_rider.stage_plot.label_side_unknown';
     public string $unknownVariantMessage = 'band_space.tech_rider.stage_plot.variant_unknown';
+    public string $tooManyGroupsMessage = 'band_space.tech_rider.stage_plot.too_many_groups';
+    public string $duplicateGroupIdMessage = 'band_space.tech_rider.stage_plot.group_id_duplicate';
+    public string $unknownGroupMessage = 'band_space.tech_rider.stage_plot.group_unknown';
+    public string $tooSmallGroupMessage = 'band_space.tech_rider.stage_plot.group_too_small';
 
     public function getTargets(): string
     {

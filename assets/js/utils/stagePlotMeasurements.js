@@ -156,14 +156,66 @@ export function measurementsFor(element, elements, iconsBySlug, stage) {
 }
 
 /**
+ * The box `{ left, right, back, front }` around every turned footprint of `selected`, in metres from
+ * the stage's back left corner (#1536): what a selection is measured, aligned and turned by.
+ */
+export function selectionBox(selected, iconsBySlug, stage) {
+  const boxes = selected.map((element) =>
+    footprintBox(onFloor(element, modelOf(element, iconsBySlug), stage))
+  )
+
+  return {
+    left: Math.min(...boxes.map((box) => box.left)),
+    right: Math.max(...boxes.map((box) => box.right)),
+    back: Math.min(...boxes.map((box) => box.back)),
+    front: Math.max(...boxes.map((box) => box.front))
+  }
+}
+
+/** A box's middle, in metres. */
+export function boxCentre({ left, right, back, front }) {
+  return { x: (left + right) / 2, y: (back + front) / 2 }
+}
+
+/** The middle of the box around `selected`, in metres: what it turns about and is lined up by. */
+export function selectionCentre(selected, iconsBySlug, stage) {
+  return boxCentre(selectionBox(selected, iconsBySlug, stage))
+}
+
+/**
+ * The selection measured against the stage and the rest of the plot: one element as
+ * measurementsFor() measures it, several by the box around them, the neighbour line going to the
+ * nearest element outside it.
+ */
+export function selectionMeasurements(selected, elements, iconsBySlug, stage) {
+  if (selected.length === 1) return measurementsFor(selected[0], elements, iconsBySlug, stage)
+
+  const box = selectionBox(selected, iconsBySlug, stage)
+  const shape = {
+    centre: boxCentre(box),
+    size: { width: box.right - box.left, depth: box.front - box.back },
+    rotation: 0
+  }
+  const others = elements
+    .filter((entry) => !selected.includes(entry))
+    .map((entry) => onFloor(entry, modelOf(entry, iconsBySlug), stage))
+  const size = { width: stageWidthOf(stage), depth: stageDepthOf(stage) }
+
+  return { lines: measurements(shape, others, size), outline: footprintCorners(shape) }
+}
+
+/** The gaps from the left edge and from the front edge to a box, in metres, as edgeGaps() reads them. */
+export function boxGaps(box, stage) {
+  return { left: box.left, front: stageDepthOf(stage) - box.front }
+}
+
+/**
  * The position fields of « Propriétés », in metres: the gaps the left and front dimension lines show,
  * from the left edge and from the front edge to the element's turned footprint, so the fields and the
  * lines always agree. Negative when the footprint runs past the edge.
  */
 export function edgeGaps(element, icon, stage) {
-  const box = footprintBox(onFloor(element, icon, stage))
-
-  return { left: box.left, front: stageDepthOf(stage) - box.front }
+  return boxGaps(footprintBox(onFloor(element, icon, stage)), stage)
 }
 
 /**

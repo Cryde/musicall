@@ -11,6 +11,7 @@ import {
   floorHit,
   modelKey,
   pointerPulse,
+  radiusAround,
   selectionRingRadius,
   standingHeights,
   toPlanAxes,
@@ -86,7 +87,10 @@ function buildStageScene(
   let lightsOn = lights
   let mode = view
   let stageSize = null
-  let selectedId = null
+  let selectedIds = []
+  let selectedSet = new Set()
+  /** The point the selection turns about, on the deck: its ring circles it. */
+  let selectionCentre = null
   let pointedId = null
   let tween = null
   let gestureRunning = false
@@ -467,9 +471,63 @@ function buildStageScene(
       view.label.visible = item.label !== ''
       view.label.position.set(item.centre.x, base + view.height + 0.3, item.centre.z)
     }
+    layoutGroupLabels()
     updateSelection()
     renderer.shadowMap.needsUpdate = true
     requestRender()
+  }
+
+  /* ---------- Element groups (#1536): a group's label over its members, in place of theirs ---------- */
+
+  const groupLabels = new Map()
+
+  /**
+   * The groups with a label, `{ id, label, memberIds, centre }`, `centre` on the deck: the view leaves
+   * the members' own labels out, so it shows once, above the tallest of them.
+   */
+  function setGroupLabels(groups) {
+    const present = new Set()
+    for (const { id, label, memberIds, centre } of groups) {
+      present.add(id)
+      let entry = groupLabels.get(id)
+      if (!entry) {
+        const object = cssLabel(LABEL_CLASS)
+        const text = document.createElement('span')
+        object.element.append(text)
+        scene.add(object)
+        entry = { label: object, text, size: null }
+        groupLabels.set(id, entry)
+      }
+      if (entry.text.textContent !== label) {
+        entry.text.textContent = label
+        entry.size = null
+      }
+      entry.memberIds = memberIds
+      entry.centre = centre
+    }
+    for (const [id, entry] of groupLabels) {
+      if (present.has(id)) continue
+      scene.remove(entry.label)
+      groupLabels.delete(id)
+    }
+  }
+
+  function layoutGroupLabels() {
+    for (const entry of groupLabels.values()) {
+      const members = entry.memberIds.map((id) => views.get(id)).filter(Boolean)
+      entry.label.visible = members.length > 0
+      if (members.length === 0) continue
+
+      const { centre } = entry
+      const top = Math.max(...members.map((view) => view.group.position.y + view.height))
+      entry.label.position.set(centre.x, top + 0.3, centre.z)
+      entry.radius = radiusAround(centre, members.map(ringItem))
+    }
+  }
+
+  /** An element's view as radiusAround() reads it. */
+  function ringItem(view) {
+    return { x: view.group.position.x, z: view.group.position.z, radius: view.radius }
   }
 
   /* ---------- Selection: a ring on the floor with a grip, dragged round to rotate ---------- */
@@ -509,18 +567,27 @@ function buildStageScene(
     ringRadius = radius
   }
 
-  function updateSelection() {
-    const view = selectedId ? views.get(selectedId) : null
-    selection.visible = Boolean(view)
-    if (!view) return
+  /** Whether the selection holds a locked element: nothing turns it, so its ring has no grip. */
+  let selectionLocked = false
 
-    const wanted = selectionRingRadius(view.radius)
+  /**
+   * One ring round the whole selection (#1536), about the centre it turns about, and turned with its
+   * first element, so its grip follows a turn.
+   */
+  function updateSelection() {
+    const selected = selectedIds.map((id) => views.get(id)).filter(Boolean)
+    selection.visible = selected.length > 0 && selectionCentre !== null
+    if (!selection.visible) return
+
+    const centre = selectionCentre
+    const wanted = selectionRingRadius(radiusAround(centre, selected.map(ringItem)))
     if (Math.abs(wanted - ringRadius) > 0.001) buildRing(wanted)
     // A locked element keeps the ring that marks it selected, without the grip that turns it.
-    ringGrip.visible = !view.item.locked
-    const { position, rotation } = view.group
-    selection.position.set(position.x, position.y + 0.012, position.z)
-    selection.rotation.y = rotation.y
+    selectionLocked = selected.some((view) => view.item.locked)
+    ringGrip.visible = !selectionLocked
+    const floor = Math.min(...selected.map((view) => view.group.position.y))
+    selection.position.set(centre.x, floor + 0.012, centre.z)
+    selection.rotation.y = selected[0].group.rotation.y
   }
 
   /* ---------- Pointed: a ring pulsing outward round the element of the row under the pointer ---------- */
@@ -698,7 +765,7 @@ function buildStageScene(
   }
 
   function isOnRing(event) {
-    if (!selection.visible || isLockedView(selectedId)) return false
+    if (!selection.visible || selectionLocked) return false
     aim(event)
     return raycaster.intersectObject(ringHit, false).length > 0
   }
@@ -805,28 +872,42 @@ function buildStageScene(
   const halfScreen = { width: 0, height: 0 }
   const projected = new THREE.Vector3()
 
-  /** Labels never cover each other: the selected element's first, then the bigger elements'. */
+  /**
+   * Labels never cover each other: the selection's first, then the bigger elements' and groups'. A
+   * group's label is ranked as big as the ring round its members.
+   */
   function declutterLabels() {
     halfScreen.width = container.clientWidth / 2
     halfScreen.height = container.clientHeight / 2
     const candidates = []
+    const consider = (key, object, size, radius, isSelected) => {
+      object.getWorldPosition(projected).project(camera)
+      candidates.push({
+        id: key,
+        object,
+        x: (projected.x + 1) * halfScreen.width,
+        y: (1 - projected.y) * halfScreen.height,
+        ...size,
+        rank: isSelected ? Number.POSITIVE_INFINITY : radius,
+        pinned: isSelected
+      })
+    }
     for (const [id, view] of views) {
       const node = view.label.element
       if (!view.label.visible || node.style.display === 'none') continue
       view.labelSize ??= { width: node.offsetWidth, height: node.offsetHeight }
-      view.label.getWorldPosition(projected).project(camera)
-      candidates.push({
-        id,
-        x: (projected.x + 1) * halfScreen.width,
-        y: (1 - projected.y) * halfScreen.height,
-        ...view.labelSize,
-        rank: id === selectedId ? Number.POSITIVE_INFINITY : view.radius,
-        pinned: id === selectedId
-      })
+      consider(id, view.label, view.labelSize, view.radius, selectedSet.has(id))
+    }
+    for (const [id, entry] of groupLabels) {
+      const node = entry.label.element
+      if (!entry.label.visible || node.style.display === 'none') continue
+      entry.size ??= { width: node.offsetWidth, height: node.offsetHeight }
+      const isSelected = entry.memberIds.some((memberId) => selectedSet.has(memberId))
+      consider(`group:${id}`, entry.label, entry.size, entry.radius, isSelected)
     }
     const shown = visibleLabels(candidates, LABEL_GAP)
-    for (const { id } of candidates) {
-      views.get(id).label.element.style.visibility = shown.has(id) ? '' : 'hidden'
+    for (const { id, object } of candidates) {
+      object.element.style.visibility = shown.has(id) ? '' : 'hidden'
     }
   }
 
@@ -898,6 +979,7 @@ function buildStageScene(
     releaseRenderer()
     labelRenderer.domElement.remove()
     views.clear()
+    groupLabels.clear()
     prototypes.clear()
   }
 
@@ -910,9 +992,19 @@ function buildStageScene(
       if (first) setMode(mode, { instant: true })
     },
     setElements,
-    setSelected(id) {
-      if (id === selectedId) return
-      selectedId = id
+    setGroupLabels,
+    /** The selected elements' ids, ringed together about `centre` on the deck, null for none. */
+    setSelected(ids, centre) {
+      const isSame =
+        ids.length === selectedIds.length &&
+        ids.every((id, index) => id === selectedIds[index]) &&
+        centre?.x === selectionCentre?.x &&
+        centre?.z === selectionCentre?.z
+      if (isSame) return
+
+      selectedIds = [...ids]
+      selectedSet = new Set(ids)
+      selectionCentre = centre
       updateSelection()
       requestRender()
     },

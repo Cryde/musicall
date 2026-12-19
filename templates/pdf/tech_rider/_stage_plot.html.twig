@@ -31,6 +31,13 @@
                     style="left:{{ element.label_left }}mm;top:{{ element.label_top }}mm;font-size:{{ item.label_font_size }}mm;line-height:{{ item.label_line_height }}{% if element.label_colour %};color:{{ element.label_colour }}{% endif %}"
                 >{{ element.label }}</span>
             {% endfor %}
+            {# An element group's label, around its members, in their stead. #}
+            {% for group in item.group_labels %}
+                <span
+                    class="stage-label stage-label-{{ group.label_side }}"
+                    style="left:{{ group.label_left }}mm;top:{{ group.label_top }}mm;font-size:{{ item.label_font_size }}mm;line-height:{{ item.label_line_height }}"
+                >{{ group.label }}</span>
+            {% endfor %}
             {# The element's input channels, on the side the layout found free, boxed as it measured them. #}
             {% for element in item.elements|filter(element => element.channels) %}
                 <span

@@ -1,9 +1,18 @@
-import { rowMatcher } from './stagePlotPatch.js'
-
 /**
  * An element's rows across every patch list and backline of the rider (#1486), each section read
  * as `{ title, rows }`, its rows by list (`inputs`, `outputs`, `backline`).
  */
+
+/**
+ * The rows the elements of `elementIds` made, or only those their suggestion `key` made. Here rather
+ * than in stagePlotPatch.js, so the patch grid does not load the suggestions. Rows carry the API's
+ * field names.
+ */
+export function rowMatcher(elementIds, key = null) {
+  const ids = new Set(elementIds)
+
+  return (row) => ids.has(row.element_id) && (key === null || row.suggestion === key)
+}
 
 /**
  * The rider's patch lists and backlines in the order they are named: by type as `types` lists
@@ -19,13 +28,14 @@ export function rowSectionItems(items, types) {
 }
 
 /**
- * The sections holding rows of `elementId`, each with how many, in the order given.
+ * The sections holding rows of the elements of `elementIds`, each with how many, in the order given.
  *
  * @param {Array<{ rows: Object<string, object[]> }>} sections
+ * @param {string[]} elementIds
  * @returns {Array<{ section: object, count: number }>}
  */
-export function linkedRowsBySection(sections, elementId) {
-  const linked = rowMatcher(elementId)
+export function linkedRowsBySection(sections, elementIds) {
+  const linked = rowMatcher(elementIds)
 
   return sections
     .map((section) => ({

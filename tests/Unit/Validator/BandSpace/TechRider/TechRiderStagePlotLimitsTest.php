@@ -32,6 +32,7 @@ class TechRiderStagePlotLimitsTest extends TestCase
             'MAX_ELEMENTS' => TechRiderStagePlot::MAX_ELEMENTS,
             'MAX_LEGEND_ENTRIES' => TechRiderStagePlot::MAX_LEGEND_ENTRIES,
             'MAX_LABEL_LENGTH' => TechRiderStagePlot::MAX_LABEL_LENGTH,
+            'MAX_GROUPS' => TechRiderStagePlot::MAX_GROUPS,
             'MIN_ASPECT_RATIO' => TechRiderStagePlot::MIN_ASPECT_RATIO,
             'MAX_ASPECT_RATIO' => TechRiderStagePlot::MAX_ASPECT_RATIO,
             'MIN_STAGE_WIDTH' => TechRiderStagePlot::MIN_STAGE_WIDTH,

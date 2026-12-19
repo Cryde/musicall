@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { describeElement, elementName, elementNamesOf } from './stagePlotNames.js'
+import { describeElement, describeGroup, elementName, elementNamesOf } from './stagePlotNames.js'
 
 const ICONS = { vocal_mic: { slug: 'vocal_mic', label: 'Micro chant sur pied' } }
 
@@ -30,5 +30,23 @@ describe('what a screen reader hears of a stage plot element', () => {
       describeElement({ ...mic, locked: true }, ICONS),
       "Chant lead, à l'avant au centre, verrouillé"
     )
+  })
+})
+
+describe('what a screen reader hears of an element group (#1536)', () => {
+  const members = [
+    { icon: 'person_marker', x: 0.1, y: 0.8 },
+    { icon: 'pedalboard', x: 0.2, y: 0.9 }
+  ]
+
+  it('is its label, how many elements it holds and where they stand', () => {
+    assert.equal(
+      describeGroup(members, 'Guitare 1'),
+      "Groupe « Guitare 1 », 2 éléments, à l'avant à gauche"
+    )
+  })
+
+  it('says only how many elements without a label', () => {
+    assert.equal(describeGroup(members, ' '), "Groupe de 2 éléments, à l'avant à gauche")
   })
 })

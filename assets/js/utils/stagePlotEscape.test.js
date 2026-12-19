@@ -18,6 +18,14 @@ function press(target, editor, { key = 'Escape', defaultPrevented = false } = {}
 }
 
 describe('escapeStep', () => {
+  it('goes from a member selected alone back to its group, then deselects (#1536)', () => {
+    const alone = { hasSelection: true, isMemberAlone: true, isFullScreen: true }
+
+    assert.equal(press(onTheStage, alone), 'to_group')
+    assert.equal(press(onTheStage, { ...alone, isMemberAlone: false }), 'deselect')
+    assert.equal(press(inATextField, alone), null)
+  })
+
   it('deselects first, in « Plein écran » or not', () => {
     assert.equal(press(onTheStage, SELECTED), 'deselect')
     assert.equal(press(onTheStage, { hasSelection: true, isFullScreen: false }), 'deselect')
