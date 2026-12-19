@@ -1,4 +1,41 @@
 import { backline, input } from '../../suggestionRows.js'
+import { choicesIn, variantsOf } from '../../variants.js'
+import { VARIANTS } from './catalogue.js'
+
+const KICK_LINES = {
+  single_pedal: { fr: 'Grosse caisse 22" et sa pédale', en: '22" kick drum and pedal' },
+  double_pedal: {
+    fr: 'Grosse caisse 22" et sa double pédale',
+    en: '22" kick drum and double pedal'
+  }
+}
+
+/** The rack toms a kick carries, with the kit's mics and keys. */
+const KICK_TOMS = {
+  no_tom: [],
+  one_tom: [
+    input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
+    backline('toms', { fr: 'Tom 12"', en: '12" rack tom' })
+  ],
+  two_toms: [
+    input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
+    input('tom-2', 'TOM 2', 'e604', { stand: 'Pince' }),
+    backline('toms', { fr: 'Toms 10" et 12"', en: '10" and 12" rack toms' })
+  ]
+}
+
+/** A kick's rows for its pedal and its toms: the inputs first, then the lines of backline. */
+function kickItems({ pedal, toms }) {
+  const tomRows = KICK_TOMS[toms]
+
+  return [
+    input('kick-in', 'KICK IN', 'Beta 91A', { phantom: true }),
+    input('kick-out', 'KICK OUT', 'Beta 52A', { stand: 'Petit pied perche' }),
+    ...tomRows.filter((row) => row.list === 'inputs'),
+    backline('kick', KICK_LINES[pedal]),
+    ...tomRows.filter((row) => row.list === 'backline')
+  ]
+}
 
 export const SUGGESTIONS = {
   drum_kit: {
@@ -111,11 +148,14 @@ export const SUGGESTIONS = {
   kick_drum: {
     group: 'drums',
     role: 'kit-part',
-    items: [
-      input('kick-in', 'KICK IN', 'Beta 91A', { phantom: true }),
-      input('kick-out', 'KICK OUT', 'Beta 52A', { stand: 'Petit pied perche' }),
-      backline('kick', { fr: 'Grosse caisse 22" et sa pédale', en: '22" kick drum and pedal' })
-    ]
+    items: kickItems(choicesIn(VARIANTS.kick_drum, null)),
+    // Each version's own rows (#1528), under the kit's keys like the default's.
+    variants: Object.fromEntries(
+      variantsOf(VARIANTS.kick_drum).map((variant) => [
+        variant,
+        kickItems(choicesIn(VARIANTS.kick_drum, variant))
+      ])
+    )
   },
   snare_drum: {
     group: 'drums',
@@ -132,6 +172,17 @@ export const SUGGESTIONS = {
     items: [
       input('floor-tom', 'FLOOR TOM', 'e604', { stand: 'Pince' }),
       backline('toms', { fr: 'Tom basse 16"', en: '16" floor tom' })
+    ]
+  },
+  // A tom more than the kit's own: its keys are not the kit's, so beside a kit it starts checked.
+  tom_stand: {
+    group: 'drums',
+    items: [
+      input('tom', 'TOM', 'e604', { stand: 'Pince' }),
+      backline('tom-stand', {
+        fr: 'Tom 12" et son pied de caisse claire',
+        en: '12" tom and snare stand'
+      })
     ]
   },
   hi_hat: {

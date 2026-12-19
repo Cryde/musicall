@@ -15,7 +15,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
     private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend'];
-    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side'];
+    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant'];
     private const array LEGEND_KEYS = ['icon', 'label'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
 
@@ -204,6 +204,10 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $this->violation($constraint->invalidRotationMessage, "$path.rotation", $constraint)->addViolation();
         }
 
+        if ($icon !== null && array_key_exists('variant', $element)) {
+            $this->validateVariant($element['variant'], $icon, "$path.variant", $constraint);
+        }
+
         $this->validateLabel($element['label'] ?? null, "$path.label", $constraint);
         $this->validateColour($element['colour'] ?? null, "$path.colour", $constraint);
 
@@ -254,6 +258,19 @@ class TechRiderStagePlotValidator extends ConstraintValidator
     {
         if (!is_string($icon) || TechRiderStagePlotIcon::tryFrom($icon) === null) {
             $this->violation($constraint->unknownIconMessage, $path, $constraint)->addViolation();
+        }
+    }
+
+    /**
+     * One of the versions its entry comes in (#1528), never null: the default model has no key, so
+     * each model is written one way, and an entry in one version takes none.
+     */
+    private function validateVariant(mixed $variant, TechRiderStagePlotIcon $icon, string $path, TechRiderStagePlot $constraint): void
+    {
+        if ($icon->variantOf($variant) === null) {
+            $this->violation($constraint->unknownVariantMessage, $path, $constraint)
+                ->setParameter('{{ element }}', $icon->trans($this->translator))
+                ->addViolation();
         }
     }
 

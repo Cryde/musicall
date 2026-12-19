@@ -8,7 +8,8 @@ import {
   placedSuggestions,
   resizedLine,
   suggestedRows,
-  suggestionsFor
+  suggestionsFor,
+  variantLines
 } from './stagePlotPatch.js'
 
 // 10 m by 5 m, so a tenth of the width is a metre and a fifth of the depth is a metre.
@@ -394,6 +395,20 @@ describe('the rules of the stage around an element', () => {
     ])
   })
 
+  it("starts a kick's toms beside a kit that has its own unchecked (#1528)", () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const kick = { ...element('kick', 'kick_drum', 0.55, 0.3), variant: 'double_pedal_one_tom' }
+    const plot = plotOf([kit, kick], {
+      inputs: [linked('kit', 'tom-1', 1)],
+      backline: [linked('kit', 'toms', null)]
+    })
+
+    assert.deepEqual(
+      placedSuggestions(kick, plot).map((suggestion) => `${suggestion.list}:${suggestion.key}`),
+      ['inputs:kick-in', 'inputs:kick-out', 'backline:kick']
+    )
+  })
+
   it('warns about a drum part that doubles a row of the kit', () => {
     const kit = element('kit', 'drum_kit', 0.5, 0.3)
     const kick = element('kick', 'kick_drum', 0.55, 0.3)
@@ -766,6 +781,44 @@ describe("a riser's line (#1490)", () => {
 
     const rows = [...others, line('r', 'riser', 'Praticable 2 × 2 m')]
     assert.equal(resizedLine(resized, previous, plotWith(rows)).row, rows[2])
+  })
+})
+
+describe("a kick drum's lines when its variant changes (#1528)", () => {
+  const kick = (variant) => ({ ...element('kick', 'kick_drum', 0.5, 0.3), variant })
+  const line = (suggestion, name) => ({ element_id: 'kick', suggestion, name })
+  const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: ICONS })
+
+  it('names its new pedal and its toms while the lines are named as suggested', () => {
+    const rows = [line('kick', 'Grosse caisse 22" et sa pédale'), line('toms', 'Toms 10" et 12"')]
+
+    assert.deepEqual(variantLines(kick('double_pedal_one_tom'), 'two_toms', plotWith(rows)), [
+      { row: rows[0], name: 'Grosse caisse 22" et sa double pédale' },
+      { row: rows[1], name: 'Tom 12"' }
+    ])
+  })
+
+  it('goes back to a single pedal, the default model', () => {
+    const rows = [line('kick', 'Grosse caisse 22" et sa double pédale')]
+
+    assert.deepEqual(variantLines(kick(null), 'double_pedal', plotWith(rows)), [
+      { row: rows[0], name: 'Grosse caisse 22" et sa pédale' }
+    ])
+  })
+
+  it('leaves a name the band typed, and a line the new variant does not suggest, alone', () => {
+    const rows = [line('kick', 'Ma grosse caisse'), line('toms', 'Tom 12"')]
+
+    assert.deepEqual(variantLines(kick('double_pedal'), 'one_tom', plotWith(rows)), [])
+  })
+
+  it('writes the new name in the language of the rider', () => {
+    const rows = [line('kick', '22" kick drum and pedal')]
+
+    assert.deepEqual(
+      variantLines(kick('double_pedal'), null, { ...plotWith(rows), language: 'en' }),
+      [{ row: rows[0], name: '22" kick drum and double pedal' }]
+    )
   })
 })
 

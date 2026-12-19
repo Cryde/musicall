@@ -1,4 +1,5 @@
 import { DECK_HEIGHT } from '../stagePlot/constants.js'
+import { modelName } from '../stagePlot/variants.js'
 import { boxesOverlap } from './stagePlotLabels.js'
 import { carriersOf, covers, largestFirst } from './stagePlotStacking.js'
 
@@ -103,16 +104,16 @@ export function yaw(rotation) {
 }
 
 /**
- * What a built model is shared by: its slug, its colour when the model takes one (a light, the
- * musician), and the sides the plot sizes (a riser's two, a backdrop's width).
+ * What a built model is shared by: its slug and variant, its colour when the model takes one (a light,
+ * the musician), and the sides the plot sizes (a riser's two, a backdrop's width).
  *
- * @param {{slug: string, colour: string|null, size: {width?: number, depth?: number}|null}} item
+ * @param {{slug: string, variant?: string|null, colour: string|null, size: {width?: number, depth?: number}|null}} item
  * @param {boolean} takesColour
  */
-export function modelKey({ slug, colour, size }, takesColour) {
+export function modelKey({ slug, variant = null, colour, size }, takesColour) {
   const sides = size ? `${size.width ?? ''}x${size.depth ?? ''}` : ''
 
-  return [slug, takesColour ? (colour ?? '') : '', sides].join('|')
+  return [modelName(slug, variant), takesColour ? (colour ?? '') : '', sides].join('|')
 }
 
 /**

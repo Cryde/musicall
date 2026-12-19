@@ -34,6 +34,7 @@ import { intlLocale } from '../../../../i18n/formatLocale.js'
 import { DECK_HEIGHT } from '../../../../stagePlot/constants.js'
 import { BUILDERS } from '../../../../stagePlot/registry.js'
 import { createStageScene } from '../../../../stagePlot/stageScene.js'
+import { drawnVariant, modelOf } from '../../../../stagePlot/variants.js'
 import {
   fromPlanMetres,
   keySelection,
@@ -100,12 +101,13 @@ function stageSize() {
 
 /** An element as the scene draws it, its traits read from the catalogue, never from its slug. */
 function sceneItem(element, stage) {
-  const icon = props.iconsBySlug[element.icon]
+  const icon = modelOf(element, props.iconsBySlug)
   const hex = techRiderColourHex(element.colour)
 
   return {
     id: element.id,
     slug: element.icon,
+    variant: drawnVariant(element, props.iconsBySlug),
     colour: hex,
     labelColour: hex ? inkColour(hex, isDarkMode.value) : null,
     size: icon?.is_resizable ? storedSize(element, icon, stage.width) : null,

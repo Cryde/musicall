@@ -1,3 +1,4 @@
+import { modelOf } from '../stagePlot/variants.js'
 import {
   cosSin,
   footprintOf,
@@ -138,7 +139,7 @@ export function measurements(element, others, stage) {
  * @param {{width?: number, aspect_ratio?: number}} stage The stage as the document stores it.
  */
 export function measurementsFor(element, elements, iconsBySlug, stage) {
-  const floorShape = (entry) => onFloor(entry, iconsBySlug[entry.icon], stage)
+  const floorShape = (entry) => onFloor(entry, modelOf(entry, iconsBySlug), stage)
   const shape = floorShape(element)
   const others = elements.filter((entry) => entry !== element).map(floorShape)
   const size = { width: stageWidthOf(stage), depth: stageDepthOf(stage) }

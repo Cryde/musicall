@@ -227,6 +227,14 @@ describe('modelKey', () => {
     )
   })
 
+  it('builds a model per variant', () => {
+    assert.equal(
+      modelKey({ slug: 'kick_drum', variant: 'double_pedal', colour: null, size: null }, false),
+      'kick_drum.double_pedal||'
+    )
+    assert.equal(modelKey({ slug: 'kick_drum', colour: null, size: null }, false), 'kick_drum||')
+  })
+
   it('builds a backdrop per width, the only side the plot sizes', () => {
     assert.equal(
       modelKey({ slug: 'backdrop', colour: '#dc2626', size: { width: 6 } }, true),

@@ -192,6 +192,7 @@ band_space.tech_rider.stage_plot.stage_width_out_of_range: "La largeur de scène
 band_space.tech_rider.stage_plot.too_many_elements: "Un plan de scène ne peut pas dépasser {{ limit }} éléments"
 band_space.tech_rider.stage_plot.too_many_legend_entries: "La légende ne peut pas dépasser {{ limit }} entrées"
 band_space.tech_rider.stage_plot.unknown_field: "Champ inconnu dans le plan de scène"
+band_space.tech_rider.stage_plot.variant_unknown: "« {{ element }} » n'existe pas dans cette version"
 band_space.tech_rider.stage_plot.version_unsupported: "Version de plan de scène non prise en charge"
 comment.content_required: "Le commentaire est vide"
 comment.reply.already_nested: "Tu ne peux pas répondre à une réponse."

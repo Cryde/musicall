@@ -17,6 +17,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *
  * @phpstan-type PrintedElement array{
  *     icon: TechRiderStagePlotIcon,
+ *     variant: string|null,
  *     colour: string|null,
  *     footprint: array{width: float, depth: float},
  *     rotation: int,
@@ -128,7 +129,7 @@ readonly class TechRiderStagePlotPrintLayout
             'depth' => $printedElement['footprint']['depth'] * $millimetresPerMetre,
             'rotation' => $printedElement['rotation'],
             'floor' => $printedElement['icon']->isFloor(),
-            'carries' => $this->artwork->topHeight($printedElement['icon']) !== null,
+            'carries' => $this->artwork->topHeight($printedElement['icon'], $printedElement['variant']) !== null,
         ], $printedElements));
         uksort($elements, static fn (int $a, int $b): int => $levels[$a] <=> $levels[$b]);
         $elements = array_values($elements);
@@ -189,12 +190,14 @@ readonly class TechRiderStagePlotPrintLayout
         float $millimetresPerMetre,
         array $channelGroups,
     ): array {
-        $footprint = $this->footprint($element, $icon, $stageWidth);
+        $variant = $icon->variantOf($element['variant'] ?? null);
+        $footprint = $this->footprint($element, $icon, $variant, $stageWidth);
         $rotation = is_int($element['rotation'] ?? null) ? $element['rotation'] : 0;
         $label = is_string($element['label'] ?? null) && $element['label'] !== '' ? $element['label'] : null;
 
         return [
             'icon' => $icon,
+            'variant' => $variant,
             'colour' => $this->colourHex($element['colour'] ?? null),
             'footprint' => $footprint,
             'rotation' => $rotation,
@@ -225,11 +228,9 @@ readonly class TechRiderStagePlotPrintLayout
         string $workspace,
         array &$uploads,
     ): array {
-        $icon = $printedElement['icon'];
-        $footprint = $printedElement['footprint'];
-        $frame = $printedElement['frame'];
+        ['icon' => $icon, 'variant' => $variant, 'footprint' => $footprint, 'frame' => $frame] = $printedElement;
         $isResizable = $icon->isResizable();
-        $picture = $isResizable ? $this->resizedPicture($icon, $footprint) : $this->artwork->pictureSize($icon);
+        $picture = $isResizable ? $this->resizedPicture($icon, $footprint) : $this->artwork->pictureSize($icon, $variant);
         $colour = $printedElement['colour'];
         [$labelLeft, $labelTop] = $frame->anchor($printedElement['label_side'], self::LABEL_GAP_MM);
         [$channelsLeft, $channelsTop] = $frame->anchor($channelsSide, self::LABEL_GAP_MM);
@@ -237,7 +238,7 @@ readonly class TechRiderStagePlotPrintLayout
 
         return [
             'icon' => $icon->value,
-            'image' => $isResizable ? $this->resizedFill($icon, $footprint, $workspace, $uploads) : $this->fill($icon, $uploads),
+            'image' => $isResizable ? $this->resizedFill($icon, $footprint, $workspace, $uploads) : $this->fill($icon, $uploads, $variant),
             'left' => round($frame->centreX, 3),
             'top' => round($frame->centreY, 3),
             'width' => round($footprint['width'] * $millimetresPerMetre, 3),
@@ -248,7 +249,7 @@ readonly class TechRiderStagePlotPrintLayout
             // A resizable element is outlined by a border in its ink, so it has no ink picture to print.
             'outline' => $isResizable ? round(self::RESIZABLE_OUTLINE_METRES * $millimetresPerMetre, 3) : null,
             'ink' => $ink,
-            'ink_image' => $isResizable ? null : $this->ink($icon, $ink, $uploads),
+            'ink_image' => $isResizable ? null : $this->ink($icon, $ink, $uploads, $variant),
             'label' => $printedElement['label'],
             'label_colour' => $colour,
             'label_side' => $printedElement['label_side']->value,
@@ -365,9 +366,9 @@ readonly class TechRiderStagePlotPrintLayout
      *
      * @return array{width: float, depth: float}
      */
-    private function footprint(array $element, TechRiderStagePlotIcon $icon, float $stageWidth): array
+    private function footprint(array $element, TechRiderStagePlotIcon $icon, ?string $variant, float $stageWidth): array
     {
-        $model = $this->artwork->footprint($icon);
+        $model = $this->artwork->footprint($icon, $variant);
         $scale = is_numeric($element['scale'] ?? null) ? (float) $element['scale'] : 1.0;
 
         $footprint = $model;
@@ -429,13 +430,13 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * Gotenberg serves an upload under its basename, the icon's slug, which no ink or resized name can take.
+     * Gotenberg serves an upload under its basename, the model's name, which no ink or resized name can take.
      *
      * @param array<string, string> $uploads
      */
-    private function fill(TechRiderStagePlotIcon $icon, array &$uploads): string
+    private function fill(TechRiderStagePlotIcon $icon, array &$uploads, ?string $variant = null): string
     {
-        $file = $this->artwork->pictureFile($icon, TechRiderStagePlotPicture::LightFill);
+        $file = $this->artwork->pictureFile($icon, TechRiderStagePlotPicture::LightFill, $variant);
         $uploads[basename($file)] = $file;
 
         return basename($file);
@@ -446,10 +447,10 @@ readonly class TechRiderStagePlotPrintLayout
      *
      * @param array<string, string> $uploads
      */
-    private function ink(TechRiderStagePlotIcon $icon, string $hex, array &$uploads): string
+    private function ink(TechRiderStagePlotIcon $icon, string $hex, array &$uploads, ?string $variant = null): string
     {
-        $name = TechRiderStagePlotArtwork::inkFileName($icon, $hex);
-        $uploads[$name] ??= $this->artwork->inkFile($icon, $hex);
+        $name = TechRiderStagePlotArtwork::inkFileName($icon, $hex, $variant);
+        $uploads[$name] ??= $this->artwork->inkFile($icon, $hex, $variant);
 
         return $name;
     }

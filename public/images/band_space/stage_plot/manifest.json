@@ -25,6 +25,26 @@
       "width": 0.684,
       "depth": 0.874
     },
+    "kick_drum.one_tom": {
+      "width": 0.684,
+      "depth": 0.874
+    },
+    "kick_drum.two_toms": {
+      "width": 0.694,
+      "depth": 0.874
+    },
+    "kick_drum.double_pedal": {
+      "width": 0.802,
+      "depth": 0.874
+    },
+    "kick_drum.double_pedal_one_tom": {
+      "width": 0.802,
+      "depth": 0.874
+    },
+    "kick_drum.double_pedal_two_toms": {
+      "width": 0.813,
+      "depth": 0.874
+    },
     "snare_drum": {
       "width": 0.428,
       "depth": 0.439
@@ -32,6 +52,10 @@
     "floor_tom": {
       "width": 0.508,
       "depth": 0.505
+    },
+    "tom_stand": {
+      "width": 0.428,
+      "depth": 0.419
     },
     "hi_hat": {
       "width": 0.464,
@@ -61,8 +85,8 @@
       "depth": 0.406
     },
     "double_pedal": {
-      "width": 0.485,
-      "depth": 0.38
+      "width": 0.58,
+      "depth": 0.36
     },
     "congas": {
       "width": 0.892,

@@ -4,6 +4,7 @@ import {
   LABEL_SIDES,
   OPPOSITE_SIDES
 } from '../constants/stagePlot.js'
+import { modelOf } from '../stagePlot/variants.js'
 import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './stagePlotScale.js'
 
 /**
@@ -160,7 +161,7 @@ function layOut(elements, iconsBySlug, stage, width, frontBar) {
   const height = stageDepthOf(stage) * unitsPerMetre
 
   const placements = elements.map((element) => {
-    const footprint = footprintOf(element, iconsBySlug[element.icon], stageWidth)
+    const footprint = footprintOf(element, modelOf(element, iconsBySlug), stageWidth)
     const halfExtent = rotatedHalfExtent(footprint, element.rotation)
 
     return {

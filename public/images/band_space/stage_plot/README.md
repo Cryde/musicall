@@ -39,17 +39,18 @@ warns when it finds another.
 ## Formats, and their weight
 
 The pictures are committed, so the script warns when they pass 5 MiB (5,242,880 bytes) together,
-the manifest included. 133 models weigh 3,956,445 bytes (3.77 MiB): 1,286,435 bytes (1.23 MiB) under
-the budget, room for about 43 more models at today's average of 29,676 bytes (#1527).
+the manifest included. 139 models (134 icons and 5 kick drum variants) weigh 4,201,011 bytes
+(4.01 MiB): 1,041,869 bytes (0.99 MiB) under the budget, room for about 34 more models at today's
+average of 30,223 bytes (#1528).
 
 | Set | Format | Bytes |
 |---|---|---|
-| `plan/light` | lossless WebP, by cwebp | 2,334,442 |
-| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,125,914 |
-| `plan/ink` | lossless WebP, by cwebp | 285,890 |
-| `thumb` | lossy WebP, 168 pixels square | 200,684 |
-| `manifest.json` | JSON, counted in the budget too | 9,515 |
-| Total | | 3,956,445 |
+| `plan/light` | lossless WebP, by cwebp | 2,490,536 |
+| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,191,234 |
+| `plan/ink` | lossless WebP, by cwebp | 307,352 |
+| `thumb` | lossy WebP, 168 pixels square | 201,888 |
+| `manifest.json` | JSON, counted in the budget too | 10,001 |
+| Total | | 4,201,011 |
 
 - **The light fill and the ink mask are lossless**, because the PDF reads them with GD, which tints
   the ink and puts a resizable element's slices together: every pixel has to come back as it was drawn. GD reads
@@ -86,6 +87,18 @@ picture size, so the editor needs no pixel arithmetic of its own.
   one picture at the element's size, because nine pictures side by side print a dark line along every
   seam through the shadow. That picture is written in the export's own directory, which the renderer
   deletes: any size a client sends would otherwise add a file the cache never drops.
+
+## Variants (#1528)
+
+An entry may come in versions, which an element names as `variant`: a kick drum with a double pedal,
+with one or two rack toms. The choices « Propriétés » offers live in the family's `catalogue.js`
+(`VARIANTS`), each option away from the default joined in order to name the variant
+(`stagePlot/variants.js`), and `TechRiderStagePlotIcon::variants()` lists the same names. An element
+without the key is the default model, as every plot saved before.
+
+Each variant is a model of its own, filed as `{slug}.{variant}`: its three plan pictures and its
+manifest entry take that name, and the catalogue serves them under the entry's `variants`. It has no
+tile: the catalogue tile stays the default model's.
 
 ## Licence
 

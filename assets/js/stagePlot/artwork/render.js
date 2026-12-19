@@ -36,8 +36,8 @@ const PAGE = `<!doctype html>
   { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
 </script>
 <script type="module">
-  import { renderPictures, SLUGS } from '/assets/js/stagePlot/artwork/pictures.js'
-  window.stagePlotArtwork = { renderPictures, SLUGS }
+  import { renderPictures, MODELS } from '/assets/js/stagePlot/artwork/pictures.js'
+  window.stagePlotArtwork = { renderPictures, MODELS }
 </script>`
 
 async function serve(route) {
@@ -81,16 +81,16 @@ try {
   await page.route(`${ORIGIN}/**`, serve)
   await page.goto(`${ORIGIN}/`)
   await page.waitForFunction(() => window.stagePlotArtwork !== undefined)
-  const slugs = await page.evaluate(() => window.stagePlotArtwork.SLUGS)
+  const models = await page.evaluate(() => window.stagePlotArtwork.MODELS)
 
   const footprints = {}
   const written = new Set()
   let totalBytes = 0
   let changed = 0
-  for (const slug of slugs) {
+  for (const model of models) {
     const { files, footprint, top, ends } = await page.evaluate(
-      ([name, settings]) => window.stagePlotArtwork.renderPictures(name, settings),
-      [slug, SETTINGS]
+      ([rendered, settings]) => window.stagePlotArtwork.renderPictures(rendered, settings),
+      [model, SETTINGS]
     )
     // cwebp at its best effort takes seconds a picture, so a model's pictures are encoded side by side.
     const encoded = await Promise.all(
@@ -102,10 +102,10 @@ try {
       written.add(path)
       totalBytes += bytes.length
     }
-    footprints[slug] = { width: round(footprint.width), depth: round(footprint.depth) }
-    if (top !== null) footprints[slug].top = round(top)
+    footprints[model.name] = { width: round(footprint.width), depth: round(footprint.depth) }
+    if (top !== null) footprints[model.name].top = round(top)
     if (ends !== null) {
-      footprints[slug].ends = Object.fromEntries(
+      footprints[model.name].ends = Object.fromEntries(
         Object.entries(ends).map(([side, metres]) => [side, round(metres)])
       )
     }
@@ -118,7 +118,7 @@ try {
   totalBytes += manifestBytes.length
 
   console.log(
-    `${slugs.length} models, ${written.size + 1} files, ${(totalBytes / 1024 / 1024).toFixed(2)} MB, ${changed} changed.`
+    `${models.length} models, ${written.size + 1} files, ${(totalBytes / 1024 / 1024).toFixed(2)} MB, ${changed} changed.`
   )
   if (totalBytes > SIZE_BUDGET_BYTES)
     console.warn('Over 5 MB: lower the density or the WebP quality.')

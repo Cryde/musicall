@@ -19,6 +19,8 @@ use App\State\Provider\BandSpace\TechRider\TechRiderStagePlotIconProvider;
  * be two lists that drift the first time an icon is added, and unlike the colour palette there is
  * no synchronous client need that would justify the copy: the picker is a screen the user opens,
  * so it can wait for a request.
+ *
+ * @phpstan-type StagePlotIconVariant array{value: string, label: string, image_url: string, dark_image_url: string, ink_mask_url: string, footprint_width: float, footprint_depth: float, picture_width: float, picture_depth: float, top_height: float|null}
  */
 #[ApiResource(
     shortName: 'TechRiderStagePlotIcon',
@@ -120,4 +122,13 @@ class TechRiderStagePlotIconResource
 
     /** How high its top is, in metres, for one that carries what stands on it (a table, an amp), or null. */
     public ?float $topHeight;
+
+    /**
+     * The versions an element may come in as its `variant` (#1528), each with its name and its own
+     * pictures and size, or null for an entry in one version. The entry's own fields, its tile
+     * included, are its default model's.
+     *
+     * @var list<StagePlotIconVariant>|null
+     */
+    public ?array $variants;
 }

@@ -201,7 +201,7 @@
             <StagePlotElementInspector
               ref="inspectorRef"
               :element="selectedElement"
-              :icon="selectedElement ? (iconsBySlug[selectedElement.icon] ?? null) : null"
+              :icon="selectedElement ? (modelOf(selectedElement, iconsBySlug) ?? null) : null"
               :stage="stage"
               :read-only="readOnly"
               @update="updateElement"
@@ -288,6 +288,7 @@ import {
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { lineupPlacements } from '../../../stagePlot/lineups.js'
+import { modelOf } from '../../../stagePlot/variants.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
 import { placedCounts } from '../../../utils/stagePlotDock.js'
@@ -303,7 +304,8 @@ import {
   resizedLine,
   rowMatcher,
   suggestedRows,
-  suggestionsFor
+  suggestionsFor,
+  variantLines
 } from '../../../utils/stagePlotPatch.js'
 import { linkedRowsBySection, rowSectionItems } from '../../../utils/stagePlotRowSections.js'
 import {
@@ -672,6 +674,8 @@ function plotDocument(plotElements, plotLegend, plotStage) {
       rotation: element.rotation ?? 0,
       label: element.label?.trim() ? element.label.trim() : null,
       colour: element.colour ?? null,
+      // Only on a version away from the default (#1528), so a plot saved before reads unchanged.
+      ...(element.variant ? { variant: element.variant } : {}),
       ...storedSize(element, documentIcons.value[element.icon], stageWidth)
     })),
     legend: plotLegend.map((entry) => ({
@@ -900,8 +904,17 @@ function updateElement({ id, ...patch }) {
   if (!element) return
 
   const previous = { width: element.width, depth: element.depth }
+  const previousVariant = element.variant ?? null
   Object.assign(element, patch)
   if ('width' in patch || 'depth' in patch) followSizedLine({ id, previous })
+  if ('variant' in patch) followVariantLines(element, previousVariant)
+}
+
+/** A kick's line names its new pedal, unless the band named it (#1528). */
+function followVariantLines(element, previous) {
+  for (const line of variantLines(element, previous, plotWith(plotRows.value))) {
+    dockRef.value?.renameBacklineRow(line.row, line.name)
+  }
 }
 
 function duplicateElement(id) {
@@ -914,6 +927,7 @@ function duplicateElement(id) {
       rotation: source.rotation,
       label: source.label,
       colour: source.colour,
+      variant: source.variant ?? null,
       ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
     })
   recordPlace(() => [copyOf()].filter(Boolean), announcePlaced)

@@ -11,7 +11,7 @@ use Symfony\Component\Filesystem\Filesystem;
  * What `npm run stage-plot-artwork` rendered for each icon (#1462), in metres: its real footprint and
  * the height of a top that carries (#1526), read from the manifest, and the size of its plan pictures,
  * which are centred on the footprint and wider than it by their shadow. Also the pictures only the
- * printed plot needs, made with GD.
+ * printed plot needs, made with GD. A variant (#1528) has its own, under its model's name.
  *
  * Read once per process: the files only change with a deploy.
  *
@@ -42,18 +42,19 @@ class TechRiderStagePlotArtwork
     }
 
     /** @return array{width: float, depth: float} */
-    public function footprint(TechRiderStagePlotIcon $icon): array
+    public function footprint(TechRiderStagePlotIcon $icon, ?string $variant = null): array
     {
-        $footprint = $this->manifest()['footprints'][$icon->value]
-            ?? throw new \RuntimeException(sprintf('The stage plot manifest has no footprint for %s.', $icon->value));
+        $model = $icon->modelName($variant);
+        $footprint = $this->manifest()['footprints'][$model]
+            ?? throw new \RuntimeException(sprintf('The stage plot manifest has no footprint for %s.', $model));
 
         return ['width' => (float) $footprint['width'], 'depth' => (float) $footprint['depth']];
     }
 
     /** How high what stands on the icon's top stands, or null when nothing stands on it. */
-    public function topHeight(TechRiderStagePlotIcon $icon): ?float
+    public function topHeight(TechRiderStagePlotIcon $icon, ?string $variant = null): ?float
     {
-        $top = $this->manifest()['footprints'][$icon->value]['top'] ?? null;
+        $top = $this->manifest()['footprints'][$icon->modelName($variant)]['top'] ?? null;
 
         return $top === null ? null : (float) $top;
     }
@@ -63,9 +64,9 @@ class TechRiderStagePlotArtwork
      *
      * @return array{width: float, depth: float}
      */
-    public function pictureSize(TechRiderStagePlotIcon $icon): array
+    public function pictureSize(TechRiderStagePlotIcon $icon, ?string $variant = null): array
     {
-        [$width, $depth] = $this->pixelSize($icon);
+        [$width, $depth] = $this->pixelSize($icon, $variant);
 
         return [
             'width' => round($width / $this->pixelsPerMetre(), 3),
@@ -100,9 +101,9 @@ class TechRiderStagePlotArtwork
         return ['width' => $slice['width'] - $ends['width'], 'depth' => $slice['depth'] - $ends['depth']];
     }
 
-    public function pictureFile(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): string
+    public function pictureFile(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture, ?string $variant = null): string
     {
-        return $this->projectDir . '/public' . $icon->picturePath($picture);
+        return $this->projectDir . '/public' . $icon->picturePath($picture, $variant);
     }
 
     /**
@@ -111,29 +112,29 @@ class TechRiderStagePlotArtwork
      *
      * @param string $hex `#rrggbb`
      */
-    public function inkFile(TechRiderStagePlotIcon $icon, string $hex): string
+    public function inkFile(TechRiderStagePlotIcon $icon, string $hex, ?string $variant = null): string
     {
-        $path = sprintf('%s/%s/%s', $this->cacheDir, self::INK_DIRECTORY, self::inkFileName($icon, $hex));
+        $path = sprintf('%s/%s/%s', $this->cacheDir, self::INK_DIRECTORY, self::inkFileName($icon, $hex, $variant));
         if (is_file($path)) {
             return $path;
         }
 
-        $image = $this->load($icon, TechRiderStagePlotPicture::InkMask);
+        $image = $this->load($icon, TechRiderStagePlotPicture::InkMask, $variant);
 
         // The mask is black wherever it is drawn, so adding the colour gives the colour, alpha kept.
         [$red, $green, $blue] = sscanf($hex, '#%02x%02x%02x') ?? [0, 0, 0];
         if (!imagefilter($image, IMG_FILTER_COLORIZE, (int) $red, (int) $green, (int) $blue)) {
             // Written anyway, the mask would be cached and print black for good.
-            throw new \RuntimeException(sprintf('The ink of %s cannot be tinted %s.', $icon->value, $hex));
+            throw new \RuntimeException(sprintf('The ink of %s cannot be tinted %s.', $icon->modelName($variant), $hex));
         }
 
         return $this->write($image, $path);
     }
 
-    /** Gotenberg serves an upload under its basename, so the name carries both the icon and the colour. */
-    public static function inkFileName(TechRiderStagePlotIcon $icon, string $hex): string
+    /** Gotenberg serves an upload under its basename, so the name carries both the model and the colour. */
+    public static function inkFileName(TechRiderStagePlotIcon $icon, string $hex, ?string $variant = null): string
     {
-        return sprintf('%s-ink-%s.png', $icon->value, strtolower(ltrim($hex, '#')));
+        return sprintf('%s-ink-%s.png', $icon->modelName($variant), strtolower(ltrim($hex, '#')));
     }
 
     /**
@@ -236,24 +237,25 @@ class TechRiderStagePlotArtwork
      *
      * @return array{int, int}
      */
-    private function pixelSize(TechRiderStagePlotIcon $icon): array
+    private function pixelSize(TechRiderStagePlotIcon $icon, ?string $variant = null): array
     {
-        if (!isset($this->pixelSizes[$icon->value])) {
-            $size = getimagesize($this->pictureFile($icon, TechRiderStagePlotPicture::LightFill));
+        $model = $icon->modelName($variant);
+        if (!isset($this->pixelSizes[$model])) {
+            $size = getimagesize($this->pictureFile($icon, TechRiderStagePlotPicture::LightFill, $variant));
             if ($size === false) {
-                throw new \RuntimeException(sprintf('The plan picture of %s is not readable.', $icon->value));
+                throw new \RuntimeException(sprintf('The plan picture of %s is not readable.', $model));
             }
-            $this->pixelSizes[$icon->value] = [$size[0], $size[1]];
+            $this->pixelSizes[$model] = [$size[0], $size[1]];
         }
 
-        return $this->pixelSizes[$icon->value];
+        return $this->pixelSizes[$model];
     }
 
-    private function load(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): \GdImage
+    private function load(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture, ?string $variant = null): \GdImage
     {
-        $image = imagecreatefromwebp($this->pictureFile($icon, $picture));
+        $image = imagecreatefromwebp($this->pictureFile($icon, $picture, $variant));
         if ($image === false) {
-            throw new \RuntimeException(sprintf('The %s picture of %s is not readable.', $picture->value, $icon->value));
+            throw new \RuntimeException(sprintf('The %s picture of %s is not readable.', $picture->value, $icon->modelName($variant)));
         }
         imagealphablending($image, false);
         imagesavealpha($image, true);

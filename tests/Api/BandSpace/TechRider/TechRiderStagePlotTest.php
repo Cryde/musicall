@@ -546,6 +546,91 @@ class TechRiderStagePlotTest extends ApiTestCase
         $this->assertViolation('plot.elements[0]', 'Champ inconnu dans le plan de scène');
     }
 
+    /**
+     * A kick drum comes in versions (#1528), each element naming its own; one that names none is the
+     * default model, as every plot saved before, and comes back without the key.
+     */
+    public function test_a_kick_drum_with_a_double_pedal_and_two_toms_is_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.6, 'width' => 8.0],
+            'elements' => [
+                ['id' => 'el-1', 'icon' => 'kick_drum', 'x' => 0.5, 'y' => 0.3, 'rotation' => 0, 'label' => 'Grosse caisse', 'colour' => null, 'variant' => 'double_pedal_two_toms'],
+                ['id' => 'el-2', 'icon' => 'kick_drum', 'x' => 0.3, 'y' => 0.3, 'rotation' => 0, 'label' => 'Grosse caisse 2', 'colour' => null],
+                ['id' => 'el-3', 'icon' => 'tom_stand', 'x' => 0.6, 'y' => 0.3, 'rotation' => 0, 'label' => 'Tom sur pied', 'colour' => null],
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
+    /** Only a version its entry lists: anything else would be stored and drawn as the default model. */
+    #[DataProvider('unknownKickVariants')]
+    public function test_a_variant_the_kick_drum_does_not_come_in_is_refused(mixed $variant): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'kick_drum', 'x' => 0.5, 'y' => 0.5, 'variant' => $variant],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0].variant', '« Grosse caisse » n\'existe pas dans cette version');
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function unknownKickVariants(): iterable
+    {
+        yield 'an unknown version' => ['three_toms'];
+        // The default model is the one without the key, so it is written one way only.
+        yield 'the default named' => ['single_pedal'];
+        yield 'null' => [null];
+        yield 'not a string' => [2];
+        yield 'a list' => [['double_pedal']];
+    }
+
+    public function test_a_variant_on_an_entry_in_one_version_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'variant' => 'double_pedal'],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0].variant', '« Batterie » n\'existe pas dans cette version');
+    }
+
     public function test_an_unknown_label_side_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
