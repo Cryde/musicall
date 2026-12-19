@@ -333,6 +333,14 @@
     "panel_patch": "Patch",
     "panel_patch_hint": "Show or hide the patch list and backline"
   },
+  "lineups": {
+    "title": "Start from a line-up",
+    "hint": "The stage is empty: place a whole band in one click, then adjust it.",
+    "rock_four_piece": "Rock four-piece",
+    "rock_five_piece_keys": "Rock five-piece with keys",
+    "acoustic_trio": "Acoustic trio",
+    "solo_voice_guitar": "Solo voice and guitar"
+  },
   "history": {
     "label": "History",
     "undo": "Undo",
@@ -345,7 +353,10 @@
     "placed_with_rows": "{element}: {rows}.",
     "placed_inputs": "{count} input | {count} inputs",
     "placed_outputs": "{count} monitor | {count} monitors",
-    "placed_backline": "{count} backline row | {count} backline rows"
+    "placed_backline": "{count} backline row | {count} backline rows",
+    "placed_lineup": "Added to the plot: \"{lineup}\", {elements}.",
+    "placed_lineup_with_rows": "{lineup}: {elements}, {rows}.",
+    "placed_elements": "{count} item | {count} items"
   },
   "stage_position": {
     "back_left": "back left",
