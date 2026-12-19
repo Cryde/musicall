@@ -1,7 +1,8 @@
 // Geometry helpers the models are built with. Units are metres, y up, the audience toward +z.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { MAT } from './materials.js'
+import { LIGHTS_LAYER } from './constants.js'
+import { beamMaterial, MAT, poolMaterial } from './materials.js'
 
 export const UP = new THREE.Vector3(0, 1, 0)
 export const v2 = (x, y) => new THREE.Vector2(x, y)
@@ -93,12 +94,133 @@ export function tileSubject(object) {
   return object
 }
 
-/** Beams stay separate meshes (transparent, unpickable, toggleable) on layer 1. */
-export function beam(mesh) {
-  mesh.userData.keep = true
-  mesh.userData.beam = true
-  mesh.layers.set(1)
+/**
+ * Marks a part the « Lumières » switch shows: a lit lens, a beam, a pool. It leaves the model's body,
+ * its size and its pictures, and is drawn only while the switch is on. A part that glows keeps its
+ * unlit look beneath it, drawn always.
+ */
+export function lightsUp(mesh) {
+  mesh.userData.lightsUp = true
+  mesh.layers.set(LIGHTS_LAYER)
   return mesh
+}
+
+/** Half-sizes across x and z: a number for a round section. */
+const halfSizes = (size) => (Array.isArray(size) ? size : [size, size])
+
+/**
+ * An open tube along +y from a section of half-sizes `start` at y = 0 to `end` at y = `length`. Its
+ * v runs from 1 at the start to `endV`, which beamFade turns into the beam fading out.
+ */
+function beamGeometry(length, start, end, segments, endV = 0) {
+  const geometry = new THREE.CylinderGeometry(1, 1, length, segments, 1, true)
+  const position = geometry.attributes.position
+  const uv = geometry.attributes.uv
+  for (let i = 0; i < position.count; i++) {
+    // CylinderGeometry's top ring has v = 1: it becomes the start.
+    const [x, z] = position.getY(i) > 0 ? start : end
+    position.setXYZ(
+      i,
+      position.getX(i) * x,
+      position.getY(i) > 0 ? 0 : length,
+      position.getZ(i) * z
+    )
+    if (uv.getY(i) < 1) uv.setY(i, endV)
+  }
+  return geometry
+}
+
+/**
+ * A beam leaving `at` of `parent` toward `toward`, fading out over `length`. `start` and `end` are its
+ * section's half-sizes where it leaves and where it ends: a number for a round beam, `[x, z]` for a
+ * flat one, z being the beam's own, which is `parent`'s -y for a beam toward +z. Where it meets the
+ * floor, poolsUnderBeams() cuts it and lays a pool of its colour.
+ */
+export function beam(parent, colour, options) {
+  const { length, start = 0, end, at = [0, 0, 0], toward = [0, 1, 0], segments = 24 } = options
+  const { material = beamMaterial(colour) } = options
+  const section = { length, start: halfSizes(start), end: halfSizes(end), segments, colour }
+  const geometry = beamGeometry(length, section.start, section.end, segments)
+  const mesh = lightsUp(add(parent, geometry, material, ...at))
+  mesh.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...toward).normalize())
+  mesh.userData.beam = section
+  return mesh
+}
+
+/** Above the floor, so a pool never fights the deck or a riser's top. */
+const POOL_LIFT = 0.004
+
+/** A pool of light on the floor of `parent`, round, `radius` wide: a light with no beam lights round itself. */
+export function floorPool(parent, colour, radius) {
+  const geometry = new THREE.CircleGeometry(radius, 32).rotateX(-Math.PI / 2)
+  return lightsUp(add(parent, geometry, poolMaterial(colour), 0, POOL_LIFT, 0))
+}
+
+/** The half-sizes of a beam's section `share` of the way along it. */
+function sectionAt({ start, end }, share) {
+  return [0, 1].map((i) => start[i] + (end[i] - start[i]) * share)
+}
+
+/**
+ * Where a beam meets the floor (y = 0), in its model's frame: how far along it, its section there,
+ * and a matrix laying a flat unit square centred on the origin onto that section, cast along the beam
+ * onto the floor. Null when the beam points up or ends before it reaches the floor. Reads the beam's
+ * matrixWorld.
+ */
+export function beamPool(mesh) {
+  const origin = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld)
+  const across = new THREE.Vector3()
+  const along = new THREE.Vector3()
+  const deep = new THREE.Vector3()
+  mesh.matrixWorld.extractBasis(across, along, deep)
+  along.normalize()
+  if (along.y >= 0) return null
+
+  const distance = -origin.y / along.y
+  if (distance > mesh.userData.beam.length) return null
+
+  const section = sectionAt(mesh.userData.beam, distance / mesh.userData.beam.length)
+  // A point of the section, slid along the beam down to the floor.
+  const onFloor = (axis, size) => {
+    const point = axis.normalize().multiplyScalar(size)
+    return point.addScaledVector(along, -point.y / along.y)
+  }
+  const matrix = new THREE.Matrix4().makeBasis(
+    onFloor(across, section[0] * 2),
+    new THREE.Vector3(0, 1, 0),
+    onFloor(deep, section[1] * 2)
+  )
+  const centre = origin.addScaledVector(along, distance)
+  matrix.setPosition(centre.x, POOL_LIFT, centre.z)
+  return { distance, section, matrix }
+}
+
+/**
+ * Each beam of a model that reaches its floor ends there, in a pool of its colour. Run on the model
+ * before it is moved, so its frame is its floor's.
+ */
+export function poolsUnderBeams(root) {
+  root.updateMatrixWorld(true)
+  const beams = []
+  root.traverse((object) => {
+    if (object.userData.beam) beams.push(object)
+  })
+  for (const mesh of beams) {
+    const pool = beamPool(mesh)
+    if (!pool) continue
+
+    const { length, start, segments, colour } = mesh.userData.beam
+    mesh.geometry.dispose()
+    mesh.geometry = beamGeometry(
+      pool.distance,
+      start,
+      pool.section,
+      segments,
+      1 - pool.distance / length
+    )
+    const square = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).applyMatrix4(pool.matrix)
+    lightsUp(add(root, square, poolMaterial(colour)))
+  }
 }
 
 /** A drum along its local y: a shell, a head and a hoop at each end. A kit's shell is open, its heads close it. */
@@ -390,12 +512,12 @@ export function bellGeometry(rimRadius, throatRadius, length) {
   return new THREE.LatheGeometry(profile, 28)
 }
 
-/** Moves a model so its footprint, measured on every vertex with its beams left out, is centred on the origin. */
+/** Moves a model so its footprint, measured on every vertex with what lights up left out, is centred on the origin. */
 export function centreFootprint(group) {
   group.updateMatrixWorld(true)
   const bounds = new THREE.Box3()
   group.traverse((object) => {
-    if (object.isMesh && !object.userData.keep) bounds.expandByObject(object, true)
+    if (object.isMesh && !object.userData.lightsUp) bounds.expandByObject(object, true)
   })
   const centre = bounds.getCenter(new THREE.Vector3())
   // The offset is found in world space, the move is made in the parent's, which facingUpstage() turns round.

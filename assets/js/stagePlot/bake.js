@@ -1,7 +1,8 @@
 // A model is built from dozens of primitives, then merged into one mesh per material, so a drum kit
-// costs about six draw calls instead of a hundred.
+// costs about six draw calls instead of a hundred. What lights up is merged apart, on its own layer.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { lightsUp } from './geometry.js'
 
 const KEPT_ATTRIBUTES = ['position', 'normal', 'uv']
 const SILHOUETTE_SEGMENTS = 28
@@ -34,10 +35,29 @@ function silhouette(mesh, into) {
   }
 }
 
+/** A primitive's geometry in its model's frame, with the attributes every merged geometry shares. */
+function placed(object) {
+  const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone()
+  geometry.applyMatrix4(object.matrixWorld)
+  for (const name of Object.keys(geometry.attributes)) {
+    if (!KEPT_ATTRIBUTES.includes(name)) geometry.deleteAttribute(name)
+  }
+  geometry.clearGroups()
+  return geometry
+}
+
+function addTo(buckets, object) {
+  if (!buckets.has(object.material)) buckets.set(object.material, [])
+  buckets.get(object.material).push(placed(object))
+}
+
+const merged = (material, geometries) =>
+  new THREE.Mesh(mergeGeometries(geometries, false), material)
+
 export function bake(root) {
   root.updateMatrixWorld(true)
   const buckets = new Map()
-  const loose = []
+  const lit = new Map()
   const outline = []
   let facesUpstage = false
   let subject = null
@@ -45,27 +65,18 @@ export function bake(root) {
     if (object.userData.facesUpstage) facesUpstage = true
     if (object.userData.tileSubject) subject = new THREE.Box3().setFromObject(object, true)
     if (!object.isMesh) return
-    if (object.userData.keep) {
-      loose.push(object)
+    if (object.userData.lightsUp) {
+      addTo(lit, object)
       return
     }
     if (object.geometry.type === 'SphereGeometry' || object.geometry.type === 'CapsuleGeometry')
       silhouette(object, outline)
-    const geometry = object.geometry.index
-      ? object.geometry.toNonIndexed()
-      : object.geometry.clone()
-    geometry.applyMatrix4(object.matrixWorld)
-    for (const name of Object.keys(geometry.attributes)) {
-      if (!KEPT_ATTRIBUTES.includes(name)) geometry.deleteAttribute(name)
-    }
-    geometry.clearGroups()
-    if (!buckets.has(object.material)) buckets.set(object.material, [])
-    buckets.get(object.material).push(geometry)
+    addTo(buckets, object)
   })
 
   const baked = new THREE.Group()
   for (const [material, geometries] of buckets) {
-    const mesh = new THREE.Mesh(mergeGeometries(geometries, false), material)
+    const mesh = merged(material, geometries)
     // The shadow pass ignores opacity, so glass or acrylic would cast a solid shadow.
     mesh.castShadow = !material.isMeshBasicMaterial && !material.transparent
     mesh.receiveShadow = true
@@ -89,10 +100,7 @@ export function bake(root) {
     radius: framed.getSize(new THREE.Vector3()).length() / 2
   }
 
-  for (const mesh of loose) {
-    mesh.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale)
-    mesh.removeFromParent()
-    baked.add(mesh)
-  }
+  // After the size: a beam is no part of the model's body.
+  for (const [material, geometries] of lit) baked.add(lightsUp(merged(material, geometries)))
   return baked
 }

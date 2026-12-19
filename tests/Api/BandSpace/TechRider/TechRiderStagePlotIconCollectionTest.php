@@ -45,7 +45,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertCount(102, $body['member']);
+        $this->assertCount(116, $body['member']);
         $sections = [];
         foreach ($body['member'] as $entry) {
             $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
@@ -65,7 +65,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'amps' => ['label' => 'Amplis et effets', 'position' => 6, 'icons' => 10],
             'machines' => ['label' => 'Machines et DJ', 'position' => 7, 'icons' => 4],
             'audio' => ['label' => 'Son', 'position' => 8, 'icons' => 7],
-            'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 3],
+            'lighting' => ['label' => 'Lumière', 'position' => 9, 'icons' => 17],
             'other' => ['label' => 'Divers', 'position' => 10, 'icons' => 5],
         ], $sections);
     }

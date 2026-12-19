@@ -381,12 +381,68 @@
       "width": 0.3,
       "depth": 0.365
     },
+    "led_par": {
+      "width": 0.33,
+      "depth": 0.213
+    },
+    "led_par_bar_set": {
+      "width": 1.41,
+      "depth": 0.916
+    },
     "light_bar": {
       "width": 1,
       "depth": 0.12
     },
+    "moving_head": {
+      "width": 0.32,
+      "depth": 0.298
+    },
+    "moving_head_bar": {
+      "width": 1,
+      "depth": 0.2
+    },
+    "blinder": {
+      "width": 0.6,
+      "depth": 0.237
+    },
     "strobe": {
       "width": 0.392,
+      "depth": 0.2
+    },
+    "followspot": {
+      "width": 0.889,
+      "depth": 1.053
+    },
+    "profile_spot": {
+      "width": 0.32,
+      "depth": 0.664
+    },
+    "fresnel": {
+      "width": 0.354,
+      "depth": 0.447
+    },
+    "led_wash": {
+      "width": 0.504,
+      "depth": 0.304
+    },
+    "pinspot": {
+      "width": 0.17,
+      "depth": 0.198
+    },
+    "led_effect": {
+      "width": 0.38,
+      "depth": 0.231
+    },
+    "laser": {
+      "width": 0.26,
+      "depth": 0.193
+    },
+    "led_tube": {
+      "width": 0.26,
+      "depth": 0.26
+    },
+    "uplight": {
+      "width": 0.2,
       "depth": 0.2
     },
     "power_socket": {

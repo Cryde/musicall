@@ -18,8 +18,8 @@ import {
   yaw
 } from '../utils/stagePlot3d.js'
 import { withRollback } from '../utils/withRollback.js'
-import { DECK_HEIGHT, SCENE_LOOKS } from './constants.js'
-import { stageLights } from './lights.js'
+import { DECK_HEIGHT, LIGHTS_LAYER, SCENE_LOOKS } from './constants.js'
+import { SHOW_WORK_LIGHT, stageLights } from './lights.js'
 import { BUILDERS, buildModel, COLOURED_SLUGS, releaseModelCaches } from './registry.js'
 import { TEXTURES } from './textures.js'
 
@@ -33,8 +33,9 @@ const MEASUREMENT_LABELS = 5
 const GUIDE_SEGMENTS = MEASUREMENT_LABELS * 3 + 4
 /** Above the deck, so a line never fights the deck's own surface. */
 const LINE_LIFT = 0.015
+const ENVIRONMENT_INTENSITY = 0.5
 
-// Beams, glows and the editing aids sit on layer 1: drawn, never picked by a click.
+// Glows and the editing aids sit on layer 1, what lights up on LIGHTS_LAYER: drawn, never picked by a click.
 const DRAWN_ONLY = 1
 
 const LABEL_CLASS =
@@ -62,7 +63,7 @@ function cssLabel(className) {
  * an observer or a listener left on the container would keep the whole scene alive.
  *
  * @param {HTMLElement} container Sized by the page; the canvas and the labels fill it.
- * @param {{view: '3d'|'front', dark: boolean, audienceText: string, formatMetres: (metres: number) => string, onContextLost: () => void}} options
+ * @param {{view: '3d'|'front', dark: boolean, lights: boolean, audienceText: string, formatMetres: (metres: number) => string, onContextLost: () => void}} options
  */
 export function createStageScene(container, options) {
   return withRollback((onRollback) => buildStageScene(container, options, onRollback))
@@ -70,10 +71,14 @@ export function createStageScene(container, options) {
 
 function buildStageScene(
   container,
-  { view, dark, audienceText, formatMetres, onContextLost },
+  { view, dark, lights, audienceText, formatMetres, onContextLost },
   onRollback
 ) {
+  // The scene's look, and the labels', which sit on pills in the page's theme.
   let look
+  let labelLook
+  let isDarkPage = dark
+  let lightsOn = lights
   let mode = view
   let stageSize = null
   let selectedId = null
@@ -101,15 +106,17 @@ function buildStageScene(
   container.append(labelRenderer.domElement)
 
   const scene = new THREE.Scene()
-  // Coloured by setTheme(), placed by updateFog().
+  // Coloured by applyLook(), placed by updateFog().
   scene.fog = new THREE.Fog()
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   scene.environment = pmrem.fromScene(room, 0.04).texture
-  scene.environmentIntensity = 0.5
+  scene.environmentIntensity = ENVIRONMENT_INTENSITY
   room.dispose()
 
   const { sky, sun } = stageLights()
+  // As stageLights() sets them, for setLights() to dim and restore.
+  const workLight = [sky, sun].map((light) => [light, light.intensity])
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.near = 1
@@ -209,7 +216,7 @@ function buildStageScene(
   function dimensionLabel(text) {
     const label = cssLabel(DIMENSION_CLASS)
     label.element.textContent = text
-    label.element.style.color = look.dimension
+    label.element.style.color = labelLook.dimension
     return label
   }
 
@@ -679,7 +686,31 @@ function buildStageScene(
   /* ---------- Theme and rendering ---------- */
 
   function setTheme(isDark) {
-    look = SCENE_LOOKS[isDark ? 'dark' : 'light']
+    isDarkPage = isDark
+    applyLook()
+  }
+
+  /** « Lumières »: what lights up shows, the work light dims, and the venue goes dark in either theme. */
+  function setLights(on) {
+    lightsOn = on
+    if (on) camera.layers.enable(LIGHTS_LAYER)
+    else camera.layers.disable(LIGHTS_LAYER)
+    const share = on ? SHOW_WORK_LIGHT : 1
+    for (const [light, intensity] of workLight) light.intensity = intensity * share
+    scene.environmentIntensity = ENVIRONMENT_INTENSITY * share
+    applyLook()
+  }
+
+  function applyLook() {
+    const sceneLook = SCENE_LOOKS[isDarkPage || lightsOn ? 'dark' : 'light']
+    const pageLook = SCENE_LOOKS[isDarkPage ? 'dark' : 'light']
+    // On a dark page the lights change nothing here: spare the grid and the banner a redraw.
+    if (sceneLook === look && pageLook === labelLook) {
+      requestRender()
+      return
+    }
+    look = sceneLook
+    labelLook = pageLook
     scene.background = new THREE.Color(look.background)
     scene.fog.color.set(look.background)
     groundMaterial.color.set(look.ground)
@@ -697,11 +728,11 @@ function buildStageScene(
     stageMaterials.edge.color.set(look.deckEdge)
     stageMaterials.grid.color.set(look.deckGrid)
     stageMaterials.dimension.color.set(look.dimension)
-    for (const label of dimensionLabels) label.element.style.color = look.dimension
+    for (const label of dimensionLabels) label.element.style.color = labelLook.dimension
     for (const material of [ringMaterial, pointerMaterial, guideMaterial]) {
       material.color.set(look.accent)
     }
-    for (const label of measureLabels) label.element.style.color = look.accent
+    for (const label of measureLabels) label.element.style.color = labelLook.accent
     drawAudience()
     requestRender()
   }
@@ -749,7 +780,7 @@ function buildStageScene(
   resizeObserver.observe(container)
   onRollback(() => resizeObserver.disconnect())
   resize()
-  setTheme(dark)
+  setLights(lightsOn)
 
   /**
    * The tween, the controls' damping and the pointer's pulse step on, and ask for the next frame while
@@ -840,6 +871,7 @@ function buildStageScene(
     setMeasurements,
     setMode,
     setTheme,
+    setLights,
     elementAt,
     isOnRing,
     floorAt,

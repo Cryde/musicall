@@ -7,3 +7,6 @@ export function stageLights() {
 
   return { sky: new THREE.HemisphereLight('#ffffff', '#7d838c', 1.4), sun }
 }
+
+/** What is left of that light while the « Lumières » are on, so the band's own lights carry the stage. */
+export const SHOW_WORK_LIGHT = 0.3

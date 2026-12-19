@@ -87,6 +87,19 @@
             size="small"
             :aria-label="t('band_space_tech_rider.stage_3d.view_switch')"
           />
+          <Button
+            v-if="view !== 'plan'"
+            severity="secondary"
+            size="small"
+            :outlined="!lights"
+            :aria-pressed="lights"
+            :aria-label="t('band_space_tech_rider.stage_3d.lights')"
+            :title="t('band_space_tech_rider.stage_3d.lights_hint')"
+            @click="setLights(!lights)"
+          >
+            <i class="pi pi-lightbulb" aria-hidden="true" />
+            <span class="max-sm:hidden">{{ t('band_space_tech_rider.stage_3d.lights') }}</span>
+          </Button>
           <ButtonGroup :aria-label="t('band_space_tech_rider.stage_plot.panels')">
             <Button
               v-for="panel in panelSwitches"
@@ -128,6 +141,7 @@
             v-if="view !== 'plan'"
             ref="stage3dRef"
             :view="view"
+            :lights="lights"
             :elements="elements"
             :stage="stage"
             :icons-by-slug="iconsBySlug"
@@ -330,6 +344,9 @@ const NEW_ELEMENT_SIZE = Object.freeze({ width: DEFAULT_RISER_SIZE, depth: DEFAU
 /** The panels a musician hid, kept from one rider to the next. */
 const PANELS_STORAGE_KEY = 'stage_plot_panels'
 
+/** Whether the musician left the « Lumières » on, kept from one rider to the next like the panels. */
+const LIGHTS_STORAGE_KEY = 'stage_plot_lights'
+
 /** How the toast after a place counts each list. */
 const PLACED_ROWS_KEYS = {
   inputs: 'band_space_tech_rider.history.placed_inputs',
@@ -430,6 +447,26 @@ function setPanel(panel, shown) {
   panels.value = { ...panels.value, [panel]: shown }
   try {
     localStorage.setItem(PANELS_STORAGE_KEY, JSON.stringify(panels.value))
+  } catch {
+    // Only the preference is lost.
+  }
+}
+
+// « Lumières », in « 3D » and « Public » only: never in the plot, so never in the Plan nor the PDF.
+const lights = ref(readLights())
+
+function readLights() {
+  try {
+    return localStorage.getItem(LIGHTS_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function setLights(on) {
+  lights.value = on
+  try {
+    localStorage.setItem(LIGHTS_STORAGE_KEY, String(on))
   } catch {
     // Only the preference is lost.
   }

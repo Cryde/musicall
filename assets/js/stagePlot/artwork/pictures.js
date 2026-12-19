@@ -1,6 +1,6 @@
 // The pictures of a model: seen from straight above in the Plan's fill and ink, and its catalogue
-// tile. Runs in the headless Chrome render.js drives, never in the app. Beams stay on layer 1, which
-// no camera here sees, so no picture shows them.
+// tile. Runs in the headless Chrome render.js drives, never in the app. What lights up stays on
+// LIGHTS_LAYER, which no camera here sees, so no picture shows a beam or a lit lens.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
@@ -146,7 +146,7 @@ function planInk(model, inkWidth, frame, camera) {
 function planEdges(model) {
   const parts = []
   for (const mesh of model.children) {
-    if (mesh.isMesh && !mesh.userData.keep)
+    if (mesh.isMesh && !mesh.userData.lightsUp)
       parts.push(new THREE.EdgesGeometry(mesh.geometry, PLAN_EDGE_ANGLE))
   }
   if (model.planOutline.length) {
@@ -205,7 +205,7 @@ function planFootprint(model, { width, depth, pxPerMetre, grow }) {
   const pz = (z) => (z + depth / 2) * pxPerMetre
   ctx.beginPath()
   for (const mesh of model.children) {
-    if (!mesh.isMesh || mesh.material.transparent) continue
+    if (!mesh.isMesh || mesh.userData.lightsUp || mesh.material.transparent) continue
     const position = mesh.geometry.attributes.position
     for (let i = 0; i + 2 < position.count; i += 3) {
       const [ax, az, bx, bz, cx, cz] = [i, i + 1, i + 2].flatMap((v) => [

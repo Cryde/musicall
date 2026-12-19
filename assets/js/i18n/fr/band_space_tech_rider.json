@@ -381,6 +381,8 @@
     "view_plan": "Plan",
     "view_3d": "3D",
     "view_front": "Public",
+    "lights": "Lumières",
+    "lights_hint": "Allumer ou éteindre les lumières sur la scène",
     "label": "Plan de scène en 3D, {count} éléments. Espace sélectionne l'élément suivant, puis les flèches le déplacent. I, J, K et L déplacent la vue, avec Maj pour tourner autour de la scène.",
     "help": "Glisse un élément pour le déplacer (Alt pour ignorer la grille) et l'anneau autour de l'élément sélectionné pour le faire pivoter (par pas de 15°, ou Alt pour un angle libre). Glisse ailleurs pour tourner autour de la scène, molette ou pincement pour zoomer. Au clavier, Espace pour sélectionner l'élément suivant (Maj + Espace pour le précédent), flèches pour le déplacer, Entrée pour modifier son libellé, Suppr pour le retirer, Échap pour le désélectionner. I, J, K et L pour déplacer la vue, Maj + I, J, K ou L pour tourner autour de la scène.",
     "load_failed": "La vue 3D n'a pas pu être chargée. Le plan reste disponible."

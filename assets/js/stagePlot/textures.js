@@ -4,13 +4,13 @@ import * as THREE from 'three'
 import { lazyRecord } from './lazyRecord.js'
 import { electricGuitarOutline, violinOutline } from './outlines.js'
 
-export function canvasTexture(width, height, draw, { repeat = null, colour = true } = {}) {
+export function canvasTexture(width, height, draw, { repeat = null } = {}) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   draw(canvas.getContext('2d'), width, height)
   const texture = new THREE.CanvasTexture(canvas)
-  if (colour) texture.colorSpace = THREE.SRGBColorSpace
+  texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   if (repeat) {
     texture.wrapS = THREE.RepeatWrapping
@@ -462,20 +462,32 @@ export const TEXTURES = lazyRecord({
       ctx.fillRect(0, 0, w, h)
     }),
 
-  beamFade: () =>
-    canvasTexture(
-      4,
-      128,
-      (ctx, w, h) => {
-        const gradient = ctx.createLinearGradient(0, 0, 0, h)
-        gradient.addColorStop(0, '#ffffff')
-        gradient.addColorStop(1, '#000000')
-        ctx.fillStyle = gradient
-        ctx.fillRect(0, 0, w, h)
-      },
-      { colour: false }
-    )
+  // The lights' two are data rather than canvases, so the lights build under `npm test` too.
+  /** Opaque at the lens (v = 1), gone at the beam's end (v = 0). */
+  beamFade: () => alphaTexture(1, 128, (_u, v) => v),
+  /** A pool of light: full in the middle, gone at the rim. */
+  poolFade: () =>
+    alphaTexture(64, 64, (u, v) => {
+      const fromMiddle = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2)
+      return (1 - fromMiddle) ** 1.6
+    })
 })
+
+/** A texture read as an alphaMap: `alpha(u, v)` from 0 to 1 at each texel's centre. */
+function alphaTexture(width, height, alpha) {
+  const data = new Uint8Array(width * height * 4)
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const value = Math.round(alpha((column + 0.5) / width, (row + 0.5) / height) * 255)
+      data.fill(value, (row * width + column) * 4, (row * width + column + 1) * 4)
+    }
+  }
+  const texture = new THREE.DataTexture(data, width, height)
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
 
 /** An outline drawn on a texture that spans its bounding box, as a Path2D, optionally shrunk about the middle. */
 export function outlinePath(points, w, h, shrink = 1) {

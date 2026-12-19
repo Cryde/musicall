@@ -2,6 +2,12 @@
 
 export const RISER_HEIGHT = 0.4
 
+/**
+ * What the « Lumières » switch shows (a lit lens, a beam, its pool), on a layer of its own: the 3D
+ * view's camera sees it while the switch is on, no picture and no pointer ever does.
+ */
+export const LIGHTS_LAYER = 2
+
 /** The stage deck's height above the audience's floor, in the 3D view. */
 export const DECK_HEIGHT = 0.6
 

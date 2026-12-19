@@ -15,7 +15,7 @@ import * as OTHER from './families/other/models.js'
 import * as PERCUSSION from './families/percussion/models.js'
 import * as STRINGS from './families/strings/models.js'
 import * as WINDS from './families/winds/models.js'
-import { centreFootprint } from './geometry.js'
+import { centreFootprint, poolsUnderBeams } from './geometry.js'
 import { releaseLazyRecords } from './lazyRecord.js'
 import { releaseTintedMaterials } from './materials.js'
 
@@ -48,6 +48,7 @@ export const COLOURED_SLUGS = new Set(FAMILIES.flatMap((family) => family.COLOUR
 export function buildModel(slug, options = {}) {
   const root = new THREE.Group()
   BUILDERS[slug](root, options)
+  poolsUnderBeams(root)
   centreFootprint(root)
   return bake(root)
 }
