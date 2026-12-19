@@ -24,7 +24,8 @@ api_platform:
         # drawer shows "Failed to parse time string" with nothing highlighted.
         collect_denormalization_errors: true
         cache_headers:
-            vary: ['Content-Type', 'Authorization', 'Origin']
+            # X-Locale picks the language of the translated labels, ahead of everything RequestLocaleResolver reads.
+            vary: ['Content-Type', 'Authorization', 'Origin', !php/const App\Locale\RequestLocaleResolver::HEADER]
     use_symfony_listeners: false
     # Installing MercureBundle flips this option from off-by-default to on-by-default, so it is
     # written out rather than left to change underneath us. Broadcasting is per resource and nothing

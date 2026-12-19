@@ -261,6 +261,16 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         ], $titles);
     }
 
+    /** The language header picks the copy, so a cache in front must not hand the English one to a French page. */
+    public function test_the_catalogue_names_the_request_language_header_in_vary(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create(['locale' => 'fr']));
+        $this->client->request('GET', self::URL, [], [], ['HTTP_ACCEPT' => 'application/ld+json', 'HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(['Accept', 'Content-Type', 'Authorization', 'Origin', 'X-Locale'], $this->client->getResponse()->getVary());
+    }
+
     /** The riser is sized by the plot and lies under everything else: the Plan and the PDF read both here. */
     public function test_the_riser_is_resizable_and_on_the_floor(): void
     {
