@@ -1,13 +1,14 @@
 import { i18n } from '../i18n/index.js'
-import { channelCount, channelLabel } from '../utils/patchGrid.js'
+import { backlinePayloadRowFrom } from '../utils/backlineGrid.js'
+import { channelCount, channelLabel, payloadRowFrom } from '../utils/patchGrid.js'
 import { PATCH_DIRECTIONS } from '../utils/patchListTabs.js'
 import { backlineProviderLabel, DEFAULT_BACKLINE_PROVIDER } from './techRiderBacklineColumns.js'
 import { patchDirectionLabel } from './techRiderPatchColumns.js'
 
 /**
  * The rider sections the stage plot fills (#1466, #1467), in the order the dock, the element's panel
- * and the delete question show them. Each names its lists and the keys of what is said about it, so
- * a third section is one more entry here and its editor in the dock.
+ * and the toast after a delete show them. Each names its lists, the keys of what is said about it and
+ * how its rows are read and saved, so a third section is one more entry here and its editor in the dock.
  */
 export const PLOT_ROW_SECTIONS = Object.freeze([
   {
@@ -18,7 +19,15 @@ export const PLOT_ROW_SECTIONS = Object.freeze([
     createKey: 'band_space_tech_rider.patch_dock.create',
     limitKey: 'band_space_tech_rider.patch_dock.limit',
     missingKey: 'band_space_tech_rider.patch_suggestions.no_patch_list',
-    rowsKey: 'band_space_tech_rider.patch_dock.rows_in_patch_list',
+    /** An item's rows by list as its PUT takes them, and the revision a save of them sends. */
+    payloadRowsOf: (item) => ({
+      inputs: (item.patch_list?.inputs ?? []).map(payloadRowFrom),
+      outputs: (item.patch_list?.outputs ?? []).map(payloadRowFrom)
+    }),
+    revisionOf: (item) => item.patch_list?.revision ?? 0,
+    /** Saves rows by list, as `payloadRowsOf` reads them, over the revision they were read at. */
+    save: (store, { bandSpaceId, riderId, itemId }, rows, revision) =>
+      store.savePatchList(bandSpaceId, riderId, itemId, rows, revision),
     /** What a list's tab counts: channels, as a console uses them, a stereo row taking two. */
     tabCount: channelCount,
     /** The row's channel, once it is in the list. */
@@ -44,7 +53,12 @@ export const PLOT_ROW_SECTIONS = Object.freeze([
     createKey: 'band_space_tech_rider.backline_dock.create',
     limitKey: 'band_space_tech_rider.backline_dock.limit',
     missingKey: 'band_space_tech_rider.patch_suggestions.no_backline',
-    rowsKey: 'band_space_tech_rider.patch_dock.rows_in_backline',
+    payloadRowsOf: (item) => ({
+      backline: (item.backline?.rows ?? []).map(backlinePayloadRowFrom)
+    }),
+    revisionOf: (item) => item.backline?.revision ?? 0,
+    save: (store, { bandSpaceId, riderId, itemId }, rows, revision) =>
+      store.saveBackline(bandSpaceId, riderId, itemId, rows.backline, revision),
     tabCount: (rows) => rows.length,
     rowPosition: (suggestion) =>
       i18n.global.t('band_space_tech_rider.patch_suggestions.quantity', {
@@ -59,3 +73,9 @@ export const PLOT_ROW_SECTIONS = Object.freeze([
     }
   }
 ])
+
+export const PLOT_ROW_SECTION_TYPES = PLOT_ROW_SECTIONS.map(({ type }) => type)
+
+export const PLOT_ROW_SECTIONS_BY_TYPE = Object.freeze(
+  Object.fromEntries(PLOT_ROW_SECTIONS.map((section) => [section.type, section]))
+)

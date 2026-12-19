@@ -65,9 +65,9 @@ readonly class TechRiderStagePlotPrintLayout
     }
 
     /**
-     * @param array<array-key, mixed>   $document           the plot as stored, validated on the way in
-     * @param string                    $workspace          the export's own directory, deleted once it is printed
-     * @param array<string, list<int>>  $channelsByElement  the input channels the patch list gives each element, by its id
+     * @param array<array-key, mixed>        $document           the plot as stored, validated on the way in
+     * @param string                         $workspace          the export's own directory, deleted once it is printed
+     * @param array<string, list<list<int>>> $channelsByElement  each element's input channels by its id, a group per patch list
      *
      * @return array{view: array<string, mixed>, assets: list<string>}
      */
@@ -91,8 +91,8 @@ readonly class TechRiderStagePlotPrintLayout
                 continue;
             }
 
-            $channels = is_string($element['id'] ?? null) ? ($channelsByElement[$element['id']] ?? []) : [];
-            $printedElements[] = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channels);
+            $channelGroups = is_string($element['id'] ?? null) ? ($channelsByElement[$element['id']] ?? []) : [];
+            $printedElements[] = $this->printedElement($element, $icon, $width, $height, $stageWidth, $millimetresPerMetre, $channelGroups);
         }
 
         // Every label keeps the side the editor stored, so the channels are placed around all of them,
@@ -165,7 +165,7 @@ readonly class TechRiderStagePlotPrintLayout
      * prints beside it.
      *
      * @param array<array-key, mixed> $element
-     * @param list<int>               $channels
+     * @param list<list<int>>         $channelGroups
      *
      * @return PrintedElement
      */
@@ -176,7 +176,7 @@ readonly class TechRiderStagePlotPrintLayout
         float $height,
         float $stageWidth,
         float $millimetresPerMetre,
-        array $channels,
+        array $channelGroups,
     ): array {
         $footprint = $this->footprint($element, $icon, $stageWidth);
         $rotation = is_int($element['rotation'] ?? null) ? $element['rotation'] : 0;
@@ -197,7 +197,7 @@ readonly class TechRiderStagePlotPrintLayout
             'label' => $label,
             'label_side' => TechRiderStagePlotLabelSide::tryFrom(is_string($element['label_side'] ?? null) ? $element['label_side'] : '')
                 ?? TechRiderStagePlotLabelSide::Below,
-            'channels' => self::channelRanges($channels),
+            'channels' => self::channelGroups($channelGroups),
         ];
     }
 
@@ -303,6 +303,16 @@ readonly class TechRiderStagePlotPrintLayout
     private static function textWidth(string $text): float
     {
         return mb_strlen($text) * self::LABEL_FONT_SIZE_MM * self::LABEL_CHARACTER_EM;
+    }
+
+    /**
+     * Each patch list's channels in the order the lists print, « 1-8 / 1-6 », or null for none.
+     *
+     * @param list<list<int>> $groups
+     */
+    private static function channelGroups(array $groups): ?string
+    {
+        return $groups === [] ? null : implode(' / ', array_map(self::channelRanges(...), $groups));
     }
 
     /**

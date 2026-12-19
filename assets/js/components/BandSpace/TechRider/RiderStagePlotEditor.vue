@@ -254,8 +254,12 @@ import { useI18n } from 'vue-i18n'
 import { useActionToast } from '../../../composables/useActionToast.js'
 import { useBandLayoutFocus } from '../../../composables/useBandLayoutFocus.js'
 import { useEditHistory } from '../../../composables/useEditHistory.js'
+import { useOffDockRowSections } from '../../../composables/useOffDockRowSections.js'
 import { useSnapshotAutosave } from '../../../composables/useSnapshotAutosave.js'
-import { PLOT_ROW_SECTIONS } from '../../../constants/plotRowSections.js'
+import {
+  PLOT_ROW_SECTION_TYPES,
+  PLOT_ROW_SECTIONS_BY_TYPE
+} from '../../../constants/plotRowSections.js'
 import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_RISER_SIZE,
@@ -280,7 +284,6 @@ import { parsePanels } from '../../../utils/stagePlotPanels.js'
 import {
   contextFor,
   linkedRow,
-  linkedRowCounts,
   placedEntries,
   ROW_LISTS,
   resizedRiserLine,
@@ -288,6 +291,7 @@ import {
   suggestedRows,
   suggestionsFor
 } from '../../../utils/stagePlotPatch.js'
+import { linkedRowsBySection, rowSectionItems } from '../../../utils/stagePlotRowSections.js'
 import { pdfPlotWidth, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
 import { isWebglAvailable } from '../../../utils/webglSupport.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
@@ -553,17 +557,41 @@ function followRiserSize({ id, previous }) {
   if (line) dockRef.value?.renameBacklineRow(line.row, line.name)
 }
 
-/** The rows linked to `element`, section by section, or null when it has none. */
+/** The sections the dock shows, whose editors save their rows. */
+const shownItemIds = () => dockRef.value?.shownItemIds ?? []
+
+/**
+ * Every patch list and backline of the rider with its rows now: as the dock edits them for the
+ * sections it shows, as the plot's history holds them for the others (#1486).
+ */
+function riderRowSections() {
+  const shown = shownItemIds()
+
+  return rowSectionItems(techRidersStore.activeTechRider?.items ?? [], PLOT_ROW_SECTION_TYPES).map(
+    (item) => ({
+      title: item.title,
+      rows: shown.includes(item.id)
+        ? dockRowsOf(item.type)
+        : (offDockSections.rowsOf(item.id) ?? {})
+    })
+  )
+}
+
+function dockRowsOf(type) {
+  const { lists } = PLOT_ROW_SECTIONS_BY_TYPE[type]
+
+  return Object.fromEntries(lists.map((list) => [list, plotRows.value[list] ?? []]))
+}
+
+/** The rows linked to `element`, named by section, or null when it has none. */
 function linkedRowsText(element) {
-  const counts = linkedRowCounts(plotRows.value, element.id)
-  const sectionCounts = PLOT_ROW_SECTIONS.map((section) => ({
-    section,
-    count: section.lists.reduce((sum, list) => sum + (counts[list] ?? 0), 0)
-  })).filter(({ count }) => count > 0)
+  const sectionCounts = linkedRowsBySection(riderRowSections(), element.id)
   if (sectionCounts.length === 0) return null
 
   return new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
-    sectionCounts.map(({ section, count }) => t(section.rowsKey, count))
+    sectionCounts.map(({ section, count }) =>
+      t('band_space_tech_rider.history.rows_in_section', { section: section.title, count }, count)
+    )
   )
 }
 
@@ -853,8 +881,8 @@ function duplicateElement(id) {
 }
 
 /**
- * Its linked rows go with it, in the same step: they described this element. Nothing asks first,
- * the toast's « Annuler » brings both back.
+ * Its linked rows go with it, in the same step, from every patch list and backline of the rider: they
+ * described this element. Nothing asks first, the toast's « Annuler » brings both back.
  */
 function removeElement(id) {
   const index = elements.findIndex((element) => element.id === id)
@@ -868,6 +896,7 @@ function removeElement(id) {
     if (selectedId.value === id) selectedId.value = null
     if (pointedId.value === id) pointedId.value = null
     dockRef.value?.removeRows(rowMatcher(id))
+    offDockSections.removeRows(rowMatcher(id))
   })
 
   offerUndo(
@@ -946,11 +975,15 @@ const { markSaved, shouldReseed } = useSnapshotAutosave({
 // Undo and redo (#1483) ----------------------------------------------------------------------
 
 /**
- * A step is the plot and the dock's rows together, so « Annuler » after removing a drum kit brings
- * back the kit and its rows at once.
+ * A step is the plot, the dock's rows and those of the rider's other patch lists and backlines
+ * together, so « Annuler » after removing a drum kit brings back the kit and all its rows at once.
  */
 function historySnapshot() {
-  return JSON.stringify({ plot: toPlot(), rows: dockRef.value?.rowsSnapshot() ?? {} })
+  return JSON.stringify({
+    plot: toPlot(),
+    rows: dockRef.value?.rowsSnapshot() ?? {},
+    offDock: offDockSections.snapshot()
+  })
 }
 
 /**
@@ -958,13 +991,23 @@ function historySnapshot() {
  * the step left alone stays as it is on screen.
  */
 function restoreSnapshot(snapshot) {
-  const { plot, rows } = JSON.parse(snapshot)
+  const { plot, rows, offDock } = JSON.parse(snapshot)
   if (JSON.stringify(plot) !== serialise()) applyPlot(plot)
   dockRef.value?.restoreRows(rows)
+  offDockSections.restore(offDock)
 }
 
+// Saved as soon as a step changes them, since no editor of theirs is on screen to do it.
+const offDockSections = useOffDockRowSections({
+  bandSpaceId: () => props.bandSpaceId,
+  riderId: () => props.riderId,
+  shownItemIds,
+  onReplaced: () => resetHistory()
+})
+
 // Every replacement from the server resets it, so an undo never brings back what another member
-// saved over: the plot reseeded below, the rows reseeded or reloaded after a 409, another section.
+// saved over: the plot reseeded below, the rows reseeded or reloaded after a 409, another section,
+// the rows of a section the dock does not show.
 const {
   canUndo,
   canRedo,

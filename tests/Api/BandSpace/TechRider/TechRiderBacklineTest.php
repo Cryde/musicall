@@ -233,6 +233,42 @@ class TechRiderBacklineTest extends ApiTestCase
         );
     }
 
+    public function test_a_backline_past_64_rows_is_refused(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $this->seedRows($item, ['Ampli basse']);
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'rows' => array_fill(0, TechRiderBacklineRows::MAX_ROWS + 1, ['name' => 'Pupitre']),
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderBacklineRows::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'rows',
+                    'message' => 'Un backline ne peut pas dépasser 64 lignes',
+                    'code' => TechRiderBacklineRows::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'rows: Un backline ne peut pas dépasser 64 lignes',
+            'type' => '/validation_errors/' . TechRiderBacklineRows::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'rows: Un backline ne peut pas dépasser 64 lignes',
+        ]);
+        $this->assertSame(
+            ['Ampli basse'],
+            array_map(
+                static fn ($row): string => $row->name,
+                self::getContainer()->get(TechRiderBacklineRowRepository::class)->findByItem($item),
+            ),
+        );
+    }
+
     public function test_a_quantity_below_one_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();

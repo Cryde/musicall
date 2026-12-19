@@ -297,8 +297,8 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * @param list<string>             $assets            collects the stage plot pictures this item needs
-     * @param array<string, list<int>> $channelsByElement from inputChannelsByElement()
+     * @param list<string>                   $assets            collects the stage plot pictures this item needs
+     * @param array<string, list<list<int>>> $channelsByElement from inputChannelsByElement()
      *
      * @return array<string, mixed>
      */
@@ -438,8 +438,8 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * @param list<string>             $assets
-     * @param array<string, list<int>> $channelsByElement
+     * @param list<string>                   $assets
+     * @param array<string, list<list<int>>> $channelsByElement
      *
      * @return array<string, mixed>
      */
@@ -452,29 +452,34 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * The input channels each plot element has in the patch lists the document prints (#1466). A row
-     * whose element is gone is never looked up.
+     * The input channels each plot element has in the patch lists the document prints (#1466): one
+     * group per list that gives it some, in print order, since each list numbers its own channels
+     * (#1486). A row whose element is gone is never looked up.
      *
      * @param list<TechRiderItem> $items from printedItems()
      *
-     * @return array<string, list<int>>
+     * @return array<string, list<list<int>>>
      */
     private function inputChannelsByElement(array $items): array
     {
-        $channels = [];
+        $groups = [];
         foreach ($items as $item) {
             if ($item->type !== TechRiderItemType::PatchList) {
                 continue;
             }
 
+            $channels = [];
             foreach ($item->patchRows as $row) {
                 if ($row->direction === TechRiderPatchDirection::Input && $row->elementId !== null) {
                     $channels[$row->elementId] = [...$channels[$row->elementId] ?? [], ...$row->channels()];
                 }
             }
+            foreach ($channels as $elementId => $elementChannels) {
+                $groups[$elementId][] = $elementChannels;
+            }
         }
 
-        return $channels;
+        return $groups;
     }
 
     /**
