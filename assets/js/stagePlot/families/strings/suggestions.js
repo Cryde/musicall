@@ -13,7 +13,7 @@ export const SUGGESTIONS = {
     items: [
       input('vla', 'VLA', 'DPA 4099', { stand: 'Pince', phantom: true }),
       input('di', 'VLA DI', 'DI active', { phantom: true, checked: false }),
-      backline('stand', 'Stand alto')
+      backline('stand', { fr: 'Stand alto', en: 'Viola stand' })
     ]
   },
   cello: {
@@ -21,7 +21,7 @@ export const SUGGESTIONS = {
     items: [
       input('vc', 'VC', 'DPA 4099', { stand: 'Pince', phantom: true }),
       input('di', 'VC DI', 'DI active', { phantom: true, checked: false }),
-      backline('chair', 'Chaise sans accoudoirs')
+      backline('chair', { fr: 'Chaise sans accoudoirs', en: 'Armless chair' })
     ]
   },
   harp: {
@@ -29,7 +29,7 @@ export const SUGGESTIONS = {
     items: [
       input('harp', 'HARP', 'C414', { stand: 'Grand pied perche', phantom: true }),
       input('di', 'HARP DI', 'DI active', { phantom: true, checked: false }),
-      backline('bench', 'Banquette de harpe')
+      backline('bench', { fr: 'Banquette de harpe', en: 'Harp bench' })
     ]
   },
   banjo: {
@@ -37,7 +37,7 @@ export const SUGGESTIONS = {
     items: [
       input('banjo', 'BANJO', 'KM 184', { stand: 'Petit pied perche', phantom: true }),
       input('di', 'BANJO DI', 'DI active', { phantom: true, checked: false }),
-      backline('stand', 'Stand guitare')
+      backline('stand', { fr: 'Stand guitare', en: 'Guitar stand' })
     ]
   },
   mandolin: {
@@ -45,7 +45,7 @@ export const SUGGESTIONS = {
     items: [
       input('mando', 'MANDO', 'KM 184', { stand: 'Petit pied perche', phantom: true }),
       input('di', 'MANDO DI', 'DI active', { phantom: true, checked: false }),
-      backline('stand', 'Stand mandoline')
+      backline('stand', { fr: 'Stand mandoline', en: 'Mandolin stand' })
     ]
   },
   ukulele: {
@@ -57,7 +57,7 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stand', 'Stand ukulélé')
+      backline('stand', { fr: 'Stand ukulélé', en: 'Ukulele stand' })
     ]
   },
   bouzouki: {
@@ -69,7 +69,7 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stand', 'Stand guitare')
+      backline('stand', { fr: 'Stand guitare', en: 'Guitar stand' })
     ]
   },
   oud: {
@@ -77,14 +77,14 @@ export const SUGGESTIONS = {
     items: [
       input('oud', 'OUD', 'KM 184', { stand: 'Petit pied perche', phantom: true }),
       input('di', 'OUD DI', 'DI active', { phantom: true, checked: false }),
-      backline('stand', 'Stand oud')
+      backline('stand', { fr: 'Stand oud', en: 'Oud stand' })
     ]
   },
   sitar: {
     group: 'guitars',
     items: [
       input('sitar', 'SITAR', 'KM 184', { stand: 'Petit pied perche', phantom: true }),
-      backline('rug', 'Tapis et coussin')
+      backline('rug', { fr: 'Tapis et coussin', en: 'Rug and cushion' })
     ]
   }
 }

@@ -22,7 +22,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 
 use function Symfony\Component\String\u;
@@ -38,6 +40,10 @@ use function Symfony\Component\String\u;
  *
  * Bytes rather than a stream, for the reason SetlistPdfRenderer records: GotenbergFileResult::stream()
  * builds its own Content-Disposition with no ASCII fallback, which is the #731 crash.
+ *
+ * The whole render runs in the rider's language (#1498), whatever the member exporting it reads the
+ * site in: every word the document prints goes through the translator, the catalogue's names and the
+ * members' instruments included.
  */
 readonly class TechRiderPdfRenderer
 {
@@ -70,12 +76,19 @@ readonly class TechRiderPdfRenderer
         private TechRiderAttachmentReader $attachmentReader,
         private TechRiderItemEmptiness $emptiness,
         private TechRiderStagePlotPrintLayout $stagePlotLayout,
+        private LocaleSwitcher $localeSwitcher,
+        private TranslatorInterface $translator,
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
     ) {
     }
 
     public function render(TechRider $rider): string
+    {
+        return $this->localeSwitcher->runWithLocale($rider->language->value, fn (): string => $this->renderInLanguage($rider));
+    }
+
+    private function renderInLanguage(TechRider $rider): string
     {
         $filesystem = new Filesystem();
         $workspace = sprintf('%s/tech-rider-%s', sys_get_temp_dir(), bin2hex(random_bytes(8)));
@@ -102,7 +115,7 @@ readonly class TechRiderPdfRenderer
         /** @var list<string> $pendingAssets */
         $pendingAssets = [];
         $isFirstHtmlSegment = true;
-        $generatedAt = (new \DateTimeImmutable())->format('d/m/Y');
+        $generatedAt = (new \DateTimeImmutable())->format($rider->language->dateFormat());
 
         // The first run of rider content opens with the compact header (#1090), so an ordinary rider
         // has no cover page. A run with nothing in it renders nothing, with one exception: page 1 must
@@ -225,9 +238,11 @@ readonly class TechRiderPdfRenderer
             )
             // Shortened, so a long name cannot wrap onto a second line the bottom margin would clip.
             ->footer('pdf/tech_rider/_page_footer.html.twig', [
+                'lang' => $rider->language->value,
                 'band_name' => mb_strimwidth($rider->bandSpace->name, 0, self::FOOTER_NAME_WIDTH, '…'),
                 'rider_name' => mb_strimwidth($rider->name, 0, self::FOOTER_NAME_WIDTH, '…'),
-                'generated_at' => $generatedAt,
+                'issued_on' => $this->translator->trans('band_space.tech_rider.pdf.footer_issued_on', ['date' => $generatedAt]),
+                'page' => $this->translator->trans('band_space.tech_rider.pdf.page'),
                 'numbered' => $numbered,
             ])
             ->printBackground()
@@ -343,8 +358,8 @@ readonly class TechRiderPdfRenderer
         usort($rows, static fn (TechRiderPatchRow $a, TechRiderPatchRow $b): int => $a->position <=> $b->position);
 
         return [
-            'inputs' => self::patchTable(TechRiderPatchDirection::Input, $rows),
-            'outputs' => self::patchTable(TechRiderPatchDirection::Output, $rows),
+            'inputs' => $this->patchTable(TechRiderPatchDirection::Input, $rows),
+            'outputs' => $this->patchTable(TechRiderPatchDirection::Output, $rows),
         ];
     }
 
@@ -353,7 +368,7 @@ readonly class TechRiderPdfRenderer
      *
      * @return array{label: string, columns: list<array{field: string, property: string, label: string, to_specify: bool}>, rows: list<TechRiderPatchRow>}
      */
-    private static function patchTable(TechRiderPatchDirection $direction, array $rows): array
+    private function patchTable(TechRiderPatchDirection $direction, array $rows): array
     {
         $rows = array_values(array_filter($rows, static fn (TechRiderPatchRow $row): bool => $row->direction === $direction));
         $columns = array_values(array_filter(
@@ -362,12 +377,12 @@ readonly class TechRiderPdfRenderer
         ));
 
         return [
-            'label' => $direction->label(),
+            'label' => $direction->trans($this->translator),
             'columns' => array_map(
-                static fn (TechRiderPatchColumn $column): array => [
+                fn (TechRiderPatchColumn $column): array => [
                     'field' => $column->value,
                     'property' => u($column->value)->camel()->toString(),
-                    'label' => $column->label(),
+                    'label' => $column->trans($this->translator),
                     // A blank cell here prints « à préciser », as the readiness card counts it (riderCompleteness.js).
                     'to_specify' => $direction === TechRiderPatchDirection::Input
                         && in_array($column, [TechRiderPatchColumn::Name, TechRiderPatchColumn::Microphone], true),
@@ -402,7 +417,7 @@ readonly class TechRiderPdfRenderer
     }
 
     /**
-     * The provider prints as its label: the venue reads « L'organisateur », not a stored value.
+     * The provider prints as its name: the venue reads « L'organisateur », not a stored value.
      *
      * @return array<string, mixed>
      */
@@ -412,13 +427,13 @@ readonly class TechRiderPdfRenderer
         usort($rows, static fn (TechRiderBacklineRow $a, TechRiderBacklineRow $b): int => $a->position <=> $b->position);
 
         return [
-            'rows' => array_map(static fn (TechRiderBacklineRow $row): array => [
+            'rows' => array_map(fn (TechRiderBacklineRow $row): array => [
                 'quantity' => $row->quantity,
                 'name' => $row->name,
-                'provided_by' => $row->providedBy->label(),
+                'provided_by' => $row->providedBy->trans($this->translator),
                 'note' => $row->note,
             ], $rows),
-            'columns' => array_map(static fn (TechRiderBacklineColumn $column): string => $column->label(), TechRiderBacklineColumn::cases()),
+            'columns' => array_map(fn (TechRiderBacklineColumn $column): string => $column->trans($this->translator), TechRiderBacklineColumn::cases()),
         ];
     }
 
@@ -492,7 +507,13 @@ readonly class TechRiderPdfRenderer
             'rider' => $rider,
             'items' => $items,
             'with_header' => $withHeader,
-            'generated_at' => $generatedAt,
+            'words' => [
+                'issued_on' => $this->translator->trans('band_space.tech_rider.pdf.issued_on', ['date' => $generatedAt]),
+                'to_specify' => $this->translator->trans('band_space.tech_rider.pdf.to_specify'),
+                'patch_list_empty' => $this->translator->trans('band_space.tech_rider.pdf.patch_list_empty'),
+                'contacts_empty' => $this->translator->trans('band_space.tech_rider.pdf.contacts_empty'),
+                'stage_plot_empty' => $this->translator->trans('band_space.tech_rider.pdf.stage_plot_empty'),
+            ],
             'font_family' => self::FONT_FAMILY,
             'font_regular_file' => self::FONT_REGULAR_FILE,
             'font_bold_file' => self::FONT_BOLD_FILE,

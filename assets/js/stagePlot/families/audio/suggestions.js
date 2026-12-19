@@ -23,7 +23,7 @@ export const SUGGESTIONS = {
   wedge_monitor: {
     group: 'monitors',
     naming: 'label',
-    items: [output('monitor', 'RETOUR', 'Wedge 15"')]
+    items: [output('monitor', { fr: 'RETOUR', en: 'MON' }, 'Wedge 15"')]
   },
   in_ear_pack: {
     group: 'monitors',

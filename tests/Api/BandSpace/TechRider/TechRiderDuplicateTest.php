@@ -7,6 +7,7 @@ use App\Entity\BandSpace\TechRider;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\TechRiderItemType;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
 use App\Repository\BandSpace\TechRiderItemRepository;
@@ -176,6 +177,7 @@ class TechRiderDuplicateTest extends ApiTestCase
             'id' => $copyId,
             'band_space_id' => (string) $bandSpace->id,
             'name' => 'Rider 2027',
+            'language' => 'fr',
             'created_by_username' => $user->username,
             'archive_datetime' => null,
             'creation_datetime' => $body['creation_datetime'],
@@ -425,6 +427,42 @@ class TechRiderDuplicateTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->assertNull($this->getResponseAsArray()['archive_datetime']);
+    }
+
+    /** One rider, one language: the copy is where a translation starts, from its source's language (#1498). */
+    public function test_the_copy_keeps_the_language_of_its_source(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $source = TechRiderFactory::new([
+            'bandSpace' => $bandSpace,
+            'name' => 'UK tour',
+            'language' => TechRiderLanguage::English,
+        ])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', $this->duplicateUrl($bandSpace, $source), ['name' => 'UK tour 2027'], self::HEADERS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $copy = self::getContainer()->get(TechRiderRepository::class)->findOneBy(['name' => 'UK tour 2027']);
+        $this->assertInstanceOf(TechRider::class, $copy);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRider',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/tech_riders/' . $copy->id,
+            '@type' => 'TechRider',
+            'id' => $copy->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'name' => 'UK tour 2027',
+            'language' => 'en',
+            'created_by_username' => $user->username,
+            'archive_datetime' => null,
+            'creation_datetime' => $copy->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'items' => [],
+            'item_count' => 0,
+        ]);
+        $this->assertSame(TechRiderLanguage::English, $copy->language);
     }
 
     public function test_the_duplication_is_recorded_in_the_activity_feed(): void

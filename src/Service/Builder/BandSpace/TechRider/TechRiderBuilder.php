@@ -68,6 +68,7 @@ readonly class TechRiderBuilder
         $dto->id = (string) $entity->id;
         $dto->bandSpaceId = (string) $entity->bandSpace->id;
         $dto->name = $entity->name;
+        $dto->language = $entity->language->value;
         $dto->createdByUsername = $entity->createdBy->username;
         $dto->createdByDisplayName = $this->memberNames->nameOf($entity->createdBy, $dto->bandSpaceId);
         $dto->archiveDatetime = $entity->archiveDatetime;

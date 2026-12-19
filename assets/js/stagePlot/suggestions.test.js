@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { MONITOR_TYPES, PATCH_STANDS } from '../constants/techRiderPatchOptions.js'
+import {
+  DI_TYPES,
+  MONITOR_TYPES,
+  PATCH_STANDS,
+  patchOptionsIn
+} from '../constants/techRiderPatchOptions.js'
+import { RIDER_LANGUAGES } from '../utils/riderLanguage.js'
 import { GROUP_ORDER, NAMING_RULES, ROLE_KEYS } from '../utils/stagePlotPatch.js'
 import { BUILDERS } from './registry.js'
 import { FAMILY_SUGGESTIONS, SUGGESTIONS } from './suggestions.js'
@@ -65,13 +71,68 @@ describe('stage plot suggestions', () => {
       items
         .filter(
           (row) =>
-            (row.list === 'inputs' && !PATCH_STANDS.includes(row.stand)) ||
-            (row.list === 'outputs' && !MONITOR_TYPES.includes(row.type))
+            (row.list === 'inputs' && !patchOptionsIn(PATCH_STANDS, 'fr').includes(row.stand)) ||
+            (row.list === 'outputs' && !patchOptionsIn(MONITOR_TYPES, 'fr').includes(row.type))
         )
         .map((row) => `${slug}:${row.key}`)
     )
 
     assert.deepEqual(offTheList, [])
+  })
+
+  // The plot writes its rows in the rider's language (#1498), from the patch list's own lists.
+  it('writes every stand, monitor type and DI once in each rider language', () => {
+    for (const options of [PATCH_STANDS, MONITOR_TYPES, DI_TYPES]) {
+      for (const language of RIDER_LANGUAGES) {
+        const written = patchOptionsIn(options, language)
+        assert.ok(written.every((option) => option?.trim()))
+        assert.equal(new Set(written).size, written.length)
+      }
+    }
+  })
+
+  // A microphone model is trade English, written once; a DI follows the list of DI boxes.
+  it('proposes a microphone by its model or from the list of DI boxes', () => {
+    const offTheList = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+      items
+        .filter((row) => row.microphone !== undefined)
+        .filter(
+          (row) =>
+            typeof row.microphone !== 'string' ||
+            (/\bDI\b/.test(row.microphone) &&
+              !patchOptionsIn(DI_TYPES, 'fr').includes(row.microphone))
+        )
+        .map((row) => `${slug}:${row.key}`)
+    )
+
+    assert.deepEqual(offTheList, [])
+  })
+
+  it('names each line of backline in every rider language', () => {
+    const unnamed = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+      items
+        .filter((row) => row.list === 'backline')
+        .filter(
+          (row) =>
+            typeof row.name !== 'object' ||
+            RIDER_LANGUAGES.some((language) => !row.name[language]?.trim())
+        )
+        .map((row) => `${slug}:${row.list}:${row.key}`)
+    )
+
+    assert.deepEqual(unnamed, [])
+  })
+
+  // Input names are trade English, written once; a name written per language has to be written in each.
+  it('writes a name given per language in every rider language', () => {
+    const halfWritten = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+      items
+        .filter((row) => typeof row.name === 'object')
+        .filter((row) => RIDER_LANGUAGES.some((language) => !row.name[language]?.trim()))
+        .map((row) => `${slug}:${row.list}:${row.key}`)
+    )
+
+    assert.deepEqual(halfWritten, [])
   })
 
   // The parts of a kit name the same gear with the kit's keys, so beside a kit they start unchecked.

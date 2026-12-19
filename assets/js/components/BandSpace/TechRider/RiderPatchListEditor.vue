@@ -28,6 +28,7 @@
             :element-names="elementNames ?? plotElementNames"
             :highlighted-element-id="highlightedElementId"
             :selectable-links="selectableLinks"
+            :language="techRidersStore.activeRiderLanguage"
             @cell-left="flush"
             @row-hover="(elementId) => emit('row-hover', elementId)"
             @select-element="(elementId) => emit('select-element', elementId)"

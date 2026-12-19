@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\State\Processor\BandSpace\TechRider\TechRiderDeleteProcessor;
 use App\State\Processor\BandSpace\TechRider\TechRiderUnarchiveProcessor;
 use App\State\Processor\BandSpace\TechRider\TechRiderUpdateProcessor;
@@ -113,6 +114,11 @@ class TechRiderResource
     #[Assert\Length(max: 255, maxMessage: 'common.name.too_long')]
     #[Groups([self::LIST, self::ITEM])]
     public string $name;
+
+    /** TechRiderProvider fills it before a PATCH merges, so a PATCH that leaves it out keeps it. */
+    #[Assert\Choice(callback: [TechRiderLanguage::class, 'values'], message: 'band_space.tech_rider.language_unknown')]
+    #[Groups([self::LIST, self::ITEM])]
+    public string $language;
 
     #[Groups([self::LIST, self::ITEM])]
     public string $createdByUsername;

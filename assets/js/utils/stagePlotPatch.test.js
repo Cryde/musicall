@@ -764,3 +764,119 @@ describe("a riser's line (#1490)", () => {
     assert.equal(resizedRiserLine(resized, previous, plotWith(rows)).row, rows[2])
   })
 })
+
+describe('on an English rider (#1498)', () => {
+  const english = (elements, rows = {}) => ({
+    ...plotOf(elements, { backline: [], ...rows }),
+    language: 'en'
+  })
+  const ENGLISH_ICONS = {
+    ...ICONS,
+    wedge_monitor: {
+      slug: 'wedge_monitor',
+      label: 'Retour de scène',
+      document_labels: { fr: 'Retour de scène', en: 'Wedge monitor' }
+    },
+    riser: {
+      slug: 'riser',
+      label: 'Praticable',
+      is_resizable: true,
+      document_labels: { fr: 'Praticable', en: 'Riser' }
+    }
+  }
+
+  it('proposes English stands and backline lines, the input names as they are', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const added = placing(kit, english([kit]))
+
+    assert.deepEqual(
+      added.inputs.map((row) => [row.name, row.microphone, row.stand]),
+      [
+        ['KICK IN', 'Beta 91A', 'None'],
+        ['KICK OUT', 'Beta 52A', 'Short boom stand'],
+        ['SNARE TOP', 'SM57', 'Short boom stand'],
+        ['HI-HAT', 'SM81', 'Short boom stand'],
+        ['TOM 1', 'e604', 'Clamp'],
+        ['TOM 2', 'e604', 'Clamp'],
+        ['FLOOR TOM', 'e604', 'Clamp'],
+        ['OH', 'KM 184', 'Tall boom stand']
+      ]
+    )
+    assert.deepEqual(
+      added.backline.map((row) => [row.quantity, row.name]),
+      [
+        [1, '22" kick drum and pedal'],
+        [1, '14" snare drum and stand'],
+        [1, 'Hi-hat and stand'],
+        [1, '10", 12" and 16" toms'],
+        [2, 'Boom cymbal stands'],
+        [1, 'Drum rug'],
+        [1, 'Drum throne']
+      ]
+    )
+  })
+
+  it('writes a DI, a monitor and its type in English', () => {
+    const di = element('di', 'di_box', 0.9, 0.9)
+    const wedge = element('w', 'wedge_monitor', 0.5, 0.9, 'Wedge monitor')
+    const iem = element('i', 'in_ear_pack', 0.1, 0.9, '')
+    const plot = { ...english([di, wedge, iem]), iconsBySlug: ENGLISH_ICONS }
+
+    assert.deepEqual(
+      placing(di, plot).inputs.map((row) => [row.name, row.microphone, row.stand]),
+      [['DI', 'Active DI', 'None']]
+    )
+    // Its catalogue name in the rider's language is no label of its own.
+    assert.deepEqual(
+      placing(wedge, plot).outputs.map((row) => [row.name, row.monitor_type]),
+      [['MON', 'Wedge 15"']]
+    )
+    assert.deepEqual(
+      placing(iem, plot).outputs.map((row) => [row.name, row.monitor_type]),
+      [['IEM', 'Wireless in-ear, stereo']]
+    )
+  })
+
+  it('names the gear a neighbour already counts in English', () => {
+    const kit = element('kit', 'drum_kit', 0.5, 0.3)
+    const stool = element('stool', 'drum_stool', 0.5, 0.4)
+    const plot = english([kit, stool], { backline: [linked('kit', 'throne', null)] })
+
+    assert.deepEqual(contextFor(stool, plot).hints, [
+      {
+        key: 'band_space_tech_rider.patch_suggestions.shared_gear_unchecked',
+        params: { neighbours: 'Batterie', rows: 'Drum throne' },
+        remove: null
+      }
+    ])
+  })
+
+  it('names a riser from its size with English decimals', () => {
+    const riser = { ...element('r', 'riser', 0.5, 0.2, 'Riser'), width: 2.5, depth: 1.5 }
+    const plot = { ...english([riser]), iconsBySlug: ENGLISH_ICONS }
+
+    assert.deepEqual(
+      placing(riser, plot).backline.map((row) => row.name),
+      ['Riser 2.5 × 1.5 m']
+    )
+  })
+
+  it('follows the resize of a line it named in English, never one written in French', () => {
+    const resized = { ...element('r', 'riser', 0.5, 0.2, 'Riser'), width: 2.5, depth: 2 }
+    const plotWith = (name) => ({
+      rows: { backline: [{ element_id: 'r', suggestion: 'riser', name }] },
+      stage: STAGE,
+      iconsBySlug: ENGLISH_ICONS,
+      language: 'en'
+    })
+
+    assert.equal(
+      resizedRiserLine(resized, { width: 2, depth: 2 }, plotWith('Riser 2 × 2 m')).name,
+      'Riser 2.5 × 2 m'
+    )
+    assert.equal(
+      resizedRiserLine(resized, { width: 2, depth: 2 }, plotWith('Praticable 2 × 2 m')),
+      null
+    )
+  })
+})

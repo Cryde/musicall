@@ -127,10 +127,15 @@ const scheduler = createPdfPreviewScheduler({
   }
 })
 
-// What the PDF prints. The store replaces these once the server has taken a change, and a reorder
-// ahead of its answer, which the debounce almost always outlasts; archiving changes neither.
+// What the PDF prints, and the language it prints in. The store replaces these once the server has
+// taken a change, and a reorder ahead of its answer, which the debounce almost always outlasts;
+// archiving changes none.
 watch(
-  () => [techRidersStore.activeTechRider?.items, techRidersStore.activeTechRider?.name],
+  () => [
+    techRidersStore.activeTechRider?.items,
+    techRidersStore.activeTechRider?.name,
+    techRidersStore.activeTechRider?.language
+  ],
   () => scheduler.changed()
 )
 

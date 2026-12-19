@@ -7,6 +7,7 @@ use App\Entity\BandSpace\TechRider;
 use App\Enum\BandSpace\TechRiderBacklineProvider;
 use App\Enum\BandSpace\TechRiderColour;
 use App\Enum\BandSpace\TechRiderItemType;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Repository\BandSpace\TechRiderRepository;
 use App\Service\BandSpace\TechRider\TechRiderPdfRenderer;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Sensiolabs\GotenbergBundle\Exception\ClientException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -325,6 +327,18 @@ class TechRiderPdfExportTest extends ApiTestCase
         yield 'the object is missing from storage' => ['missing-bytes', 'introuvable dans le stockage'];
         yield 'it is not really a pdf' => ['not-a-pdf', 'pas un PDF valide'];
         yield 'it is password protected' => ['encrypted', 'protégé par un mot de passe'];
+    }
+
+    /** A refusal is printed in the rider's language, its size written as that language writes it (#1498). */
+    public function test_an_english_rider_names_an_unusable_attachment_in_english(): void
+    {
+        [$user, $bandSpace, $rider] = $this->seed(language: TechRiderLanguage::English);
+        $this->addPdfAttachment($user, $bandSpace, $rider, position: 0, degrade: 'huge');
+
+        $html = $this->render($bandSpace, $rider)->lastCall()['documents']['index.html'];
+
+        $this->assertStringContainsString('File too large to be included (400.0 MB). Send it separately.', $html);
+        $this->assertStringNotContainsString('volumineux', $html);
     }
 
     /**
@@ -1087,19 +1101,115 @@ class TechRiderPdfExportTest extends ApiTestCase
         $this->assertLessThan(strpos($html, 'Troisième'), strpos($html, 'Deuxième'));
     }
 
+    /**
+     * The venue reads an English rider in English (#1498): every word the document prints, the date, the
+     * column heads, who brings each line, the colours and the catalogue's names. What the band wrote stays
+     * as written. The translator is left on French, so the rider is what decides.
+     */
+    public function test_an_english_rider_prints_in_english(): void
+    {
+        [, $bandSpace, $rider] = $this->seed('UK tour', language: TechRiderLanguage::English);
+        $patchList = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $patchList, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0,
+            'name' => 'KICK IN', 'stand' => 'Short boom stand', 'phantomPower' => true, 'routing' => 'Split A1', 'colour' => TechRiderColour::Red,
+        ])->create();
+        TechRiderPatchRowFactory::new([
+            'item' => $patchList, 'direction' => TechRiderPatchDirection::Output, 'channel' => 1, 'position' => 0,
+            'name' => 'MON 1', 'monitorType' => 'Wedge 15"',
+        ])->create();
+        $backline = TechRiderItemFactory::new([
+            'techRider' => $rider, 'type' => TechRiderItemType::Backline, 'title' => 'Backline', 'position' => 1,
+        ])->create();
+        TechRiderBacklineRowFactory::new(['item' => $backline, 'name' => 'Bass amp', 'providedBy' => TechRiderBacklineProvider::Band, 'position' => 0])->create();
+        TechRiderBacklineRowFactory::new(['item' => $backline, 'name' => 'Drum rug', 'position' => 1])->create();
+        TechRiderItemFactory::new(['techRider' => $rider, 'type' => TechRiderItemType::StagePlot, 'title' => 'Stage plot', 'position' => 2, 'content' => [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 10],
+            'elements' => [['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5, 'label' => 'Batterie']],
+            'legend' => [['icon' => 'kick_drum', 'label' => ''], ['icon' => 'drum_kit', 'label' => 'Batterie']],
+        ]])->create();
+
+        $documents = $this->render($bandSpace, $rider)->lastCall()['documents'];
+        $html = $documents['index.html'];
+
+        $this->assertStringStartsWith("<!DOCTYPE html>\n<html lang=\"en\">", $html);
+        $this->assertMatchesRegularExpression('#<div class="rider-header-date">Issued on \d{1,2} [A-Z][a-z]+ \d{4}</div>#', $html);
+        $this->assertStringContainsString('<p class="patch-caption">Inputs</p>', $html);
+        $this->assertStringContainsString('<p class="patch-caption">Monitors</p>', $html);
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Channel</th>\s*<th>Name</th>\s*<th>Mic</th>\s*<th>Stand</th>\s*<th class="flag">48V</th>\s*<th>Routing</th>\s*<th>Colour</th>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>KICK IN</td>\s*<td class="to-specify">to be confirmed</td>\s*<td>Short boom stand</td>\s*<td class="flag">48V</td>\s*<td>Split A1</td>\s*<td>\s*<span class="chip" style="background:\#dc2626"></span>Red\s*</td>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<th class="num">Channel</th>\s*<th>Name</th>\s*<th>Mic</th>\s*<th>Type</th>\s*<th>Routing</th>\s*<th>Colour</th>#', $html);
+        $this->assertMatchesRegularExpression('#<th class="num">Qty</th>\s*<th>Item</th>\s*<th>Provided by</th>\s*<th>Note</th>#', $html);
+        $this->assertMatchesRegularExpression(
+            '#<td class="num">1</td>\s*<td>Bass amp</td>\s*<td>The band</td>.*<td class="num">1</td>\s*<td>Drum rug</td>\s*<td>The promoter</td>#s',
+            $html,
+        );
+        $this->assertStringContainsString('<span>Stage 10 × 7.14 m (width × depth)</span>', $html);
+        $this->assertStringContainsString('>Audience</p>', $html);
+        // The catalogue's name where the band left the legend blank, the band's own word where it wrote one.
+        $this->assertMatchesRegularExpression('#<span>Kick drum</span>.*<span>Batterie</span>#s', $html);
+        $this->assertMatchesRegularExpression('#^<!DOCTYPE html>\n<html lang="en">#', $documents['footer.html']);
+        $this->assertMatchesRegularExpression('# · UK tour · issued on \d{1,2} [A-Z][a-z]+ \d{4} · page <span class="pageNumber"></span>#', $documents['footer.html']);
+        foreach (['Édité', 'Entrées', 'Retours', 'Canal', 'Fourni par', 'Le groupe', 'organisateur', 'Rouge', 'à préciser', 'Scène de', 'Face public', 'Grosse caisse'] as $french) {
+            $this->assertStringNotContainsString($french, $html . $documents['footer.html']);
+        }
+    }
+
+    /** The rider decides, not the member: a French rider exported from the English site prints in French. */
+    public function test_a_french_rider_prints_in_french_whatever_the_language_of_the_member(): void
+    {
+        [, $bandSpace, $rider] = $this->seed('Rider été 2026');
+        $item = $this->addPatchList($rider);
+        TechRiderPatchRowFactory::new([
+            'item' => $item, 'direction' => TechRiderPatchDirection::Input, 'channel' => 1, 'position' => 0, 'colour' => TechRiderColour::Red,
+        ])->create();
+        $this->seedStagePlot($rider, ['version' => 1, 'stage' => ['aspect_ratio' => 1.4, 'width' => 10], 'elements' => [
+            ['id' => 'kit', 'icon' => 'drum_kit', 'x' => 0.5, 'y' => 0.5],
+        ], 'legend' => [['icon' => 'kick_drum', 'label' => '']]]);
+        $localeSwitcher = self::getContainer()->get(LocaleSwitcher::class);
+        $localeSwitcher->setLocale('en');
+
+        $documents = $this->render($bandSpace, $rider)->lastCall()['documents'];
+        $html = $documents['index.html'];
+
+        $this->assertStringStartsWith("<!DOCTYPE html>\n<html lang=\"fr\">", $html);
+        $this->assertMatchesRegularExpression('#<div class="rider-header-date">Édité le \d{2}/\d{2}/\d{4}</div>#', $html);
+        $this->assertMatchesRegularExpression(
+            '#<th class="num">Canal</th>\s*<th>Nom</th>\s*<th>Micro</th>\s*<th>Routage</th>\s*<th>Couleur</th>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<td class="to-specify">à préciser</td>.*</span>Rouge\s*</td>#s', $html);
+        $this->assertStringContainsString('<span>Scène de 10 × 7,14 m (largeur × profondeur)</span>', $html);
+        $this->assertStringContainsString('<span>Grosse caisse</span>', $html);
+        $this->assertMatchesRegularExpression('# · Rider été 2026 · édité le \d{2}/\d{2}/\d{4} · page #', $documents['footer.html']);
+        // The member's own language is back once the document is printed.
+        $this->assertSame('en', $localeSwitcher->getLocale());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /**
      * @return array{\App\Entity\User, BandSpace, TechRider}
      */
-    private function seed(string $name = 'Fiche technique', bool $archived = false): array
-    {
+    private function seed(
+        string $name = 'Fiche technique',
+        bool $archived = false,
+        TechRiderLanguage $language = TechRiderLanguage::French,
+    ): array {
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $rider = TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => $name,
+            'language' => $language,
             'archiveDatetime' => $archived ? new \DateTimeImmutable('-1 day') : null,
         ])->create();
 

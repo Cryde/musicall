@@ -3,12 +3,12 @@ import { backline, input } from '../../suggestionRows.js'
 const electricRows = () => [
   input('di', 'GTR DI', 'DI active', { phantom: true }),
   input('stereo', 'GTR', 'DI stéréo', { stereo: true, checked: false }),
-  backline('stand', 'Stand guitare')
+  backline('stand', { fr: 'Stand guitare', en: 'Guitar stand' })
 ]
 
 const bassRows = () => [
   input('di', 'BASS DI', 'DI active', { phantom: true }),
-  backline('stand', 'Stand basse')
+  backline('stand', { fr: 'Stand basse', en: 'Bass stand' })
 ]
 
 export const SUGGESTIONS = {
@@ -22,7 +22,7 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stand', 'Stand guitare')
+      backline('stand', { fr: 'Stand guitare', en: 'Guitar stand' })
     ]
   },
   bass_guitar: { group: 'bass', role: 'bass', items: bassRows() },
@@ -42,8 +42,8 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stand', 'Stand guitare'),
-      backline('footstool', 'Repose-pied', { checked: false })
+      backline('stand', { fr: 'Stand guitare', en: 'Guitar stand' }),
+      backline('footstool', { fr: 'Repose-pied', en: 'Footstool' }, { checked: false })
     ]
   },
   bass_guitar_5: { group: 'bass', role: 'bass', items: bassRows() },
@@ -57,7 +57,7 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stand', 'Stand basse')
+      backline('stand', { fr: 'Stand basse', en: 'Bass stand' })
     ]
   },
   double_bass: {
@@ -70,7 +70,7 @@ export const SUGGESTIONS = {
         phantom: true,
         checked: false
       }),
-      backline('stool', 'Tabouret haut', { checked: false })
+      backline('stool', { fr: 'Tabouret haut', en: 'High stool' }, { checked: false })
     ]
   },
   pedal_steel: {
@@ -78,7 +78,7 @@ export const SUGGESTIONS = {
     role: 'electric-guitar',
     items: [
       input('di', 'STEEL DI', 'DI active', { phantom: true }),
-      backline('seat', 'Siège de pedal steel')
+      backline('seat', { fr: 'Siège de pedal steel', en: 'Pedal steel seat' })
     ]
   }
 }

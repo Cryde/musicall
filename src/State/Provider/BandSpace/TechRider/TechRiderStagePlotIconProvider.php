@@ -5,6 +5,7 @@ namespace App\State\Provider\BandSpace\TechRider;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProviderInterface;
 use App\ApiResource\BandSpace\TechRider\TechRiderStagePlotIconResource;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\Enum\BandSpace\TechRiderStagePlotPicture;
 use App\Service\BandSpace\TechRider\TechRiderStagePlotArtwork;
@@ -48,6 +49,10 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $resource = new TechRiderStagePlotIconResource();
         $resource->slug = $icon->value;
         $resource->label = $icon->trans($this->translator);
+        $resource->documentLabels = [];
+        foreach (TechRiderLanguage::cases() as $language) {
+            $resource->documentLabels[$language->value] = $icon->trans($this->translator, $language->value);
+        }
         $resource->category = $icon->category()->value;
         $resource->categoryColour = $icon->category()->hex();
         $resource->family = $icon->family()->value;

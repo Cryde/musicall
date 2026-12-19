@@ -40,6 +40,8 @@ readonly class TechRiderDuplicateProcedure
             $copy = new TechRider();
             $copy->bandSpace = $source->bandSpace;
             $copy->name = $name ?? $this->defaultName($source->name);
+            // A band translates a rider by duplicating it, so the copy starts in its source's language.
+            $copy->language = $source->language;
             // The person duplicating, not the original author: they are the one who made this rider.
             $copy->createdBy = $actor;
             // Always live, even from an archived source. Starting next year's rider from last

@@ -12,7 +12,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 /**
  * Lays a stage plot out on the printed page, at real scale and in millimetres (#1463). The public
  * constants mirror stagePlot.js, pinned by TechRiderStagePlotLimitsTest, so the label sides the
- * editor stores hold on paper.
+ * editor stores hold on paper. Its words are in the translator's locale, which the renderer sets to
+ * the rider's language.
  *
  * @phpstan-type PrintedElement array{
  *     icon: TechRiderStagePlotIcon,
@@ -56,9 +57,6 @@ readonly class TechRiderStagePlotPrintLayout
     /** The scale bar takes the longest of these that fits SCALE_BAR_MAX_MM, or the shortest. */
     private const array SCALE_BAR_METRES = [10.0, 5.0, 2.0, 1.0, 0.5];
     private const float SCALE_BAR_MAX_MM = 40.0;
-
-    /** The PDF is in French, whatever the language of the member exporting it, until a rider has its own (#1498). */
-    private const string LOCALE = 'fr';
 
     public function __construct(
         private TechRiderStagePlotArtwork $artwork,
@@ -136,7 +134,7 @@ readonly class TechRiderStagePlotPrintLayout
                 'image' => $this->fill($icon, $uploads),
                 // The legend has no element behind it, so it takes the ink of an element with no colour.
                 'ink_image' => $this->ink($icon, self::DEFAULT_INK, $uploads),
-                'label' => is_string($entry['label'] ?? null) && $entry['label'] !== '' ? $entry['label'] : $icon->trans($this->translator, self::LOCALE),
+                'label' => is_string($entry['label'] ?? null) && $entry['label'] !== '' ? $entry['label'] : $icon->trans($this->translator),
             ];
         }
 
@@ -144,8 +142,11 @@ readonly class TechRiderStagePlotPrintLayout
             'view' => [
                 'width' => round($width, 3),
                 'height' => round($height, 3),
-                'stage_width' => self::metres($stageWidth),
-                'stage_depth' => self::metres($stageWidth / $aspectRatio),
+                'stage_size' => $this->translator->trans('band_space.tech_rider.pdf.stage_size', [
+                    'width' => self::metres($stageWidth),
+                    'depth' => self::metres($stageWidth / $aspectRatio),
+                ]),
+                'audience' => $this->translator->trans('band_space.tech_rider.pdf.audience'),
                 'scale_bar' => $this->scaleBar($millimetresPerMetre),
                 'label_font_size' => self::LABEL_FONT_SIZE_MM,
                 'label_line_height' => self::LABEL_LINE_HEIGHT,
@@ -397,7 +398,7 @@ readonly class TechRiderStagePlotPrintLayout
 
         return [
             'length' => round($metres * $millimetresPerMetre, 3),
-            'label' => self::metres($metres) . ' m',
+            'label' => $this->translator->trans('band_space.tech_rider.pdf.scale_bar', ['metres' => $metres]),
         ];
     }
 
@@ -449,9 +450,9 @@ readonly class TechRiderStagePlotPrintLayout
         return is_string($colour) ? TechRiderColour::tryFrom($colour)?->hex() : null;
     }
 
-    /** French, to the centimetre, without trailing zeros: 8,4 and 0,5, as the Plan writes them. */
-    private static function metres(float $value): string
+    /** To the centimetre, as the Plan writes them: the message formats it in the document's language, 8,4 or 8.4. */
+    private static function metres(float $value): float
     {
-        return rtrim(rtrim(number_format($value, 2, ',', ''), '0'), ',');
+        return round($value, 2);
     }
 }

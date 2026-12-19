@@ -10,6 +10,13 @@
     :aria-label="t('band_space_tech_rider.selector.label')"
     @change="handleChange"
   >
+    <template #value="{ value, placeholder }">
+      <span v-if="value" class="flex items-center gap-2 min-w-0">
+        <span class="truncate">{{ value.name }}</span>
+        <RiderLanguageFlag :language="value.language" />
+      </span>
+      <template v-else>{{ placeholder }}</template>
+    </template>
     <template #optiongroup="{ option }">
       <span class="text-xs font-semibold uppercase tracking-wide text-surface-500">
         {{ option.label }}
@@ -24,6 +31,7 @@
           aria-hidden="true"
         />
         <span :class="{ 'font-semibold': option.isCreateAction }">{{ option.name }}</span>
+        <RiderLanguageFlag v-if="!option.isCreateAction" :language="option.language" />
       </div>
     </template>
   </Select>
@@ -34,6 +42,7 @@ import Select from 'primevue/select'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CREATE_ACTION_ID } from '../../../constants/bandSpace.js'
+import RiderLanguageFlag from './RiderLanguageFlag.vue'
 
 const props = defineProps({
   liveRiders: { type: Array, required: true },

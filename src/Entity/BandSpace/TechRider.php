@@ -3,6 +3,7 @@
 namespace App\Entity\BandSpace;
 
 use App\Entity\User;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Repository\BandSpace\TechRiderRepository;
 use DateTime;
 use DateTimeImmutable;
@@ -45,6 +46,10 @@ class TechRider
 
     #[ORM\Column(type: Types::STRING, length: 255)]
     public string $name;
+
+    /** What the PDF prints in and what the plot writes in (#1498). Changing it rewrites nothing already written. */
+    #[ORM\Column(type: Types::STRING, length: 2, enumType: TechRiderLanguage::class, options: ['default' => 'fr'])]
+    public TechRiderLanguage $language = TechRiderLanguage::French;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $archiveDatetime = null;

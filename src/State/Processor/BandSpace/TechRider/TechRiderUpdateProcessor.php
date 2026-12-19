@@ -9,10 +9,12 @@ use App\Entity\BandSpace\TechRider;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceRiderActivityType;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Repository\BandSpace\TechRiderRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Security\BandSpace\TechRiderWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
+use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\TechRider\TechRiderBuilder;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +33,7 @@ readonly class TechRiderUpdateProcessor implements ProcessorInterface
         private TechRiderWriteGuard $writeGuard,
         private TechRiderRepository $techRiderRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private BandSpaceChangeSignal $changeSignal,
         private TechRiderBuilder $techRiderBuilder,
         private Security $security,
     ) {
@@ -39,7 +42,7 @@ readonly class TechRiderUpdateProcessor implements ProcessorInterface
     /**
      * @param TechRiderResource $data
      *
-     * Only `name` is mutable through PATCH (rename). The other fields on TechRiderResource
+     * Only `name` and `language` are mutable through PATCH. The other fields on TechRiderResource
      * are hydrated by the provider and ignored here, matching SetlistUpdateProcessor.
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): TechRiderResource
@@ -58,17 +61,26 @@ readonly class TechRiderUpdateProcessor implements ProcessorInterface
 
         $this->writeGuard->assertWritable($techRider);
 
+        $language = TechRiderLanguage::from($data->language);
+        // The dialog sends the name with the language, so a language change alone renamed nothing.
+        $isLanguageChangeOnly = $data->name === $techRider->name && $language !== $techRider->language;
+
         $techRider->name = $data->name;
+        $techRider->language = $language;
         $techRider->updateDatetime = new DateTime();
 
-        $this->activityRecorder->record(
-            bandSpace: $bandSpace,
-            module: BandSpaceModule::Rider,
-            type: BandSpaceRiderActivityType::RiderRenamed,
-            resourceId: (string) $techRider->id,
-            actor: $user,
-            payload: ['name' => $techRider->name],
-        );
+        if ($isLanguageChangeOnly) {
+            $this->changeSignal->changed($bandSpace, BandSpaceModule::Rider);
+        } else {
+            $this->activityRecorder->record(
+                bandSpace: $bandSpace,
+                module: BandSpaceModule::Rider,
+                type: BandSpaceRiderActivityType::RiderRenamed,
+                resourceId: (string) $techRider->id,
+                actor: $user,
+                payload: ['name' => $techRider->name],
+            );
+        }
 
         $this->entityManager->flush();
 

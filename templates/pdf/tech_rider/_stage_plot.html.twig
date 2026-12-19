@@ -1,5 +1,5 @@
 {% if item.elements is empty %}
-    <p class="attachment-reason">Aucun élément placé sur ce plan de scène.</p>
+    <p class="attachment-reason">{{ words.stage_plot_empty }}</p>
 {% else %}
     <div class="stage-block">
         {#
@@ -38,11 +38,11 @@
                     style="left:{{ element.channels_left }}mm;top:{{ element.channels_top }}mm;font-size:{{ item.label_font_size }}mm;line-height:{{ item.label_line_height }};padding:0 {{ item.channels_padding }}mm;border:{{ item.channels_border }}mm solid currentColor"
                 >{{ element.channels }}</span>
             {% endfor %}
-            <p class="stage-front" style="height:{{ item.front_bar_height }}mm;line-height:{{ item.front_bar_height }}mm">Face public</p>
+            <p class="stage-front" style="height:{{ item.front_bar_height }}mm;line-height:{{ item.front_bar_height }}mm">{{ item.audience }}</p>
         </div>
 
         <div class="stage-scale">
-            <span>Scène de {{ item.stage_width }} × {{ item.stage_depth }} m (largeur × profondeur)</span>
+            <span>{{ item.stage_size }}</span>
             <span class="scale-bar">
                 <span class="scale-bar-line" style="width:{{ item.scale_bar.length }}mm"></span>
                 <span>{{ item.scale_bar.label }}</span>

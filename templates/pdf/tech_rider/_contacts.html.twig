@@ -1,5 +1,5 @@
 {% if item.lines is empty %}
-    <p class="attachment-reason">Aucun membre actif dans cet espace.</p>
+    <p class="attachment-reason">{{ words.contacts_empty }}</p>
 {% else %}
     <ul class="contact-lines">
         {% for line in item.lines %}

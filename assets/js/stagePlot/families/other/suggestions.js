@@ -8,6 +8,6 @@ export const SUGGESTIONS = {
       input('click', 'CLICK', 'DI active', { phantom: true, checked: false })
     ]
   },
-  music_stand: { group: 'other', items: [backline('stand', 'Pupitre')] },
-  riser: { group: 'other', items: [backline('riser', 'Praticable')] }
+  music_stand: { group: 'other', items: [backline('stand', { fr: 'Pupitre', en: 'Music stand' })] },
+  riser: { group: 'other', items: [backline('riser', { fr: 'Praticable', en: 'Riser' })] }
 }

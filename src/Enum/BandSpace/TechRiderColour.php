@@ -2,6 +2,9 @@
 
 namespace App\Enum\BandSpace;
 
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
 /**
  * The only colours a tech rider may use, for patch list rows today and for stage plot items
  * once #769 lands.
@@ -19,7 +22,7 @@ namespace App\Enum\BandSpace;
  * Kept in step with assets/js/constants/techRiderColours.js by
  * tests/Unit/Enum/BandSpace/TechRiderColourPaletteTest.php, which fails if either side drifts.
  */
-enum TechRiderColour: string
+enum TechRiderColour: string implements TranslatableInterface
 {
     case Red = 'red';
     case Orange = 'orange';
@@ -60,16 +63,17 @@ enum TechRiderColour: string
         };
     }
 
-    public function label(): string
+    /** In the rider's language on the PDF, which renders in it (#1498). */
+    public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
-        return match ($this) {
-            self::Red => 'Rouge',
-            self::Orange => 'Orange',
-            self::Yellow => 'Jaune',
-            self::Green => 'Vert',
-            self::Cyan => 'Cyan',
-            self::Purple => 'Violet',
-            self::Grey => 'Gris',
-        };
+        return $translator->trans(match ($this) {
+            self::Red => 'band_space.tech_rider.colour.red',
+            self::Orange => 'band_space.tech_rider.colour.orange',
+            self::Yellow => 'band_space.tech_rider.colour.yellow',
+            self::Green => 'band_space.tech_rider.colour.green',
+            self::Cyan => 'band_space.tech_rider.colour.cyan',
+            self::Purple => 'band_space.tech_rider.colour.purple',
+            self::Grey => 'band_space.tech_rider.colour.grey',
+        }, [], null, $locale);
     }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Enum\BandSpace;
 
+use Symfony\Contracts\Translation\TranslatableInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
 /**
  * The columns of a patch list, in order, as both the editor and the PDF name them (#1089). They used
  * to disagree: the PDF printed « Destination / Type » for a column the editor called « Micro », so a
@@ -11,7 +14,7 @@ namespace App\Enum\BandSpace;
  * DIRECTION_LAYOUTS does. The editor mirrors this list in assets/js/constants/techRiderPatchColumns.js,
  * pinned by TechRiderPatchColumnsTest.
  */
-enum TechRiderPatchColumn: string
+enum TechRiderPatchColumn: string implements TranslatableInterface
 {
     case Channel = 'channel';
     case Name = 'name';
@@ -22,17 +25,18 @@ enum TechRiderPatchColumn: string
     case Routing = 'routing';
     case Colour = 'colour';
 
-    public function label(): string
+    /** In the rider's language on the PDF, which renders in it (#1498). */
+    public function trans(TranslatorInterface $translator, ?string $locale = null): string
     {
-        return match ($this) {
-            self::Channel => 'Canal',
-            self::Name => 'Nom',
-            self::Microphone => 'Micro',
-            self::Stand => 'Pied',
-            self::PhantomPower => '48V',
-            self::MonitorType => 'Type',
-            self::Routing => 'Routage',
-            self::Colour => 'Couleur',
-        };
+        return $translator->trans(match ($this) {
+            self::Channel => 'band_space.tech_rider.patch_column.channel',
+            self::Name => 'band_space.tech_rider.patch_column.name',
+            self::Microphone => 'band_space.tech_rider.patch_column.microphone',
+            self::Stand => 'band_space.tech_rider.patch_column.stand',
+            self::PhantomPower => 'band_space.tech_rider.patch_column.phantom_power',
+            self::MonitorType => 'band_space.tech_rider.patch_column.monitor_type',
+            self::Routing => 'band_space.tech_rider.patch_column.routing',
+            self::Colour => 'band_space.tech_rider.patch_column.colour',
+        }, [], null, $locale);
     }
 }
