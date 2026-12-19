@@ -7,9 +7,27 @@ import {
   patchOptionsIn
 } from '../constants/techRiderPatchOptions.js'
 import { RIDER_LANGUAGES } from '../utils/riderLanguage.js'
-import { GROUP_ORDER, NAMING_RULES, ROLE_KEYS } from '../utils/stagePlotPatch.js'
+import { GROUP_ORDER, NAMING_RULES, ROLE_KEYS, suggestionsFor } from '../utils/stagePlotPatch.js'
+import { ICON_VARIANTS } from './catalogue.js'
 import { BUILDERS } from './registry.js'
 import { FAMILY_SUGGESTIONS, SUGGESTIONS } from './suggestions.js'
+import { variantsOf } from './variants.js'
+
+/** Each model's rows as `[name, entry, items]`: an entry's own, then each of its variants' (#1528). */
+const ROW_LISTS = Object.entries(SUGGESTIONS).flatMap(([slug, entry]) => [
+  [slug, entry, entry.items],
+  ...Object.entries(entry.variants ?? {}).map(([variant, items]) => [
+    `${slug}.${variant}`,
+    entry,
+    items
+  ])
+])
+
+/** What a model suggests in French, one `list:key name` per row. */
+const rowsOf = (icon, variant = null) =>
+  suggestionsFor({ id: 'e1', icon, variant }, {}, null, 'fr').map(
+    (row) => `${row.list}:${row.key} ${row.name}`
+  )
 
 describe('stage plot suggestions', () => {
   it('suggests rows for placed models only', () => {
@@ -26,12 +44,22 @@ describe('stage plot suggestions', () => {
     assert.equal(new Set(suggested).size, suggested.length)
   })
 
+  it('suggests rows for the variants its entry comes in only', () => {
+    const unknown = Object.entries(SUGGESTIONS).flatMap(([slug, { variants }]) =>
+      Object.keys(variants ?? {})
+        .filter((variant) => !variantsOf(ICON_VARIANTS[slug] ?? []).includes(variant))
+        .map((variant) => `${slug}.${variant}`)
+    )
+
+    assert.deepEqual(unknown, [])
+  })
+
   // A placed element's row is found again by its key within its list, as the PoC's patch list does.
   it("gives each of an element's rows its own key in its list", () => {
-    const repeated = Object.entries(SUGGESTIONS).filter(([, { items }]) => {
+    const repeated = ROW_LISTS.filter(([, , items]) => {
       const keys = items.map((row) => `${row.list}:${row.key}`)
       return new Set(keys).size !== keys.length
-    })
+    }).map(([name]) => name)
 
     assert.deepEqual(repeated, [])
   })
@@ -47,13 +75,12 @@ describe('stage plot suggestions', () => {
 
   // The context rules find a role's rows by key, so a role without them would never apply.
   it('gives each role the rows its rules look up', () => {
-    const broken = Object.entries(SUGGESTIONS)
-      .filter(([, { role }]) => role !== undefined)
-      .filter(([, { role, items }]) => {
+    const broken = ROW_LISTS.filter(([, { role }]) => role !== undefined)
+      .filter(([, { role }, items]) => {
         const keys = items.map((row) => `${row.list}:${row.key}`)
         return !(role in ROLE_KEYS) || ROLE_KEYS[role].some((key) => !keys.includes(key))
       })
-      .map(([slug]) => slug)
+      .map(([name]) => name)
 
     assert.deepEqual(broken, [])
   })
@@ -67,14 +94,14 @@ describe('stage plot suggestions', () => {
   })
 
   it("offers an input a stand and an output a monitor from the patch list's lists", () => {
-    const offTheList = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+    const offTheList = ROW_LISTS.flatMap(([name, , items]) =>
       items
         .filter(
           (row) =>
             (row.list === 'inputs' && !patchOptionsIn(PATCH_STANDS, 'fr').includes(row.stand)) ||
             (row.list === 'outputs' && !patchOptionsIn(MONITOR_TYPES, 'fr').includes(row.type))
         )
-        .map((row) => `${slug}:${row.key}`)
+        .map((row) => `${name}:${row.key}`)
     )
 
     assert.deepEqual(offTheList, [])
@@ -93,7 +120,7 @@ describe('stage plot suggestions', () => {
 
   // A microphone model is trade English, written once; a DI follows the list of DI boxes.
   it('proposes a microphone by its model or from the list of DI boxes', () => {
-    const offTheList = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+    const offTheList = ROW_LISTS.flatMap(([name, , items]) =>
       items
         .filter((row) => row.microphone !== undefined)
         .filter(
@@ -102,14 +129,14 @@ describe('stage plot suggestions', () => {
             (/\bDI\b/.test(row.microphone) &&
               !patchOptionsIn(DI_TYPES, 'fr').includes(row.microphone))
         )
-        .map((row) => `${slug}:${row.key}`)
+        .map((row) => `${name}:${row.key}`)
     )
 
     assert.deepEqual(offTheList, [])
   })
 
   it('names each line of backline in every rider language', () => {
-    const unnamed = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+    const unnamed = ROW_LISTS.flatMap(([name, , items]) =>
       items
         .filter((row) => row.list === 'backline')
         .filter(
@@ -117,7 +144,7 @@ describe('stage plot suggestions', () => {
             typeof row.name !== 'object' ||
             RIDER_LANGUAGES.some((language) => !row.name[language]?.trim())
         )
-        .map((row) => `${slug}:${row.list}:${row.key}`)
+        .map((row) => `${name}:${row.list}:${row.key}`)
     )
 
     assert.deepEqual(unnamed, [])
@@ -125,11 +152,11 @@ describe('stage plot suggestions', () => {
 
   // Input names are trade English, written once; a name written per language has to be written in each.
   it('writes a name given per language in every rider language', () => {
-    const halfWritten = Object.entries(SUGGESTIONS).flatMap(([slug, { items }]) =>
+    const halfWritten = ROW_LISTS.flatMap(([name, , items]) =>
       items
         .filter((row) => typeof row.name === 'object')
         .filter((row) => RIDER_LANGUAGES.some((language) => !row.name[language]?.trim()))
-        .map((row) => `${slug}:${row.list}:${row.key}`)
+        .map((row) => `${name}:${row.list}:${row.key}`)
     )
 
     assert.deepEqual(halfWritten, [])
@@ -149,5 +176,72 @@ describe('stage plot suggestions', () => {
         `${slug} names its gear with a key the kit does not use`
       )
     }
+  })
+
+  // A kick's toms are the kit's toms: beside a kit, its TOM 1 and its line of toms start unchecked.
+  it("names every row of a kick drum, in every variant, with the kit's keys", () => {
+    const kitKeys = new Set(SUGGESTIONS.drum_kit.items.map((row) => `${row.list}:${row.key}`))
+    const offTheKit = ROW_LISTS.filter(([name]) => name.split('.')[0] === 'kick_drum').flatMap(
+      ([name, , items]) =>
+        items
+          .map((row) => `${row.list}:${row.key}`)
+          .filter((key) => !kitKeys.has(key))
+          .map((key) => `${name} ${key}`)
+    )
+
+    assert.deepEqual(offTheKit, [])
+  })
+
+  it('suggests the rows of a kick drum for its pedal and its toms (#1528)', () => {
+    const kick = ['inputs:kick-in KICK IN', 'inputs:kick-out KICK OUT']
+    const tom1 = 'inputs:tom-1 TOM 1'
+    const tom2 = 'inputs:tom-2 TOM 2'
+    const pedal = 'backline:kick Grosse caisse 22" et sa pédale'
+    const doublePedal = 'backline:kick Grosse caisse 22" et sa double pédale'
+    const oneTom = 'backline:toms Tom 12"'
+    const twoToms = 'backline:toms Toms 10" et 12"'
+
+    assert.deepEqual(rowsOf('kick_drum'), [...kick, pedal])
+    assert.deepEqual(rowsOf('kick_drum', 'one_tom'), [...kick, tom1, pedal, oneTom])
+    assert.deepEqual(rowsOf('kick_drum', 'two_toms'), [...kick, tom1, tom2, pedal, twoToms])
+    assert.deepEqual(rowsOf('kick_drum', 'double_pedal'), [...kick, doublePedal])
+    assert.deepEqual(rowsOf('kick_drum', 'double_pedal_one_tom'), [
+      ...kick,
+      tom1,
+      doublePedal,
+      oneTom
+    ])
+    assert.deepEqual(rowsOf('kick_drum', 'double_pedal_two_toms'), [
+      ...kick,
+      tom1,
+      tom2,
+      doublePedal,
+      twoToms
+    ])
+  })
+
+  it('suggests the rows of the default kick drum for a variant it does not come in', () => {
+    assert.deepEqual(rowsOf('kick_drum', 'rack_io_4u'), rowsOf('kick_drum'))
+  })
+
+  it('suggests a tom on its stand one TOM input and its line of backline', () => {
+    assert.deepEqual(rowsOf('tom_stand'), [
+      'inputs:tom TOM',
+      'backline:tom-stand Tom 12" et son pied de caisse claire'
+    ])
+  })
+
+  it('writes the double pedal and the toms of a kick drum in English', () => {
+    assert.deepEqual(
+      suggestionsFor(
+        { id: 'e1', icon: 'kick_drum', variant: 'double_pedal_two_toms' },
+        {},
+        null,
+        'en'
+      )
+        .filter((row) => row.list === 'backline')
+        .map((row) => row.name),
+      ['22" kick drum and double pedal', '10" and 12" rack toms']
+    )
   })
 })

@@ -46,7 +46,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertCount(133, $body['member']);
+        $this->assertCount(134, $body['member']);
         $sections = [];
         foreach ($body['member'] as $entry) {
             $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
@@ -57,7 +57,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         }
 
         $this->assertSame([
-            'drums' => ['label' => 'Batterie', 'position' => 0, 'icons' => 15],
+            'drums' => ['label' => 'Batterie', 'position' => 0, 'icons' => 16],
             'percussion' => ['label' => 'Percussions', 'position' => 1, 'icons' => 15],
             'guitars' => ['label' => 'Guitares et basses', 'position' => 2, 'icons' => 11],
             'strings' => ['label' => 'Cordes', 'position' => 3, 'icons' => 10],
@@ -111,6 +111,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
+            'variants' => null,
         ], $drumKit[0]);
     }
 
@@ -202,6 +203,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
+            'variants' => null,
         ]);
     }
 
@@ -245,6 +247,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_depth' => null,
             'is_floor' => false,
             'top_height' => null,
+            'variants' => null,
         ]);
     }
 
@@ -318,6 +321,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_depth' => 0.409,
             'is_floor' => true,
             'top_height' => null,
+            'variants' => null,
         ]);
     }
 
@@ -346,6 +350,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'thumbnail_url' => "/images/band_space/stage_plot/thumb/$slug.webp",
             'is_resizable' => true,
             'top_height' => null,
+            'variants' => null,
         ]);
     }
 
@@ -434,6 +439,108 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_depth' => null,
             'is_floor' => false,
             'top_height' => 0.75,
+            'variants' => null,
+        ]);
+    }
+
+    /**
+     * A kick drum comes in versions (#1528): each one's name, pictures and size, the entry's own
+     * fields and its catalogue tile staying the default model's.
+     */
+    public function test_the_kick_drum_lists_the_versions_it_comes_in(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/kick_drum', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/kick_drum',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'kick_drum',
+            'label' => 'Grosse caisse',
+            'document_labels' => ['fr' => 'Grosse caisse', 'en' => 'Kick drum'],
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
+            'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/kick_drum.webp',
+            'footprint_width' => 0.684,
+            'footprint_depth' => 0.874,
+            'picture_width' => 1.506,
+            'picture_depth' => 1.696,
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => null,
+            'variants' => [
+                [
+                    'value' => 'one_tom',
+                    'label' => 'Grosse caisse et 1 tom',
+                    'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.one_tom.webp',
+                    'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.one_tom.webp',
+                    'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.one_tom.webp',
+                    'footprint_width' => 0.684,
+                    'footprint_depth' => 0.874,
+                    'picture_width' => 1.675,
+                    'picture_depth' => 1.866,
+                    'top_height' => null,
+                ],
+                [
+                    'value' => 'two_toms',
+                    'label' => 'Grosse caisse et 2 toms',
+                    'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.two_toms.webp',
+                    'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.two_toms.webp',
+                    'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.two_toms.webp',
+                    'footprint_width' => 0.694,
+                    'footprint_depth' => 0.874,
+                    'picture_width' => 1.689,
+                    'picture_depth' => 1.868,
+                    'top_height' => null,
+                ],
+                [
+                    'value' => 'double_pedal',
+                    'label' => 'Grosse caisse, double pédale',
+                    'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal.webp',
+                    'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.double_pedal.webp',
+                    'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.double_pedal.webp',
+                    'footprint_width' => 0.802,
+                    'footprint_depth' => 0.874,
+                    'picture_width' => 1.645,
+                    'picture_depth' => 1.717,
+                    'top_height' => null,
+                ],
+                [
+                    'value' => 'double_pedal_one_tom',
+                    'label' => 'Grosse caisse, double pédale et 1 tom',
+                    'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal_one_tom.webp',
+                    'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.double_pedal_one_tom.webp',
+                    'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.double_pedal_one_tom.webp',
+                    'footprint_width' => 0.802,
+                    'footprint_depth' => 0.874,
+                    'picture_width' => 1.815,
+                    'picture_depth' => 1.887,
+                    'top_height' => null,
+                ],
+                [
+                    'value' => 'double_pedal_two_toms',
+                    'label' => 'Grosse caisse, double pédale et 2 toms',
+                    'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal_two_toms.webp',
+                    'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.double_pedal_two_toms.webp',
+                    'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.double_pedal_two_toms.webp',
+                    'footprint_width' => 0.813,
+                    'footprint_depth' => 0.874,
+                    'picture_width' => 1.828,
+                    'picture_depth' => 1.889,
+                    'top_height' => null,
+                ],
+            ],
         ]);
     }
 

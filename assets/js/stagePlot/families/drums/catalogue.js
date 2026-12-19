@@ -31,6 +31,10 @@ export const TAGS = {
     fr: 'tom basse floor tom tom 16 pouces fut',
     en: 'floor tom tom 16 inch shell'
   },
+  tom_stand: {
+    fr: 'tom sur pied tom alto tom 12 pouces pied de caisse claire panier fut',
+    en: 'tom on stand rack tom 12 inch snare stand basket shell'
+  },
   hi_hat: {
     fr: 'charleston hi-hat hihat hh cymbales pied pedale',
     en: 'hi-hat hihat hh hats cymbals stand pedal'
@@ -59,4 +63,33 @@ export const TAGS = {
     fr: 'double pedale double grosse caisse double kick pedale gc',
     en: 'double kick pedal double pedal bass drum pedal'
   }
+}
+
+/**
+ * The choices an entry's element offers in « Propriétés » (#1528), each option's name the default
+ * first, and the words it is labelled with. variants.js makes the variant from them.
+ */
+export const VARIANTS = {
+  kick_drum: [
+    {
+      name: 'pedal',
+      labelKey: 'band_space_tech_rider.inspector.variants.pedal',
+      options: [
+        {
+          value: 'single_pedal',
+          labelKey: 'band_space_tech_rider.inspector.variants.single_pedal'
+        },
+        { value: 'double_pedal', labelKey: 'band_space_tech_rider.inspector.variants.double_pedal' }
+      ]
+    },
+    {
+      name: 'toms',
+      labelKey: 'band_space_tech_rider.inspector.variants.toms',
+      options: [
+        { value: 'no_tom', labelKey: 'band_space_tech_rider.inspector.variants.no_tom' },
+        { value: 'one_tom', labelKey: 'band_space_tech_rider.inspector.variants.one_tom' },
+        { value: 'two_toms', labelKey: 'band_space_tech_rider.inspector.variants.two_toms' }
+      ]
+    }
+  ]
 }

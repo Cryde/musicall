@@ -9,10 +9,10 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PLAN_EDGE_ANGLE, PLAN_LOOKS } from '../constants.js'
 import { stageLights } from '../lights.js'
-import { BUILDERS, buildModel } from '../registry.js'
+import { buildModel, MODELS } from '../registry.js'
 import { tileShare } from './tile.js'
 
-export const SLUGS = Object.keys(BUILDERS)
+export { MODELS }
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -31,15 +31,16 @@ const PUSHED_BACK = {
 }
 
 /**
- * Every picture of one slug, keyed by its path under the output directory, and the footprint, the
- * top and the fixed ends the manifest records. The plan pictures are centred on the model's
- * footprint, which buildModel() puts on the origin, and they are `pixelsPerMetre` dense.
+ * Every picture of one model of MODELS, keyed by its path under the output directory, and the
+ * footprint, the top and the fixed ends the manifest records. The plan pictures are centred on the
+ * model's footprint, which buildModel() puts on the origin, and they are `pixelsPerMetre` dense. A
+ * variant has no catalogue tile: the catalogue shows its entry's default model.
  */
 export function renderPictures(
-  slug,
+  { name, slug, variant },
   { pixelsPerMetre, inkWidth, thumbnailSize, webpQuality, darkScale }
 ) {
-  const model = buildModel(slug)
+  const model = buildModel(slug, { variant })
   const shadow = planShadow(model)
   const frame = {
     width: Math.ceil(shadow.width * pixelsPerMetre),
@@ -47,14 +48,14 @@ export function renderPictures(
   }
   const camera = planCamera(frame.width / pixelsPerMetre, frame.height / pixelsPerMetre)
   const files = {
-    [`plan/light/${slug}.webp`]: greyAlpha(planFill(model, shadow, 'light', frame, camera)),
-    [`plan/dark/${slug}.webp`]: webp(
+    [`plan/light/${name}.webp`]: greyAlpha(planFill(model, shadow, 'light', frame, camera)),
+    [`plan/dark/${name}.webp`]: webp(
       planFill(model, shadow, 'dark', scaled(frame, darkScale), camera),
       webpQuality
     ),
-    [`plan/ink/${slug}.webp`]: greyAlpha(planInk(model, inkWidth, frame, camera)),
-    [`thumb/${slug}.webp`]: webp(thumbnail(model, thumbnailSize), webpQuality)
+    [`plan/ink/${name}.webp`]: greyAlpha(planInk(model, inkWidth, frame, camera))
   }
+  if (!variant) files[`thumb/${name}.webp`] = webp(thumbnail(model, thumbnailSize), webpQuality)
   shadow.texture.dispose()
   model.traverse((object) => object.geometry?.dispose())
   const { size, top, ends } = model.userData

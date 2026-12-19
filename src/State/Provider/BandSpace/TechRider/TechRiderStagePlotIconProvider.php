@@ -14,6 +14,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @implements ProviderInterface<TechRiderStagePlotIconResource>
+ *
+ * @phpstan-import-type StagePlotIconVariant from TechRiderStagePlotIconResource
  */
 readonly class TechRiderStagePlotIconProvider implements ProviderInterface
 {
@@ -78,7 +80,36 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
         $resource->sliceDepth = $slice === null ? null : round($slice['depth'], 3);
         $resource->isFloor = $icon->isFloor();
         $resource->topHeight = $this->artwork->topHeight($icon);
+        $variants = $icon->variants();
+        $resource->variants = $variants === [] ? null : array_map(
+            fn (string $variant): array => $this->variant($icon, $variant),
+            $variants,
+        );
 
         return $resource;
+    }
+
+    /**
+     * A variant's name and what the Plan draws it with: never resizable, so it has no slices.
+     *
+     * @return StagePlotIconVariant
+     */
+    private function variant(TechRiderStagePlotIcon $icon, string $variant): array
+    {
+        $footprint = $this->artwork->footprint($icon, $variant);
+        $picture = $this->artwork->pictureSize($icon, $variant);
+
+        return [
+            'value' => $variant,
+            'label' => $icon->transVariant($variant, $this->translator),
+            'image_url' => $icon->picturePath(TechRiderStagePlotPicture::LightFill, $variant),
+            'dark_image_url' => $icon->picturePath(TechRiderStagePlotPicture::DarkFill, $variant),
+            'ink_mask_url' => $icon->picturePath(TechRiderStagePlotPicture::InkMask, $variant),
+            'footprint_width' => $footprint['width'],
+            'footprint_depth' => $footprint['depth'],
+            'picture_width' => $picture['width'],
+            'picture_depth' => $picture['depth'],
+            'top_height' => $this->artwork->topHeight($icon, $variant),
+        ];
     }
 }

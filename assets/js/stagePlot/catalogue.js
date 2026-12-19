@@ -5,7 +5,7 @@
 // never reaches three.js, so the picker can read them.
 import { TAGS as AMPS } from './families/amps/catalogue.js'
 import { TAGS as AUDIO } from './families/audio/catalogue.js'
-import { TAGS as DRUMS } from './families/drums/catalogue.js'
+import { VARIANTS as DRUM_VARIANTS, TAGS as DRUMS } from './families/drums/catalogue.js'
 import { TAGS as GUITARS } from './families/guitars/catalogue.js'
 import { TAGS as KEYS } from './families/keys/catalogue.js'
 import { TAGS as LIGHTING } from './families/lighting/catalogue.js'
@@ -31,3 +31,6 @@ export const FAMILY_TAGS = [
 
 /** By slug: `{ fr, en }`. */
 export const ICON_TAGS = Object.assign({}, ...FAMILY_TAGS)
+
+/** By slug: the choices an element of the entry offers in « Propriétés » (#1528), read by variants.js. */
+export const ICON_VARIANTS = { ...DRUM_VARIANTS }

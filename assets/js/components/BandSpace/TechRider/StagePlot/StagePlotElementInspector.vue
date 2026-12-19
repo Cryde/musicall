@@ -116,6 +116,26 @@
         </Select>
       </div>
 
+      <!-- The versions an entry comes in (#1528): a kick's pedal and its rack toms. -->
+      <div v-if="variantChoices.length > 0" class="grid grid-cols-2 gap-2">
+        <div v-for="choice in variantChoices" :key="choice.name" class="min-w-0">
+          <label :for="`${uid}-variant-${choice.name}`" class="block text-xs font-medium mb-1">{{
+            choice.label
+          }}</label>
+          <Select
+            :id="`${uid}-variant-${choice.name}`"
+            :model-value="chosen[choice.name]"
+            :options="choice.options"
+            option-label="label"
+            option-value="value"
+            :disabled="readOnly"
+            class="w-full"
+            size="small"
+            @update:model-value="(value) => choose(choice.name, value)"
+          />
+        </div>
+      </div>
+
       <!-- Only the sides a resizable element names are sized by the plot: everything else is its
            model's real size, a backdrop's depth included. -->
       <div v-if="sizeFields.length > 0" class="grid grid-cols-2 gap-2">
@@ -220,6 +240,8 @@ import {
   techRiderColourLabel
 } from '../../../../constants/techRiderColours.js'
 import { intlLocale, separator } from '../../../../i18n/formatLocale.js'
+import { ICON_VARIANTS } from '../../../../stagePlot/catalogue.js'
+import { choicesIn, variantFrom } from '../../../../stagePlot/variants.js'
 import {
   sizeWithin,
   stageDepthOf,
@@ -236,7 +258,7 @@ const SIZE_FIELDS = [
 
 const props = defineProps({
   element: { type: Object, default: null },
-  /** The selected element's catalogue entry. */
+  /** The selected element's catalogue entry, its variant's over it. */
   icon: { type: Object, default: null },
   /** `{ width, aspect_ratio }`, sized here while no element is selected. */
   stage: { type: Object, required: true },
@@ -309,6 +331,23 @@ const colourOptions = computed(() => [
 ])
 
 const iconLabel = computed(() => props.icon?.label ?? props.element?.icon ?? '')
+
+const choices = computed(() => ICON_VARIANTS[props.element?.icon] ?? [])
+
+const variantChoices = computed(() =>
+  choices.value.map((choice) => ({
+    name: choice.name,
+    label: t(choice.labelKey),
+    options: choice.options.map((option) => ({ value: option.value, label: t(option.labelKey) }))
+  }))
+)
+
+const chosen = computed(() => choicesIn(choices.value, props.element?.variant ?? null))
+
+/** The default of every choice is no variant at all, as the element was placed. */
+function choose(name, value) {
+  update({ variant: variantFrom(choices.value, { ...chosen.value, [name]: value }) })
+}
 
 /** « Aucune » for no colour, as for one the palette does not know. */
 function labelFor(value) {

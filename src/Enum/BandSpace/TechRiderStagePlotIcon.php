@@ -25,6 +25,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case KickDrum = 'kick_drum';
     case SnareDrum = 'snare_drum';
     case FloorTom = 'floor_tom';
+    case TomStand = 'tom_stand';
     case HiHat = 'hi_hat';
     case CymbalStraight = 'cymbal_straight';
     case CymbalBoom = 'cymbal_boom';
@@ -176,9 +177,48 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
      * A stable path means the catalogue, the Plan and the PDF renderer all name the same file, and
      * the renderer reading from disk can predict the filename.
      */
-    public function picturePath(TechRiderStagePlotPicture $picture): string
+    public function picturePath(TechRiderStagePlotPicture $picture, ?string $variant = null): string
     {
-        return sprintf('/%s/%s/%s.%s', self::IMAGE_DIRECTORY, $picture->value, $this->value, $picture->extension());
+        return sprintf('/%s/%s/%s.%s', self::IMAGE_DIRECTORY, $picture->value, $this->modelName($variant), $picture->extension());
+    }
+
+    /**
+     * The versions an element of this entry may come in, as its `variant` names them (#1528). An
+     * element without one is the default model, which the list leaves out: one way to write each model.
+     *
+     * @return list<string>
+     */
+    public function variants(): array
+    {
+        return match ($this) {
+            self::KickDrum => ['one_tom', 'two_toms', 'double_pedal', 'double_pedal_one_tom', 'double_pedal_two_toms'],
+            default => [],
+        };
+    }
+
+    /** The variant a stored `variant` names, or null for the default model: what it does not come in draws as its default. */
+    public function variantOf(mixed $variant): ?string
+    {
+        return in_array($variant, $this->variants(), true) ? $variant : null;
+    }
+
+    /** What its pictures and its manifest entry are named: the slug, followed by the variant for one. */
+    public function modelName(?string $variant = null): string
+    {
+        return $variant === null ? $this->value : sprintf('%s.%s', $this->value, $variant);
+    }
+
+    /** A variant's name, from the reference catalogue like the entry's own. */
+    public function transVariant(string $variant, TranslatorInterface $translator): string
+    {
+        return $translator->trans(match ([$this, $variant]) {
+            [self::KickDrum, 'one_tom'] => 'tech_rider_stage_plot_icon.kick_drum.one_tom',
+            [self::KickDrum, 'two_toms'] => 'tech_rider_stage_plot_icon.kick_drum.two_toms',
+            [self::KickDrum, 'double_pedal'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal',
+            [self::KickDrum, 'double_pedal_one_tom'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal_one_tom',
+            [self::KickDrum, 'double_pedal_two_toms'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal_two_toms',
+            default => throw new \InvalidArgumentException(sprintf('%s does not come in %s', $this->value, $variant)),
+        }, [], 'reference');
     }
 
     /** Its section of the catalogue. */
@@ -192,6 +232,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::KickDrum,
             self::SnareDrum,
             self::FloorTom,
+            self::TomStand,
             self::HiHat,
             self::CymbalStraight,
             self::CymbalBoom,
@@ -346,6 +387,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::KickDrum => 'tech_rider_stage_plot_icon.kick_drum',
             self::SnareDrum => 'tech_rider_stage_plot_icon.snare_drum',
             self::FloorTom => 'tech_rider_stage_plot_icon.floor_tom',
+            self::TomStand => 'tech_rider_stage_plot_icon.tom_stand',
             self::HiHat => 'tech_rider_stage_plot_icon.hi_hat',
             self::CymbalStraight => 'tech_rider_stage_plot_icon.cymbal_straight',
             self::CymbalBoom => 'tech_rider_stage_plot_icon.cymbal_boom',

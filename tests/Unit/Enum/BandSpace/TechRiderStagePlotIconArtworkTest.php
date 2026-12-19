@@ -15,15 +15,22 @@ use PHPUnit\Framework\TestCase;
  */
 class TechRiderStagePlotIconArtworkTest extends TestCase
 {
+    /** A variant is drawn on the Plan only: the catalogue tile stays its entry's (#1528). */
+    private const array VARIANT_PICTURES = [
+        TechRiderStagePlotPicture::LightFill,
+        TechRiderStagePlotPicture::DarkFill,
+        TechRiderStagePlotPicture::InkMask,
+    ];
+
     public function test_every_icon_has_its_rendered_pictures(): void
     {
         $missing = [];
-        foreach (TechRiderStagePlotIcon::cases() as $icon) {
-            foreach (TechRiderStagePlotPicture::cases() as $picture) {
-                $path = $this->publicPath($icon->picturePath($picture));
+        foreach (self::models() as [$icon, $variant, $pictures]) {
+            foreach ($pictures as $picture) {
+                $path = $this->publicPath($icon->picturePath($picture, $variant));
                 $size = is_file($path) ? getimagesize($path) : false;
                 if ($size === false || $size[2] !== IMAGETYPE_WEBP) {
-                    $missing[] = $icon->picturePath($picture);
+                    $missing[] = $icon->picturePath($picture, $variant);
                 }
             }
         }
@@ -54,12 +61,12 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     public function test_no_picture_carries_a_colour_profile(): void
     {
         $tagged = [];
-        foreach (TechRiderStagePlotIcon::cases() as $icon) {
-            foreach (TechRiderStagePlotPicture::cases() as $picture) {
-                $webp = file_get_contents($this->publicPath($icon->picturePath($picture)));
+        foreach (self::models() as [$icon, $variant, $pictures]) {
+            foreach ($pictures as $picture) {
+                $webp = file_get_contents($this->publicPath($icon->picturePath($picture, $variant)));
                 self::assertIsString($webp);
                 if (in_array('ICCP', $this->webpChunkTypes($webp), true)) {
-                    $tagged[] = $icon->picturePath($picture);
+                    $tagged[] = $icon->picturePath($picture, $variant);
                 }
             }
         }
@@ -67,12 +74,12 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         self::assertSame([], $tagged, 'These pictures carry an ICC profile. Run npm run stage-plot-artwork.');
     }
 
-    /** The other direction: a picture with no case is rendered from a model nothing can place. */
+    /** The other direction: a picture with no case, or no variant, is rendered from a model nothing can place. */
     public function test_every_rendered_picture_has_an_icon(): void
     {
-        $slugs = TechRiderStagePlotIcon::values();
         $orphans = [];
         foreach (TechRiderStagePlotPicture::cases() as $picture) {
+            $names = self::modelNames($picture);
             $files = glob(sprintf('%s/%s/*', $this->imageDirectory(), $picture->value));
             self::assertIsArray($files);
             // Guards against the glob matching nothing, which would make this pass vacuously.
@@ -81,7 +88,7 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             foreach ($files as $file) {
                 // A picture left in its former format is an orphan too: nothing serves it any more.
                 $expected = sprintf('%s.%s', pathinfo($file, PATHINFO_FILENAME), $picture->extension());
-                if (!in_array(pathinfo($file, PATHINFO_FILENAME), $slugs, true) || basename($file) !== $expected) {
+                if (!in_array(pathinfo($file, PATHINFO_FILENAME), $names, true) || basename($file) !== $expected) {
                     $orphans[] = sprintf('%s/%s', $picture->value, basename($file));
                 }
             }
@@ -98,10 +105,10 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
     public function test_the_plan_pictures_of_an_icon_share_one_box(): void
     {
         $mismatched = [];
-        foreach (TechRiderStagePlotIcon::cases() as $icon) {
-            [$width, $depth] = $this->pixelSize($icon, TechRiderStagePlotPicture::LightFill);
-            [$inkWidth, $inkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::InkMask);
-            [$darkWidth, $darkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::DarkFill);
+        foreach (self::models() as [$icon, $variant]) {
+            [$width, $depth] = $this->pixelSize($icon, TechRiderStagePlotPicture::LightFill, $variant);
+            [$inkWidth, $inkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::InkMask, $variant);
+            [$darkWidth, $darkDepth] = $this->pixelSize($icon, TechRiderStagePlotPicture::DarkFill, $variant);
             // Each side of the dark fill is rounded to the pixel on its own, so the shorter side
             // follows the scale of the longer one within a pixel.
             $darkAspectHolds = $width >= $depth
@@ -110,14 +117,14 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             // Fewer pixels, never more: the dark fill is only drawn on screens.
             $darkFits = $darkWidth > 0 && $darkWidth <= $width && $darkDepth > 0 && $darkDepth <= $depth;
             if ([$inkWidth, $inkDepth] !== [$width, $depth] || !$darkAspectHolds || !$darkFits) {
-                $mismatched[] = sprintf('%s (%dx%d, ink %dx%d, dark %dx%d)', $icon->value, $width, $depth, $inkWidth, $inkDepth, $darkWidth, $darkDepth);
+                $mismatched[] = sprintf('%s (%dx%d, ink %dx%d, dark %dx%d)', $icon->modelName($variant), $width, $depth, $inkWidth, $inkDepth, $darkWidth, $darkDepth);
             }
         }
 
         self::assertSame([], $mismatched, 'These icons have plan pictures that do not share one box.');
     }
 
-    /** The manifest gives each picture its real size: an icon missing from it cannot be drawn to scale. */
+    /** The manifest gives each picture its real size: an icon or a variant missing from it cannot be drawn to scale. */
     public function test_the_manifest_has_an_entry_for_every_icon_and_an_icon_for_every_entry(): void
     {
         $json = file_get_contents($this->imageDirectory() . '/manifest.json');
@@ -126,10 +133,10 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
         self::assertIsArray($manifest);
         self::assertIsArray($manifest['footprints']);
 
-        $slugs = TechRiderStagePlotIcon::values();
+        $names = self::modelNames(TechRiderStagePlotPicture::LightFill);
         $entries = array_keys($manifest['footprints']);
-        self::assertSame([], array_values(array_diff($slugs, $entries)), 'These icons have no manifest entry. Run npm run stage-plot-artwork.');
-        self::assertSame([], array_values(array_diff($entries, $slugs)), 'These manifest entries have no matching TechRiderStagePlotIcon case.');
+        self::assertSame([], array_values(array_diff($names, $entries)), 'These icons have no manifest entry. Run npm run stage-plot-artwork.');
+        self::assertSame([], array_values(array_diff($entries, $names)), 'These manifest entries have no matching TechRiderStagePlotIcon case.');
     }
 
     public function test_a_picture_url_names_its_directory_the_icon_and_its_format(): void
@@ -142,13 +149,50 @@ class TechRiderStagePlotIconArtworkTest extends TestCase
             '/images/band_space/stage_plot/thumb/drum_kit.webp',
             TechRiderStagePlotIcon::DrumKit->picturePath(TechRiderStagePlotPicture::Thumbnail),
         );
+        self::assertSame(
+            '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal_two_toms.webp',
+            TechRiderStagePlotIcon::KickDrum->picturePath(TechRiderStagePlotPicture::LightFill, 'double_pedal_two_toms'),
+        );
+    }
+
+    /**
+     * Every model there are pictures of: each icon's default model with all its pictures, then each of
+     * its variants with its Plan pictures.
+     *
+     * @return iterable<array{TechRiderStagePlotIcon, ?string, list<TechRiderStagePlotPicture>}>
+     */
+    private static function models(): iterable
+    {
+        foreach (TechRiderStagePlotIcon::cases() as $icon) {
+            yield [$icon, null, TechRiderStagePlotPicture::cases()];
+            foreach ($icon->variants() as $variant) {
+                yield [$icon, $variant, self::VARIANT_PICTURES];
+            }
+        }
+    }
+
+    /**
+     * The names the models of one kind of picture are filed under.
+     *
+     * @return list<string>
+     */
+    private static function modelNames(TechRiderStagePlotPicture $picture): array
+    {
+        $names = [];
+        foreach (self::models() as [$icon, $variant, $pictures]) {
+            if (in_array($picture, $pictures, true)) {
+                $names[] = $icon->modelName($variant);
+            }
+        }
+
+        return $names;
     }
 
     /** @return array{int, int} */
-    private function pixelSize(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture): array
+    private function pixelSize(TechRiderStagePlotIcon $icon, TechRiderStagePlotPicture $picture, ?string $variant = null): array
     {
-        $size = getimagesize($this->publicPath($icon->picturePath($picture)));
-        self::assertIsArray($size, sprintf('%s is not readable.', $icon->picturePath($picture)));
+        $size = getimagesize($this->publicPath($icon->picturePath($picture, $variant)));
+        self::assertIsArray($size, sprintf('%s is not readable.', $icon->picturePath($picture, $variant)));
 
         return [$size[0], $size[1]];
     }

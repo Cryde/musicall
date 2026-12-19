@@ -4,6 +4,7 @@
 // TechRiderStagePlotIconArtworkTest.
 import * as THREE from 'three'
 import { bake } from './bake.js'
+import { ICON_VARIANTS } from './catalogue.js'
 import * as AMPS from './families/amps/models.js'
 import * as AUDIO from './families/audio/models.js'
 import * as DRUMS from './families/drums/models.js'
@@ -18,6 +19,7 @@ import * as WINDS from './families/winds/models.js'
 import { centreFootprint, poolsUnderBeams } from './geometry.js'
 import { releaseLazyRecords } from './lazyRecord.js'
 import { releaseTintedMaterials } from './materials.js'
+import { modelName, variantsOf } from './variants.js'
 
 // Each family's models.js exports BUILDERS and COLOURED, so a new model only edits its own family.
 const FAMILIES = [
@@ -39,10 +41,19 @@ export const BUILDERS = Object.assign({}, ...FAMILIES.map((family) => family.BUI
 /** The slugs whose model takes the element's colour: every other model is the same in any colour. */
 export const COLOURED_SLUGS = new Set(FAMILIES.flatMap((family) => family.COLOURED))
 
+/** Every model there are pictures of, by the name they are filed under: each slug's, then its variants' (#1528). */
+export const MODELS = Object.keys(BUILDERS).flatMap((slug) =>
+  [null, ...variantsOf(ICON_VARIANTS[slug] ?? [])].map((variant) => ({
+    name: modelName(slug, variant),
+    slug,
+    variant
+  }))
+)
+
 /**
  * The baked model of a slug. `options` reach its builder: `colour` tints the lights and the musician,
- * `width` and `depth` size a resizable model (a riser, a rug, a backdrop's width), and each builder
- * has its own default.
+ * `width` and `depth` size a resizable model (a riser, a rug, a backdrop's width), `variant` names
+ * the version of an entry that comes in several (#1528), and each builder has its own default.
  * Its footprint is centred on the origin, so a picture centred on an element shows the model where
  * the 3D view stands it.
  */

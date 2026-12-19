@@ -316,6 +316,7 @@ function buildStageScene(
       prototypes.set(
         key,
         buildModel(item.slug, {
+          variant: item.variant,
           colour: item.colour,
           width: item.size?.width,
           depth: item.size?.depth

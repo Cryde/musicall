@@ -20,6 +20,8 @@ import {
 import { lazyRecord } from '../../lazyRecord.js'
 import { MAT, std } from '../../materials.js'
 import { canvasTexture, circle, woodGrain } from '../../textures.js'
+import { choicesIn } from '../../variants.js'
+import { VARIANTS } from './catalogue.js'
 
 const TAU = Math.PI * 2
 
@@ -286,10 +288,15 @@ function footboard(parent, x, heelZ, toeZ, { toeY = 0.085, axle = null, width = 
   if (axle) tube(parent, [x, toeY + 0.004, toeZ + 0.004], axle, 0.004, MAT.chrome)
 }
 
+/** The cam on a pedal's axle, where the chain from the footboard pulls. */
+function cam(parent, x, axleY, frameZ) {
+  add(parent, cylG(0.022, 0.022, 0.012, 14), MAT.chrome, x, axleY, frameZ, 0, 0, Math.PI / 2)
+}
+
 /** A beater at rest, leaning back from the axle, its felt face toward the head at `headZ`. */
 function beater(parent, x, axleY, frameZ, headZ, top = 0.36) {
   const tip = [x, top, headZ - 0.1]
-  add(parent, cylG(0.022, 0.022, 0.012, 14), MAT.chrome, x, axleY, frameZ, 0, 0, Math.PI / 2)
+  cam(parent, x, axleY, frameZ)
   tube(parent, [x, axleY, frameZ], tip, 0.0045, MAT.chrome)
   add(
     parent,
@@ -406,9 +413,10 @@ function floorTom(
 function rackTom(
   parent,
   shell,
-  { r, depth, x, y, z, rx = -0.4, rz = 0, from, segments, hoop = KIT_HOOP }
+  { r, depth, x, y, z, rx = -0.4, rz = 0, from, segments, hoop = KIT_HOOP, lugCount = 0 }
 ) {
-  drum(parent, { r, depth, x, y, z, rx, rz, shell, open: true, segments, hoop })
+  const tom = drum(parent, { r, depth, x, y, z, rx, rz, shell, open: true, segments, hoop })
+  if (lugCount) lugs(tom, r, depth, lugCount)
   const under = [x, y - depth / 2 - 0.02, z + 0.04]
   tube(parent, from, under, 0.011, MAT.chrome)
   add(parent, boxG(0.035, 0.03, 0.04), MAT.chrome, ...under)
@@ -576,30 +584,18 @@ function buildDoubleKickKit(root) {
     })
     kickPedal(root, x, head)
   }
-  rackTom(root, M.black, {
-    r: 0.152,
-    depth: 0.229,
-    x: 0.17,
-    y: 0.83,
-    z: 0.2,
-    rx: -0.42,
-    rz: 0.12,
-    from: [0.26, 0.57, 0.3],
-    ...round
-  })
-  rackTom(root, M.black, {
-    r: 0.165,
-    depth: 0.254,
-    x: -0.18,
-    y: 0.84,
-    z: 0.2,
-    rx: -0.42,
-    rz: -0.12,
-    from: [-0.26, 0.57, 0.3],
-    ...round
-  })
+  // Each rack tom rides the inner edge of its kick, nearer the drummer than the shell's centre, as buildDrumKit() mounts its own.
+  for (const tom of [
+    { r: 0.152, depth: 0.2, x: 0.19, y: 0.87, rz: 0.14 },
+    { r: 0.165, depth: 0.22, x: -0.21, y: 0.88, rz: -0.14 }
+  ]) {
+    const from = [Math.sign(tom.x) * 0.19, 0.56, 0.16]
+    add(root, boxG(0.04, 0.03, 0.07), MAT.chrome, ...from)
+    rackTom(root, M.black, { ...tom, z: 0.1, rx: -0.48, from, ...round })
+  }
+  // The snare between the two pedals, in front of the throne.
   snareOnStand(root, M.black, {
-    x: 0.12,
+    x: 0,
     z: -0.24,
     top: 0.66,
     depth: 0.165,
@@ -615,13 +611,14 @@ function buildDoubleKickKit(root) {
     phase: Math.PI / 3,
     ...round
   })
+  // The 16" sits past the 14" and nearer the throne, its head a little lower, both in reach of the right hand.
   floorTom(root, M.black, {
-    x: -0.86,
-    z: 0.24,
+    x: -0.95,
+    z: -0.52,
     r: 0.229,
     depth: 0.406,
-    top: 0.66,
-    phase: 0.9,
+    top: 0.6,
+    phase: Math.PI * (2 / 3),
     ...round
   })
   hiHat(root, 0.62, -0.18, { top: 0.92 })
@@ -656,10 +653,10 @@ function buildDoubleKickKit(root) {
     ...boom
   })
   cymbalStand(root, {
-    x: -0.92,
-    z: -0.36,
+    x: -0.94,
+    z: 0.16,
     joint: 0.86,
-    tip: [-0.6, 1.04, -0.02],
+    tip: [-0.62, 1.04, -0.04],
     r: 0.28,
     tilt: [-0.16, -0.16],
     ...boom
@@ -733,12 +730,58 @@ function buildElectronicKit(root) {
   throne(root, 0, -0.48)
 }
 
-/** « Grosse caisse »: a 22" kick on its spurs, with its pedal. */
-function buildKickDrum(root) {
+/** A double pedal centred on x = 0 for a batter head at `headZ`: the main pedal with two beaters, the left pedal beside it, the drive shaft between. */
+function doublePedal(parent, headZ) {
+  const frameZ = headZ - 0.035
+  const heelZ = headZ - 0.31
+  const toeZ = headZ - 0.07
+  const axleY = pedalFrame(parent, -0.1, 0.1, frameZ)
+  beater(parent, -0.045, axleY, frameZ, headZ)
+  beater(parent, 0.045, axleY, frameZ, headZ)
+  footboard(parent, 0, heelZ, toeZ, { axle: [0, axleY - 0.02, frameZ - 0.012] })
+  cam(parent, 0, axleY, frameZ)
+  // The left pedal is the same pedal with no beater: its axle, level with the main one, turns the drive shaft.
+  const slaveX = 0.38
+  pedalFrame(parent, slaveX - 0.06, slaveX + 0.06, frameZ)
+  footboard(parent, slaveX, heelZ, toeZ, { axle: [slaveX, axleY - 0.02, frameZ - 0.012] })
+  cam(parent, slaveX, axleY, frameZ)
+  const shaftFrom = [slaveX - 0.075, axleY, frameZ]
+  const shaftTo = [0.115, axleY, frameZ]
+  tube(parent, shaftFrom, shaftTo, 0.008, MAT.plastic, 10)
+  for (const at of [shaftFrom, shaftTo]) add(parent, boxG(0.03, 0.026, 0.026), MAT.steel, ...at)
+}
+
+/**
+ * The rack toms a kick carries (#1528): a 12", or a 10" on the drummer's left and a 12", nearer the
+ * drummer than the shell's centre and tilted toward them, as buildDrumKit() mounts its own.
+ */
+const KICK_TOMS = {
+  one_tom: [{ r: 0.152, depth: 0.2, x: 0.08, y: 0.84, rz: 0.1 }],
+  two_toms: [
+    { r: 0.127, depth: 0.178, x: 0.15, y: 0.82, rz: 0.12 },
+    { r: 0.152, depth: 0.2, x: -0.18, y: 0.84, rz: -0.12 }
+  ]
+}
+
+/** The holder clamped on the top of a kick's shell at `top`, its post, and an arm out to each tom. */
+function kickToms(parent, toms, top) {
+  add(parent, boxG(0.05, 0.03, 0.09), MAT.chrome, 0, top + 0.01, -0.02)
+  const post = [0, top + 0.13, -0.05]
+  tube(parent, [0, top + 0.02, -0.02], post, 0.013, MAT.chrome)
+  for (const tom of toms)
+    rackTom(parent, MAT.shell, { ...tom, z: -0.1, rx: -0.42, from: post, lugCount: 6 })
+}
+
+/** « Grosse caisse »: a 22" kick on its spurs, with its pedal, single or double, and no, one or two rack toms (#1528). */
+function buildKickDrum(root, { variant = null }) {
+  const { pedal, toms } = choicesIn(VARIANTS.kick_drum, variant)
   const model = new THREE.Group()
   root.add(model)
-  const head = bassDrum(model, MAT.shell, { r: 0.28, depth: 0.457, lugCount: 10 })
-  kickPedal(model, 0, head)
+  const r = 0.28
+  const head = bassDrum(model, MAT.shell, { r, depth: 0.457, lugCount: 10 })
+  if (pedal === 'double_pedal') doublePedal(model, head)
+  else kickPedal(model, 0, head)
+  if (KICK_TOMS[toms]) kickToms(model, KICK_TOMS[toms], 2 * r + 0.012)
   centreFootprint(model)
 }
 
@@ -750,6 +793,22 @@ function buildSnareDrum(root) {
 /** « Tom basse »: a 16" floor tom on its three legs. */
 function buildFloorTom(root) {
   floorTom(root, MAT.shell, { x: 0, z: 0, r: 0.203, depth: 0.406, top: 0.63, lugCount: 8 })
+}
+
+/** « Tom sur pied »: a 12" tom held in a snare basket stand, tilted a little toward the drummer. */
+function buildTomStand(root) {
+  const r = 0.152
+  const depth = 0.203
+  const tom = snareOnStand(root, MAT.shell, {
+    x: 0,
+    z: 0,
+    r,
+    depth,
+    top: 0.72,
+    tilt: -0.12,
+    phase: Math.PI / 2
+  })
+  lugs(tom, r, depth, 6)
 }
 
 /** « Charleston »: the stand, its pedal toward the drummer, two 14" cymbals. */
@@ -911,27 +970,7 @@ function buildDrumPad(root) {
 function buildDoublePedal(root) {
   const model = new THREE.Group()
   root.add(model)
-  const headZ = 0.12
-  const frameZ = headZ - 0.035
-  const axleY = pedalFrame(model, -0.1, 0.1, frameZ)
-  beater(model, -0.045, axleY, frameZ, headZ)
-  beater(model, 0.045, axleY, frameZ, headZ)
-  footboard(model, -0.045, headZ - 0.31, headZ - 0.07, {
-    axle: [-0.045, axleY - 0.02, frameZ - 0.012]
-  })
-  // The left pedal sits beside the hi-hat; its own short frame turns the shaft that drives the second beater.
-  const slaveX = 0.3
-  footboard(model, slaveX, headZ - 0.33, headZ - 0.09, {
-    toeY: 0.075,
-    axle: [slaveX, 0.1, frameZ - 0.03]
-  })
-  for (const x of [slaveX - 0.045, slaveX + 0.045])
-    tube(model, [x, 0.008, frameZ - 0.03], [x, 0.11, frameZ - 0.03], 0.007, MAT.steel)
-  add(model, boxG(0.13, 0.008, 0.06), MAT.steel, slaveX, 0.004, frameZ - 0.035)
-  const shaftFrom = [slaveX - 0.05, 0.1, frameZ - 0.03]
-  const shaftTo = [0.11, axleY, frameZ]
-  tube(model, shaftFrom, shaftTo, 0.007, MAT.chrome, 10)
-  for (const at of [shaftFrom, shaftTo]) add(model, boxG(0.03, 0.026, 0.026), MAT.steel, ...at)
+  doublePedal(model, 0.12)
   centreFootprint(model)
 }
 
@@ -993,6 +1032,7 @@ export const BUILDERS = {
   kick_drum: buildKickDrum,
   snare_drum: buildSnareDrum,
   floor_tom: buildFloorTom,
+  tom_stand: buildTomStand,
   hi_hat: buildHiHat,
   cymbal_straight: buildCymbalStraight,
   cymbal_boom: buildCymbalBoom,

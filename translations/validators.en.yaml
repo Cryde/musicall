@@ -192,6 +192,7 @@ band_space.tech_rider.stage_plot.stage_width_out_of_range: "The stage width must
 band_space.tech_rider.stage_plot.too_many_elements: "A stage plot cannot have more than {{ limit }} elements"
 band_space.tech_rider.stage_plot.too_many_legend_entries: "The legend cannot have more than {{ limit }} entries"
 band_space.tech_rider.stage_plot.unknown_field: "Unknown field in the stage plot"
+band_space.tech_rider.stage_plot.variant_unknown: "\"{{ element }}\" does not come in this version"
 band_space.tech_rider.stage_plot.version_unsupported: "Unsupported stage plot version"
 comment.content_required: "The comment is empty"
 comment.reply.already_nested: "You cannot reply to a reply."

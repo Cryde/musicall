@@ -172,6 +172,35 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     }
 
     /**
+     * A kick drum prints the version it was placed in, its own picture, ink and size (#1528), and one
+     * it does not come in as its default model. At 10 m wide a metre is 18.2 mm.
+     */
+    public function test_a_kick_drum_prints_the_version_it_was_placed_in(): void
+    {
+        $laidOut = $this->layOutPlot([
+            ['id' => 'double', 'icon' => 'kick_drum', 'x' => 0.3, 'y' => 0.5, 'variant' => 'double_pedal_two_toms'],
+            ['id' => 'single', 'icon' => 'kick_drum', 'x' => 0.5, 'y' => 0.5],
+            ['id' => 'unknown', 'icon' => 'kick_drum', 'x' => 0.7, 'y' => 0.5, 'variant' => 'three_toms'],
+        ], []);
+
+        $this->assertSame([
+            ['kick_drum.double_pedal_two_toms.webp', 'kick_drum.double_pedal_two_toms-ink-23272e.png', 14.797, 15.907, 33.27, 34.38],
+            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.449, 15.907, 27.409, 30.867],
+            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.449, 15.907, 27.409, 30.867],
+        ], array_map(
+            static fn (array $element): array => [
+                $element['image'],
+                $element['ink_image'],
+                $element['width'],
+                $element['height'],
+                $element['picture_width'],
+                $element['picture_height'],
+            ],
+            $laidOut,
+        ));
+    }
+
+    /**
      * @return iterable<string, array{string, list<string>, string, string, string}>
      */
     public static function documentLanguageProvider(): iterable

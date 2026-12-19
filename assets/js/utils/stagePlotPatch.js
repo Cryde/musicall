@@ -75,13 +75,20 @@ export function linkedRow(rows, elementId, key) {
 /** The rider's language, French on a plot read without one. */
 const languageOf = (plot) => plot.language ?? DEFAULT_RIDER_LANGUAGE
 
+/** The rows an element's model suggests: its variant's own (#1528), else its entry's. */
+function itemsOf({ icon, variant }) {
+  const entry = SUGGESTIONS[icon]
+
+  return entry?.variants?.[variant] ?? entry?.items ?? []
+}
+
 /**
  * An element's suggestions written in `language`. A line of backline and a monitor name themselves
  * in each language, a DI, a stand or a monitor type follows the patch list's own lists, and the trade
  * English of an input name or a microphone model is the same in both.
  */
-function suggestionItems(icon, language) {
-  return (SUGGESTIONS[icon]?.items ?? []).map((item) => {
+function suggestionItems(element, language) {
+  return itemsOf(element).map((item) => {
     const written = { ...item, name: inRiderLanguage(item.name, language) }
     if (item.microphone !== undefined) {
       written.microphone = patchOptionIn(DI_TYPES, item.microphone, language)
@@ -164,7 +171,7 @@ export function suggestionsFor(
   stage = null,
   language = DEFAULT_RIDER_LANGUAGE
 ) {
-  return suggestionItems(element.icon, language).map((suggestion, index) => ({
+  return suggestionItems(element, language).map((suggestion, index) => ({
     ...suggestion,
     index,
     name: suggestedName(element, suggestion, iconsBySlug, stage, language)
@@ -185,7 +192,7 @@ export function suggestionsFor(
  */
 export function resizedLine(element, previous, plot) {
   const language = languageOf(plot)
-  const suggestion = suggestionItems(element.icon, language).find((candidate) =>
+  const suggestion = suggestionItems(element, language).find((candidate) =>
     isSizedLine(candidate, element, plot.iconsBySlug)
   )
   const row = suggestion ? linkedRow(plot.rows.backline ?? [], element.id, suggestion.key) : null
@@ -198,6 +205,30 @@ export function resizedLine(element, previous, plot) {
 
   // A grip let go where it was taken resized nothing.
   return name !== before && [suggestion.name, before].includes(row.name) ? { row, name } : null
+}
+
+/**
+ * The lines of backline an element's new variant renames (#1528): a kick's once its pedal is double.
+ * As for a size, only a line still named as the previous variant suggested it follows.
+ *
+ * @param {object}      element  the element, with its new `variant`
+ * @param {string|null} previous its variant before
+ * @returns {Array<{ row: object, name: string }>}
+ */
+export function variantLines(element, previous, plot) {
+  const language = languageOf(plot)
+  const lines = (variant) =>
+    suggestionItems({ ...element, variant }, language).filter((item) => item.list === 'backline')
+  const before = lines(previous)
+
+  return lines(element.variant).flatMap((suggestion) => {
+    const was = before.find((item) => item.key === suggestion.key)
+    const row = was ? linkedRow(plot.rows.backline ?? [], element.id, suggestion.key) : null
+
+    return row && row.name === was.name && was.name !== suggestion.name
+      ? [{ row, name: suggestion.name }]
+      : []
+  })
 }
 
 function distanceBetween(a, b, stage) {
@@ -310,7 +341,7 @@ function extraInputRule(element, plot, context) {
  */
 function sharedGearRule(partnerRole) {
   return (element, plot, context) => {
-    const shared = suggestionItems(element.icon, languageOf(plot))
+    const shared = suggestionItems(element, languageOf(plot))
       .map((item) => ({
         item,
         partner: nearestElement(

@@ -407,7 +407,16 @@
     "quarter_turns": "Quarts de tour",
     "quarter_turn": "{degrees}°",
     "duplicate_aria": "Dupliquer {icon}",
-    "remove_aria": "Retirer {icon}"
+    "remove_aria": "Retirer {icon}",
+    "variants": {
+      "pedal": "Pédale",
+      "single_pedal": "Simple",
+      "double_pedal": "Double",
+      "toms": "Toms",
+      "no_tom": "Aucun",
+      "one_tom": "1 tom",
+      "two_toms": "2 toms"
+    }
   },
   "legend": {
     "title": "Légende",

@@ -55,6 +55,16 @@ class TechRiderItemCopyTest extends ApiTestCase
             'rotation' => 0,
             'label' => 'Batterie',
             'colour' => null,
+        ], [
+            // A version of its entry (#1528) is part of the element, copied with it.
+            'id' => 'el-double-kick',
+            'icon' => 'kick_drum',
+            'x' => 0.3,
+            'y' => 0.3,
+            'rotation' => 0,
+            'label' => 'Grosse caisse',
+            'colour' => null,
+            'variant' => 'double_pedal_two_toms',
         ]],
         'legend' => [],
     ];

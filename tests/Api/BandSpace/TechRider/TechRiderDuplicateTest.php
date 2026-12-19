@@ -51,6 +51,32 @@ class TechRiderDuplicateTest extends ApiTestCase
         'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Deux retours']]]],
     ];
 
+    /** A kick drum keeps the version it was placed in (#1528): the plot is copied as it is. */
+    private const array STAGE_PLOT = [
+        'version' => 1,
+        'stage' => ['aspect_ratio' => 1.4],
+        'elements' => [[
+            'id' => 'el-1',
+            'icon' => 'drum_kit',
+            'x' => 0.5,
+            'y' => 0.3,
+            'scale' => 1,
+            'rotation' => 0,
+            'label' => 'Batterie',
+            'colour' => null,
+        ], [
+            'id' => 'el-2',
+            'icon' => 'kick_drum',
+            'x' => 0.3,
+            'y' => 0.3,
+            'rotation' => 0,
+            'label' => 'Grosse caisse',
+            'colour' => null,
+            'variant' => 'double_pedal',
+        ]],
+        'legend' => [],
+    ];
+
     /**
      * The test this file exists for. Every mutable part of the copy is changed, then the original is
      * read back and asserted unchanged.
@@ -206,10 +232,7 @@ class TechRiderDuplicateTest extends ApiTestCase
                         'emails' => [$user->email],
                     ],
                 ],
-                [
-                    ...$itemBase(4, 'stage_plot', 'Plan', 4),
-                    'content' => $body['items'][4]['content'],
-                ],
+                [...$itemBase(4, 'stage_plot', 'Plan', 4), 'content' => self::STAGE_PLOT],
             ],
             'item_count' => 5,
         ]);
@@ -220,8 +243,6 @@ class TechRiderDuplicateTest extends ApiTestCase
             array_column($patchRows['inputs'], 'name'),
         );
         $this->assertSame(['WEDGE'], array_column($patchRows['outputs'], 'name'));
-        $this->assertSame(1, $body['items'][4]['content']['version']);
-        $this->assertCount(1, $body['items'][4]['content']['elements']);
     }
 
     /** Every id in the copy differs, at every level. */
@@ -626,21 +647,7 @@ class TechRiderDuplicateTest extends ApiTestCase
             'techRider' => $source,
             'type' => TechRiderItemType::StagePlot,
             'title' => 'Plan',
-            'content' => [
-                'version' => 1,
-                'stage' => ['aspect_ratio' => 1.4],
-                'elements' => [[
-                    'id' => 'el-1',
-                    'icon' => 'drum_kit',
-                    'x' => 0.5,
-                    'y' => 0.3,
-                    'scale' => 1,
-                    'rotation' => 0,
-                    'label' => 'Batterie',
-                    'colour' => null,
-                ]],
-                'legend' => [],
-            ],
+            'content' => self::STAGE_PLOT,
             'position' => 4,
         ])->create();
 

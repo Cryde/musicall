@@ -44,7 +44,7 @@
         </template>
         <StagePlotIcon
           v-else
-          :icon="iconsBySlug[element.icon] ?? null"
+          :icon="modelOf(element, iconsBySlug) ?? null"
           :colour="techRiderColourHex(element.colour)"
           class="stage-plot-picture pointer-events-none"
           :style="pictureStyle(element)"
@@ -206,6 +206,7 @@ import {
   toFraction
 } from '../../../../constants/stagePlot.js'
 import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
+import { modelOf } from '../../../../stagePlot/variants.js'
 import {
   dropPlacement,
   elementKeyAction,
@@ -332,7 +333,7 @@ function cqw(metres) {
 }
 
 function footprint(element) {
-  return footprintOf(element, props.iconsBySlug[element.icon], stageWidth.value)
+  return footprintOf(element, modelOf(element, props.iconsBySlug), stageWidth.value)
 }
 
 /** Where an element covers the floor, turned with it. */
@@ -352,7 +353,7 @@ function footprintStyle(element) {
 const drawingLevelById = computed(() =>
   drawingLevels(
     props.elements.map((element) => {
-      const icon = props.iconsBySlug[element.icon]
+      const icon = modelOf(element, props.iconsBySlug)
 
       return {
         id: element.id,
@@ -370,7 +371,7 @@ function elementStyle(element) {
 
 /** A picture is its footprint plus its shadow, centred on the footprint. */
 function pictureStyle(element) {
-  const icon = props.iconsBySlug[element.icon]
+  const icon = modelOf(element, props.iconsBySlug)
 
   return {
     width: cqw(icon?.picture_width ?? 0),

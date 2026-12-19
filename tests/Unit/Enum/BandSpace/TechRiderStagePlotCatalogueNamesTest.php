@@ -48,6 +48,47 @@ class TechRiderStagePlotCatalogueNamesTest extends TestCase
         self::assertSame(array_unique($families), $families);
     }
 
+    /** A variant's name is the inspector's heading for the element (#1528): its own, distinct from every icon's. */
+    #[DataProvider('locales')]
+    public function test_every_variant_has_its_own_key_and_a_distinct_name(string $locale): void
+    {
+        $translator = CatalogueTranslator::in($locale, 'reference+intl-icu');
+        $catalogue = array_map(
+            static fn (string $key): string => 'reference:' . $key,
+            array_keys(Yaml::parseFile(sprintf(self::CATALOGUE, $locale))),
+        );
+        $keys = [];
+        $names = array_map(static fn (TechRiderStagePlotIcon $icon): string => $icon->trans($translator), TechRiderStagePlotIcon::cases());
+        foreach (TechRiderStagePlotIcon::cases() as $icon) {
+            foreach ($icon->variants() as $variant) {
+                $keys[] = $icon->transVariant($variant, self::keyReader());
+                $names[] = $icon->transVariant($variant, $translator);
+            }
+        }
+
+        self::assertCount(5, $keys);
+        self::assertSame([], array_values(array_diff($keys, $catalogue)));
+        self::assertSame(array_unique($names), $names);
+    }
+
+    #[DataProvider('versionsNotOffered')]
+    public function test_a_version_an_icon_does_not_come_in_has_no_name(TechRiderStagePlotIcon $icon, string $variant): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(sprintf('%s does not come in %s', $icon->value, $variant));
+
+        $icon->transVariant($variant, self::keyReader());
+    }
+
+    /**
+     * @return iterable<string, array{TechRiderStagePlotIcon, string}>
+     */
+    public static function versionsNotOffered(): iterable
+    {
+        yield 'an unknown kick drum version' => [TechRiderStagePlotIcon::KickDrum, 'three_toms'];
+        yield 'a kick drum version on another icon' => [TechRiderStagePlotIcon::SnareDrum, 'one_tom'];
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
