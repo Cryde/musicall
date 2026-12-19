@@ -367,7 +367,7 @@ function buildStageScene(
   }
 
   /**
-   * @param {Array<{id: string, slug: string, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean}>} items
+   * @param {Array<{id: string, slug: string, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean, top: number|null}>} items
    */
   function setElements(items) {
     const present = new Set()
@@ -393,7 +393,7 @@ function buildStageScene(
     layout()
   }
 
-  /** Each element on the deck, lifted onto what it stands on. */
+  /** Each element on the deck, lifted onto what it stands on: a riser, a rug, a table, an amp. */
   function layout() {
     const heights = standingHeights(
       [...views.values()].map(({ item, height }) => ({
@@ -402,6 +402,7 @@ function buildStageScene(
         size: item.footprint,
         rotation: item.rotation,
         isFloor: item.isFloor,
+        top: item.top,
         height
       }))
     )

@@ -8,11 +8,14 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * What `npm run stage-plot-artwork` rendered for each icon (#1462), in metres: its real footprint,
- * read from the manifest, and the size of its plan pictures, which are centred on the footprint and
- * wider than it by their shadow. Also the pictures only the printed plot needs, made with GD.
+ * What `npm run stage-plot-artwork` rendered for each icon (#1462), in metres: its real footprint and
+ * the height of a top that carries (#1526), read from the manifest, and the size of its plan pictures,
+ * which are centred on the footprint and wider than it by their shadow. Also the pictures only the
+ * printed plot needs, made with GD.
  *
  * Read once per process: the files only change with a deploy.
+ *
+ * @phpstan-type Manifest array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float, top?: int|float}>}
  */
 class TechRiderStagePlotArtwork
 {
@@ -24,7 +27,7 @@ class TechRiderStagePlotArtwork
     /** A 12 m riser at the pictures' density would be 46 megapixels; this still prints finer than 300 dpi. */
     private const int MAX_RESIZED_PIXELS = 2400;
 
-    /** @var array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float}>}|null */
+    /** @var Manifest|null */
     private ?array $manifest = null;
 
     /** @var array<string, array{width: float, depth: float}> */
@@ -45,6 +48,14 @@ class TechRiderStagePlotArtwork
             ?? throw new \RuntimeException(sprintf('The stage plot manifest has no footprint for %s.', $icon->value));
 
         return ['width' => (float) $footprint['width'], 'depth' => (float) $footprint['depth']];
+    }
+
+    /** How high what stands on the icon's top stands, or null when nothing stands on it. */
+    public function topHeight(TechRiderStagePlotIcon $icon): ?float
+    {
+        $top = $this->manifest()['footprints'][$icon->value]['top'] ?? null;
+
+        return $top === null ? null : (float) $top;
     }
 
     /**
@@ -237,9 +248,7 @@ class TechRiderStagePlotArtwork
         return (float) $this->manifest()['pixels_per_metre'];
     }
 
-    /**
-     * @return array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float}>}
-     */
+    /** @return Manifest */
     private function manifest(): array
     {
         if ($this->manifest === null) {
@@ -249,7 +258,7 @@ class TechRiderStagePlotArtwork
                 throw new \RuntimeException(sprintf('The stage plot manifest %s is not readable.', $path));
             }
 
-            /** @var array{pixels_per_metre: int|float, footprints: array<string, array{width: int|float, depth: int|float}>} $manifest committed output of the artwork script, which the artwork test checks */
+            /** @var Manifest $manifest committed output of the artwork script, which the artwork test checks */
             $manifest = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
             $this->manifest = $manifest;
         }

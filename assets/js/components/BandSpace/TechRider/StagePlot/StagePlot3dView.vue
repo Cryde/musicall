@@ -113,7 +113,8 @@ function sceneItem(element, stage) {
     centre: scenePoint(element, stage),
     rotation: element.rotation ?? 0,
     label: element.label?.trim() ?? '',
-    isFloor: Boolean(icon?.is_floor)
+    isFloor: Boolean(icon?.is_floor),
+    top: icon?.top_height ?? null
   }
 }
 

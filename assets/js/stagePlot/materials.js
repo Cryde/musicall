@@ -116,6 +116,14 @@ export function releaseTintedMaterials() {
   tintedMaterials.clear()
 }
 
+/** Upholstery in the element's colour, a worn rust velvet without one. */
+export const fabricMaterial = (hex) =>
+  tinted('fabric', hex ?? '#8a4b32', (colour) => std(colour, 0.92))
+
+/** Leather in the element's colour, a worn brown without one. */
+export const leatherMaterial = (hex) =>
+  tinted('leather', hex ?? '#3b2215', (colour) => std(colour, 0.5, 0.05))
+
 export const personMaterial = (hex) =>
   tinted('person', hex ?? '#a7b0bb', (colour) =>
     std(new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.18), 0.7)

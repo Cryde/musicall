@@ -242,8 +242,44 @@ describe('standingHeights', () => {
   }
 
   function kit(id, centre) {
-    return { id, centre, size: { width: 2, depth: 1.8 }, rotation: 0, isFloor: false, height: 1.2 }
+    return {
+      id,
+      centre,
+      size: { width: 2, depth: 1.8 },
+      rotation: 0,
+      isFloor: false,
+      height: 1.2,
+      top: null
+    }
   }
+
+  /** A folding table, 1.2 by 0.6 m, whose top carries at 0.75 m. */
+  function table(id, values = {}) {
+    return {
+      id,
+      centre: { x: 4, y: 1.5 },
+      size: { width: 1.2, depth: 0.6 },
+      rotation: 0,
+      isFloor: false,
+      height: 0.75,
+      top: 0.75,
+      ...values
+    }
+  }
+
+  function laptop(id, centre) {
+    return {
+      id,
+      centre,
+      size: { width: 0.32, depth: 0.28 },
+      rotation: 0,
+      isFloor: false,
+      height: 0.25,
+      top: null
+    }
+  }
+
+  const near = (actual, expected) => Math.abs(actual - expected) < 1e-12
 
   it('stands an element whose centre is on a riser on top of it', () => {
     const heights = standingHeights([riser('riser'), kit('kit', { x: 4.5, y: 2 })])
@@ -279,6 +315,61 @@ describe('standingHeights', () => {
     const heights = standingHeights([riser('a'), riser('b', { centre: { x: 4.5, y: 1.5 } })])
 
     assert.deepEqual(heights, { a: 0, b: 0 })
+  })
+
+  it('stands a laptop on a rack on a riser, whatever order they were placed in', () => {
+    const rack = table('rack', { size: { width: 0.56, depth: 0.52 }, top: 0.71 })
+
+    const heights = standingHeights([laptop('laptop', { x: 4.05, y: 1.45 }), rack, riser('riser')])
+
+    assert.equal(heights.riser, 0)
+    assert.equal(heights.rack, 0.4)
+    assert.ok(near(heights.laptop, 1.11), `${heights.laptop}`)
+  })
+
+  it('stands a laptop on a table, at its top', () => {
+    const heights = standingHeights([table('table'), laptop('laptop', { x: 4.5, y: 1.6 })])
+
+    assert.equal(heights.laptop, 0.75)
+    assert.equal(heights.table, 0)
+  })
+
+  it('leaves an element bigger than the table under it on the floor', () => {
+    const heights = standingHeights([table('table'), kit('kit', { x: 4, y: 1.5 })])
+
+    assert.equal(heights.kit, 0)
+  })
+
+  it('leaves an element whose centre is off the table on the floor, however much of it overhangs', () => {
+    const heights = standingHeights([table('table'), laptop('laptop', { x: 4.7, y: 1.5 })])
+
+    assert.equal(heights.laptop, 0)
+  })
+
+  it('reads a table at the turn it is drawn with', () => {
+    const turned = table('table', { rotation: 90 })
+
+    assert.equal(standingHeights([turned, laptop('laptop', { x: 4, y: 2.05 })]).laptop, 0.75)
+    assert.equal(standingHeights([turned, laptop('laptop', { x: 4.5, y: 1.5 })]).laptop, 0)
+  })
+
+  it('never stands two alike on each other', () => {
+    const heights = standingHeights([table('a'), table('b', { centre: { x: 4.3, y: 1.5 } })])
+
+    assert.deepEqual(heights, { a: 0, b: 0 })
+  })
+
+  it('still lifts onto a riser an element bigger than the riser, and a table with what it carries', () => {
+    const heights = standingHeights([
+      riser('riser', { size: { width: 1.5, depth: 1.5 } }),
+      kit('kit', { x: 4, y: 1.5 }),
+      table('table', { centre: { x: 4.2, y: 1.2 } }),
+      laptop('laptop', { x: 4.2, y: 1.2 })
+    ])
+
+    assert.equal(heights.kit, 0.4)
+    assert.equal(heights.table, 0.4)
+    assert.ok(near(heights.laptop, 1.15), `${heights.laptop}`)
   })
 })
 

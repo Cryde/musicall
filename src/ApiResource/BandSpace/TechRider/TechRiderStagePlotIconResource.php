@@ -101,4 +101,7 @@ class TechRiderStagePlotIconResource
 
     /** Drawn under every other element. */
     public bool $isFloor;
+
+    /** How high its top is, in metres, for one that carries what stands on it (a table, an amp), or null. */
+    public ?float $topHeight;
 }

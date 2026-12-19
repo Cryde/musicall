@@ -1,14 +1,16 @@
 // Amps and effects: the guitar and bass amps, heads on their cabinets, then combos, cabinets, a
 // stack and a pedalboard. The amps face the audience (+z); the pedalboard faces its player, who
-// stands upstage of it.
+// stands upstage of it. A level top carries what stands on it; the acoustic amp leans back.
 import * as THREE from 'three'
 import {
   add,
   boxG,
+  carryingTop,
   casters,
   centreFootprint,
   cylG,
   facingUpstage,
+  feet,
   oneTexel,
   profileX,
   rboxG,
@@ -18,7 +20,7 @@ import {
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
 import { MAT, std } from '../../materials.js'
-import { canvasTexture, circle } from '../../textures.js'
+import { canvasTexture, speakerGrille } from '../../textures.js'
 
 /** Metres of grille cloth per texture tile: cloth planes count tiles in their UVs, so the weave keeps one size. */
 const CLOTH_TILE = 0.05
@@ -37,65 +39,6 @@ const PALETTE = [
 ]
 const SWATCH = 8
 const swatch = (geometry, i) => oneTexel(geometry, (i + 0.5) / PALETTE.length, 0.5)
-
-/** A perforated metal grille over its speakers, painted for one baffle: cones and horns in metres from its centre. */
-function speakerGrille(width, height, { metal, cones, horns = [], px = 512 }) {
-  return canvasTexture(px, Math.round((px * height) / width), (ctx, w, h) => {
-    const s = w / width
-    const at = (x, y) => [w / 2 + x * s, h / 2 - y * s]
-    ctx.fillStyle = '#0c0d0f'
-    ctx.fillRect(0, 0, w, h)
-    for (const { x, y, r } of cones) {
-      const [cx, cy] = at(x, y)
-      ctx.fillStyle = '#5d6067'
-      circle(ctx, cx, cy, r * s)
-      ctx.fillStyle = '#25272b'
-      circle(ctx, cx, cy, r * 0.92 * s)
-      const cone = ctx.createRadialGradient(cx, cy, r * 0.2 * s, cx, cy, r * 0.85 * s)
-      cone.addColorStop(0, '#1b1c20')
-      cone.addColorStop(1, '#3d4046')
-      ctx.fillStyle = cone
-      circle(ctx, cx, cy, r * 0.85 * s)
-      const cap = ctx.createRadialGradient(
-        cx - r * 0.07 * s,
-        cy - r * 0.07 * s,
-        0,
-        cx,
-        cy,
-        r * 0.25 * s
-      )
-      cap.addColorStop(0, '#80838a')
-      cap.addColorStop(1, '#2e3035')
-      ctx.fillStyle = cap
-      circle(ctx, cx, cy, r * 0.25 * s)
-    }
-    for (const horn of horns) {
-      const [cx, cy] = at(horn.x, horn.y)
-      ctx.fillStyle = '#5d6067'
-      ctx.fillRect(cx - (horn.w / 2) * s, cy - (horn.h / 2) * s, horn.w * s, horn.h * s)
-      ctx.fillStyle = '#141518'
-      ctx.fillRect(
-        cx - (horn.w / 2 - 0.007) * s,
-        cy - (horn.h / 2 - 0.007) * s,
-        (horn.w - 0.014) * s,
-        (horn.h - 0.014) * s
-      )
-    }
-    // The sheet: solid metal with staggered round holes punched out, laid over the speakers.
-    const sheet = document.createElement('canvas')
-    sheet.width = w
-    sheet.height = h
-    const m = sheet.getContext('2d')
-    m.fillStyle = metal
-    m.fillRect(0, 0, w, h)
-    m.globalCompositeOperation = 'destination-out'
-    const pitch = 0.008 * s
-    for (let row = 0, y = pitch / 2; y < h; y += pitch * 0.866, row++) {
-      for (let x = row % 2 ? pitch : pitch / 2; x < w; x += pitch) circle(m, x, y, pitch * 0.34)
-    }
-    ctx.drawImage(sheet, 0, 0)
-  })
-}
 
 const BASS_COMBO_GRILLE = { w: 0.5, h: 0.44 }
 const BASS_CAB_GRILLE = { w: 0.56, h: 0.56 }
@@ -328,13 +271,6 @@ function boxCorners(parent, w, h, d, y, material) {
   }
 }
 
-/** Four round feet under a cabinet, `y` tall. */
-function feet(parent, halfX, halfZ, material, y) {
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1])
-      add(parent, cylG(0.018, 0.02, y, 12), material, sx * halfX, y / 2, sz * halfZ)
-}
-
 /** A 2 x 12 combo in black tolex: a black front panel with chrome knobs, a silver grille in chrome piping. */
 function buildGuitarCombo(root) {
   const w = 0.7
@@ -343,7 +279,7 @@ function buildGuitarCombo(root) {
   const y0 = 0.014
   const front = d / 2
   feet(root, w / 2 - 0.06, d / 2 - 0.05, MAT.rubber, y0)
-  add(root, rboxG(w, h, d, 0.02), MAT.tolex, 0, y0 + h / 2, 0)
+  carryingTop(add(root, rboxG(w, h, d, 0.02), MAT.tolex, 0, y0 + h / 2, 0))
 
   const panelY = y0 + h - 0.072
   add(root, new THREE.PlaneGeometry(w - 0.06, 0.084), MAT.plastic, 0, panelY, front + 0.001)
@@ -368,7 +304,7 @@ function buildGuitarComboSmall(root) {
   const y0 = 0.012
   const front = d / 2
   feet(root, w / 2 - 0.05, d / 2 - 0.045, MAT.plastic, y0)
-  add(root, rboxG(w, h, d, 0.03), M.cream, 0, y0 + h / 2, 0)
+  carryingTop(add(root, rboxG(w, h, d, 0.03), M.cream, 0, y0 + h / 2, 0))
 
   const grilleW = w - 0.07
   const grilleH = h - 0.07
@@ -493,7 +429,7 @@ function buildGuitarStack(root) {
   const head = { w: 0.74, h: 0.26, d: 0.25 }
   const headZ = -front + head.d / 2 + 0.01
   const headFront = headZ + head.d / 2
-  add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, y2 + head.h / 2, headZ)
+  carryingTop(add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, y2 + head.h / 2, headZ))
   const stripY = y2 + head.h - 0.07
   add(root, clothPlane(head.w - 0.07, 0.085), M.basketWeave, 0, stripY, headFront + 0.001)
   piping(root, rectangle(head.w - 0.07, 0.085, stripY, headFront + 0.002), MAT.whitePlastic)
@@ -525,7 +461,7 @@ function buildBassCombo(root) {
     [front - setBack, h - b],
     [-front + b, h - b]
   ]
-  add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0)
+  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0))
 
   const grilleY = y0 + 0.07 + BASS_COMBO_GRILLE.h / 2
   add(
@@ -573,7 +509,7 @@ function buildBassCab(root) {
   const d = 0.45
   const y0 = 0.05
   casters(root, w / 2 - 0.06, d / 2 - 0.06)
-  add(root, rboxG(w, h, d, 0.016), MAT.tolex, 0, y0 + h / 2, 0)
+  carryingTop(add(root, rboxG(w, h, d, 0.016), MAT.tolex, 0, y0 + h / 2, 0))
   add(
     root,
     new THREE.PlaneGeometry(BASS_CAB_GRILLE.w, BASS_CAB_GRILLE.h),
@@ -658,7 +594,7 @@ function buildKeyboardAmp(root) {
     [front - b, h - b],
     [front - topDepth + b, h - b]
   ]
-  add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0)
+  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0))
   add(
     root,
     new THREE.PlaneGeometry(KEYBOARD_GRILLE.w, KEYBOARD_GRILLE.h),
@@ -881,7 +817,9 @@ function buildGuitarAmp(root) {
   const headY = cab.y + cab.h
   const head = { w: 0.74, h: 0.26, d: 0.25, z: -0.04 }
   const front = head.z + head.d / 2
-  add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, headY + head.h / 2, head.z)
+  carryingTop(
+    add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, headY + head.h / 2, head.z)
+  )
   add(
     root,
     new THREE.PlaneGeometry(head.w - 0.06, 0.09),
@@ -932,7 +870,9 @@ function buildBassAmp(root) {
   const headY = cab.y + cab.h
   const head = { w: 0.56, h: 0.15, d: 0.33, z: -0.03 }
   const front = head.z + head.d / 2
-  add(root, rboxG(head.w, head.h, head.d, 0.012), MAT.tolex, 0, headY + head.h / 2, head.z)
+  carryingTop(
+    add(root, rboxG(head.w, head.h, head.d, 0.012), MAT.tolex, 0, headY + head.h / 2, head.z)
+  )
   add(
     root,
     boxG(head.w - 0.05, head.h - 0.05, 0.005),

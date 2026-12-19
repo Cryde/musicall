@@ -295,31 +295,38 @@
     },
     "guitar_amp": {
       "width": 0.76,
-      "depth": 0.37
+      "depth": 0.37,
+      "top": 1.07
     },
     "bass_amp": {
       "width": 0.624,
-      "depth": 0.43
+      "depth": 0.43,
+      "top": 1.38
     },
     "guitar_combo": {
       "width": 0.7,
-      "depth": 0.286
+      "depth": 0.286,
+      "top": 0.534
     },
     "guitar_combo_small": {
       "width": 0.52,
-      "depth": 0.245
+      "depth": 0.245,
+      "top": 0.452
     },
     "guitar_stack": {
       "width": 0.782,
-      "depth": 0.368
+      "depth": 0.368,
+      "top": 1.81
     },
     "bass_combo": {
       "width": 0.592,
-      "depth": 0.446
+      "depth": 0.446,
+      "top": 0.655
     },
     "bass_cab": {
       "width": 0.632,
-      "depth": 0.456
+      "depth": 0.456,
+      "top": 0.65
     },
     "acoustic_amp": {
       "width": 0.427,
@@ -327,7 +334,8 @@
     },
     "keyboard_amp": {
       "width": 0.592,
-      "depth": 0.424
+      "depth": 0.424,
+      "top": 0.615
     },
     "pedalboard": {
       "width": 0.634,
@@ -365,6 +373,14 @@
       "width": 0.584,
       "depth": 0.524
     },
+    "pa_speaker": {
+      "width": 0.974,
+      "depth": 0.848
+    },
+    "subwoofer": {
+      "width": 0.58,
+      "depth": 0.702
+    },
     "in_ear_pack": {
       "width": 0.106,
       "depth": 0.136
@@ -375,7 +391,8 @@
     },
     "io_rack": {
       "width": 0.57,
-      "depth": 0.53
+      "depth": 0.53,
+      "top": 0.71
     },
     "par_can": {
       "width": 0.3,
@@ -453,6 +470,27 @@
       "width": 1,
       "depth": 1
     },
+    "table": {
+      "width": 1.2,
+      "depth": 0.6,
+      "top": 0.75
+    },
+    "chair": {
+      "width": 0.44,
+      "depth": 0.462
+    },
+    "bar_stool": {
+      "width": 0.34,
+      "depth": 0.34
+    },
+    "sofa": {
+      "width": 2,
+      "depth": 0.889
+    },
+    "armchair": {
+      "width": 0.98,
+      "depth": 0.948
+    },
     "music_stand": {
       "width": 0.48,
       "depth": 0.388
@@ -460,6 +498,10 @@
     "laptop": {
       "width": 0.533,
       "depth": 0.465
+    },
+    "laptop_alone": {
+      "width": 0.32,
+      "depth": 0.281
     },
     "person_marker": {
       "width": 0.63,

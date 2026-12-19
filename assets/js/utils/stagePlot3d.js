@@ -1,6 +1,6 @@
 import { DECK_HEIGHT } from '../stagePlot/constants.js'
 import { boxesOverlap } from './stagePlotLabels.js'
-import { cosSin } from './stagePlotScale.js'
+import { carriersOf, covers, largestFirst } from './stagePlotStacking.js'
 
 /**
  * The pure maths of the stage plot's « 3D » and « Public » views (#1465). The scene is in metres, y up,
@@ -115,51 +115,38 @@ export function modelKey({ slug, colour, size }, takesColour) {
   )
 }
 
-/** Whether a footprint, turned clockwise as CSS turns it, covers a point. In the Plan's axes. */
-function covers({ centre, size, rotation }, point) {
-  const { cos, sin } = cosSin(rotation)
-  const dx = point.x - centre.x
-  const dy = point.y - centre.y
-
-  return (
-    Math.abs(dx * cos + dy * sin) <= size.width / 2 &&
-    Math.abs(-dx * sin + dy * cos) <= size.depth / 2
-  )
-}
-
 /**
- * How high each element stands above the deck: on top of the highest floor element (a riser, a rug)
- * under its centre. A floor element only climbs onto a taller one, so a rug lies on a riser while two
- * risers that overlap both stay on the deck. In the Plan's axes.
+ * How high each element stands above the deck: on the highest floor element under its centre or top
+ * that carries it (carriersOf), so a laptop stands on a rack on a riser. A floor element only climbs
+ * onto a taller one; `height` is its own. In the Plan's axes.
  *
- * @param {Array<{id: string, centre: {x: number, y: number}, size: {width: number, depth: number}, rotation: number, isFloor: boolean, height: number}>} items
+ * @param {Array<import('./stagePlotStacking.js').StackedItem & {height: number}>} items
  * @returns {Record<string, number>}
  */
 export function standingHeights(items) {
   const floors = items.filter((item) => item.isFloor)
-  const floorBase = new Map(
-    floors.map((floor) => [
-      floor.id,
-      Math.max(
-        0,
-        ...floors
-          .filter((under) => under.height > floor.height && covers(under, floor.centre))
-          .map((under) => under.height)
-      )
-    ])
-  )
+  const heights = {}
+  for (const floor of floors) {
+    heights[floor.id] = Math.max(
+      0,
+      ...floors
+        .filter((under) => under.height > floor.height && covers(under, floor.centre))
+        .map((under) => under.height)
+    )
+  }
+  for (const item of largestFirst(items)) {
+    if (item.isFloor) continue
 
-  return Object.fromEntries(
-    items.map((item) => {
-      if (item.isFloor) return [item.id, floorBase.get(item.id)]
-
-      const tops = floors
+    heights[item.id] = Math.max(
+      0,
+      ...floors
         .filter((floor) => covers(floor, item.centre))
-        .map((floor) => floorBase.get(floor.id) + floor.height)
+        .map((floor) => heights[floor.id] + floor.height),
+      ...carriersOf(item, items).map((carrier) => heights[carrier.id] + carrier.top)
+    )
+  }
 
-      return [item.id, Math.max(0, ...tops)]
-    })
-  )
+  return heights
 }
 
 /**

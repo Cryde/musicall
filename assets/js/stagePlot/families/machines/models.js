@@ -9,6 +9,7 @@ import {
   centreFootprint,
   cylG,
   facingUpstage,
+  foldingTable,
   laptop,
   oneTexel,
   planeIn,
@@ -306,21 +307,6 @@ const M = lazyRecord({
   drumMachineTop: () => std('#ffffff', 0.5, 0.05, { map: TEX.drumMachine }),
   drumMachineBody: () => std('#bfc3c9', 0.42, 0.35)
 })
-
-/** A folding table: a white top on steel legs, braced at each end. */
-function foldingTable(parent, width, depth, top) {
-  add(parent, rboxG(width, 0.035, depth, 0.012), MAT.whitePlastic, 0, top - 0.0175, 0)
-  const hx = width / 2 - 0.05
-  const hz = depth / 2 - 0.05
-  for (const x of [-hx, hx]) {
-    for (const z of [-hz, hz]) {
-      tube(parent, [x, 0.01, z], [x, top - 0.035, z], 0.014, MAT.steel, 10)
-      add(parent, cylG(0.018, 0.018, 0.02, 10), MAT.steel, x, 0.01, z)
-    }
-    tube(parent, [x, 0.12, -hz], [x, 0.12, hz], 0.011, MAT.steel)
-    tube(parent, [x, 0.12, 0], [x * 0.55, top - 0.035, 0], 0.01, MAT.steel)
-  }
-}
 
 /** A laptop on an aluminium riser, its screen toward the DJ. */
 function laptopOnStand(parent, x, y, z) {

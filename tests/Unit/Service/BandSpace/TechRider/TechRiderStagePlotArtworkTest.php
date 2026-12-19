@@ -143,6 +143,35 @@ class TechRiderStagePlotArtworkTest extends TestCase
         self::assertSame('riser-121x121.png', TechRiderStagePlotArtwork::resizedFileName(TechRiderStagePlotIcon::Riser, 1.2096, 1.2096));
     }
 
+    /**
+     * The table, the rack and the amps with a level top carry what stands on them (#1526), at the
+     * height their model measures. The acoustic amp leans back, so nothing stands on it.
+     */
+    public function test_a_table_a_rack_and_the_amps_carry_at_their_top(): void
+    {
+        $artwork = $this->artwork();
+        $tops = [];
+        foreach (TechRiderStagePlotIcon::cases() as $icon) {
+            $top = $artwork->topHeight($icon);
+            if ($top !== null) {
+                $tops[$icon->value] = $top;
+            }
+        }
+
+        self::assertSame([
+            'guitar_amp' => 1.07,
+            'guitar_stack' => 1.81,
+            'guitar_combo' => 0.534,
+            'guitar_combo_small' => 0.452,
+            'bass_amp' => 1.38,
+            'bass_combo' => 0.655,
+            'bass_cab' => 0.65,
+            'keyboard_amp' => 0.615,
+            'io_rack' => 0.71,
+            'table' => 0.75,
+        ], $tops);
+    }
+
     private function artwork(): TechRiderStagePlotArtwork
     {
         // tests/Unit/Service/BandSpace/TechRider -> project root

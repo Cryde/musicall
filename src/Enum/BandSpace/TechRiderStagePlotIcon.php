@@ -117,6 +117,8 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case InstrumentMic = 'instrument_mic';
     case DiBox = 'di_box';
     case WedgeMonitor = 'wedge_monitor';
+    case PaSpeaker = 'pa_speaker';
+    case Subwoofer = 'subwoofer';
     case InEarPack = 'in_ear_pack';
     case MixingDesk = 'mixing_desk';
     case IoRack = 'io_rack';
@@ -141,8 +143,14 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
 
     case PowerSocket = 'power_socket';
     case Riser = 'riser';
+    case Table = 'table';
+    case Chair = 'chair';
+    case BarStool = 'bar_stool';
+    case Sofa = 'sofa';
+    case Armchair = 'armchair';
     case MusicStand = 'music_stand';
     case Laptop = 'laptop';
+    case LaptopAlone = 'laptop_alone';
     case PersonMarker = 'person_marker';
 
     /** Directory only, so the path is built in one place and the tests can check it. */
@@ -267,6 +275,8 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::InstrumentMic,
             self::DiBox,
             self::WedgeMonitor,
+            self::PaSpeaker,
+            self::Subwoofer,
             self::InEarPack,
             self::MixingDesk,
             self::IoRack => TechRiderStagePlotFamily::Audio,
@@ -291,8 +301,14 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
 
             self::PowerSocket,
             self::Riser,
+            self::Table,
+            self::Chair,
+            self::BarStool,
+            self::Sofa,
+            self::Armchair,
             self::MusicStand,
             self::Laptop,
+            self::LaptopAlone,
             self::PersonMarker => TechRiderStagePlotFamily::Other,
         };
     }
@@ -396,6 +412,8 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::InstrumentMic => 'tech_rider_stage_plot_icon.instrument_mic',
             self::DiBox => 'tech_rider_stage_plot_icon.di_box',
             self::WedgeMonitor => 'tech_rider_stage_plot_icon.wedge_monitor',
+            self::PaSpeaker => 'tech_rider_stage_plot_icon.pa_speaker',
+            self::Subwoofer => 'tech_rider_stage_plot_icon.subwoofer',
             self::InEarPack => 'tech_rider_stage_plot_icon.in_ear_pack',
             self::MixingDesk => 'tech_rider_stage_plot_icon.mixing_desk',
             self::IoRack => 'tech_rider_stage_plot_icon.io_rack',
@@ -418,8 +436,14 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::Uplight => 'tech_rider_stage_plot_icon.uplight',
             self::PowerSocket => 'tech_rider_stage_plot_icon.power_socket',
             self::Riser => 'tech_rider_stage_plot_icon.riser',
+            self::Table => 'tech_rider_stage_plot_icon.table',
+            self::Chair => 'tech_rider_stage_plot_icon.chair',
+            self::BarStool => 'tech_rider_stage_plot_icon.bar_stool',
+            self::Sofa => 'tech_rider_stage_plot_icon.sofa',
+            self::Armchair => 'tech_rider_stage_plot_icon.armchair',
             self::MusicStand => 'tech_rider_stage_plot_icon.music_stand',
             self::Laptop => 'tech_rider_stage_plot_icon.laptop',
+            self::LaptopAlone => 'tech_rider_stage_plot_icon.laptop_alone',
             self::PersonMarker => 'tech_rider_stage_plot_icon.person_marker',
         }, [], 'reference', $locale);
     }
