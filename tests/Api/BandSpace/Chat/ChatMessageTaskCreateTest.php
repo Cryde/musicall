@@ -201,7 +201,7 @@ class ChatMessageTaskCreateTest extends ApiTestCase
         $stored = self::getContainer()->get(MessageAttachmentRepository::class)
             ->findByMessageIds([(string) $message->id])[(string) $message->id] ?? [];
         $this->assertSame(
-            [['type' => BandSpaceSearchResultType::Task, 'targetId' => (string) $task->id, 'label' => 'Faut penser à ramener le câble XLR']],
+            [['type' => BandSpaceSearchResultType::Task, 'targetId' => (string) $task->id, 'label' => 'Faut penser à ramener le câble XLR', 'agendaOccurrenceDate' => null]],
             $stored,
         );
     }

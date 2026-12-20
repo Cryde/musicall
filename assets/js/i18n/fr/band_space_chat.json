@@ -91,7 +91,19 @@
     "remove_one": "Retires-en un pour en joindre un autre.",
     "results_label": "Éléments à joindre",
     "picked": "Joint",
-    "picked_count": "{count} / {max} joints"
+    "picked_count": "{count} / {max} joints",
+    "date_step": {
+      "header": "Quelle date ?",
+      "intro": "{title} se répète. Choisis la date à joindre.",
+      "dates_label": "Dates de {title}",
+      "next": "Prochaine",
+      "more": "Plus de dates",
+      "attach": "Joindre",
+      "cancel": "Annuler",
+      "loading": "Chargement des dates...",
+      "none": "Aucune date à venir pour cette série.",
+      "error": "Impossible de charger les dates. Réessaie dans un instant."
+    }
   },
   "composer": {
     "image_alt": "Image à envoyer",
@@ -118,7 +130,12 @@
     "remove_untitled": "Retirer cet élément"
   },
   "message_attachments": {
-    "deleted": "(supprimé)"
+    "deleted": "(supprimé)",
+    "agenda": {
+      "past": "Passé",
+      "cancelled": "Date annulée",
+      "open": "Ouvrir {title} dans l'agenda"
+    }
   },
   "message_list": {
     "label": "Messages de la discussion",

@@ -60,6 +60,7 @@ class ChatMessageCreate
     /**
      * The Band Space objects this message points at, as the synthetic `<type>-<uuid>` identifiers
      * BandSpaceSearchResult already uses, which is exactly what the search endpoint hands the client.
+     * `agenda-<uuid>@<Y-m-d>` names one date of an agenda entry (#1547).
      *
      * Sequentially, so a message over the cap is answered with the cap alone rather than with a
      * violation per entry on top of it.

@@ -34,7 +34,7 @@ use App\State\Provider\BandSpace\Chat\ChatAttachmentPreviewProvider;
 )]
 class ChatAttachmentPreview
 {
-    /** The synthetic `<type>-<uuid>` identifier a chat message's `attachments` takes. */
+    /** The synthetic `<type>-<uuid>` identifier a chat message's `attachments` takes, `@<Y-m-d>` on an agenda occurrence (#1547). */
     #[ApiProperty(identifier: true)]
     public string $id;
 

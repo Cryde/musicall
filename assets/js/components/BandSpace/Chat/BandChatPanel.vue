@@ -93,6 +93,7 @@ import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
@@ -166,6 +167,13 @@ useChatPresence({
   target: () => bandSpaceId,
   beat: (id) => chatStore.beatPresence(id),
   leave: (id) => chatStore.leavePresence(id)
+})
+
+// The agenda cards on screen follow the agenda (#1547): a moved date, a new answer, a removed date.
+useBandSpaceLiveRefresh({
+  bandSpaceId,
+  modules: ['agenda'],
+  refresh: () => chatStore.refreshAgendaCards()
 })
 
 const onlineMembers = computed(() =>

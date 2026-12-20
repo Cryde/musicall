@@ -1,7 +1,9 @@
 import { SEARCH_TYPES } from './bandSpaceSearch.js'
+import { attachmentIdentifier } from './chatAttachmentIdentifier.js'
 import { songPageRedirect } from './songPage.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * The attachment identifier a pasted Band Space URL names, or null when the paste is anything else
@@ -15,7 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  *
  * @param {string} text what was pasted
  * @param {{origin: string, bandSpaceId: string, resolve: (path: string) => {name?: string, params: object, query: object}}} context
- * @returns {string|null} `<type>-<uuid>`, what a chat message's `attachments` takes
+ * @returns {string|null} `<type>-<uuid>`, what a chat message's `attachments` takes, and for an
+ *   agenda link naming its date (`&occurrence=`) that date of the entry (#1547)
  */
 export function attachmentIdentifierForUrl(text, { origin, bandSpaceId, resolve }) {
   const candidate = text.trim()
@@ -43,7 +46,9 @@ export function attachmentIdentifierForUrl(text, { origin, bandSpaceId, resolve 
   for (const { type, route: routeName, param, pathParam } of SEARCH_TYPES) {
     const value = pathParam ? route.params?.[pathParam] : route.query?.[param]
     if (route.name === routeName && typeof value === 'string' && UUID.test(value)) {
-      return `${type}-${value.toLowerCase()}`
+      const occurrence = route.query?.occurrence
+      const hasDate = type === 'agenda' && typeof occurrence === 'string' && DAY.test(occurrence)
+      return attachmentIdentifier(type, value, hasDate ? occurrence : null)
     }
   }
 

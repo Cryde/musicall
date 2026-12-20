@@ -2,12 +2,17 @@
   <!-- Inside clickable rows: a click here answers, it must not also open the entry. -->
   <div
     class="flex items-center gap-1.5"
+    :class="{ 'flex-wrap': stacked }"
     role="group"
     :aria-label="t('band_space_agenda.availability.my_availability_for', { title: item.title })"
     @click.stop
     @keydown.stop
   >
-    <span v-if="myAnswer === 'absent'" class="text-xs text-amber-700 dark:text-amber-300">
+    <span
+      v-if="myAnswer === 'absent'"
+      class="text-xs text-amber-700 dark:text-amber-300"
+      :class="{ 'basis-full': stacked }"
+    >
       {{ t('band_space_agenda.availability.absence_declared') }}
     </span>
     <Button
@@ -40,7 +45,9 @@ const props = defineProps({
   // An agenda feed item: a manual entry that asks, on a date still ahead (canAnswerFromAgenda).
   item: { type: Object, required: true },
   // A thumb's size, 36px high, for a phone: the compact pair is about 26px.
-  roomy: { type: Boolean, default: false }
+  roomy: { type: Boolean, default: false },
+  // « Absence déclarée » on its own line above the buttons, for a narrow card.
+  stacked: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['answered'])

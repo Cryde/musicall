@@ -116,6 +116,7 @@
                   :attachments="message.attachments"
                   :band-space-id="bandSpaceId"
                   :is-mine="isMine(message)"
+                  @answered="chatStore.applyAgendaAnswer"
                 />
               </template>
             </ChatMessageBubble>

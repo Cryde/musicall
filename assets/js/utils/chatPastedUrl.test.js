@@ -62,6 +62,43 @@ describe('attachmentIdentifierForUrl', () => {
     )
   })
 
+  it('attaches the date an agenda link names (#1547)', () => {
+    assert.equal(
+      attachmentIdentifierForUrl(
+        `${ORIGIN}/band/${SPACE}/agenda?entry=${TASK}&occurrence=2030-07-16`,
+        context
+      ),
+      `agenda-${TASK}@2030-07-16`
+    )
+  })
+
+  it('attaches an agenda link without a date as the entry, which the server then reads on its own', () => {
+    assert.equal(
+      attachmentIdentifierForUrl(`${ORIGIN}/band/${SPACE}/agenda?entry=${TASK}`, context),
+      `agenda-${TASK}`
+    )
+  })
+
+  it('drops a date that is not one rather than sending it to be refused', () => {
+    assert.equal(
+      attachmentIdentifierForUrl(
+        `${ORIGIN}/band/${SPACE}/agenda?entry=${TASK}&occurrence=tomorrow`,
+        context
+      ),
+      `agenda-${TASK}`
+    )
+  })
+
+  it('leaves an `occurrence` parameter alone on anything but the agenda', () => {
+    assert.equal(
+      attachmentIdentifierForUrl(
+        `${ORIGIN}/band/${SPACE}/finances?entry=${TASK}&occurrence=2030-07-16`,
+        context
+      ),
+      `finance-${TASK}`
+    )
+  })
+
   it('turns a song page into the song', () => {
     assert.equal(
       attachmentIdentifierForUrl(`${ORIGIN}/band/${SPACE}/setlists/chansons/${TASK}`, context),

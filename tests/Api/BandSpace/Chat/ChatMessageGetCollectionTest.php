@@ -5,13 +5,21 @@ declare(strict_types=1);
 namespace App\Tests\Api\BandSpace\Chat;
 
 use App\Entity\BandSpace\BandSpace;
+use App\Entity\BandSpace\BandSpaceMembership;
+use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
+use App\Enum\BandSpace\AgendaRecurrenceFrequency;
+use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Factory\BandSpace\AgendaEntryAvailabilityFactory;
+use App\Tests\Factory\BandSpace\AgendaEntryFactory;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
+use App\Tests\Factory\BandSpace\MemberAbsenceFactory;
+use App\Tests\Factory\Message\MessageAttachmentFactory;
 use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageMentionFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
@@ -380,7 +388,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
         // if anyone puts entity hydration back.
         $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
         $space = BandSpaceFactory::new()->create();
-        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $membership = BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $channel = $this->channelOf($space);
 
         foreach (range(1, 10) as $index) {
@@ -388,12 +396,13 @@ class ChatMessageGetCollectionTest extends ApiTestCase
                 'username' => 'auteur_' . $index,
                 'email' => 'auteur' . $index . '@test.com',
             ]);
-            MessageFactory::new([
+            $message = MessageFactory::new([
                 'thread' => $channel,
                 'author' => $author,
                 'content' => 'message ' . $index,
                 'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $index)),
             ])->create();
+            $this->attachAgendaCard($space, $member, $membership, $message, $index);
         }
 
         $this->client->loginUser($member);
@@ -419,16 +428,46 @@ class ChatMessageGetCollectionTest extends ApiTestCase
         // And the whole request does not grow with the number of distinct authors: measured at 13 for
         // this page of ten, which is the viewer, the space with its memberships, the channel, the
         // list, the count, the reaction aggregate (#968), the attachment rows (#970), the channel's
-        // read positions (#977) and the members' names in the band (#1115). The margin is there for a change to the firewall, not for a per-author
-        // query: hydrating ten authors would put this near fifty.
+        // read positions (#977) and the members' names in the band (#1115). Measured at 17 once every
+        // message carries an agenda card (#1547): their titles, the entries, the active members, the
+        // answers and the absences, once for the page. The margin is there for a change to the
+        // firewall, not for a per-author query: hydrating ten authors would put this near fifty, and
+        // one query per card past twenty-five.
         //
         // Raise this deliberately, with a fresh measurement, when a feature adds a query for the whole
         // page. Never raise it to make a per-message query fit, which is the thing it exists to catch.
         $this->assertLessThanOrEqual(
-            14,
+            18,
             $this->client->getProfile()->getCollector('db')->getQueryCount(),
             'The message list must cost a fixed number of queries whatever the author count',
         );
+    }
+
+    /**
+     * An agenda card that asks, a date of a series or a one-off, with an answer and an absence on it:
+     * what a card reads, once per message.
+     */
+    private function attachAgendaCard(BandSpace $space, User $viewer, BandSpaceMembership $membership, Message $message, int $index): void
+    {
+        $isSeries = $index % 2 === 0;
+        $day = new \DateTimeImmutable(sprintf('2030-07-%02d', $index));
+        $entry = AgendaEntryFactory::new([
+            'bandSpace' => $space,
+            'creator' => $viewer,
+            'title' => 'Date ' . $index,
+            'eventDatetime' => $day->setTime(18, 0),
+            'recurrenceFrequency' => $isSeries ? AgendaRecurrenceFrequency::Daily : null,
+            'recurrenceUntilDate' => $isSeries ? new \DateTimeImmutable('2030-08-31') : null,
+        ])->create();
+        AgendaEntryAvailabilityFactory::new(['agendaEntry' => $entry, 'membership' => $membership, 'occurrenceDate' => $day])->create();
+        MemberAbsenceFactory::new(['member' => $membership, 'startDate' => $day, 'endDate' => $day])->create();
+        MessageAttachmentFactory::new([
+            'message' => $message,
+            'targetType' => BandSpaceSearchResultType::Agenda,
+            'targetId' => (string) $entry->id,
+            'label' => $entry->title,
+            'agendaOccurrenceDate' => $isSeries ? $day : null,
+        ])->create();
     }
 
     /**

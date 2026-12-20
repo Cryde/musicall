@@ -10,6 +10,9 @@
     >
       <i :class="['pi', iconFor(attachment), 'text-xs', 'shrink-0']" aria-hidden="true" />
       <span class="max-w-[14rem] truncate">{{ titleOf(attachment) }}</span>
+      <span v-if="dateOf(attachment)" class="shrink-0 text-xs text-surface-600 dark:text-surface-300">
+        {{ dateOf(attachment) }}
+      </span>
       <button
         type="button"
         class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-surface-600 hover:bg-surface-200 hover:text-surface-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700 dark:hover:text-surface-0"
@@ -26,6 +29,8 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { searchTypeFor } from '../../../utils/bandSpaceSearch.js'
+import { agendaDayLabel } from '../../../utils/chatAgendaCard.js'
+import { occurrenceDateOfIdentifier } from '../../../utils/chatAttachmentIdentifier.js'
 
 const FALLBACK_ICON = 'pi-link'
 
@@ -37,7 +42,7 @@ const FALLBACK_ICON = 'pi-link'
  * at the same row of chips.
  */
 defineProps({
-  /** As chatAttachmentDraft holds them: `{ id, type, title }`. */
+  /** As chatAttachmentDraft holds them: `{ id, type, title, when? }`. */
   attachments: { type: Array, required: true },
   /** While a send is in flight, since the request already carries these. */
   disabled: { type: Boolean, default: false }
@@ -58,6 +63,16 @@ function iconFor(attachment) {
  */
 function titleOf(attachment) {
   return attachment.title || t('band_space_chat.composer_attachments.fallback_title')
+}
+
+/**
+ * The date of one card of a series (#1547): as the picker named it, or read from the identifier for
+ * a pasted link, which only knows the day.
+ */
+function dateOf(attachment) {
+  if (attachment.when) return attachment.when
+  const date = occurrenceDateOfIdentifier(attachment.id)
+  return date ? agendaDayLabel(date) : null
 }
 
 function removeLabel(attachment) {
