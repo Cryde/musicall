@@ -72,3 +72,8 @@ export const TAGS = {
     en: 'stage fan wind machine blower hair'
   }
 }
+
+/** How « Propriétés » names a riser's height (#1540), its only size there. */
+export const PROPERTY_PARTS = {
+  riser: 'band_space_tech_rider.inspector.properties.height'
+}

@@ -799,10 +799,9 @@ function kickToms(parent, shell, toms, top) {
  * « Grosse caisse »: a kick on its spurs at its sizes (#1537), with its pedal, single or double, and
  * no, one or two rack toms (#1528), all in its finish.
  */
-function buildKickDrum(root, { variant = null, props = {} }) {
+function buildKickDrum(root, { variant = null, values }) {
   const { pedal, toms } = choicesIn(VARIANTS.kick_drum, variant)
   const defaults = modelValues('kick_drum', variant, {})
-  const values = modelValues('kick_drum', variant, props)
   const shell = shellOf(values)
   const model = new THREE.Group()
   root.add(model)
@@ -821,8 +820,7 @@ function buildKickDrum(root, { variant = null, props = {} }) {
 }
 
 /** « Caisse claire sur pied »: a snare in its basket stand, at its sizes (#1537). */
-function buildSnareDrum(root, { props = {} }) {
-  const values = modelValues('snare_drum', null, props)
+function buildSnareDrum(root, { values }) {
   snareOnStand(root, shellOf(values), {
     x: 0,
     z: 0,
@@ -834,14 +832,12 @@ function buildSnareDrum(root, { props = {} }) {
 }
 
 /** « Tom basse »: a floor tom on its three legs, at its sizes (#1537). */
-function buildFloorTom(root, { props = {} }) {
-  const values = modelValues('floor_tom', null, props)
+function buildFloorTom(root, { values }) {
   floorTom(root, shellOf(values), { x: 0, z: 0, ...shellSize(values), top: 0.63, lugCount: 8 })
 }
 
 /** « Tom sur pied »: a tom held in a snare basket stand, tilted toward the drummer, at its sizes. */
-function buildTomStand(root, { props = {} }) {
-  const values = modelValues('tom_stand', null, props)
+function buildTomStand(root, { values }) {
   const { r, depth } = shellSize(values)
   const tom = snareOnStand(root, shellOf(values), {
     x: 0,
@@ -856,10 +852,10 @@ function buildTomStand(root, { props = {} }) {
 }
 
 /** « Charleston »: the stand, its pedal toward the drummer, two cymbals at their size (#1537). */
-function buildHiHat(root, { props = {} }) {
+function buildHiHat(root, { values }) {
   const model = new THREE.Group()
   root.add(model)
-  const { diameter } = modelValues('hi_hat', null, props)
+  const { diameter } = values
   hiHat(model, 0, 0, { top: 0.92, r: radiusOf(diameter) })
   centreFootprint(model)
 }
@@ -868,8 +864,8 @@ function buildHiHat(root, { props = {} }) {
  * « Cymbale sur pied droit »: a cymbal on a straight stand, tilted toward the drummer, of its type and
  * size (#1537).
  */
-function buildCymbalStraight(root, { props = {} }) {
-  const { type, diameter } = modelValues('cymbal_straight', null, props)
+function buildCymbalStraight(root, { values }) {
+  const { type, diameter } = values
   tripod(root, 0, 0, 0.36, 0.3, MAT.chrome, 0.01, Math.PI / 2)
   tube(root, [0, 0.01, 0], [0, 0.92, 0], 0.013, MAT.chrome, 10)
   add(root, cylG(0.018, 0.018, 0.035, 12), MAT.chrome, 0, 0.92, 0)
@@ -901,8 +897,8 @@ function buildCymbalStraight(root, { props = {} }) {
  * « Cymbale sur pied perche »: a cymbal on a boom reaching back over the drummer's side, of its type
  * and size (#1537).
  */
-function buildCymbalBoom(root, { props = {} }) {
-  const { type, diameter } = modelValues('cymbal_boom', null, props)
+function buildCymbalBoom(root, { values }) {
+  const { type, diameter } = values
   const model = new THREE.Group()
   root.add(model)
   tripod(model, 0, 0, 0.36, 0.3, MAT.chrome, 0.01, Math.PI / 2)

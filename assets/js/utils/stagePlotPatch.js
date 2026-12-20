@@ -6,7 +6,7 @@ import {
   patchOptionIn
 } from '../constants/techRiderPatchOptions.js'
 import { KIT_SERIES } from '../stagePlot/families/drums/suggestions.js'
-import { propertyValues } from '../stagePlot/properties.js'
+import { propertyValues, propsUnder } from '../stagePlot/properties.js'
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
 import { modelOf } from '../stagePlot/variants.js'
 import { blankBacklineRow } from './backlineGrid.js'
@@ -16,7 +16,7 @@ import { DEFAULT_RIDER_LANGUAGE, inRiderLanguage } from './riderLanguage.js'
 import { groupMembers } from './stagePlotElementGroups.js'
 import { elementName } from './stagePlotNames.js'
 import { rowMatcher } from './stagePlotRowSections.js'
-import { inchesIn, sizeFormat, stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
+import { measureIn, sizeFormat, stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
 /**
  * The patch list and the backline a stage plot proposes, and the rules of the stage around each
@@ -153,9 +153,11 @@ function withPropertiesIn(name, values, language) {
   const named = [...name.matchAll(PROPERTY_PLACEHOLDER)].map(([, property]) => property)
   if (named.length === 0) return name
   if (named.some((property) => typeof values[property] !== 'number')) return null
-  const inches = inchesIn(language)
+  const measure = measureIn(language)
 
-  return name.replace(PROPERTY_PLACEHOLDER, (_placeholder, property) => inches(values[property]))
+  return name.replace(PROPERTY_PLACEHOLDER, (_placeholder, property) =>
+    measure(values[property], 'inch')
+  )
 }
 
 /**
@@ -220,13 +222,31 @@ function isSizedLine(suggestion, element, iconsBySlug) {
   return suggestion.list === 'backline' && Boolean(iconsBySlug[element.icon]?.size_ranges)
 }
 
-/** « Praticable 2,5 × 1,5 m », width by depth, or only the width of an element sized along it. */
+/** How a sized line names a height (#1540): « , hauteur 60 cm », « , 60 cm high ». */
+const HEIGHT_IN_LINE = {
+  fr: (measure) => `, hauteur ${measure}`,
+  en: (measure) => `, ${measure} high`
+}
+
+/** A riser's height set away from its default (#1540), or null: at 40 cm it keeps the line it had. */
+function changedHeight(element, iconsBySlug) {
+  return propsUnder(modelOf(element, iconsBySlug)?.properties, element.props).height ?? null
+}
+
+/**
+ * « Praticable 2,5 × 1,5 m », width by depth, or only the width of an element sized along it, then
+ * its height when it is not the default: « Praticable 2,5 × 1,5 m, hauteur 60 cm ».
+ */
 function sizedName(name, element, iconsBySlug, stage, language) {
   const size = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
   const metres = sizeFormat(language)
   const sides = [size.width, size.depth].filter((side) => side !== undefined)
+  const height = changedHeight(element, iconsBySlug)
+  const sized = `${name} ${sides.map((side) => metres.format(side)).join(' × ')} m`
 
-  return `${name} ${sides.map((side) => metres.format(side)).join(' × ')} m`
+  return height === null
+    ? sized
+    : `${sized}${HEIGHT_IN_LINE[language](measureIn(language)(height, 'cm'))}`
 }
 
 function suggestedName(element, suggestion, iconsBySlug, stage, language) {

@@ -2,6 +2,7 @@
 // pedal steel on its legs. Every guitar is built along +y from the bottom of its body, front +z,
 // bass side toward -x, then leaned on its stand.
 import * as THREE from 'three'
+import { STAGE_PLOT_FINISHES } from '../../finishes.js'
 import {
   add,
   aFrame,
@@ -25,7 +26,7 @@ import {
   v2
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
-import { MAT, std } from '../../materials.js'
+import { finishMaterial, MAT, std } from '../../materials.js'
 import { electricGuitarOutline, mirrored, smoothOutline, violinOutline } from '../../outlines.js'
 import {
   binding,
@@ -36,12 +37,16 @@ import {
   fretboardTexture,
   GUITAR_MARKERS,
   outlinePath,
+  paintFinish,
   rimShade,
   woodGrain
 } from '../../textures.js'
 
 // The outside of a body texture: its top-left corner, which no outline reaches.
 const OUTSIDE_TEXEL = [0.01, 0.99]
+
+// A texel of the semi-hollow's lower bout, clear of its binding and its f-holes: a finished body's sides.
+const SEMI_HOLLOW_SIDE_TEXEL = [0.5, 0.15]
 
 // The body outlines are in metres, from the bottom centre.
 
@@ -265,6 +270,11 @@ function fHole(ctx, at, side, x, y0, y1, lean, scale) {
   ctx.stroke()
 }
 
+/** The semi-hollow's two f-holes, on either side of its bridge. */
+function semiHollowHoles(ctx, at, scale) {
+  for (const side of [-1, 1]) fHole(ctx, at, side, 0.136, 0.235, 0.405, 0.024, scale)
+}
+
 /** A classical rosette: dark rings framing a band of mosaic tiles. */
 function rosette(ctx, cx, cy, scale, inner, outer) {
   const ring = (r, width, colour) => {
@@ -325,7 +335,7 @@ const TEX = lazyRecord({
         ctx.fillRect(0, 0, w, h)
         rimShade(ctx, outline, 'rgba(45, 0, 8, 0.1)', 6, 6)
         woodGrain(ctx, w, h, 'rgba(70, 0, 12, 0.08)', 40)
-        for (const side of [-1, 1]) fHole(ctx, at, side, 0.136, 0.235, 0.405, 0.024, scale)
+        semiHollowHoles(ctx, at, scale)
         binding(ctx, outline, CREAM, 4)
       }
     }),
@@ -440,6 +450,55 @@ const M = lazyRecord({
   tobacco: () => std('#ffffff', 0.26, 0, { map: TEX.tobacco }),
   steelBoard: () => std('#ffffff', 0.4, 0.1, { map: TEX.steelBoard })
 })
+
+/** What a carved top keeps over its « Finition » (#1540): its cream binding, a semi-hollow's f-holes. */
+const DRESSED_TOPS = {
+  single_cut: { outline: SINGLE_CUT, dress: (ctx, { outline }) => binding(ctx, outline, CREAM, 5) },
+  semi_hollow: {
+    outline: SEMI_HOLLOW,
+    dress: (ctx, { outline, at, scale }) => {
+      rimShade(ctx, outline, 'rgba(0, 0, 0, 0.05)', 6, 6)
+      semiHollowHoles(ctx, at, scale)
+      binding(ctx, outline, CREAM, 4)
+    }
+  }
+}
+
+/** Every carved top in every finish, `single_cut.black`: drawn the first time a guitar wears it. */
+const FINISHED_TOP_NAMES = Object.keys(DRESSED_TOPS).flatMap((top) =>
+  Object.keys(STAGE_PLOT_FINISHES).map((finish) => ({ name: `${top}.${finish}`, top, finish }))
+)
+
+const FINISHED_TOP_TEX = lazyRecord(
+  Object.fromEntries(
+    FINISHED_TOP_NAMES.map(({ name, top, finish }) => [
+      name,
+      () =>
+        bodyTexture(DRESSED_TOPS[top].outline, {
+          outside: CREAM,
+          paint: (ctx, w, h, drawn) => {
+            paintFinish(ctx, w, h, STAGE_PLOT_FINISHES[finish])
+            DRESSED_TOPS[top].dress(ctx, drawn)
+          }
+        })
+    ])
+  )
+)
+
+const FINISHED_TOPS = lazyRecord(
+  Object.fromEntries(
+    FINISHED_TOP_NAMES.map(({ name, finish }) => {
+      const { roughness, metalness } = STAGE_PLOT_FINISHES[finish]
+      return [name, () => std('#ffffff', roughness, metalness, { map: FINISHED_TOP_TEX[name] })]
+    })
+  )
+)
+
+/** A carved top in its « Finition », its binding and f-holes drawn over it, or null for none. */
+function finishedTop(top, finish) {
+  const name = `${top}.${finish}`
+  return Object.hasOwn(FINISHED_TOPS, name) ? FINISHED_TOPS[name] : null
+}
 
 // Every guitar leans the same way on the same stand: its top pad at one height, its back legs close in.
 const GUITAR_STAND = { lean: THREE.MathUtils.degToRad(15), padHeight: 0.43, reach: 0.18 }
@@ -579,23 +638,24 @@ function acousticHeel(guitar, boardTop, from, to, width, wood) {
 }
 
 /** A carved single cut in gold, two black humbuckers in cream rings, three tuners a side: about 1 m on its stand. */
-function buildSingleCut(root) {
+function buildSingleCut(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.05
   const front = depth / 2
   const arch = 0.012
+  const top = finishedTop('single_cut', values.finish) ?? M.goldTop
   add(guitar, slab(SINGLE_CUT, depth - 0.004, { bevel: 0.003 }), MAT.mahogany, 0, 0, -front)
   // A cream edge round the top: the top cap's walls take the texture's outside.
   add(
     guitar,
     slab(SINGLE_CUT, 0.004, { uv: outlineUv(SINGLE_CUT, OUTSIDE_TEXEL) }),
-    M.goldTop,
+    top,
     0,
     0,
     front - 0.004
   )
   const rim = front + 0.0002
-  carvedTop(guitar, SINGLE_CUT, arch, M.goldTop, rim)
+  carvedTop(guitar, SINGLE_CUT, arch, top, rim)
   const surface = (x, y) => rim + archHeight(SINGLE_CUT, arch, x, y)
   const ridge = rim + arch
 
@@ -645,15 +705,18 @@ function buildSingleCut(root) {
 }
 
 /** A wide semi-hollow in cherry: two f-holes, chrome humbuckers, a trapeze tailpiece, a raised black guard. */
-function buildSemiHollow(root) {
+function buildSemiHollow(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.046
   const front = depth / 2
   const arch = 0.006
+  const finished = finishedTop('semi_hollow', values.finish)
+  const body = finished ?? M.cherry
+  const sideTexel = finished ? SEMI_HOLLOW_SIDE_TEXEL : TEX.cherry.userData.side
   add(
     guitar,
-    oneTexel(slab(SEMI_HOLLOW, depth - 0.003, { bevel: 0.003 }), ...TEX.cherry.userData.side),
-    M.cherry,
+    oneTexel(slab(SEMI_HOLLOW, depth - 0.003, { bevel: 0.003 }), ...sideTexel),
+    body,
     0,
     0,
     -front
@@ -661,13 +724,13 @@ function buildSemiHollow(root) {
   add(
     guitar,
     slab(SEMI_HOLLOW, 0.003, { uv: outlineUv(SEMI_HOLLOW, OUTSIDE_TEXEL) }),
-    M.cherry,
+    body,
     0,
     0,
     front - 0.003
   )
   const rim = front + 0.0002
-  carvedTop(guitar, SEMI_HOLLOW, arch, M.cherry, rim)
+  carvedTop(guitar, SEMI_HOLLOW, arch, body, rim)
   const surface = (x, y) => rim + archHeight(SEMI_HOLLOW, arch, x, y)
   const ridge = rim + arch
 
@@ -742,11 +805,19 @@ function buildSemiHollow(root) {
 }
 
 /** A flat slab single cut in blue: parchment guard, two single coils, a chrome bridge plate and control plate, maple neck. */
-function buildSlab(root) {
+function buildSlab(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.044
   const front = depth / 2
-  add(guitar, slab(SLAB, depth, { bevel: 0.0035 }), M.blue, 0, 0, -front)
+  // Mapped across the outline, so a grained finish shows its wood across the body.
+  add(
+    guitar,
+    slab(SLAB, depth, { uv: outlineUv(SLAB), bevel: 0.0035 }),
+    finishMaterial(values.finish) ?? M.blue,
+    0,
+    0,
+    -front
+  )
   const guard = smoothOutline(
     [
       [0.022, 0.287],
@@ -1040,14 +1111,14 @@ function buildClassical(root) {
 }
 
 /** A five-string offset bass in natural ash: two soapbars, a heavy bridge, three plus two tuners. */
-function buildBassFive(root) {
+function buildBassFive(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.045
   const front = depth / 2
   add(
     guitar,
     slab(BASS_FIVE, depth, { uv: outlineUv(BASS_FIVE, OUTSIDE_TEXEL), bevel: 0.005 }),
-    M.ash,
+    finishMaterial(values.finish) ?? M.ash,
     0,
     0,
     -front
@@ -1461,7 +1532,7 @@ function buildPedalSteel(root) {
   centreFootprint(inner)
 }
 
-function buildElectricGuitar(root) {
+function buildElectricGuitar(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.045
   const front = depth / 2
@@ -1470,7 +1541,7 @@ function buildElectricGuitar(root) {
   add(
     guitar,
     slab(outline, depth, { uv: outlineUv(outline, [0.01, 0.5]), bevel: 0.004 }),
-    MAT.sunburst,
+    finishMaterial(values.finish) ?? MAT.sunburst,
     0,
     0,
     -front
@@ -1595,7 +1666,7 @@ function buildElectricGuitar(root) {
   onStand(root, guitar, outline)
 }
 
-function buildBassGuitar(root) {
+function buildBassGuitar(root, { values }) {
   const guitar = new THREE.Group()
   const depth = 0.045
   const front = depth / 2
@@ -1603,7 +1674,15 @@ function buildBassGuitar(root) {
   const outline = electricGuitarOutline().map(
     (point) => new THREE.Vector2(point.x * 1.04, point.y * 1.05 + Math.max(0, point.y - 0.33) * 0.2)
   )
-  add(guitar, slab(outline, depth, { bevel: 0.004 }), MAT.blackLacquer, 0, 0, -front)
+  // Mapped across the outline, so a grained finish shows its wood across the body.
+  add(
+    guitar,
+    slab(outline, depth, { uv: outlineUv(outline), bevel: 0.004 }),
+    finishMaterial(values.finish) ?? MAT.blackLacquer,
+    0,
+    0,
+    -front
+  )
   const guard = smoothOutline(
     [
       [0.035, 0.362],

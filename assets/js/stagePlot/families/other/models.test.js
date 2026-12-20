@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { STAGE_PLOT_FINISHES } from '../../finishes.js'
 import { buildModel } from '../../registry.js'
+import { MAX_MATERIALS, MAX_TRIANGLES, meshes, triangles } from '../../testModels.js'
 
 /** The furniture draws no canvas, so it builds under `npm test` and keeps the budget every model keeps. */
 const FURNITURE = ['table', 'chair', 'bar_stool', 'sofa', 'armchair']
-const MAX_TRIANGLES = 10000
-const MAX_MATERIALS = 8
-
-const meshes = (model) => model.children.filter((child) => child.isMesh)
-const triangles = (model) =>
-  meshes(model).reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
 
 describe('the furniture', () => {
   for (const slug of FURNITURE) {
@@ -48,4 +44,44 @@ describe('the decor', () => {
       assert.ok(meshes(model).length <= MAX_MATERIALS, `${meshes(model).length} materials`)
     })
   }
+})
+
+/** How high a riser stands, in metres, its height in centimetres (#1540) in `props`. */
+const riserHeight = (props) => buildModel('riser', { props }).userData.size.y
+// Its geometry is single precision.
+const sameHeight = (metres, expected) => Math.abs(metres - expected) < 1e-6
+
+describe("a riser's height (#1540)", () => {
+  it('stands 40 cm high by default, as every riser did before', () => {
+    assert.ok(sameHeight(riserHeight(undefined), 0.4))
+    assert.ok(sameHeight(riserHeight({ height: 40 }), 0.4))
+  })
+
+  it('stands at the height it is given', () => {
+    for (const height of [20, 60, 100])
+      assert.ok(sameHeight(riserHeight({ height }), height / 100), `${height} cm`)
+  })
+
+  it('stays within budget at its tallest and its widest', () => {
+    const model = buildModel('riser', { width: 12, depth: 12, props: { height: 100 } })
+
+    assert.ok(triangles(model) <= MAX_TRIANGLES, `${triangles(model)} triangles`)
+    assert.ok(meshes(model).length <= MAX_MATERIALS, `${meshes(model).length} materials`)
+  })
+})
+
+describe('a fabric in its « Finition » (#1540)', () => {
+  const RED = '#dc2626'
+  const fabricColours = (slug, options) =>
+    meshes(buildModel(slug, options)).map((mesh) => `#${mesh.material.color.getHexString()}`)
+
+  it('takes its finish before its « Couleur sur le plan », and that colour without one', () => {
+    for (const slug of ['sofa', 'rug', 'backdrop', 'roll_up_banner']) {
+      const finished = fabricColours(slug, { colour: RED, props: { finish: 'green' } })
+
+      assert.ok(finished.includes(STAGE_PLOT_FINISHES.green.colour), slug)
+      assert.ok(!finished.includes(RED), slug)
+      assert.ok(fabricColours(slug, { colour: RED }).includes(RED), slug)
+    }
+  })
 })

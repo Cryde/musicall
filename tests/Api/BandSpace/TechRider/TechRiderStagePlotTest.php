@@ -767,6 +767,56 @@ class TechRiderStagePlotTest extends ApiTestCase
         $this->assertSame($plot, $stored?->content);
     }
 
+    /**
+     * #1540: a riser's height in centimetres, a guitar's and an amp's finish, a sofa's, and a light's
+     * own beam colour beside its « Couleur sur le plan », each stored under `props` and read back as sent.
+     */
+    public function test_a_riser_60_cm_high_gear_in_its_finish_and_a_light_with_its_beam_colour_are_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 8.0],
+            'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.3, 'rotation' => 0, 'label' => 'Praticable', 'colour' => null, 'width' => 2.5, 'depth' => 1.5, 'props' => ['height' => 60]],
+                ['id' => 'el-2', 'icon' => 'electric_guitar', 'x' => 0.3, 'y' => 0.6, 'rotation' => 0, 'label' => 'Guitare', 'colour' => null, 'props' => ['finish' => 'white']],
+                ['id' => 'el-3', 'icon' => 'guitar_amp', 'x' => 0.3, 'y' => 0.2, 'rotation' => 0, 'label' => 'Ampli', 'colour' => 'orange', 'props' => ['finish' => 'red']],
+                ['id' => 'el-4', 'icon' => 'par_can', 'x' => 0.8, 'y' => 0.9, 'rotation' => 180, 'label' => 'PAR', 'colour' => 'green', 'props' => ['beam_colour' => 'blue']],
+                ['id' => 'el-5', 'icon' => 'sofa', 'x' => 0.8, 'y' => 0.2, 'rotation' => 0, 'label' => 'Canapé', 'colour' => 'purple', 'props' => ['finish' => 'grey']],
+                // Without `props`, as every riser saved before: 40 cm high.
+                ['id' => 'el-6', 'icon' => 'riser', 'x' => 0.2, 'y' => 0.3, 'rotation' => 0, 'label' => 'Praticable', 'colour' => null, 'width' => 2.0, 'depth' => 2.0],
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
     /** `{}` and `[]` decode alike in PHP, so an empty map is accepted and read back as an empty list. */
     public function test_an_empty_map_of_properties_is_accepted(): void
     {
@@ -835,6 +885,19 @@ class TechRiderStagePlotTest extends ApiTestCase
         yield 'props on an entry without properties' => [['icon' => 'drum_kit', 'props' => ['diameter' => 22]], 'props.diameter', '« Batterie » n\'a pas cette propriété'];
         yield 'props as a list' => [['icon' => 'kick_drum', 'props' => [22, 18]], 'props', 'Cette entrée est mal formée'];
         yield 'props as a string' => [['icon' => 'kick_drum', 'props' => 'diameter=22'], 'props', 'Cette entrée est mal formée'];
+
+        // #1540: a riser's height, a finish per entry, a light's beam colour.
+        yield 'a riser height off its step' => [['icon' => 'riser', 'props' => ['height' => 50]], 'props.height', 'Cette valeur doit être un multiple de 20'];
+        yield 'a riser too high' => [['icon' => 'riser', 'props' => ['height' => 120]], 'props.height', 'Cette valeur doit être comprise entre 20 et 100'];
+        yield 'a riser too low' => [['icon' => 'riser', 'props' => ['height' => 0]], 'props.height', 'Cette valeur doit être comprise entre 20 et 100'];
+        yield 'the red a semi-hollow already wears' => [['icon' => 'electric_guitar_hollow', 'props' => ['finish' => 'red']], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        yield 'the cream a small combo already wears' => [['icon' => 'guitar_combo_small', 'props' => ['finish' => 'cream']], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        yield 'a wood an amp is not covered in' => [['icon' => 'guitar_amp', 'props' => ['finish' => 'natural_wood']], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        yield 'grey on a drum' => [['icon' => 'snare_drum', 'props' => ['finish' => 'grey']], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        yield 'an unknown beam colour' => [['icon' => 'par_can', 'props' => ['beam_colour' => 'ultraviolet']], 'props.beam_colour', 'Cette valeur n\'est pas proposée'];
+        yield 'a beam colour on the strobe' => [['icon' => 'strobe', 'props' => ['beam_colour' => 'blue']], 'props.beam_colour', '« Stroboscope » n\'a pas cette propriété'];
+        yield 'a finish on a light' => [['icon' => 'par_can', 'props' => ['finish' => 'black']], 'props.finish', '« Projecteur PAR » n\'a pas cette propriété'];
+        yield 'a finish on the musician, whose colour is a code' => [['icon' => 'person_marker', 'props' => ['finish' => 'red']], 'props.finish', '« Emplacement musicien » n\'a pas cette propriété'];
     }
 
     /** A version the kick does not come in is the one mistake reported, not the toms its properties name. */

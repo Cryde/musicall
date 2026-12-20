@@ -667,6 +667,20 @@ export function bodyTexture(points, { width = 256, outside, side = null, paint }
   return texture
 }
 
+/**
+ * Fills a canvas with a « Finition » (#1540), as its material shows it: its colour, or for a grained
+ * one the shells' wood under it, so a texture can carry it with what is drawn over it.
+ */
+export function paintFinish(ctx, w, h, { colour, grain = false }) {
+  if (grain) {
+    ctx.drawImage(TEXTURES.woodShell.image, 0, 0, w, h)
+    ctx.globalCompositeOperation = 'multiply'
+  }
+  ctx.fillStyle = colour
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalCompositeOperation = 'source-over'
+}
+
 /** A band of `px` pixels just inside the outline: binding on a top, as the clip keeps only the inner half of the stroke. */
 export function binding(ctx, outline, colour, px) {
   ctx.lineJoin = 'round'

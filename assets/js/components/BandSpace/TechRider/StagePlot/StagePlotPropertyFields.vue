@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-2 min-w-0">
     <template v-for="row in rows" :key="row.key">
-      <!-- A drum's sizes side by side, diameter × depth, under its name. -->
+      <!-- A drum's sizes side by side, diameter × depth, under its name; a riser's height alone. -->
       <fieldset v-if="row.kind === 'size'" class="min-w-0">
         <legend class="block text-xs font-medium mb-1">{{ row.label }}</legend>
         <div class="flex items-center gap-1">
@@ -9,7 +9,8 @@
             <span v-if="index > 0" class="text-xs text-surface-600 dark:text-surface-300" aria-hidden="true">×</span>
             <div class="min-w-0 flex-1">
               <InputNumber
-                v-bind="inchField"
+                v-bind="sizeField"
+                :suffix="unitSuffix(field.property.unit)"
                 :model-value="values[field.property.name]"
                 :aria-label="field.label"
                 :min="field.property.min"
@@ -57,7 +58,7 @@ import {
   rowLabel,
   withProperty
 } from '../../../../stagePlot/properties.js'
-import { steppedSize } from '../../../../utils/stagePlotScale.js'
+import { steppedSize, unitSuffix } from '../../../../utils/stagePlotScale.js'
 
 const props = defineProps({
   /** The catalogue entry the element is drawn from: its `slug`, `label` and `properties` (#1537). */
@@ -74,9 +75,8 @@ const { t } = useI18n()
 
 const uid = useId()
 
-/** Inches on the property's own step, in the reader's own decimals. */
-const inchField = computed(() => ({
-  suffix: '"',
+/** A size on the property's own step, in the reader's own decimals, followed by its unit. */
+const sizeField = computed(() => ({
   minFractionDigits: 0,
   maxFractionDigits: 1,
   locale: intlLocale(),

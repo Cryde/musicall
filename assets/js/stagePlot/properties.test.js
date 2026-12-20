@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { STAGE_PLOT_BEAM_COLOURS } from './beamColours.js'
+import { STAGE_PLOT_FINISHES } from './finishes.js'
 import {
   changedRows,
   choiceOptions,
   hasProps,
+  modelColour,
   modelValues,
   propertyLabels,
   propertyRows,
@@ -56,6 +59,26 @@ const TWO_TOMS = [
   FINISH
 ]
 const CYMBAL = [TYPE, inches('diameter', null, 18, [6, 24])]
+// A riser's height (#1540) and a light's beam colour, as the catalogue serves them.
+const RISER = [
+  {
+    name: 'height',
+    part: null,
+    kind: 'number',
+    default: 40,
+    unit: 'cm',
+    min: 20,
+    max: 100,
+    step: 20
+  }
+]
+const BEAM_COLOUR = {
+  name: 'beam_colour',
+  part: null,
+  kind: 'choice',
+  default: null,
+  values: ['warm_white', 'cold_white', 'red', 'blue']
+}
 
 /** Echoes each key, so a label shows which key it was made from. */
 const t = (key, params) => (params ? `${key} ${JSON.stringify(params)}` : key)
@@ -222,5 +245,64 @@ describe('the rows « Propriétés » shows (#1537)', () => {
 
     assert.equal(labels.value(FINISH, 'gold_sparkle'), 'gold_sparkle')
     assert.equal(labels.measure(inches('width', null, 4, [2, 6])), 'width')
+  })
+})
+
+describe("a model's own colour in 3D (#1540)", () => {
+  const PLAN_RED = '#dc2626'
+
+  const colourOf = (slug, colour, props) => modelColour(colour, modelValues(slug, null, props))
+
+  it('is its finish or its beam colour before its « Couleur sur le plan »', () => {
+    assert.equal(colourOf('sofa', PLAN_RED, { finish: 'grey' }), STAGE_PLOT_FINISHES.grey.colour)
+    assert.equal(
+      colourOf('par_can', PLAN_RED, { beam_colour: 'blue' }),
+      STAGE_PLOT_BEAM_COLOURS.blue
+    )
+  })
+
+  it('is « Couleur sur le plan » without one, then none', () => {
+    assert.equal(colourOf('sofa', PLAN_RED, {}), PLAN_RED)
+    assert.equal(colourOf('par_can', PLAN_RED, []), PLAN_RED)
+    assert.equal(colourOf('person_marker', PLAN_RED, undefined), PLAN_RED)
+    assert.equal(colourOf('par_can', null, undefined), null)
+    assert.equal(colourOf('sofa', undefined, {}), null)
+  })
+
+  it('reads a colour this build does not know as none', () => {
+    assert.equal(colourOf('sofa', PLAN_RED, { finish: 'gold_sparkle' }), PLAN_RED)
+    assert.equal(colourOf('par_can', null, { beam_colour: 'ultraviolet' }), null)
+  })
+})
+
+describe("a riser's height and a light's beam colour in « Propriétés » (#1540)", () => {
+  const labels = propertyLabels(t, { slug: 'riser', label: 'Praticable' })
+
+  it('names the height row and its measure « Hauteur »', () => {
+    const [row] = propertyRows(RISER)
+
+    assert.equal(rowLabel(row, labels), 'band_space_tech_rider.inspector.properties.height')
+    assert.equal(
+      labels.measure(row.properties[0]),
+      'band_space_tech_rider.inspector.properties.height'
+    )
+  })
+
+  it('reads a riser 40 cm high unless it says otherwise', () => {
+    assert.deepEqual(modelValues('riser', null, {}), { height: 40 })
+    assert.deepEqual(modelValues('riser', null, { height: 60 }), { height: 60 })
+    assert.deepEqual(withProperty(RISER, { height: 60 }, 'height', 40), {})
+  })
+
+  it('offers « Comme sur le plan » first, then each beam colour by its name', () => {
+    assert.deepEqual(choiceOptions(BEAM_COLOUR, labels).slice(0, 3), [
+      { value: null, label: 'band_space_tech_rider.beam_colour.none' },
+      { value: 'warm_white', label: 'band_space_tech_rider.beam_colour.warm_white' },
+      { value: 'cold_white', label: 'band_space_tech_rider.beam_colour.cold_white' }
+    ])
+    assert.equal(
+      rowLabel(propertyRows([BEAM_COLOUR])[0], labels),
+      'band_space_tech_rider.beam_colour.title'
+    )
   })
 })

@@ -66,11 +66,18 @@ export function sizeFormat(language) {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 }
 
-/** « 5,5" » in French, 5.5" in English: a drum's size in inches (#1537). */
-export function inchesIn(locale) {
+/** What follows a property's size, by its unit: inches for a drum (#1537), centimetres for a riser (#1540). */
+const UNIT_SUFFIXES = Object.freeze({ inch: '"', cm: ' cm' })
+
+export function unitSuffix(unit) {
+  return UNIT_SUFFIXES[unit] ?? ''
+}
+
+/** « 5,5" », « 60 cm »: a property's size in its unit, in `locale`'s decimals. */
+export function measureIn(locale) {
   const number = sizeFormat(locale)
 
-  return (value) => `${number.format(value)}"`
+  return (value, unit) => `${number.format(value)}${unitSuffix(unit)}`
 }
 
 /** A side of a resizable element as the server accepts it, within the range the catalogue gives it. */

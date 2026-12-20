@@ -7,6 +7,7 @@ import { placedEntries, ROW_LISTS, suggestedRows, suggestionsFor } from '../util
 import { rowMatcher } from '../utils/stagePlotRowSections.js'
 import { rotated, stageDepthOf, toMetres } from '../utils/stagePlotScale.js'
 import { isKitTile, KITS, tilePlacement } from './kits.js'
+import { modelValues } from './properties.js'
 import { BUILDERS } from './registry.js'
 import { ICONS } from './testCatalogue.js'
 
@@ -37,7 +38,7 @@ const boxOf = (piece, stage = STAGE) => selectionBox([piece], ICONS, stage)
 function anchorOf({ icon, variant, props }) {
   const { finish: _finish, ...sizes } = props ?? {}
   const root = new THREE.Group()
-  BUILDERS[icon](root, { variant: variant ?? null, props: sizes })
+  BUILDERS[icon](root, { variant: variant ?? null, values: modelValues(icon, variant, sizes) })
   root.updateMatrixWorld(true)
   const [only] = root.children
   const origin = root.children.length === 1 && !only.isMesh ? only.position : new THREE.Vector3()

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import * as THREE from 'three'
+import { STAGE_PLOT_BEAM_COLOURS, WARM_LIGHT } from '../../beamColours.js'
 import { LIGHTS_LAYER } from '../../constants.js'
 import { MAT } from '../../materials.js'
 import { buildModel } from '../../registry.js'
+import { MAX_MATERIALS, MAX_TRIANGLES, meshes, triangles } from '../../testModels.js'
 import { TEXTURES } from '../../textures.js'
 import { BUILDERS, COLOURED } from './models.js'
 
@@ -13,15 +15,10 @@ import { BUILDERS, COLOURED } from './models.js'
  */
 const RED = '#dc2626'
 const SLUGS = Object.keys(BUILDERS)
-const MAX_TRIANGLES = 10000
-const MAX_MATERIALS = 8
 
-const meshes = (model) => model.children.filter((child) => child.isMesh)
 const lit = (model) => meshes(model).filter((mesh) => mesh.userData.lightsUp)
 const isBeam = (mesh) => mesh.material.alphaMap === TEXTURES.beamFade
 const isPool = (mesh) => mesh.material.alphaMap === TEXTURES.poolFade
-const triangles = (model) =>
-  meshes(model).reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
 
 describe('the lights', () => {
   for (const slug of SLUGS) {
@@ -76,6 +73,21 @@ describe('the lights', () => {
       for (const mesh of lit(buildModel(slug, { colour: RED })))
         assert.equal(`#${mesh.material.color.getHexString()}`, RED, `${slug}`)
     }
+  })
+
+  it('shines its « Couleur du faisceau » before its « Couleur sur le plan » (#1540)', () => {
+    const BLUE = STAGE_PLOT_BEAM_COLOURS.blue
+    for (const slug of COLOURED) {
+      for (const mesh of lit(buildModel(slug, { colour: RED, props: { beam_colour: 'blue' } })))
+        assert.equal(`#${mesh.material.color.getHexString()}`, BLUE, `${slug}`)
+    }
+  })
+
+  it('shines a warm white with no colour of its own nor on the plan', () => {
+    for (const mesh of lit(buildModel('par_can')))
+      assert.equal(`#${mesh.material.color.getHexString()}`, WARM_LIGHT)
+    for (const mesh of lit(buildModel('par_can', { props: { beam_colour: 'warm_white' } })))
+      assert.equal(`#${mesh.material.color.getHexString()}`, WARM_LIGHT)
   })
 
   it('flashes white from a strobe, whatever its colour', () => {

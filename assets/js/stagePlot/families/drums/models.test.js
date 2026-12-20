@@ -3,7 +3,9 @@ import { describe, it } from 'node:test'
 import { finishMaterial, MAT } from '../../materials.js'
 import SCHEMA from '../../propertySchema.json' with { type: 'json' }
 import { buildModel, MODELS } from '../../registry.js'
+import { MAX_MATERIALS, MAX_TRIANGLES, meshes, triangles } from '../../testModels.js'
 import { modelName } from '../../variants.js'
+import { BUILDERS } from './models.js'
 
 /**
  * A kick drum, in every variant (#1528), a tom on its stand and an overhead mic (#1538) draw no canvas,
@@ -12,20 +14,16 @@ import { modelName } from '../../variants.js'
 const BUILT = MODELS.filter((model) =>
   ['kick_drum', 'tom_stand', 'overhead_mic'].includes(model.slug)
 )
-const MAX_TRIANGLES = 10000
-const MAX_MATERIALS = 8
-
-const meshes = (model) => model.children.filter((child) => child.isMesh)
-const triangles = (model) =>
-  meshes(model).reduce((sum, mesh) => sum + mesh.geometry.attributes.position.count / 3, 0)
 const sizeOf = (variant = null, props = {}) =>
   buildModel('kick_drum', { variant, props }).userData.size
 
-/** Each model with properties, by its schema (#1537), a mirror of TechRiderStagePlotIcon::properties(). */
-const SIZED = MODELS.map((model) => ({
-  ...model,
-  schema: SCHEMA[modelName(model.slug, model.variant)]
-})).filter((model) => model.schema)
+/** Whether a model, `kick_drum.one_tom`, is a drum's: DRAWN below lists the drums' sizes only. */
+const isDrum = (name) => Object.hasOwn(BUILDERS, name.split('.')[0])
+
+/** Each drum model with properties, by its schema (#1537), a mirror of TechRiderStagePlotIcon::properties(). */
+const SIZED = MODELS.filter(({ name }) => isDrum(name))
+  .map((model) => ({ ...model, schema: SCHEMA[model.name] }))
+  .filter((model) => model.schema)
 
 /** Every size of a model at one end of its range: `min` or `max`. */
 const atEnd = (schema, end) =>
@@ -99,10 +97,10 @@ describe("a drum's and a cymbal's properties (#1537)", () => {
     })
   }
 
-  it('sizes every model the schema names', () => {
+  it('sizes every drum model the schema names', () => {
     assert.deepEqual(
       SIZED.map(({ slug, variant }) => modelName(slug, variant)),
-      Object.keys(SCHEMA)
+      Object.keys(SCHEMA).filter(isDrum)
     )
   })
 

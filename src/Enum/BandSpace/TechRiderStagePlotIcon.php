@@ -16,7 +16,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * both reference catalogues, and rendering its model's pictures (see the README beside them);
  * TechRiderStagePlotIconArtworkTest and TechRiderStagePlotCatalogueNamesTest fail if one is missing.
  *
- * @phpstan-type StagePlotNumberProperty array{name: string, part: string|null, kind: 'number', default: float, unit: 'inch', min: float, max: float, step: float}
+ * @phpstan-type StagePlotNumberProperty array{name: string, part: string|null, kind: 'number', default: float, unit: 'inch'|'cm', min: float, max: float, step: float}
  * @phpstan-type StagePlotChoiceProperty array{name: string, part: string|null, kind: 'choice', default: string|null, values: list<string>}
  * @phpstan-type StagePlotProperty StagePlotNumberProperty|StagePlotChoiceProperty
  */
@@ -188,6 +188,57 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
 
     /** The gear drawn on its own stand or table, which also comes alone (#1539). */
     private const string NO_STAND = 'no_stand';
+
+    /** The heights a riser comes in (#1540), in centimetres. */
+    private const array RISER_HEIGHTS = [20, 100];
+    private const float RISER_HEIGHT_STEP = 20.0;
+
+    /** #1537's finishes for a drum's shell. */
+    private const array DRUM_FINISHES = [
+        TechRiderStagePlotFinish::Black,
+        TechRiderStagePlotFinish::White,
+        TechRiderStagePlotFinish::Silver,
+        TechRiderStagePlotFinish::Red,
+        TechRiderStagePlotFinish::Blue,
+        TechRiderStagePlotFinish::Green,
+        TechRiderStagePlotFinish::NaturalWood,
+        TechRiderStagePlotFinish::DarkWood,
+    ];
+
+    /** A lacquered guitar or bass body (#1540). */
+    private const array BODY_FINISHES = [
+        TechRiderStagePlotFinish::Black,
+        TechRiderStagePlotFinish::White,
+        TechRiderStagePlotFinish::Cream,
+        TechRiderStagePlotFinish::Silver,
+        TechRiderStagePlotFinish::Red,
+        TechRiderStagePlotFinish::Blue,
+        TechRiderStagePlotFinish::Green,
+        TechRiderStagePlotFinish::NaturalWood,
+        TechRiderStagePlotFinish::DarkWood,
+    ];
+
+    /** Tolex, fabric and leather (#1540): a plain colour, no metal and no wood. */
+    private const array COVERING_FINISHES = [
+        TechRiderStagePlotFinish::Black,
+        TechRiderStagePlotFinish::White,
+        TechRiderStagePlotFinish::Cream,
+        TechRiderStagePlotFinish::Grey,
+        TechRiderStagePlotFinish::Red,
+        TechRiderStagePlotFinish::Blue,
+        TechRiderStagePlotFinish::Green,
+    ];
+
+    /** A keyboard's or a synth's body (#1540). */
+    private const array KEYBOARD_FINISHES = [
+        TechRiderStagePlotFinish::Black,
+        TechRiderStagePlotFinish::White,
+        TechRiderStagePlotFinish::Cream,
+        TechRiderStagePlotFinish::Grey,
+        TechRiderStagePlotFinish::Silver,
+        TechRiderStagePlotFinish::Red,
+        TechRiderStagePlotFinish::Blue,
+    ];
 
     private const array TOM_DIAMETERS = [6, 16];
     private const array TOM_DEPTHS = [5, 14];
@@ -605,14 +656,60 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::KickDrum => [
                 ...self::drumSize(null, 22, 18, [16, 28], [10, 24]),
                 ...self::kickToms($variant),
-                self::finish(),
+                self::finish(self::DRUM_FINISHES),
             ],
-            self::SnareDrum => [...self::drumSize(null, 14, 5.5, [10, 15], [3, 9]), self::finish()],
-            self::FloorTom => [...self::drumSize(null, 16, 16, [12, 20], [10, 20]), self::finish()],
-            self::TomStand => [...self::drumSize(null, 12, 8, self::TOM_DIAMETERS, self::TOM_DEPTHS), self::finish()],
+            self::SnareDrum => [...self::drumSize(null, 14, 5.5, [10, 15], [3, 9]), self::finish(self::DRUM_FINISHES)],
+            self::FloorTom => [...self::drumSize(null, 16, 16, [12, 20], [10, 20]), self::finish(self::DRUM_FINISHES)],
+            self::TomStand => [...self::drumSize(null, 12, 8, self::TOM_DIAMETERS, self::TOM_DEPTHS), self::finish(self::DRUM_FINISHES)],
             self::HiHat => [self::inches('diameter', null, 14, [8, 16])],
             self::CymbalStraight => [self::cymbalType('crash'), self::inches('diameter', null, 18, self::CYMBAL_DIAMETERS)],
             self::CymbalBoom => [self::cymbalType('ride'), self::inches('diameter', null, 20, self::CYMBAL_DIAMETERS)],
+
+            // A guitar, an amp or a keyboard leaves out the finish its model already wears: none is that look.
+            self::ElectricGuitar,
+            self::ElectricGuitarSingleCut => [self::finish(self::BODY_FINISHES)],
+            self::ElectricGuitarHollow => [self::finish(self::BODY_FINISHES, own: TechRiderStagePlotFinish::Red)],
+            self::ElectricGuitarSlab => [self::finish(self::BODY_FINISHES, own: TechRiderStagePlotFinish::Blue)],
+            self::BassGuitar => [self::finish(self::BODY_FINISHES, own: TechRiderStagePlotFinish::Black)],
+            self::BassGuitar5 => [self::finish(self::BODY_FINISHES, own: TechRiderStagePlotFinish::NaturalWood)],
+            self::GuitarAmp,
+            self::GuitarStack,
+            self::GuitarCombo,
+            self::BassAmp,
+            self::BassCombo,
+            self::BassCab,
+            self::KeyboardAmp,
+            self::ElectricPiano => [self::finish(self::COVERING_FINISHES, own: TechRiderStagePlotFinish::Black)],
+            self::GuitarComboSmall => [self::finish(self::COVERING_FINISHES, own: TechRiderStagePlotFinish::Cream)],
+            self::Keyboard => [self::finish(self::KEYBOARD_FINISHES, own: TechRiderStagePlotFinish::Red)],
+            self::Synth => [self::finish(self::KEYBOARD_FINISHES, own: TechRiderStagePlotFinish::Black)],
+            self::Sofa,
+            self::Armchair,
+            self::Rug,
+            self::Backdrop,
+            self::RollUpBanner,
+            self::FloorLamp => [self::finish(self::COVERING_FINISHES)],
+
+            // Every light but the strobe, which flashes white, and the fog machines, which light nothing.
+            self::ParCan,
+            self::LedPar,
+            self::LedParBarSet,
+            self::LightBar,
+            self::MovingHead,
+            self::MovingHeadBar,
+            self::Blinder,
+            self::Followspot,
+            self::ProfileSpot,
+            self::Fresnel,
+            self::LedWash,
+            self::Pinspot,
+            self::LedEffect,
+            self::Laser,
+            self::LedTube,
+            self::Uplight => [self::beamColour()],
+
+            // 40 cm, the height every riser stood at before.
+            self::Riser => [self::number('height', null, 40, self::RISER_HEIGHTS, 'cm', self::RISER_HEIGHT_STEP)],
             default => [],
         };
     }
@@ -659,15 +756,26 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
      */
     private static function inches(string $name, ?string $part, int|float $default, array $range): array
     {
+        return self::number($name, $part, $default, $range, 'inch', self::INCH_STEP);
+    }
+
+    /**
+     * @param array{int|float, int|float} $range
+     * @param 'inch'|'cm'                 $unit
+     *
+     * @return StagePlotNumberProperty
+     */
+    private static function number(string $name, ?string $part, int|float $default, array $range, string $unit, float $step): array
+    {
         return [
             'name' => $name,
             'part' => $part,
             'kind' => 'number',
             'default' => (float) $default,
-            'unit' => 'inch',
+            'unit' => $unit,
             'min' => (float) $range[0],
             'max' => (float) $range[1],
-            'step' => self::INCH_STEP,
+            'step' => $step,
         ];
     }
 
@@ -678,12 +786,33 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     }
 
     /**
-     * « Finition », the shell's own colour: none is the model's.
+     * « Finition », the gear's own colour: none is the model's, so `own`, the finish it already
+     * wears, is left out (#1540).
+     *
+     * @param list<TechRiderStagePlotFinish> $finishes
      *
      * @return StagePlotChoiceProperty
      */
-    private static function finish(): array
+    private static function finish(array $finishes, ?TechRiderStagePlotFinish $own = null): array
     {
-        return ['name' => 'finish', 'part' => null, 'kind' => 'choice', 'default' => null, 'values' => TechRiderStagePlotFinish::values()];
+        $offered = array_values(array_filter($finishes, static fn (TechRiderStagePlotFinish $finish): bool => $finish !== $own));
+
+        return [
+            'name' => 'finish',
+            'part' => null,
+            'kind' => 'choice',
+            'default' => null,
+            'values' => array_map(static fn (TechRiderStagePlotFinish $finish): string => $finish->value, $offered),
+        ];
+    }
+
+    /**
+     * « Couleur du faisceau » (#1540): none shines in « Couleur sur le plan », else a warm white.
+     *
+     * @return StagePlotChoiceProperty
+     */
+    private static function beamColour(): array
+    {
+        return ['name' => 'beam_colour', 'part' => null, 'kind' => 'choice', 'default' => null, 'values' => TechRiderStagePlotBeamColour::values()];
     }
 }

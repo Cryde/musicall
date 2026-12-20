@@ -128,7 +128,7 @@ import { modelOf } from '../../../../stagePlot/variants.js'
 import { anyLocked } from '../../../../utils/stagePlotDrag.js'
 import { boxGaps, selectionBox } from '../../../../utils/stagePlotMeasurements.js'
 import { elementName } from '../../../../utils/stagePlotNames.js'
-import { inchesIn, stageWidthOf, storedSize } from '../../../../utils/stagePlotScale.js'
+import { measureIn, stageWidthOf, storedSize } from '../../../../utils/stagePlotScale.js'
 import StagePlotPlacementFields from './StagePlotPlacementFields.vue'
 
 const props = defineProps({
@@ -180,7 +180,7 @@ const gaps = computed(() =>
 
 const metreNumber = useMetreNumber()
 
-const inches = computed(() => inchesIn(intlLocale()))
+const measure = computed(() => measureIn(intlLocale()))
 
 /** Its properties set away from their defaults (#1537): « Tom 1 10" × 7" », « Finition : Noir ». */
 function propertySummary(member, model) {
@@ -189,7 +189,7 @@ function propertySummary(member, model) {
 
   return changedRows(model?.properties, member.props).map((row) =>
     row.kind === 'size'
-      ? `${rowLabel(row, labels)} ${row.properties.map((property) => inches.value(values[property.name])).join(' × ')}`
+      ? `${rowLabel(row, labels)} ${row.properties.map((property) => measure.value(values[property.name], property.unit)).join(' × ')}`
       : t('band_space_tech_rider.group.property', {
           name: rowLabel(row, labels),
           value: labels.value(row.property, values[row.property.name])

@@ -1,6 +1,6 @@
 // « Divers »: the riser, the musician, the furniture, the decor and what stands around them.
 import * as THREE from 'three'
-import { RISER_HEIGHT } from '../../constants.js'
+import { WARM_LIGHT } from '../../beamColours.js'
 import {
   add,
   boxG,
@@ -30,9 +30,12 @@ import {
   personMaterial,
   rugMaterial,
   shadeGlowMaterial,
-  shadeMaterial,
-  WARM_LIGHT
+  shadeMaterial
 } from '../../materials.js'
+
+/** A riser's braces stand at this share of its height: 12 cm up the 40 cm every riser was before #1540. */
+const RISER_BRACE = 0.3
+const CM_PER_METRE = 100
 
 function buildPowerSocket(root) {
   add(root, rboxG(0.34, 0.045, 0.07, 0.012), MAT.whitePlastic, 0, 0.0225, 0)
@@ -43,9 +46,10 @@ function buildPowerSocket(root) {
 }
 
 // A metre square by default, so a picture shows a riser rather than a dance floor. The 3D view
-// builds one at the width and depth the plot gives it.
-function buildRiser(root, { width = 1, depth = 1 }) {
-  const h = RISER_HEIGHT
+// builds one at the width, depth and height the plot gives it.
+function buildRiser(root, { width = 1, depth = 1, values }) {
+  const h = values.height / CM_PER_METRE
+  const brace = h * RISER_BRACE
   add(root, boxG(width, 0.025, depth), MAT.riserTop, 0, h - 0.0125, 0)
   add(root, boxG(width, 0.06, depth), MAT.steel, 0, h - 0.055, 0)
   const inset = 0.08
@@ -64,8 +68,8 @@ function buildRiser(root, { width = 1, depth = 1 }) {
       )
   }
   for (const s of [-1, 1]) {
-    tube(root, [-edgeX, 0.12, s * edgeZ], [edgeX, 0.12, s * edgeZ], 0.012, MAT.steel)
-    tube(root, [s * edgeX, 0.12, -edgeZ], [s * edgeX, 0.12, edgeZ], 0.012, MAT.steel)
+    tube(root, [-edgeX, brace, s * edgeZ], [edgeX, brace, s * edgeZ], 0.012, MAT.steel)
+    tube(root, [s * edgeX, brace, -edgeZ], [s * edgeX, brace, edgeZ], 0.012, MAT.steel)
   }
 }
 

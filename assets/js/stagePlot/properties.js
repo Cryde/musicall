@@ -2,7 +2,9 @@
 // `properties` declares them for its version. `props` holds only what differs from a default, sorted
 // by name as it is written, and no `props` at all without any. Free of three.js, and of the editor's
 // modules, which the artwork page that draws the models does not serve.
+import { beamColourHex } from './beamColours.js'
 import { PROPERTY_PARTS } from './catalogue.js'
+import { finishColour } from './finishes.js'
 import SCHEMA from './propertySchema.json' with { type: 'json' }
 import { modelName } from './variants.js'
 
@@ -15,6 +17,11 @@ const CHOICES = {
     noneKey: 'band_space_tech_rider.finish.none',
     words: 'band_space_tech_rider.finish'
   },
+  beam_colour: {
+    labelKey: 'band_space_tech_rider.beam_colour.title',
+    noneKey: 'band_space_tech_rider.beam_colour.none',
+    words: 'band_space_tech_rider.beam_colour'
+  },
   type: { labelKey: 'band_space_tech_rider.inspector.properties.type', words: INSPECTOR }
 }
 
@@ -25,18 +32,31 @@ const CHOICES = {
 const NAMED = new Set([
   'band_space_tech_rider.finish.black',
   'band_space_tech_rider.finish.white',
+  'band_space_tech_rider.finish.cream',
+  'band_space_tech_rider.finish.grey',
   'band_space_tech_rider.finish.silver',
   'band_space_tech_rider.finish.red',
   'band_space_tech_rider.finish.blue',
   'band_space_tech_rider.finish.green',
   'band_space_tech_rider.finish.natural_wood',
   'band_space_tech_rider.finish.dark_wood',
+  'band_space_tech_rider.beam_colour.warm_white',
+  'band_space_tech_rider.beam_colour.cold_white',
+  'band_space_tech_rider.beam_colour.red',
+  'band_space_tech_rider.beam_colour.orange',
+  'band_space_tech_rider.beam_colour.yellow',
+  'band_space_tech_rider.beam_colour.green',
+  'band_space_tech_rider.beam_colour.cyan',
+  'band_space_tech_rider.beam_colour.blue',
+  'band_space_tech_rider.beam_colour.purple',
+  'band_space_tech_rider.beam_colour.pink',
   'band_space_tech_rider.inspector.properties.crash',
   'band_space_tech_rider.inspector.properties.ride',
   'band_space_tech_rider.inspector.properties.china',
   'band_space_tech_rider.inspector.properties.splash',
   'band_space_tech_rider.inspector.properties.diameter',
-  'band_space_tech_rider.inspector.properties.depth'
+  'band_space_tech_rider.inspector.properties.depth',
+  'band_space_tech_rider.inspector.properties.height'
 ])
 
 /** `props` as a map: PHP reads an empty map back as an empty list, and an element may have none. */
@@ -96,6 +116,14 @@ export function withProperty(properties, props, name, value) {
  */
 export function modelValues(slug, variant, props) {
   return propertyValues(SCHEMA[modelName(slug, variant)] ?? SCHEMA[slug], props)
+}
+
+/**
+ * The colour a model takes in 3D (#1540) from its modelValues(): its « Finition » or « Couleur du
+ * faisceau », else `colour`, its « Couleur sur le plan », else null for the model's own look.
+ */
+export function modelColour(colour, values) {
+  return finishColour(values.finish) ?? beamColourHex(values.beam_colour) ?? colour ?? null
 }
 
 /** A number's measure within its row: `diameter` for `tom_1_diameter`. */

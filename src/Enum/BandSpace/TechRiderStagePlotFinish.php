@@ -4,12 +4,14 @@ namespace App\Enum\BandSpace;
 
 /**
  * « Finition » (#1537), the gear's own colour in 3D, where TechRiderColour is a code on the plan.
- * Mirrored by assets/js/stagePlot/finishes.js, pinned by TechRiderStagePlotFinishPaletteTest.
+ * Mirrored by assets/js/stagePlot/finishes.js, pinned by TechRiderStagePlotPaletteTest.
  */
 enum TechRiderStagePlotFinish: string
 {
     case Black = 'black';
     case White = 'white';
+    case Cream = 'cream';
+    case Grey = 'grey';
     case Silver = 'silver';
     case Red = 'red';
     case Blue = 'blue';
