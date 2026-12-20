@@ -24,6 +24,18 @@ export function blankBacklineRow() {
   }
 }
 
+/** The provider every one of `rows` names, or null for none at all or for several (#1539). */
+export function sharedProvider(rows) {
+  const providers = new Set(rows.map((row) => row.provided_by))
+
+  return providers.size === 1 ? [...providers][0] : null
+}
+
+/** « Fourni par le groupe » over `rows` (#1539): each of those `matches` accepts provided by `provider`. */
+export function setProvider(rows, matches, provider) {
+  for (const row of rows) if (matches(row)) row.provided_by = provider
+}
+
 export function backlineGridRowFrom(apiRow) {
   return gridRowOf(blankBacklineRow(), apiRow)
 }

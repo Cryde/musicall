@@ -100,6 +100,70 @@ export function speakerGrille(width, height, { metal, cones, horns = [], px = 51
   })
 }
 
+/** What fills each rack unit (#1539), by kind: its height in units and how its face is painted. */
+const RACK_UNITS = {
+  xlr: { units: 2, draw: xlrRows },
+  screen: { units: 1, draw: rackScreen },
+  display: { units: 1, draw: rackDisplay },
+  vents: { units: 2, draw: rackVents },
+  blank: { units: 1, draw: () => {} },
+  power: { units: 2, draw: rackPower }
+}
+
+function xlrRows(ctx, top, height) {
+  ctx.fillStyle = '#0b0c0f'
+  for (let r = 0; r < 2; r++)
+    for (let i = 0; i < 12; i++) circle(ctx, 60 + i * 34, top + height * (r ? 0.7 : 0.3), 10)
+}
+
+function rackScreen(ctx, top, height) {
+  ctx.fillStyle = '#4cc2ff'
+  ctx.fillRect(40, top + height * 0.3, 90, height * 0.4)
+  ctx.fillStyle = '#22c55e'
+  for (let i = 0; i < 8; i++) circle(ctx, 180 + i * 30, top + height / 2, 4)
+}
+
+function rackDisplay(ctx, top, height) {
+  ctx.fillStyle = '#0ea5e9'
+  ctx.fillRect(40, top + height * 0.28, 120, height * 0.44)
+  ctx.fillStyle = '#d8dbe0'
+  for (let i = 0; i < 3; i++) circle(ctx, 220 + i * 40, top + height / 2, 8)
+}
+
+function rackVents(ctx, top, height) {
+  ctx.fillStyle = '#1a1b20'
+  for (let i = 0; i < 26; i++) ctx.fillRect(40 + i * 16, top + 10, 8, height - 20)
+}
+
+function rackPower(ctx, top, height) {
+  ctx.fillStyle = '#f59e0b'
+  ctx.fillRect(40, top + height * 0.4, 30, height * 0.2)
+  ctx.fillStyle = '#0b0c0f'
+  for (let i = 0; i < 8; i++) ctx.fillRect(110 + i * 44, top + height * 0.3, 30, height * 0.4)
+}
+
+/** The face of a rack filled from the top with the kinds of `layout`, `height` pixels tall. */
+export function rackFace(layout, height) {
+  const units = layout.reduce((sum, kind) => sum + RACK_UNITS[kind].units, 0)
+
+  return canvasTexture(512, height, (ctx, w, h) => {
+    ctx.fillStyle = '#141519'
+    ctx.fillRect(0, 0, w, h)
+    const unit = h / units
+    let row = 0
+    for (const kind of layout) {
+      const { units: size, draw } = RACK_UNITS[kind]
+      ctx.fillStyle = '#26282e'
+      ctx.fillRect(8, row * unit + 2, w - 16, size * unit - 4)
+      ctx.fillStyle = '#56595f'
+      circle(ctx, 18, row * unit + unit / 2, 4)
+      circle(ctx, w - 18, row * unit + unit / 2, 4)
+      draw(ctx, row * unit, size * unit)
+      row += size
+    }
+  })
+}
+
 export const TEXTURES = lazyRecord({
   // A drum's wood shell, a CylinderGeometry: u runs round the shell, v along its depth.
   woodShell: () =>
@@ -229,53 +293,6 @@ export const TEXTURES = lazyRecord({
       }
       ctx.fillStyle = '#f8fafc'
       ctx.fillRect(140, 10, 2, h - 20)
-    }),
-
-  rack: () =>
-    canvasTexture(512, 560, (ctx, w, h) => {
-      ctx.fillStyle = '#141519'
-      ctx.fillRect(0, 0, w, h)
-      const unit = h / 12
-      const drawUnit = (row, height, draw) => {
-        ctx.fillStyle = '#26282e'
-        ctx.fillRect(8, row * unit + 2, w - 16, height * unit - 4)
-        ctx.fillStyle = '#56595f'
-        circle(ctx, 18, row * unit + unit / 2, 4)
-        circle(ctx, w - 18, row * unit + unit / 2, 4)
-        draw(row * unit, height * unit)
-      }
-      const xlrRows = (top, height) => {
-        ctx.fillStyle = '#0b0c0f'
-        for (let r = 0; r < 2; r++)
-          for (let i = 0; i < 12; i++) circle(ctx, 60 + i * 34, top + height * (r ? 0.7 : 0.3), 10)
-      }
-      drawUnit(0, 2, xlrRows)
-      drawUnit(2, 1, (top, height) => {
-        ctx.fillStyle = '#4cc2ff'
-        ctx.fillRect(40, top + height * 0.3, 90, height * 0.4)
-        ctx.fillStyle = '#22c55e'
-        for (let i = 0; i < 8; i++) circle(ctx, 180 + i * 30, top + height / 2, 4)
-      })
-      drawUnit(3, 2, xlrRows)
-      for (const row of [5, 6]) {
-        drawUnit(row, 1, (top, height) => {
-          ctx.fillStyle = '#0ea5e9'
-          ctx.fillRect(40, top + height * 0.28, 120, height * 0.44)
-          ctx.fillStyle = '#d8dbe0'
-          for (let i = 0; i < 3; i++) circle(ctx, 220 + i * 40, top + height / 2, 8)
-        })
-      }
-      drawUnit(7, 2, (top, height) => {
-        ctx.fillStyle = '#1a1b20'
-        for (let i = 0; i < 26; i++) ctx.fillRect(40 + i * 16, top + 10, 8, height - 20)
-      })
-      drawUnit(9, 1, () => {})
-      drawUnit(10, 2, (top, height) => {
-        ctx.fillStyle = '#f59e0b'
-        ctx.fillRect(40, top + height * 0.4, 30, height * 0.2)
-        ctx.fillStyle = '#0b0c0f'
-        for (let i = 0; i < 8; i++) ctx.fillRect(110 + i * 44, top + height * 0.3, 30, height * 0.4)
-      })
     }),
 
   // The burst darkens along the body's own outline, as a real one does, not in a circle.

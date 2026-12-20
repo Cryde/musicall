@@ -1,3 +1,5 @@
+import { choicesOf } from '../../variantChoices.js'
+
 export const TAGS = {
   drum_kit: {
     fr: 'batterie futs drums cymbales',
@@ -69,34 +71,8 @@ export const TAGS = {
   }
 }
 
-/**
- * The choices an entry's element offers in « Propriétés » (#1528), each option's name the default
- * first, and the words it is labelled with. variants.js makes the variant from them.
- */
-export const VARIANTS = {
-  kick_drum: [
-    {
-      name: 'pedal',
-      labelKey: 'band_space_tech_rider.inspector.variants.pedal',
-      options: [
-        {
-          value: 'single_pedal',
-          labelKey: 'band_space_tech_rider.inspector.variants.single_pedal'
-        },
-        { value: 'double_pedal', labelKey: 'band_space_tech_rider.inspector.variants.double_pedal' }
-      ]
-    },
-    {
-      name: 'toms',
-      labelKey: 'band_space_tech_rider.inspector.variants.toms',
-      options: [
-        { value: 'no_tom', labelKey: 'band_space_tech_rider.inspector.variants.no_tom' },
-        { value: 'one_tom', labelKey: 'band_space_tech_rider.inspector.variants.one_tom' },
-        { value: 'two_toms', labelKey: 'band_space_tech_rider.inspector.variants.two_toms' }
-      ]
-    }
-  ]
-}
+/** The choices an entry's element offers in « Propriétés » (#1528): a kick's pedal and its rack toms. */
+export const VARIANTS = choicesOf({ kick_drum: ['pedal', 'toms'] })
 
 /**
  * How « Propriétés » names each row of a drum's sizes (#1537): a kick's toms by their part, the

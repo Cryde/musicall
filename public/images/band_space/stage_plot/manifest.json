@@ -240,6 +240,10 @@
       "width": 1.3,
       "depth": 0.52
     },
+    "keyboard.no_stand": {
+      "width": 1.3,
+      "depth": 0.34
+    },
     "keyboard_stand": {
       "width": 0.752,
       "depth": 0.52
@@ -267,6 +271,10 @@
     "synth": {
       "width": 0.673,
       "depth": 0.5
+    },
+    "synth.no_stand": {
+      "width": 0.673,
+      "depth": 0.38
     },
     "accordion": {
       "width": 0.44,
@@ -380,13 +388,25 @@
       "width": 1.2,
       "depth": 0.673
     },
+    "dj_controller.no_stand": {
+      "width": 0.72,
+      "depth": 0.633
+    },
     "sampler": {
       "width": 0.484,
       "depth": 0.461
     },
+    "sampler.no_stand": {
+      "width": 0.36,
+      "depth": 0.32
+    },
     "drum_machine": {
       "width": 0.66,
       "depth": 0.46
+    },
+    "drum_machine.no_stand": {
+      "width": 0.52,
+      "depth": 0.28
     },
     "vocal_mic": {
       "width": 0.533,
@@ -424,6 +444,26 @@
       "width": 0.57,
       "depth": 0.53,
       "top": 0.71
+    },
+    "io_rack.2u": {
+      "width": 0.57,
+      "depth": 0.53,
+      "top": 0.22
+    },
+    "io_rack.4u": {
+      "width": 0.57,
+      "depth": 0.53,
+      "top": 0.309
+    },
+    "io_rack.6u": {
+      "width": 0.57,
+      "depth": 0.53,
+      "top": 0.398
+    },
+    "io_rack.8u": {
+      "width": 0.57,
+      "depth": 0.53,
+      "top": 0.532
     },
     "par_can": {
       "width": 0.3,

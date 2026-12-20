@@ -196,6 +196,11 @@ function renameBacklineRow(row, name) {
   editors.backline?.renameRow(row, name)
 }
 
+/** Sets who provides the lines of the backline `matches` accepts (#1539). */
+function provideBacklineRows(matches, provider) {
+  editors.backline?.provideRows(matches, provider)
+}
+
 /** The rows of every list on screen as they are sent, which `restoreRows` puts back. */
 function rowsSnapshot() {
   return Object.assign({}, ...PLOT_ROW_SECTIONS.map(({ type }) => editors[type]?.payloadRows()))
@@ -276,6 +281,7 @@ defineExpose({
   addRows,
   removeRows,
   renameBacklineRow,
+  provideBacklineRows,
   rowsSnapshot,
   restoreRows
 })

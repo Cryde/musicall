@@ -632,6 +632,90 @@ class TechRiderStagePlotTest extends ApiTestCase
     }
 
     /**
+     * A rack in each of its heights and gear without its stand (#1539), each element naming its version:
+     * a laptop on a 6U rack on a table reads back as it was placed.
+     */
+    public function test_every_rack_size_and_gear_without_its_stand_is_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $element = static fn (string $id, string $icon, float $x, string $label, ?string $variant): array => [
+            'id' => $id, 'icon' => $icon, 'x' => $x, 'y' => 0.5, 'rotation' => 0, 'label' => $label, 'colour' => null,
+            ...($variant === null ? [] : ['variant' => $variant]),
+        ];
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.6, 'width' => 8.0],
+            'elements' => [
+                $element('el-1', 'table', 0.1, 'Table', null),
+                $element('el-2', 'io_rack', 0.1, 'Rack I/O 6U', '6u'),
+                $element('el-3', 'laptop_alone', 0.1, 'Ordinateur portable seul', null),
+                $element('el-4', 'io_rack', 0.2, 'Rack I/O 2U', '2u'),
+                $element('el-5', 'io_rack', 0.3, 'Rack I/O 4U', '4u'),
+                $element('el-6', 'io_rack', 0.4, 'Rack I/O 8U', '8u'),
+                $element('el-7', 'sampler', 0.5, 'Sampler à pads', 'no_stand'),
+                $element('el-8', 'drum_machine', 0.6, 'Boîte à rythmes', 'no_stand'),
+                $element('el-9', 'dj_controller', 0.7, 'Contrôleur DJ', 'no_stand'),
+                $element('el-10', 'synth', 0.8, 'Synthétiseur', 'no_stand'),
+                $element('el-11', 'keyboard', 0.9, 'Clavier', 'no_stand'),
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
+    /** A version of another entry, or the default named, would be stored and drawn as the default model. */
+    #[DataProvider('versionsNotOffered')]
+    public function test_a_version_its_entry_does_not_come_in_is_refused(string $icon, string $variant, string $message): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => $icon, 'x' => 0.5, 'y' => 0.5, 'variant' => $variant],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0].variant', $message);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function versionsNotOffered(): iterable
+    {
+        yield 'an unknown rack size' => ['io_rack', '10u', '« Rack I/O » n\'existe pas dans cette version'];
+        yield 'the default rack size named' => ['io_rack', '12u', '« Rack I/O » n\'existe pas dans cette version'];
+        yield 'a rack without its stand' => ['io_rack', 'no_stand', '« Rack I/O » n\'existe pas dans cette version'];
+        yield 'a synth on its stand named' => ['synth', 'on_stand', '« Synthétiseur » n\'existe pas dans cette version'];
+        yield 'a rack size on a keyboard' => ['keyboard', '2u', '« Clavier » n\'existe pas dans cette version'];
+        yield 'a stand without a stand' => ['keyboard_stand', 'no_stand', '« Stand de clavier » n\'existe pas dans cette version'];
+    }
+
+    /**
      * An element's properties (#1537): only what differs from each default is stored, under `props`,
      * and comes back as sent. A kick's toms are sized by part, its finish dresses them all.
      */

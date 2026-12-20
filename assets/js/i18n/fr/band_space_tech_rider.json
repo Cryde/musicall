@@ -280,6 +280,8 @@
     "quantity": "{count} ×",
     "note": "Cochée, une suggestion est une ligne de la patch list ou du backline, liée à cet élément. La décocher retire cette ligne seulement.",
     "remove_duplicate": "Retirer la DI en double",
+    "band_provides": "Fourni par le groupe",
+    "band_provides_hint": "La ligne de backline liée passe à « Le groupe », ou revient à « L'organisateur ». | Les {count} lignes de backline liées passent à « Le groupe », ou reviennent à « L'organisateur ».",
     "guitar_beside_amp_unchecked": "DI décochée : {amp} est juste à côté, la guitare passe sans doute par son micro.",
     "guitar_beside_amp_doubled": "{amp} est juste à côté : cette DI double sans doute le micro de l'ampli.",
     "amp_beside_guitar_with_di": "{guitar} a déjà une DI : avec le micro de cet ampli, la guitare arrive deux fois à la console.",
@@ -379,7 +381,10 @@
     "removed_several": "Retiré du plan : {elements}.",
     "removed_several_with_rows": "Retiré du plan : {elements}, avec {rows}.",
     "placed_several": "Ajouté au plan : {elements}.",
-    "placed_several_with_rows": "{elements} : {rows}."
+    "placed_several_with_rows": "{elements} : {rows}.",
+    "version_rows_added": "« {element} » change de version : {added} en plus.",
+    "version_rows_removed": "« {element} » change de version : {removed} en moins.",
+    "version_rows_added_removed": "« {element} » change de version : {added} en plus, {removed} en moins."
   },
   "stage_position": {
     "back_left": "au fond à gauche",
@@ -446,7 +451,16 @@
       "toms": "Toms",
       "no_tom": "Aucun",
       "one_tom": "1 tom",
-      "two_toms": "2 toms"
+      "two_toms": "2 toms",
+      "rack_size": "Taille",
+      "rack_12u": "12U",
+      "rack_2u": "2U",
+      "rack_4u": "4U",
+      "rack_6u": "6U",
+      "rack_8u": "8U",
+      "support": "Support",
+      "on_stand": "Sur son support",
+      "no_stand": "Sans support"
     },
     "properties": {
       "kick_drum": "Grosse caisse",

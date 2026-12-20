@@ -22,6 +22,8 @@ import {
 import { lazyRecord } from '../../lazyRecord.js'
 import { MAT, std } from '../../materials.js'
 import { canvasTexture, circle, knobRing } from '../../textures.js'
+import { isOnStand } from '../../variants.js'
+import { VARIANTS } from './catalogue.js'
 
 /** A geometry coloured by one canvas pixel of a shared texture: a swatch painted for it. */
 function swatch(geometry, texture, [x, y]) {
@@ -425,24 +427,37 @@ function djController(parent, top, z) {
   add(unit, cylG(0.012, 0.013, 0.016, 16), MAT.silver, 0, face + 0.008, -0.1)
 }
 
-/** « Contrôleur DJ »: an all-in-one controller with two jogs and its laptop on a riser, on a folding table. */
-function buildDjController(root) {
+/**
+ * « Contrôleur DJ »: an all-in-one controller with two jogs and its laptop on a riser, on a folding
+ * table, or without the table (#1539).
+ */
+function buildDjController(root, { variant = null }) {
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
-  const top = 0.92
-  foldingTable(inner, 1.2, 0.62, top)
+  const top = isOnStand(VARIANTS.dj_controller, variant) ? 0.92 : 0
+  if (top) foldingTable(inner, 1.2, 0.62, top)
   djController(inner, top, 0.07)
   // The laptop sits behind the controller, off to the DJ's right, leaving the jogs in view from the audience.
   laptopOnStand(inner, 0.2, top, -0.22)
   centreFootprint(model)
 }
 
-/** « Sampler à pads »: a pad sampler, 4 x 4 pads, screen and knobs, on a tilting stand at waist height. */
-function buildSampler(root) {
+/**
+ * « Sampler à pads »: a pad sampler, 4 x 4 pads, screen and knobs, on a tilting stand at waist height,
+ * or alone (#1539).
+ */
+function buildSampler(root, { variant = null }) {
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
+  if (isOnStand(VARIANTS.sampler, variant)) sampler(samplerStand(inner), 0.006)
+  else sampler(inner, 0)
+  centreFootprint(model)
+}
+
+/** The sampler's stand, and the tray that carries it, returned. */
+function samplerStand(inner) {
   // The stand: tripod, a column with its height clamp, a tilting head and a tray with lips.
   tripod(inner, 0, 0, 0.3, 0.27, MAT.plastic, 0.011)
   add(inner, cylG(0.03, 0.03, 0.05, 14), MAT.plastic, 0, 0.3, 0)
@@ -459,10 +474,16 @@ function buildSampler(root) {
   add(tray, boxG(0.4, 0.012, 0.35), MAT.plastic, 0, 0, 0)
   add(tray, boxG(0.4, 0.03, 0.012), MAT.plastic, 0, 0.012, 0.175)
   for (const side of [-1, 1]) add(tray, boxG(0.012, 0.022, 0.35), MAT.plastic, side * 0.2, 0.008, 0)
+
+  return tray
+}
+
+/** The sampler on what carries it, its underside at `y`. */
+function sampler(parent, y) {
   // The sampler: a wedge, thicker at the back; its top tilts toward the player and carries everything.
   const { w, d, front, back } = SAMPLER
   add(
-    tray,
+    parent,
     profileX(
       [
         [d / 2, 0],
@@ -474,14 +495,14 @@ function buildSampler(root) {
     ),
     MAT.panel,
     0,
-    0.006,
+    y,
     0
   )
   const slope = Math.atan2(back - front, d)
   const deck = new THREE.Group()
-  deck.position.set(0, 0.006 + (front + back) / 2, 0)
+  deck.position.set(0, y + (front + back) / 2, 0)
   deck.rotation.x = slope
-  tray.add(deck)
+  parent.add(deck)
   const tex = TEX.sampler
   add(
     deck,
@@ -533,7 +554,6 @@ function buildSampler(root) {
   add(deck, cylG(0.017, 0.019, 0.016, 20), MAT.steel, 0.012, 0.008, -0.105)
   const { x: sx, z: sz, w: sw, d: sd } = SAMPLER_SCREEN
   add(deck, new THREE.PlaneGeometry(sw, sd), M.samplerScreen, sx, 0.0015, sz, -Math.PI / 2)
-  centreFootprint(model)
 }
 
 /** A small square table: a maple top on four black legs with stretchers. */
@@ -554,18 +574,27 @@ function sideTable(parent, width, depth, top) {
   add(parent, boxG(width - 0.07, 0.03, 0.022), MAT.plastic, 0, 0.16, -hz)
 }
 
-/** « Boîte à rythmes »: a drum machine, a row of 16 step buttons, pads and knobs, on a small table. */
-function buildDrumMachine(root) {
+/**
+ * « Boîte à rythmes »: a drum machine, a row of 16 step buttons, pads and knobs, on a small table, or
+ * alone (#1539).
+ */
+function buildDrumMachine(root, { variant = null }) {
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
-  const top = 0.9
-  sideTable(inner, 0.66, 0.46, top)
+  const top = isOnStand(VARIANTS.drum_machine, variant) ? 0.9 : 0
+  if (top) sideTable(inner, 0.66, 0.46, top)
+  drumMachine(inner, top)
+  centreFootprint(model)
+}
+
+/** The drum machine on the top at height `top`. */
+function drumMachine(parent, top) {
   const { w, d, h } = DRUM_MACHINE
-  add(inner, rboxG(w, h, d, 0.01), M.drumMachineBody, 0, top + h / 2, 0.02)
+  add(parent, rboxG(w, h, d, 0.01), M.drumMachineBody, 0, top + h / 2, 0.02)
   const unit = new THREE.Group()
   unit.position.set(0, top + h + 0.0005, 0.02)
-  inner.add(unit)
+  parent.add(unit)
   const tex = TEX.drumMachine
   add(unit, planeIn(w - 0.02, d - 0.02, tex, DM_TOP), M.drumMachineTop, 0, 0, 0, -Math.PI / 2)
   // Sixteen steps in four groups of four, the groups in alternating colours.
@@ -608,7 +637,6 @@ function buildDrumMachine(root) {
     0.009,
     -0.1
   )
-  centreFootprint(model)
 }
 
 function buildDjDecks(root) {

@@ -32,7 +32,8 @@ import {
   backlinePayloadRowFrom,
   firstBacklineProblem,
   MAX_QUANTITY,
-  MIN_QUANTITY
+  MIN_QUANTITY,
+  setProvider
 } from '../../../utils/backlineGrid.js'
 import RiderBacklineGrid from './RiderBacklineGrid.vue'
 
@@ -145,12 +146,18 @@ function renameRow(row, name) {
   if (!props.readOnly) row.name = name
 }
 
+/** « Fourni par le groupe » on the stage plot (#1539): the lines `matches` accepts, saved like any edit. */
+function provideRows(matches, provider) {
+  if (!props.readOnly) setProvider(rowsByList.backline, matches, provider)
+}
+
 defineExpose({
   rowsByList,
   errorCounts,
   addRows,
   removeRows,
   renameRow,
+  provideRows,
   payloadRows,
   restoreRows,
   maxRows: MAX_ROWS

@@ -280,6 +280,8 @@
     "quantity": "{count} x",
     "note": "A ticked suggestion is a row of the patch list or the backline, linked to this element. Unticking it removes that row only.",
     "remove_duplicate": "Remove the extra DI",
+    "band_provides": "Brought by the band",
+    "band_provides_hint": "The linked backline row goes to \"The band\", or back to \"The promoter\". | The {count} linked backline rows go to \"The band\", or back to \"The promoter\".",
     "guitar_beside_amp_unchecked": "DI unticked: {amp} is right next to it, so the guitar most likely goes through its mic.",
     "guitar_beside_amp_doubled": "{amp} is right next to it: this DI most likely doubles the amp's mic.",
     "amp_beside_guitar_with_di": "{guitar} already has a DI: with this amp's mic, the guitar reaches the desk twice.",
@@ -379,7 +381,10 @@
     "removed_several": "Removed from the plot: {elements}.",
     "removed_several_with_rows": "Removed from the plot: {elements}, with {rows}.",
     "placed_several": "Added to the plot: {elements}.",
-    "placed_several_with_rows": "{elements}: {rows}."
+    "placed_several_with_rows": "{elements}: {rows}.",
+    "version_rows_added": "\"{element}\" changed version: {added} added.",
+    "version_rows_removed": "\"{element}\" changed version: {removed} removed.",
+    "version_rows_added_removed": "\"{element}\" changed version: {added} added, {removed} removed."
   },
   "stage_position": {
     "back_left": "back left",
@@ -446,7 +451,16 @@
       "toms": "Rack toms",
       "no_tom": "None",
       "one_tom": "1 tom",
-      "two_toms": "2 toms"
+      "two_toms": "2 toms",
+      "rack_size": "Size",
+      "rack_12u": "12U",
+      "rack_2u": "2U",
+      "rack_4u": "4U",
+      "rack_6u": "6U",
+      "rack_8u": "8U",
+      "support": "Stand",
+      "on_stand": "On its stand",
+      "no_stand": "Without a stand"
     },
     "properties": {
       "kick_drum": "Kick drum",

@@ -1,3 +1,5 @@
+import { choicesOf } from '../../variantChoices.js'
+
 export const TAGS = {
   vocal_mic: {
     fr: 'chant voix micro sm58 pied lead choeurs',
@@ -36,3 +38,6 @@ export const TAGS = {
     en: 'stagebox stage box io rack multicore snake'
   }
 }
+
+/** The choices an entry's element offers in « Propriétés »: a rack's height in units (#1539). */
+export const VARIANTS = choicesOf({ io_rack: ['rack_size'] })

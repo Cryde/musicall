@@ -36,6 +36,15 @@ describe('the variants of a catalogue entry (#1528)', () => {
     ])
   })
 
+  it("names a rack's heights and gear's stand from their one choice (#1539)", () => {
+    assert.deepEqual(variantsOf(ICON_VARIANTS.io_rack), ['2u', '4u', '6u', '8u'])
+    for (const slug of ['sampler', 'drum_machine', 'dj_controller', 'synth', 'keyboard']) {
+      assert.deepEqual(variantsOf(ICON_VARIANTS[slug]), ['no_stand'], slug)
+    }
+    assert.deepEqual(choicesIn(ICON_VARIANTS.io_rack, null), { rack_size: '12u' })
+    assert.deepEqual(choicesIn(ICON_VARIANTS.synth, 'no_stand'), { support: 'no_stand' })
+  })
+
   it('makes no variant of every default', () => {
     assert.equal(variantFrom(KICK, {}), null)
     assert.equal(variantFrom(KICK, { pedal: 'single_pedal', toms: 'no_tom' }), null)

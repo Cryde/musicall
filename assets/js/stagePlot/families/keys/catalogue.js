@@ -1,3 +1,5 @@
+import { choicesOf } from '../../variantChoices.js'
+
 export const TAGS = {
   keyboard: {
     fr: 'clavier piano synthe synthetiseur orgue',
@@ -36,3 +38,6 @@ export const TAGS = {
     en: 'accordion piano accordion bellows keyboard bass buttons chromatic chair'
   }
 }
+
+/** The choices an entry's element offers in « Propriétés »: on its stand, or alone (#1539). */
+export const VARIANTS = choicesOf({ keyboard: ['support'], synth: ['support'] })

@@ -8,7 +8,8 @@ import {
   placedSuggestions,
   renamedLines,
   suggestedRows,
-  suggestionsFor
+  suggestionsFor,
+  versionRows
 } from './stagePlotPatch.js'
 
 // 10 m by 5 m, so a tenth of the width is a metre and a fifth of the depth is a metre.
@@ -935,6 +936,197 @@ describe("a kick drum's lines when its variant changes (#1528)", () => {
         plotWith(rows)
       ),
       [{ row: rows[0], name: 'Grosse caisse 20" × 16" et sa double pédale' }]
+    )
+  })
+})
+
+describe('the rows that follow a new version (#1539)', () => {
+  const row = (id, list, suggestion, name, extra = {}) => ({
+    element_id: id,
+    suggestion,
+    name,
+    ...(list === 'backline' ? { provided_by: 'venue' } : {}),
+    ...extra
+  })
+  /** A kick's own rows, and `inputs` and `backline` after them. */
+  const kickRows = ({ inputs = [], backline = [] } = {}) => ({
+    inputs: [
+      row('kick', 'inputs', 'kick-in', 'KICK IN'),
+      row('kick', 'inputs', 'kick-out', 'KICK OUT'),
+      ...inputs
+    ],
+    backline: [row('kick', 'backline', 'kick', 'Grosse caisse 22" × 18" et sa pédale'), ...backline]
+  })
+  const kickPlot = (variant, rows) => {
+    const kick = { ...element('kick', 'kick_drum', 0.5, 0.3), variant }
+
+    return { kick, plot: { ...plotOf([kick], rows), iconsBySlug: DRUM_ICONS } }
+  }
+  const keysOf = ({ added, removed }) => ({
+    added: added.map(({ suggestion }) => `${suggestion.list}:${suggestion.key}`),
+    removed: removed.map(({ list, key }) => `${list}:${key}`)
+  })
+
+  it('takes the rows of the toms a kick no longer has, while they bear the name the plot gave', () => {
+    const { kick, plot } = kickPlot(
+      null,
+      kickRows({
+        inputs: [
+          row('kick', 'inputs', 'tom-1', 'TOM 1'),
+          row('kick', 'inputs', 'tom-2', 'TOM 2 2')
+        ],
+        backline: [row('kick', 'backline', 'toms', 'Toms 10" × 7" et 12" × 8"')]
+      })
+    )
+
+    assert.deepEqual(keysOf(versionRows(kick, { variant: 'two_toms' }, plot)), {
+      added: [],
+      removed: ['inputs:tom-1', 'inputs:tom-2', 'backline:toms']
+    })
+  })
+
+  it('takes the line named before its sizes were too, in the language of the rider', () => {
+    const { kick, plot } = kickPlot(null, {
+      inputs: [],
+      backline: [row('kick', 'backline', 'toms', '10" and 12" rack toms')]
+    })
+
+    assert.deepEqual(
+      keysOf(versionRows(kick, { variant: 'two_toms' }, { ...plot, language: 'en' })).removed,
+      ['backline:toms']
+    )
+  })
+
+  it('leaves a row the band renamed, and a row of another element', () => {
+    const { kick, plot } = kickPlot(
+      'one_tom',
+      kickRows({
+        inputs: [
+          row('kick', 'inputs', 'tom-2', 'RACK TOM'),
+          row('snare', 'inputs', 'tom-2', 'TOM 2')
+        ]
+      })
+    )
+
+    assert.deepEqual(keysOf(versionRows(kick, { variant: 'two_toms' }, plot)), {
+      added: [],
+      removed: []
+    })
+  })
+
+  it('brings the rows of the toms a kick now has, as placing it would', () => {
+    const { kick, plot } = kickPlot('two_toms', kickRows())
+    const change = versionRows(kick, { variant: null }, plot)
+    const added = suggestedRows(change.added, plot)
+
+    assert.deepEqual(keysOf(change), {
+      added: ['inputs:tom-1', 'inputs:tom-2', 'backline:toms'],
+      removed: []
+    })
+    assert.deepEqual(
+      added.inputs.map((one) => [one.channel, one.name]),
+      [
+        [1, 'TOM 1'],
+        [2, 'TOM 2']
+      ]
+    )
+    assert.deepEqual(
+      added.backline.map((one) => one.name),
+      ['Toms 10" × 7" et 12" × 8"']
+    )
+  })
+
+  it("takes and brings back the toms of a kit's kick, numbered among its group's (#1538)", () => {
+    const tom = { ...element('tom', 'tom_stand', 0.6, 0.3), group: 'g' }
+    const groupPlot = (kick, rows) => ({ ...plotOf([kick, tom], rows), iconsBySlug: DRUM_ICONS })
+    const tomRow = row('tom', 'inputs', 'tom', 'TOM 1')
+    const kick = { ...element('kick', 'kick_drum', 0.5, 0.3), variant: null, group: 'g' }
+    const withToms = groupPlot(
+      kick,
+      kickRows({
+        inputs: [
+          tomRow,
+          row('kick', 'inputs', 'tom-1', 'TOM 2'),
+          row('kick', 'inputs', 'tom-2', 'TOM 3')
+        ],
+        backline: [row('kick', 'backline', 'toms', 'Toms 10" × 7" et 12" × 8"')]
+      })
+    )
+
+    assert.deepEqual(keysOf(versionRows(kick, { variant: 'two_toms' }, withToms)), {
+      added: [],
+      removed: ['inputs:tom-1', 'inputs:tom-2', 'backline:toms']
+    })
+
+    const back = { ...kick, variant: 'two_toms' }
+    const without = groupPlot(back, kickRows({ inputs: [tomRow] }))
+    assert.deepEqual(
+      suggestedRows(versionRows(back, { variant: null }, without).added, without).inputs.map(
+        (one) => one.name
+      ),
+      ['TOM 2', 'TOM 3']
+    )
+  })
+
+  it('brings no row the element already has', () => {
+    const { kick, plot } = kickPlot(
+      'two_toms',
+      kickRows({ inputs: [row('kick', 'inputs', 'tom-1', 'RACK TOM')] })
+    )
+
+    assert.deepEqual(keysOf(versionRows(kick, { variant: null }, plot)).added, [
+      'inputs:tom-2',
+      'backline:toms'
+    ])
+  })
+
+  it("gives a new line the provider its element's other lines share, else the organiser", () => {
+    const providedBy = (...providers) => {
+      const { kick, plot } = kickPlot('one_tom', {
+        inputs: [],
+        backline: providers.map((provided_by, index) =>
+          row('kick', 'backline', `line-${index}`, 'Ligne', { provided_by })
+        )
+      })
+
+      return suggestedRows(versionRows(kick, { variant: null }, plot).added, plot).backline.map(
+        (line) => line.provided_by
+      )
+    }
+
+    assert.deepEqual(providedBy('band', 'band'), ['band'])
+    assert.deepEqual(providedBy('band', 'venue'), ['venue'])
+    assert.deepEqual(providedBy(), ['venue'])
+  })
+
+  it('takes the line of the stand a synth no longer stands on, and brings it back', () => {
+    const synth = { ...element('synth', 'synth', 0.5, 0.3), variant: 'no_stand' }
+    const rows = {
+      inputs: [row('synth', 'inputs', 'synth', 'SYNTH')],
+      backline: [row('synth', 'backline', 'stand', 'Stand de clavier')]
+    }
+
+    assert.deepEqual(keysOf(versionRows(synth, { variant: null }, plotOf([synth], rows))), {
+      added: [],
+      removed: ['backline:stand']
+    })
+
+    const back = { ...synth, variant: null }
+    assert.deepEqual(
+      keysOf(versionRows(back, { variant: 'no_stand' }, plotOf([back], { ...rows, backline: [] }))),
+      { added: ['backline:stand'], removed: [] }
+    )
+  })
+
+  it('leaves the rows of a rack alone, whatever its height', () => {
+    const rack = { ...element('rack', 'io_rack', 0.5, 0.3), variant: '6u' }
+
+    assert.deepEqual(
+      keysOf(versionRows(rack, { variant: null }, plotOf([rack], { backline: [] }))),
+      {
+        added: [],
+        removed: []
+      }
     )
   })
 })

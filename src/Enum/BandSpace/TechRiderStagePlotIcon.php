@@ -183,6 +183,12 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
         'double_pedal_two_toms' => 2,
     ];
 
+    /** The heights a rack comes in beside its 12U (#1539), as its « Taille » names them. */
+    private const array RACK_SIZES = ['2u', '4u', '6u', '8u'];
+
+    /** The gear drawn on its own stand or table, which also comes alone (#1539). */
+    private const string NO_STAND = 'no_stand';
+
     private const array TOM_DIAMETERS = [6, 16];
     private const array TOM_DEPTHS = [5, 14];
     private const array CYMBAL_DIAMETERS = [6, 24];
@@ -213,6 +219,12 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     {
         return match ($this) {
             self::KickDrum => array_keys(self::KICK_VERSIONS),
+            self::IoRack => self::RACK_SIZES,
+            self::Sampler,
+            self::DrumMachine,
+            self::DjController,
+            self::Synth,
+            self::Keyboard => [self::NO_STAND],
             default => [],
         };
     }
@@ -238,6 +250,15 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             [self::KickDrum, 'double_pedal'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal',
             [self::KickDrum, 'double_pedal_one_tom'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal_one_tom',
             [self::KickDrum, 'double_pedal_two_toms'] => 'tech_rider_stage_plot_icon.kick_drum.double_pedal_two_toms',
+            [self::IoRack, '2u'] => 'tech_rider_stage_plot_icon.io_rack.2u',
+            [self::IoRack, '4u'] => 'tech_rider_stage_plot_icon.io_rack.4u',
+            [self::IoRack, '6u'] => 'tech_rider_stage_plot_icon.io_rack.6u',
+            [self::IoRack, '8u'] => 'tech_rider_stage_plot_icon.io_rack.8u',
+            [self::Sampler, self::NO_STAND] => 'tech_rider_stage_plot_icon.sampler.no_stand',
+            [self::DrumMachine, self::NO_STAND] => 'tech_rider_stage_plot_icon.drum_machine.no_stand',
+            [self::DjController, self::NO_STAND] => 'tech_rider_stage_plot_icon.dj_controller.no_stand',
+            [self::Synth, self::NO_STAND] => 'tech_rider_stage_plot_icon.synth.no_stand',
+            [self::Keyboard, self::NO_STAND] => 'tech_rider_stage_plot_icon.keyboard.no_stand',
             default => throw new \InvalidArgumentException(sprintf('%s does not come in %s', $this->value, $variant)),
         }, [], 'reference');
     }

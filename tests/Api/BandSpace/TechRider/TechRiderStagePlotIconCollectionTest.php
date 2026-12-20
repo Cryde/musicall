@@ -575,6 +575,197 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * A rack comes in five heights (#1539): the 12U on casters as before, and 2U to 8U, each carrying at
+     * its own top on the same footprint, the smaller ones without their casters.
+     */
+    public function test_the_io_rack_comes_in_five_heights(): void
+    {
+        $rack = static fn (string $size, string $label, float $pictureWidth, float $pictureDepth, float $top): array => [
+            'value' => $size,
+            'label' => $label,
+            'image_url' => '/images/band_space/stage_plot/plan/light/io_rack.' . $size . '.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/io_rack.' . $size . '.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/io_rack.' . $size . '.webp',
+            'footprint_width' => 0.57,
+            'footprint_depth' => 0.53,
+            'picture_width' => $pictureWidth,
+            'picture_depth' => $pictureDepth,
+            'top_height' => $top,
+            'properties' => null,
+        ];
+
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/io_rack', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/io_rack',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'io_rack',
+            'label' => 'Rack I/O',
+            'document_labels' => ['fr' => 'Rack I/O', 'en' => 'I/O rack'],
+            'category' => 'audio',
+            'category_colour' => '#2563eb',
+            'family' => 'audio',
+            'family_label' => 'Son',
+            'family_position' => 8,
+            'image_url' => '/images/band_space/stage_plot/plan/light/io_rack.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/io_rack.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/io_rack.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/io_rack.webp',
+            'footprint_width' => 0.57,
+            'footprint_depth' => 0.53,
+            'picture_width' => 1.372,
+            'picture_depth' => 1.332,
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => 0.71,
+            'variants' => [
+                $rack('2u', 'Rack I/O 2U', 1.172, 1.132, 0.22),
+                $rack('4u', 'Rack I/O 4U', 1.208, 1.168, 0.309),
+                $rack('6u', 'Rack I/O 6U', 1.245, 1.204, 0.398),
+                $rack('8u', 'Rack I/O 8U', 1.3, 1.26, 0.532),
+            ],
+            'properties' => null,
+        ]);
+    }
+
+    /**
+     * Gear drawn on its own stand or table also comes alone (#1539), to stand on a table or a rack: a
+     * smaller footprint, nothing carried on it.
+     *
+     * @param array{fr: string, en: string} $documentLabels
+     * @param array{float, float, float, float} $own its footprint then its picture's size
+     * @param array{string, float, float, float, float} $alone its name, its footprint then its picture's size
+     */
+    #[DataProvider('gearOnItsStand')]
+    public function test_gear_on_its_stand_comes_without_it(string $slug, array $entry, array $alone): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/' . $slug, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/' . $slug,
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => $slug,
+            ...$entry,
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'image_url' => "/images/band_space/stage_plot/plan/light/$slug.webp",
+            'dark_image_url' => "/images/band_space/stage_plot/plan/dark/$slug.webp",
+            'ink_mask_url' => "/images/band_space/stage_plot/plan/ink/$slug.webp",
+            'thumbnail_url' => "/images/band_space/stage_plot/thumb/$slug.webp",
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => null,
+            'variants' => [
+                [
+                    'value' => 'no_stand',
+                    ...$alone,
+                    'image_url' => "/images/band_space/stage_plot/plan/light/$slug.no_stand.webp",
+                    'dark_image_url' => "/images/band_space/stage_plot/plan/dark/$slug.no_stand.webp",
+                    'ink_mask_url' => "/images/band_space/stage_plot/plan/ink/$slug.no_stand.webp",
+                    'top_height' => null,
+                    'properties' => null,
+                ],
+            ],
+            'properties' => null,
+        ]);
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}> */
+    public static function gearOnItsStand(): iterable
+    {
+        $machines = ['family' => 'machines', 'family_label' => 'Machines et DJ', 'family_position' => 7];
+        $keys = ['family' => 'keys', 'family_label' => 'Claviers', 'family_position' => 4];
+
+        yield 'a pad sampler' => ['sampler', [
+            'label' => 'Sampler à pads',
+            'document_labels' => ['fr' => 'Sampler à pads', 'en' => 'Pad sampler'],
+            ...$machines,
+            'footprint_width' => 0.484,
+            'footprint_depth' => 0.461,
+            'picture_width' => 1.377,
+            'picture_depth' => 1.355,
+        ], [
+            'label' => 'Sampler à pads sans support',
+            'footprint_width' => 0.36,
+            'footprint_depth' => 0.32,
+            'picture_width' => 0.832,
+            'picture_depth' => 0.791,
+        ]];
+        yield 'a drum machine' => ['drum_machine', [
+            'label' => 'Boîte à rythmes',
+            'document_labels' => ['fr' => 'Boîte à rythmes', 'en' => 'Drum machine'],
+            ...$machines,
+            'footprint_width' => 0.66,
+            'footprint_depth' => 0.46,
+            'picture_width' => 1.568,
+            'picture_depth' => 1.368,
+        ], [
+            'label' => 'Boîte à rythmes sans support',
+            'footprint_width' => 0.52,
+            'footprint_depth' => 0.28,
+            'picture_width' => 1.004,
+            'picture_depth' => 0.764,
+        ]];
+        yield 'a DJ controller' => ['dj_controller', [
+            'label' => 'Contrôleur DJ',
+            'document_labels' => ['fr' => 'Contrôleur DJ', 'en' => 'DJ controller'],
+            ...$machines,
+            'footprint_width' => 1.2,
+            'footprint_depth' => 0.673,
+            'picture_width' => 2.234,
+            'picture_depth' => 1.706,
+        ], [
+            'label' => 'Contrôleur DJ sans support',
+            'footprint_width' => 0.72,
+            'footprint_depth' => 0.633,
+            'picture_width' => 1.417,
+            'picture_depth' => 1.33,
+        ]];
+        yield 'a synth' => ['synth', [
+            'label' => 'Synthétiseur',
+            'document_labels' => ['fr' => 'Synthétiseur', 'en' => 'Synth'],
+            ...$keys,
+            'footprint_width' => 0.673,
+            'footprint_depth' => 0.5,
+            'picture_width' => 1.568,
+            'picture_depth' => 1.394,
+        ], [
+            'label' => 'Synthétiseur sans support',
+            'footprint_width' => 0.673,
+            'footprint_depth' => 0.38,
+            'picture_width' => 1.213,
+            'picture_depth' => 0.921,
+        ]];
+        yield 'a keyboard' => ['keyboard', [
+            'label' => 'Clavier',
+            'document_labels' => ['fr' => 'Clavier', 'en' => 'Keyboard'],
+            ...$keys,
+            'footprint_width' => 1.3,
+            'footprint_depth' => 0.52,
+            'picture_width' => 2.298,
+            'picture_depth' => 1.519,
+        ], [
+            'label' => 'Clavier sans support',
+            'footprint_width' => 1.3,
+            'footprint_depth' => 0.34,
+            'picture_width' => 1.9,
+            'picture_depth' => 0.94,
+        ]];
+    }
+
     /** A cymbal's type is a choice with a default (#1537), then its diameter; it comes in one version. */
     public function test_a_cymbal_names_its_type_and_its_diameter(): void
     {

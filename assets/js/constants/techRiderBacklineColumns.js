@@ -20,6 +20,9 @@ export const BACKLINE_PROVIDERS = Object.freeze([
 
 export const DEFAULT_BACKLINE_PROVIDER = BACKLINE_PROVIDERS[0].value
 
+/** « Le groupe », what « Fourni par le groupe » sets every line of an element to (#1539). */
+export const BAND_BACKLINE_PROVIDER = BACKLINE_PROVIDERS[1].value
+
 const COLUMN_LABEL_KEYS = Object.freeze({
   quantity: 'band_space_tech_rider.backline_column.quantity',
   name: 'band_space_tech_rider.backline_column.name',

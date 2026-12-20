@@ -43,7 +43,6 @@ export const MAT = lazyRecord({
   grilleMetal: () => std('#ffffff', 0.55, 0.5, { map: TEXTURES.grilleMetal }),
   keys: () => std('#ffffff', 0.4, 0, { map: TEXTURES.keys }),
   desk: () => std('#ffffff', 0.6, 0, { map: TEXTURES.desk }),
-  rack: () => std('#ffffff', 0.6, 0.2, { map: TEXTURES.rack }),
   deskScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.deskScreen }),
   laptopScreen: () => new THREE.MeshBasicMaterial({ map: TEXTURES.laptopScreen }),
   ledRed: () => new THREE.MeshBasicMaterial({ color: '#ff453a' }),

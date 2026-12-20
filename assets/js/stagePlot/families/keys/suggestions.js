@@ -1,4 +1,4 @@
-import { backline, input } from '../../suggestionRows.js'
+import { backline, input, onItsStand } from '../../suggestionRows.js'
 
 export const SUGGESTIONS = {
   keyboard: {
@@ -80,10 +80,13 @@ export const SUGGESTIONS = {
   },
   synth: {
     group: 'keys',
-    items: [
-      input('synth', 'SYNTH', 'DI stéréo', { stereo: true }),
-      backline('stand', { fr: 'Stand de clavier', en: 'Keyboard stand' })
-    ]
+    ...onItsStand(
+      [
+        input('synth', 'SYNTH', 'DI stéréo', { stereo: true }),
+        backline('stand', { fr: 'Stand de clavier', en: 'Keyboard stand' })
+      ],
+      'stand'
+    )
   },
   accordion: {
     group: 'keys',
