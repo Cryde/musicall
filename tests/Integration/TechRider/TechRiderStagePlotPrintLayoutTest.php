@@ -185,8 +185,8 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
 
         $this->assertSame([
             ['kick_drum.double_pedal_two_toms.webp', 'kick_drum.double_pedal_two_toms-ink-23272e.png', 14.797, 15.907, 33.27, 34.38],
-            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.449, 15.907, 27.409, 30.867],
-            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.449, 15.907, 27.409, 30.867],
+            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.431, 15.907, 27.373, 30.867],
+            ['kick_drum.webp', 'kick_drum-ink-23272e.png', 12.431, 15.907, 27.373, 30.867],
         ], array_map(
             static fn (array $element): array => [
                 $element['image'],

@@ -120,7 +120,6 @@ import { MAX_LABEL_LENGTH } from '../../../../constants/stagePlot.js'
 import { intlLocale } from '../../../../i18n/formatLocale.js'
 import {
   changedRows,
-  inchesIn,
   propertyLabels,
   propertyValues,
   rowLabel
@@ -129,7 +128,7 @@ import { modelOf } from '../../../../stagePlot/variants.js'
 import { anyLocked } from '../../../../utils/stagePlotDrag.js'
 import { boxGaps, selectionBox } from '../../../../utils/stagePlotMeasurements.js'
 import { elementName } from '../../../../utils/stagePlotNames.js'
-import { stageWidthOf, storedSize } from '../../../../utils/stagePlotScale.js'
+import { inchesIn, stageWidthOf, storedSize } from '../../../../utils/stagePlotScale.js'
 import StagePlotPlacementFields from './StagePlotPlacementFields.vue'
 
 const props = defineProps({

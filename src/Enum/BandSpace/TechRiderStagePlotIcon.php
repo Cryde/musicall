@@ -33,6 +33,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     case HiHat = 'hi_hat';
     case CymbalStraight = 'cymbal_straight';
     case CymbalBoom = 'cymbal_boom';
+    case OverheadMic = 'overhead_mic';
     case DoublePedal = 'double_pedal';
     case DrumPad = 'drum_pad';
     case DrumStool = 'drum_stool';
@@ -256,6 +257,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::HiHat,
             self::CymbalStraight,
             self::CymbalBoom,
+            self::OverheadMic,
             self::DoublePedal,
             self::DrumPad,
             self::DrumStool,
@@ -411,6 +413,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
             self::HiHat => 'tech_rider_stage_plot_icon.hi_hat',
             self::CymbalStraight => 'tech_rider_stage_plot_icon.cymbal_straight',
             self::CymbalBoom => 'tech_rider_stage_plot_icon.cymbal_boom',
+            self::OverheadMic => 'tech_rider_stage_plot_icon.overhead_mic',
             self::DoublePedal => 'tech_rider_stage_plot_icon.double_pedal',
             self::DrumPad => 'tech_rider_stage_plot_icon.drum_pad',
             self::DrumStool => 'tech_rider_stage_plot_icon.drum_stool',

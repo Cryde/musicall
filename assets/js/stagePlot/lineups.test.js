@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 import {
   DEFAULT_ASPECT_RATIO,
@@ -11,16 +10,13 @@ import en from '../i18n/en/band_space_tech_rider.json' with { type: 'json' }
 import fr from '../i18n/fr/band_space_tech_rider.json' with { type: 'json' }
 import { RIDER_LANGUAGES } from '../utils/riderLanguage.js'
 import { boxesOverlap } from '../utils/stagePlotLabels.js'
-import { placedEntries, suggestedRows } from '../utils/stagePlotPatch.js'
-import { pdfPlotWidth, rotatedHalfExtent, stageDepthOf, toMetres } from '../utils/stagePlotScale.js'
+import { selectionBox } from '../utils/stagePlotMeasurements.js'
+import { placedEntries, ROW_LISTS, suggestedRows } from '../utils/stagePlotPatch.js'
+import { pdfPlotWidth, stageDepthOf } from '../utils/stagePlotScale.js'
+import { tilePlacement } from './kits.js'
 import { LINEUPS, lineupPlacements } from './lineups.js'
 import { BUILDERS } from './registry.js'
-
-/** Each model's footprint in metres, as `npm run stage-plot-artwork` measured it. */
-const MANIFEST = new URL(
-  '../../../public/images/band_space/stage_plot/manifest.json',
-  import.meta.url
-)
+import { ICONS } from './testCatalogue.js'
 
 const STAGE = { width: DEFAULT_STAGE_WIDTH, aspect_ratio: DEFAULT_ASPECT_RATIO }
 // The front of the stage the printed « Public » bar covers.
@@ -30,18 +26,24 @@ const STAGE_FRONT =
 
 const lineupNamed = (key) => LINEUPS.find((lineup) => lineup.key === key)
 
-/** The box an element covers on the default stage, in metres, `top` at the back. */
-function boxOf(element, footprints) {
-  const centre = toMetres(element, STAGE)
-  const half = rotatedHalfExtent(footprints[element.icon], element.rotation)
+/** What a line-up's element places, as the editor places it: a kit tile its pieces (#1538). */
+const tileOf = ({ icon, x, y, rotation, label }, language) =>
+  tilePlacement(icon, { x, y }, { rotation, label }, { stage: STAGE, iconsBySlug: ICONS, language })
 
-  return {
-    left: centre.x - half.x,
-    top: centre.y - half.y,
-    right: centre.x + half.x,
-    bottom: centre.y + half.y
-  }
-}
+/**
+ * The box each element of a line-up covers on the default stage, in metres, `top` at the back: a kit's
+ * pieces as one, standing on their rug by design.
+ */
+const lineupBoxes = (lineup) =>
+  lineupPlacements(lineup, 'fr').map((placement) => {
+    const { left, right, back, front } = selectionBox(
+      tileOf(placement, 'fr').elements,
+      ICONS,
+      STAGE
+    )
+
+    return { left, right, top: back, bottom: front }
+  })
 
 /** A message of a catalogue by its whole key, `band_space_tech_rider.` and all. */
 const messageAt = (catalogue, key) =>
@@ -50,21 +52,31 @@ const messageAt = (catalogue, key) =>
     .slice(1)
     .reduce((messages, part) => messages?.[part], catalogue)
 
-/** The line-up placed on an empty plot as the editor does, with the rows of a patch list already typed. */
+/**
+ * The line-up placed on an empty plot as the editor does, its kit as grouped pieces with the inputs
+ * it ticks, with the rows of a patch list already typed.
+ */
 function placing(key, language, rows = {}) {
-  const elements = lineupPlacements(lineupNamed(key), language).map((placement, index) => ({
-    ...placement,
-    id: `e${index}`
-  }))
+  const tickedInputs = new Map()
+  const elements = lineupPlacements(lineupNamed(key), language).flatMap((placement, index) => {
+    const tile = tileOf(placement, language)
+
+    return tile.elements.map(({ ticked, ...element }, part) => {
+      const id = `e${index}.${part}`
+      if (ticked) tickedInputs.set(id, ticked)
+
+      return { ...element, id, ...(tile.group === null ? {} : { group: `g${index}` }) }
+    })
+  })
   const plot = {
     elements,
     stage: STAGE,
     rows: { inputs: [], outputs: [], backline: [], ...rows },
-    iconsBySlug: {},
+    iconsBySlug: ICONS,
     language
   }
 
-  return suggestedRows(placedEntries(elements, plot), plot)
+  return suggestedRows(placedEntries(elements, plot, ROW_LISTS, tickedInputs), plot)
 }
 
 const channelsAndNames = (rows) => rows.map((row) => [row.channel, row.name])
@@ -85,11 +97,10 @@ describe('starter line-ups', () => {
     }
   })
 
-  it('lays every element inside the default stage, clear of the audience bar and of the others', async () => {
-    const { footprints } = JSON.parse(await readFile(MANIFEST, 'utf8'))
-
-    for (const { key, elements } of LINEUPS) {
-      const boxes = elements.map((element) => boxOf(element, footprints))
+  it('lays every element inside the default stage, clear of the audience bar and of the others', () => {
+    for (const lineup of LINEUPS) {
+      const { key, elements } = lineup
+      const boxes = lineupBoxes(lineup)
       boxes.forEach((box, index) => {
         const where = `${key}: ${elements[index].icon} #${index}`
         assert.ok(box.left >= 0 && box.right <= DEFAULT_STAGE_WIDTH, `${where} leaves the stage`)
@@ -118,6 +129,7 @@ describe('starter line-ups', () => {
   it('proposes the rows of « Rock 4 pièces » in the usual order, with one bass DI', () => {
     const added = placing('rock_four_piece', 'fr')
 
+    // The kit's pieces (#1538): its stereo OH as one mic on each overhead.
     assert.deepEqual(channelsAndNames(added.inputs), [
       [1, 'KICK IN'],
       [2, 'KICK OUT'],
@@ -126,7 +138,8 @@ describe('starter line-ups', () => {
       [5, 'TOM 1'],
       [6, 'TOM 2'],
       [7, 'FLOOR TOM'],
-      [8, 'OH'],
+      [8, 'OH L'],
+      [9, 'OH R'],
       [10, 'BASS DI'],
       [11, 'GTR AMP'],
       [12, 'LEAD VOX'],
@@ -138,16 +151,19 @@ describe('starter line-ups', () => {
       [2, 'RETOUR 2'],
       [3, 'RETOUR 3']
     ])
+    // Each piece's own line, sized as the kit sizes it.
     assert.deepEqual(
       added.backline.map((row) => [row.name, row.quantity]),
       [
-        ['Grosse caisse 22" et sa pédale', 1],
-        ['Caisse claire 14" et son pied', 1],
-        ['Charleston et son pied', 1],
-        ['Toms 10", 12" et 16"', 1],
-        ['Pieds de cymbale perche', 2],
-        ['Tapis de batterie', 1],
+        ['Grosse caisse 22" × 18" et sa pédale', 1],
+        ['Toms 10" × 7" et 12" × 8"', 1],
+        ['Caisse claire 14" × 5,5" et son pied', 1],
+        ['Charleston 14" et son pied', 1],
+        ['Tom basse 16" × 16"', 1],
+        ['Pied de cymbale perche', 1],
+        ['Pied de cymbale perche', 1],
         ['Siège de batterie', 1],
+        ['Tapis de batterie 2 × 1,8 m', 1],
         ['Stand basse', 1],
         ['Ampli basse, tête et baffle', 1],
         ['Stand guitare', 1],

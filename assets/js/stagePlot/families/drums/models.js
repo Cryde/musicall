@@ -938,6 +938,29 @@ function buildCymbalBoom(root, { props = {} }) {
   centreFootprint(model)
 }
 
+/**
+ * « Micro overhead » (#1538): a black boom stand about 1.9 m tall, set behind a kit with its boom
+ * reaching toward the audience over it, and a small condenser hanging from the tip, pointing down.
+ */
+function buildOverheadMic(root) {
+  const model = new THREE.Group()
+  root.add(model)
+  tripod(model, 0, 0, 0.3, 0.32, MAT.plastic, 0.01)
+  tube(model, [0, 0.3, 0], [0, 1.38, 0], 0.012, MAT.plastic, 10)
+  tube(model, [0, 1.38, 0], [0, 1.5, 0], 0.009, MAT.plastic, 10)
+  // The boom through its clamp, the counterweight behind; it rises toward the tip.
+  add(model, cylG(0.02, 0.02, 0.05, 12), MAT.plastic, 0, 1.5, 0, 0, 0, Math.PI / 2)
+  const back = [0, 1.39, -0.22]
+  const tip = [0, 1.86, 0.72]
+  tube(model, back, tip, 0.008, MAT.plastic, 10)
+  add(model, new THREE.SphereGeometry(0.03, 14, 10), MAT.steel, ...back)
+  // The clip, then a pencil condenser hanging under it, its capsule's grille at the bottom.
+  add(model, cylG(0.014, 0.014, 0.03, 10), MAT.plastic, tip[0], tip[1] - 0.015, tip[2])
+  add(model, cylG(0.011, 0.011, 0.1, 14), MAT.silver, tip[0], tip[1] - 0.08, tip[2])
+  add(model, cylG(0.0115, 0.0115, 0.025, 14), MAT.steel, tip[0], tip[1] - 0.14, tip[2])
+  centreFootprint(model)
+}
+
 /** The fringe at a drum rug's two short ends, which keeps its length as the plot stretches the rug. */
 const DRUM_RUG_FRINGE = 0.04
 
@@ -1089,6 +1112,7 @@ export const BUILDERS = {
   hi_hat: buildHiHat,
   cymbal_straight: buildCymbalStraight,
   cymbal_boom: buildCymbalBoom,
+  overhead_mic: buildOverheadMic,
   drum_rug: buildDrumRug,
   drum_shield: buildDrumShield,
   drum_pad: buildDrumPad,

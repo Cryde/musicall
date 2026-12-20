@@ -1,7 +1,7 @@
 // An element's properties (#1537): a drum's sizes, a cymbal's type, a finish, as the catalogue's
 // `properties` declares them for its version. `props` holds only what differs from a default, sorted
-// by name as it is written, and no `props` at all without any. Free of three.js.
-import { sizeFormat } from '../utils/stagePlotScale.js'
+// by name as it is written, and no `props` at all without any. Free of three.js, and of the editor's
+// modules, which the artwork page that draws the models does not serve.
 import { PROPERTY_PARTS } from './catalogue.js'
 import SCHEMA from './propertySchema.json' with { type: 'json' }
 import { modelName } from './variants.js'
@@ -96,13 +96,6 @@ export function withProperty(properties, props, name, value) {
  */
 export function modelValues(slug, variant, props) {
   return propertyValues(SCHEMA[modelName(slug, variant)] ?? SCHEMA[slug], props)
-}
-
-/** « 5,5" » in French, 5.5" in English: a size in inches. */
-export function inchesIn(locale) {
-  const number = sizeFormat(locale)
-
-  return (value) => `${number.format(value)}"`
 }
 
 /** A number's measure within its row: `diameter` for `tom_1_diameter`. */

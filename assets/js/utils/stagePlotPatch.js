@@ -4,16 +4,18 @@ import {
   PATCH_STANDS,
   patchOptionIn
 } from '../constants/techRiderPatchOptions.js'
-import { inchesIn, propertyValues } from '../stagePlot/properties.js'
+import { KIT_SERIES } from '../stagePlot/families/drums/suggestions.js'
+import { propertyValues } from '../stagePlot/properties.js'
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
 import { modelOf } from '../stagePlot/variants.js'
 import { blankBacklineRow } from './backlineGrid.js'
 import { blankPatchRow, nextChannelFor } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { DEFAULT_RIDER_LANGUAGE, inRiderLanguage } from './riderLanguage.js'
+import { groupMembers } from './stagePlotElementGroups.js'
 import { elementName } from './stagePlotNames.js'
 import { rowMatcher } from './stagePlotRowSections.js'
-import { sizeFormat, stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
+import { inchesIn, sizeFormat, stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
 /**
  * The patch list and the backline a stage plot proposes, and the rules of the stage around each
@@ -73,11 +75,70 @@ export function linkedRow(rows, elementId, key) {
 /** The rider's language, French on a plot read without one. */
 const languageOf = (plot) => plot.language ?? DEFAULT_RIDER_LANGUAGE
 
-/** The rows an element's model suggests: its variant's own (#1528), else its entry's. */
-function itemsOf({ icon, variant }) {
-  const entry = SUGGESTIONS[icon]
+/** An element's property values (#1537), as the catalogue declares them for its version. */
+const valuesOf = (element, iconsBySlug) =>
+  propertyValues(modelOf(element, iconsBySlug)?.properties, element.props)
 
-  return entry?.variants?.[variant] ?? entry?.items ?? []
+/**
+ * The rows an element's model suggests: its variant's own (#1528), else its entry's, and those its
+ * property values bring, a ride's mic for a stand's ride (#1538).
+ */
+function itemsOf({ icon, variant }, values) {
+  const entry = SUGGESTIONS[icon]
+  const own = entry?.variants?.[variant] ?? entry?.items ?? []
+  const byProperty = Object.entries(entry?.byProperty ?? {}).flatMap(
+    ([name, byValue]) => byValue[values[name]] ?? []
+  )
+
+  return [...own, ...byProperty]
+}
+
+/** Each kit input key's place in a kit's order, its series in KIT_SERIES (#1538). */
+const KIT_RANKS = new Map(
+  KIT_SERIES.flatMap((series, rank) => series.keys.map((key) => [key, rank]))
+)
+
+const SIDES = ['L', 'R']
+
+/**
+ * The elements an element's kit inputs are told apart among: its group's pieces, in the order placed.
+ * A kit drawn as one model, saved before #1538, keeps naming its own inputs.
+ */
+function kitMembers(element, elements) {
+  const isPiece = (candidate) => roleOf(candidate) !== 'kit'
+  const members =
+    element.group && isPiece(element) ? groupMembers(elements, element.group).filter(isPiece) : []
+
+  return members.some((member) => member.id === element.id)
+    ? members.map((member) => (member.id === element.id ? element : member))
+    : [element]
+}
+
+/**
+ * The inputs of `members` (`{ element, items }`) sharing a series with another (#1538), each
+ * `{ name, place }` by `${id} ${key}`: a pair by side, left first as the audience sees it, the others
+ * numbered from the drummer's left, as they count their toms.
+ */
+function seriesNames(members) {
+  const named = new Map()
+  KIT_SERIES.forEach((series, rank) => {
+    const found = members.flatMap(({ element, items }) =>
+      items.flatMap((item, index) =>
+        item.list === 'inputs' && KIT_RANKS.get(item.key) === rank ? [{ element, item, index }] : []
+      )
+    )
+    if (found.length < 2) return
+    const sided = series.sides && found.length === SIDES.length
+    found.sort(
+      (a, b) => (sided ? a.element.x - b.element.x : b.element.x - a.element.x) || a.index - b.index
+    )
+    found.forEach(({ element, item }, place) => {
+      const name = `${series.name} ${sided ? SIDES[place] : place + 1}`
+      named.set(`${element.id} ${item.key}`, { name, place })
+    })
+  })
+
+  return named
 }
 
 /** `{diameter}` in a line's name: its element's property of that name (#1537). */
@@ -103,9 +164,9 @@ function withPropertiesIn(name, values, language) {
  * microphone model is the same in both.
  */
 function suggestionItems(element, language, iconsBySlug) {
-  const values = propertyValues(modelOf(element, iconsBySlug)?.properties, element.props)
+  const values = valuesOf(element, iconsBySlug)
 
-  return itemsOf(element).map((item) => {
+  return itemsOf(element, values).map((item) => {
     const name = inRiderLanguage(item.name, language)
     const former = item.former ? inRiderLanguage(item.former, language) : null
     // Without the catalogue's sizes, a line keeps the name it had before it named them.
@@ -181,21 +242,36 @@ function suggestedName(element, suggestion, iconsBySlug, stage, language) {
 
 /**
  * The rows an element suggests, in the rider's language and named after it, each with its rank among
- * its suggestions. The stage sizes a riser saved with only its `scale`.
+ * its suggestions. The stage sizes a riser saved with only its `scale`. Among `elements`, the plot's,
+ * an input a kit's piece shares with another of its group is told apart, with its `place` (#1538).
  */
 export function suggestionsFor(
   element,
   iconsBySlug = {},
   stage = null,
-  language = DEFAULT_RIDER_LANGUAGE
+  language = DEFAULT_RIDER_LANGUAGE,
+  elements = []
 ) {
-  return suggestionItems(element, language, iconsBySlug).map((suggestion, index) => ({
-    ...suggestion,
-    index,
-    name: suggestedName(element, suggestion, iconsBySlug, stage, language),
-    // Named bare before sizes were (#1490).
-    ...(isSizedLine(suggestion, element, iconsBySlug) ? { former: suggestion.name } : {})
-  }))
+  const series = seriesNames(
+    kitMembers(element, elements).map((member) => ({
+      element: member,
+      items: itemsOf(member, valuesOf(member, iconsBySlug))
+    }))
+  )
+
+  return suggestionItems(element, language, iconsBySlug).map((suggestion, index) => {
+    const inSeries =
+      suggestion.list === 'inputs' ? series.get(`${element.id} ${suggestion.key}`) : null
+
+    return {
+      ...suggestion,
+      index,
+      name: inSeries?.name ?? suggestedName(element, suggestion, iconsBySlug, stage, language),
+      ...(inSeries ? { place: inSeries.place } : {}),
+      // Named bare before sizes were (#1490).
+      ...(isSizedLine(suggestion, element, iconsBySlug) ? { former: suggestion.name } : {})
+    }
+  })
 }
 
 /**
@@ -394,7 +470,13 @@ export function contextFor(element, plot) {
 export function placedSuggestions(element, plot) {
   const { unchecked } = contextFor(element, plot)
 
-  return suggestionsFor(element, plot.iconsBySlug, plot.stage, languageOf(plot)).filter(
+  return suggestionsFor(
+    element,
+    plot.iconsBySlug,
+    plot.stage,
+    languageOf(plot),
+    plot.elements
+  ).filter(
     (suggestion) =>
       suggestion.checked &&
       plot.rows[suggestion.list] !== undefined &&
@@ -405,18 +487,22 @@ export function placedSuggestions(element, plot) {
 /**
  * The suggestions placing `elements` one after the other adds to `lists`. Each sees the rows of
  * those before it, so a bass amp placed after its bass does not get a second DI. A list just created
- * is filled alone: the others already hold what the band kept, and unticked.
+ * is filled alone: the others already hold what the band kept, and unticked. A kit tile ticks the
+ * inputs `tickedInputs` holds by id for a piece, when it ticks fewer than the piece would (#1538).
  *
+ * @param {Map<string, string[]>} tickedInputs
  * @returns {Array<{ element: object, suggestion: object }>}
  */
-export function placedEntries(elements, plot, lists = ROW_LISTS) {
+export function placedEntries(elements, plot, lists = ROW_LISTS, tickedInputs = new Map()) {
   const rows = Object.fromEntries(
     Object.entries(plot.rows).map(([list, listRows]) => [list, [...listRows]])
   )
   const entries = []
   for (const element of elements) {
+    const ticked = tickedInputs.get(element.id)
     for (const suggestion of placedSuggestions(element, { ...plot, rows })) {
       if (!lists.includes(suggestion.list)) continue
+      if (ticked && suggestion.list === 'inputs' && !ticked.includes(suggestion.key)) continue
       entries.push({ element, suggestion })
       rows[suggestion.list].push({ element_id: element.id, suggestion: suggestion.key })
     }
@@ -439,13 +525,31 @@ function groupFor(element, plot) {
   return source ? SUGGESTIONS[source.icon].group : 'machines'
 }
 
-/** Where a new row goes among the others added with it: its group, its element in the order placed, its rank. */
-function orderOf({ element, suggestion }, plot) {
+/** Each element's place in the order placed, and each element group's, its first member's. */
+function placesOf(elements) {
+  const places = new Map()
+  elements.forEach((element, index) => {
+    places.set(element.id, index)
+    if (element.group && !places.has(element.group)) places.set(element.group, index)
+  })
+
+  return places
+}
+
+/**
+ * Where a new row goes among the others added with it: its group, its element group or its element in
+ * the order placed, a drum input by the kit's order (#1538), its element, its rank.
+ */
+function orderOf({ element, suggestion }, plot, places) {
   const group = suggestion.list === 'outputs' ? 'monitors' : groupFor(element, plot)
+  const kitRank = suggestion.list === 'inputs' ? KIT_RANKS.get(suggestion.key) : undefined
 
   return [
     GROUP_ORDER.indexOf(group),
-    plot.elements.findIndex((other) => other.id === element.id),
+    places.get(element.group) ?? places.get(element.id),
+    kitRank ?? KIT_SERIES.length,
+    suggestion.place ?? 0,
+    places.get(element.id),
     suggestion.index
   ]
 }
@@ -499,8 +603,9 @@ function rowFrom(element, suggestion) {
  */
 export function suggestedRows(entries, plot) {
   const added = Object.fromEntries(ROW_LISTS.map((list) => [list, []]))
+  const places = placesOf(plot.elements)
   const ordered = entries
-    .map((entry) => ({ entry, order: orderOf(entry, plot) }))
+    .map((entry) => ({ entry, order: orderOf(entry, plot, places) }))
     .sort((a, b) => compareOrder(a.order, b.order))
 
   for (const { entry } of ordered) {

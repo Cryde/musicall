@@ -1,9 +1,9 @@
 import { METRE_FRACTION_DIGITS, toFraction } from '../constants/stagePlot.js'
 import { modelOf } from '../stagePlot/variants.js'
 import {
-  cosSin,
   footprintOf,
   fromMetres,
+  rotated,
   rotatedHalfExtent,
   stageDepthOf,
   stageWidthOf,
@@ -35,7 +35,6 @@ const MAX_NEIGHBOUR_GAP = 4
 
 /** The four corners of a rotated footprint, turning clockwise as CSS rotate() does on screen. */
 export function footprintCorners({ centre, size, rotation }) {
-  const { cos, sin } = cosSin(rotation)
   const halfWidth = size.width / 2
   const halfDepth = size.depth / 2
 
@@ -44,7 +43,11 @@ export function footprintCorners({ centre, size, rotation }) {
     [halfWidth, -halfDepth],
     [halfWidth, halfDepth],
     [-halfWidth, halfDepth]
-  ].map(([dx, dy]) => ({ x: centre.x + dx * cos - dy * sin, y: centre.y + dx * sin + dy * cos }))
+  ].map(([x, y]) => {
+    const corner = rotated({ x, y }, rotation)
+
+    return { x: centre.x + corner.x, y: centre.y + corner.y }
+  })
 }
 
 /** Separating axis test on two footprints. Touching counts as overlapping. */

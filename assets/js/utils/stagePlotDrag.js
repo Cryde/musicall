@@ -16,6 +16,7 @@ import {
   clamp,
   cosSin,
   fromMetres,
+  rotated,
   sizeWithin,
   stageDepthOf,
   stageWidthOf,
@@ -154,16 +155,11 @@ function isOnStage({ x, y }) {
  * @returns {Array<{id: string, x: number, y: number, rotation: number}>|null}
  */
 export function turnedTogether(starts, pivot, degrees, stage) {
-  const { cos, sin } = cosSin(degrees)
   const placements = []
   for (const start of starts) {
     const at = toMetres(start, stage)
-    const dx = at.x - pivot.x
-    const dy = at.y - pivot.y
-    const turned = fromMetres(
-      { x: pivot.x + dx * cos - dy * sin, y: pivot.y + dx * sin + dy * cos },
-      stage
-    )
+    const arm = rotated({ x: at.x - pivot.x, y: at.y - pivot.y }, degrees)
+    const turned = fromMetres({ x: pivot.x + arm.x, y: pivot.y + arm.y }, stage)
     if (!isOnStage(turned)) return null
 
     placements.push({

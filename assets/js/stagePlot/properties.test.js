@@ -4,7 +4,6 @@ import {
   changedRows,
   choiceOptions,
   hasProps,
-  inchesIn,
   modelValues,
   propertyLabels,
   propertyRows,
@@ -140,12 +139,6 @@ describe("an element's properties (#1537)", () => {
       finish: null
     })
     assert.deepEqual(modelValues('cymbal_boom', null, []), { type: 'ride', diameter: 20 })
-  })
-
-  it('writes inches with the decimal of the language', () => {
-    assert.equal(inchesIn('fr')(5.5), '5,5"')
-    assert.equal(inchesIn('en')(5.5), '5.5"')
-    assert.equal(inchesIn('fr')(22), '22"')
   })
 })
 

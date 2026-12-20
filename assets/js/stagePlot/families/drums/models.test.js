@@ -5,8 +5,13 @@ import SCHEMA from '../../propertySchema.json' with { type: 'json' }
 import { buildModel, MODELS } from '../../registry.js'
 import { modelName } from '../../variants.js'
 
-/** A kick drum, in every variant (#1528), and a tom on its stand draw no canvas, so they build under `npm test`. */
-const BUILT = MODELS.filter((model) => ['kick_drum', 'tom_stand'].includes(model.slug))
+/**
+ * A kick drum, in every variant (#1528), a tom on its stand and an overhead mic (#1538) draw no canvas,
+ * so they build under `npm test`.
+ */
+const BUILT = MODELS.filter((model) =>
+  ['kick_drum', 'tom_stand', 'overhead_mic'].includes(model.slug)
+)
 const MAX_TRIANGLES = 10000
 const MAX_MATERIALS = 8
 
@@ -52,7 +57,7 @@ const DRAWN = {
 }
 const DRAWN_TOLERANCE = 0.002
 
-describe('the kick drum and the tom on its stand', () => {
+describe('the kick drum, the tom on its stand and the overhead mic', () => {
   for (const { name, slug, variant } of BUILT) {
     it(`${name} stays within ${MAX_TRIANGLES} triangles and ${MAX_MATERIALS} materials`, () => {
       const model = buildModel(slug, { variant })

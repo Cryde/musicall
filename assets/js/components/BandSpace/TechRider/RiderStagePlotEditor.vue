@@ -338,6 +338,7 @@ import {
   STAGE_PLOT_SCHEMA_VERSION
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
+import { isKitTile, tilePlacement } from '../../../stagePlot/kits.js'
 import { lineupPlacements } from '../../../stagePlot/lineups.js'
 import { hasProps, propsUnder, sortedProps } from '../../../stagePlot/properties.js'
 import { modelOf } from '../../../stagePlot/variants.js'
@@ -367,7 +368,12 @@ import {
 } from '../../../utils/stagePlotElementGroups.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
-import { describeElement, elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
+import {
+  catalogueName,
+  describeElement,
+  elementName,
+  elementNamesOf
+} from '../../../utils/stagePlotNames.js'
 import { parsePanels } from '../../../utils/stagePlotPanels.js'
 import {
   contextFor,
@@ -655,40 +661,46 @@ function plotWith(rows) {
   }
 }
 
-const selectedSuggestions = computed(() => {
+// A drag moves the plot on every pointer move: the previous array is kept while it reads the same, so
+// the panel below does not render again for nothing.
+const keptIfSame = (previous, next) =>
+  previous && JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+
+// A kit's piece is named by where its group's others stand (#1538), so a drag reads them again.
+const selectedSuggestions = computed((previous) => {
   const element = selectedElement.value
   if (!element) return []
   const rows = plotRows.value
+  const suggestions = suggestionsFor(
+    element,
+    iconsBySlug.value,
+    stage,
+    riderLanguage.value,
+    elements
+  ).map((suggestion) => ({
+    ...suggestion,
+    row: rows[suggestion.list] ? linkedRow(rows[suggestion.list], element.id, suggestion.key) : null
+  }))
 
-  return suggestionsFor(element, iconsBySlug.value, stage, riderLanguage.value).map(
-    (suggestion) => ({
-      ...suggestion,
-      row: rows[suggestion.list]
-        ? linkedRow(rows[suggestion.list], element.id, suggestion.key)
-        : null
-    })
+  return keptIfSame(previous, suggestions)
+})
+
+const selectedHints = computed((previous) =>
+  keptIfSame(
+    previous,
+    selectedElement.value ? contextFor(selectedElement.value, plotWith(plotRows.value)).hints : []
   )
-})
-
-// A drag moves the plot on every pointer move: the previous array is kept while the hints read the
-// same, so the panel below does not render again for nothing.
-const selectedHints = computed((previous) => {
-  const hints = selectedElement.value
-    ? contextFor(selectedElement.value, plotWith(plotRows.value)).hints
-    : []
-
-  return previous && JSON.stringify(previous) === JSON.stringify(hints) ? previous : hints
-})
+)
 
 /**
  * The rows `placed` brings to `lists`, in the usual order of a patch list, after the channels
- * already taken.
+ * already taken. A kit tile ticks a piece's inputs `tickedInputs` holds (#1538).
  */
-function proposeRows(placed, lists = ROW_LISTS) {
+function proposeRows(placed, lists = ROW_LISTS, tickedInputs = new Map()) {
   if (availableLists.value.length === 0 || props.readOnly || placed.length === 0) return
 
   const plot = plotWith(plotRows.value)
-  dockRef.value.addRows(suggestedRows(placedEntries(placed, plot, lists), plot))
+  dockRef.value.addRows(suggestedRows(placedEntries(placed, plot, lists, tickedInputs), plot))
 }
 
 /** Removes the rows of one list that `matches` accepts. */
@@ -924,7 +936,7 @@ function addElement(slug, x, y, overrides = {}) {
     rotation: 0,
     // Defaulted to the icon's catalogue name so an unlabelled plot still reads, rather than a
     // placeholder that says nothing on a printed page. In the rider's language, the page's.
-    label: icon?.document_labels?.[riderLanguage.value] ?? icon?.label ?? '',
+    label: catalogueName(icon, riderLanguage.value),
     colour: null,
     ...newElementSize(icon, stage.width),
     ...overrides
@@ -954,15 +966,15 @@ function hasRoomForGroups(count) {
 /**
  * The elements `place()` adds and all their rows, one step: the first is selected, or all of them
  * with `selectAll`, and `announce(placed)` says what was added in a toast that offers to undo it.
- * Nothing when `place()` adds none.
+ * Nothing when `place()` adds none. `place()` fills `tickedInputs` for a kit's pieces.
  */
-function recordPlace(place, announce, { selectAll = false } = {}) {
+function recordPlace(place, announce, { selectAll = false, tickedInputs = new Map() } = {}) {
   let placed = []
   recordStep(() => {
     placed = place()
     if (placed.length === 0) return
     selectAndFocus(placed[0].id, selectAll ? placed.map(({ id }) => id) : undefined)
-    proposeRows(placed)
+    proposeRows(placed, ROW_LISTS, tickedInputs)
   })
   if (placed.length > 0) announce(placed)
 }
@@ -999,27 +1011,53 @@ function historyText(verb, list, rows) {
 
 /**
  * A starter line-up (#798), one step like a single place: its elements, up to the cap, and all their
- * rows at once, so they come in the usual order of a patch list.
+ * rows at once, so they come in the usual order of a patch list. Its kit is placed as its tile places
+ * it (#1538).
  */
 function placeLineup(lineup) {
+  const tickedInputs = new Map()
   recordPlace(
     () => {
       const placed = []
       for (const { icon, x, y, rotation, label } of lineupPlacements(lineup, riderLanguage.value)) {
-        const element = addElement(icon, x, y, label === null ? { rotation } : { rotation, label })
-        if (!element) break
-        placed.push(element)
+        const added = addTile(icon, x, y, { rotation, label }, tickedInputs)
+        if (added.length === 0) break
+        placed.push(...added)
       }
 
       return placed
     },
-    (placed) => announceLineup(lineup, placed)
+    (placed) => announceNamedPlace(t(lineup.nameKey), placed),
+    { tickedInputs }
   )
 }
 
+/**
+ * What a tile places at `x`, `y`: its model, or a kit's pieces in a new group (#1538), the inputs the
+ * kit ticks for a piece in `tickedInputs`. Nothing when the plot cannot take it whole.
+ */
+function addTile(slug, x, y, overrides = {}, tickedInputs = new Map()) {
+  const tile = tilePlacement(slug, { x, y }, overrides, {
+    stage,
+    iconsBySlug: iconsBySlug.value,
+    language: riderLanguage.value
+  })
+  if (!hasRoomForElements(tile.elements.length)) return []
+  if (tile.group !== null && !hasRoomForGroups(1)) return []
+
+  const group = tile.group === null ? null : nextElementId()
+  if (group) groups.push({ id: group, label: tile.group })
+
+  return tile.elements.map(({ icon, ticked, ...element }) => {
+    const added = addElement(icon, element.x, element.y, group ? { ...element, group } : element)
+    if (ticked) tickedInputs.set(added.id, ticked)
+
+    return added
+  })
+}
+
 /** « Rock 4 pièces : 11 éléments, 14 entrées, 3 retours, 11 lignes de backline ». */
-function announceLineup(lineup, placed) {
-  const name = t(lineup.nameKey)
+function announceNamedPlace(name, placed) {
   const count = t('band_space_tech_rider.history.placed_elements', placed.length)
   const rows = placedRowsText(placed)
   offerUndo(
@@ -1033,8 +1071,20 @@ function announceLineup(lineup, placed) {
   )
 }
 
+/**
+ * A tile dropped or chosen: its model, or a kit's pieces (#1538), selected whole and announced as a
+ * line-up is.
+ */
 function placeAt({ slug, x, y }) {
-  recordPlace(() => [addElement(slug, x, y)].filter(Boolean), announcePlaced)
+  const tickedInputs = new Map()
+  const isKit = isKitTile(slug)
+  recordPlace(
+    () => addTile(slug, x, y, {}, tickedInputs),
+    isKit
+      ? (placed) => announceNamedPlace(iconsBySlug.value[slug]?.label ?? slug, placed)
+      : announcePlaced,
+    { selectAll: isKit, tickedInputs }
+  )
 }
 
 /**

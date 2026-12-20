@@ -46,7 +46,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
 
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertCount(134, $body['member']);
+        $this->assertCount(135, $body['member']);
         $sections = [];
         foreach ($body['member'] as $entry) {
             $sections[$entry['family']] ??= ['label' => $entry['family_label'], 'position' => $entry['family_position'], 'icons' => 0];
@@ -57,7 +57,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
         }
 
         $this->assertSame([
-            'drums' => ['label' => 'Batterie', 'position' => 0, 'icons' => 16],
+            'drums' => ['label' => 'Batterie', 'position' => 0, 'icons' => 17],
             'percussion' => ['label' => 'Percussions', 'position' => 1, 'icons' => 15],
             'guitars' => ['label' => 'Guitares et basses', 'position' => 2, 'icons' => 11],
             'strings' => ['label' => 'Cordes', 'position' => 3, 'icons' => 10],
@@ -494,9 +494,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.webp',
             'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.webp',
             'thumbnail_url' => '/images/band_space/stage_plot/thumb/kick_drum.webp',
-            'footprint_width' => 0.684,
+            'footprint_width' => 0.683,
             'footprint_depth' => 0.874,
-            'picture_width' => 1.506,
+            'picture_width' => 1.504,
             'picture_depth' => 1.696,
             'is_resizable' => false,
             'size_ranges' => null,
@@ -511,7 +511,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.one_tom.webp',
                     'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.one_tom.webp',
                     'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.one_tom.webp',
-                    'footprint_width' => 0.684,
+                    'footprint_width' => 0.683,
                     'footprint_depth' => 0.874,
                     'picture_width' => 1.675,
                     'picture_depth' => 1.866,
@@ -524,7 +524,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.two_toms.webp',
                     'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.two_toms.webp',
                     'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.two_toms.webp',
-                    'footprint_width' => 0.694,
+                    'footprint_width' => 0.695,
                     'footprint_depth' => 0.874,
                     'picture_width' => 1.689,
                     'picture_depth' => 1.868,
@@ -537,9 +537,9 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal.webp',
                     'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.double_pedal.webp',
                     'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.double_pedal.webp',
-                    'footprint_width' => 0.802,
+                    'footprint_width' => 0.801,
                     'footprint_depth' => 0.874,
-                    'picture_width' => 1.645,
+                    'picture_width' => 1.643,
                     'picture_depth' => 1.717,
                     'top_height' => null,
                     'properties' => [...$shell, $finish],
@@ -550,7 +550,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'image_url' => '/images/band_space/stage_plot/plan/light/kick_drum.double_pedal_one_tom.webp',
                     'dark_image_url' => '/images/band_space/stage_plot/plan/dark/kick_drum.double_pedal_one_tom.webp',
                     'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/kick_drum.double_pedal_one_tom.webp',
-                    'footprint_width' => 0.802,
+                    'footprint_width' => 0.801,
                     'footprint_depth' => 0.874,
                     'picture_width' => 1.815,
                     'picture_depth' => 1.887,
@@ -613,6 +613,44 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                 ['name' => 'type', 'part' => null, 'kind' => 'choice', 'default' => 'ride', 'values' => ['crash', 'ride', 'china', 'splash']],
                 ['name' => 'diameter', 'part' => null, 'kind' => 'number', 'default' => 20, 'unit' => 'inch', 'min' => 6, 'max' => 24, 'step' => 0.5],
             ],
+        ]);
+    }
+
+    /** An overhead is a drum piece of its own (#1538), which a kit tile places two of; it has no properties. */
+    public function test_the_overhead_mic_is_a_drum_piece(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/overhead_mic', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/overhead_mic',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'overhead_mic',
+            'label' => 'Micro overhead',
+            'document_labels' => ['fr' => 'Micro overhead', 'en' => 'Overhead mic'],
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
+            'image_url' => '/images/band_space/stage_plot/plan/light/overhead_mic.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/overhead_mic.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/overhead_mic.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/overhead_mic.webp',
+            'footprint_width' => 0.569,
+            'footprint_depth' => 1.061,
+            'picture_width' => 1.562,
+            'picture_depth' => 2.055,
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => null,
+            'variants' => null,
+            'properties' => null,
         ]);
     }
 

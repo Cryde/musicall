@@ -7,20 +7,38 @@ import {
   patchOptionsIn
 } from '../constants/techRiderPatchOptions.js'
 import { RIDER_LANGUAGES } from '../utils/riderLanguage.js'
-import { GROUP_ORDER, NAMING_RULES, ROLE_KEYS, suggestionsFor } from '../utils/stagePlotPatch.js'
+import {
+  GROUP_ORDER,
+  NAMING_RULES,
+  placedEntries,
+  ROLE_KEYS,
+  suggestedRows,
+  suggestionsFor
+} from '../utils/stagePlotPatch.js'
 import { ICON_VARIANTS } from './catalogue.js'
+import SCHEMA from './propertySchema.json' with { type: 'json' }
 import { BUILDERS } from './registry.js'
 import { FAMILY_SUGGESTIONS, SUGGESTIONS } from './suggestions.js'
 import { variantsOf } from './variants.js'
 
-/** Each model's rows as `[name, entry, items]`: an entry's own, then each of its variants' (#1528). */
+/**
+ * Each model's rows as `[name, entry, items]`: an entry's own, then each of its variants' (#1528), then
+ * its own with those a property value brings (#1538).
+ */
 const ROW_LISTS = Object.entries(SUGGESTIONS).flatMap(([slug, entry]) => [
   [slug, entry, entry.items],
   ...Object.entries(entry.variants ?? {}).map(([variant, items]) => [
     `${slug}.${variant}`,
     entry,
     items
-  ])
+  ]),
+  ...Object.entries(entry.byProperty ?? {}).flatMap(([property, byValue]) =>
+    Object.entries(byValue).map(([value, items]) => [
+      `${slug} ${property}=${value}`,
+      entry,
+      [...entry.items, ...items]
+    ])
+  )
 ])
 
 /**
@@ -55,6 +73,36 @@ describe('stage plot suggestions', () => {
     )
 
     assert.deepEqual(unknown, [])
+  })
+
+  it('brings rows by a property its model has only (#1538)', () => {
+    const unknown = Object.entries(SUGGESTIONS).flatMap(([slug, { byProperty }]) =>
+      Object.keys(byProperty ?? {})
+        .filter((property) => !(SCHEMA[slug] ?? []).some(({ name }) => name === property))
+        .map((property) => `${slug}: ${property}`)
+    )
+
+    assert.deepEqual(unknown, [])
+  })
+
+  // The kit's order (#1538) sorts the inputs of one group: alone, a model's keep the order it lists.
+  it("proposes every model's checked inputs in the order it lists them", () => {
+    const reordered = Object.entries(SUGGESTIONS).flatMap(([icon, entry]) =>
+      [null, ...Object.keys(entry.variants ?? {})].flatMap((variant) => {
+        const element = { id: 'e1', icon, variant, x: 0.5, y: 0.5 }
+        const plot = { elements: [element], stage: null, rows: { inputs: [] }, iconsBySlug: {} }
+        const listed = suggestionsFor(element)
+          .filter((row) => row.list === 'inputs' && row.checked)
+          .map((row) => row.key)
+        const proposed = suggestedRows(placedEntries([element], plot), plot).inputs.map(
+          (row) => row.suggestion
+        )
+
+        return proposed.join() === listed.join() ? [] : [`${icon}.${variant}`]
+      })
+    )
+
+    assert.deepEqual(reordered, [])
   })
 
   // A placed element's row is found again by its key within its list, as the PoC's patch list does.
