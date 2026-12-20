@@ -57,22 +57,28 @@ describe('dockListFor', () => {
   }
 
   it('opens the first tab holding a row of the element', () => {
-    assert.equal(dockListFor(rows, 'wedge', 'inputs', TABS), 'outputs')
-    assert.equal(dockListFor(rows, 'riser', 'outputs', TABS), 'backline')
-    assert.equal(dockListFor(rows, 'kit', 'outputs', TABS), 'inputs')
+    assert.equal(dockListFor(rows, ['wedge'], 'inputs', TABS), 'outputs')
+    assert.equal(dockListFor(rows, ['riser'], 'outputs', TABS), 'backline')
+    assert.equal(dockListFor(rows, ['kit'], 'outputs', TABS), 'inputs')
   })
 
   it('stays on the open tab when it holds one, even if an earlier tab does too', () => {
-    assert.equal(dockListFor(rows, 'kit', 'backline', TABS), 'backline')
+    assert.equal(dockListFor(rows, ['kit'], 'backline', TABS), 'backline')
   })
 
   it('stays on the open tab when no list holds a row of the element', () => {
-    assert.equal(dockListFor(rows, 'stool', 'outputs', TABS), 'outputs')
+    assert.equal(dockListFor(rows, ['stool'], 'outputs', TABS), 'outputs')
+  })
+
+  it('opens the first tab holding a row of any of several elements (#1536)', () => {
+    assert.equal(dockListFor(rows, ['stool', 'riser'], 'inputs', TABS), 'backline')
+    assert.equal(dockListFor(rows, ['riser', 'wedge'], 'inputs', TABS), 'outputs')
+    assert.equal(dockListFor(rows, [], 'outputs', TABS), 'outputs')
   })
 
   it('skips a list the rider has no section for', () => {
     assert.equal(
-      dockListFor({ backline: [{ element_id: 'kit' }] }, 'kit', 'inputs', TABS),
+      dockListFor({ backline: [{ element_id: 'kit' }] }, ['kit'], 'inputs', TABS),
       'backline'
     )
   })

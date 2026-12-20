@@ -1,5 +1,5 @@
 import { channelCount } from './patchGrid.js'
-import { rowMatcher } from './stagePlotPatch.js'
+import { rowMatcher } from './stagePlotRowSections.js'
 
 /**
  * The stage plot and its dock pointing at each other (#1485): what a place added, the tab that shows
@@ -16,8 +16,8 @@ import { rowMatcher } from './stagePlotPatch.js'
  * @returns {Array<{ list: string, count: number }>}
  */
 export function placedCounts(rowsByList, elementIds) {
-  const ids = new Set(elementIds)
-  const linked = (list) => (rowsByList[list] ?? []).filter((row) => ids.has(row.element_id))
+  const matches = rowMatcher(elementIds)
+  const linked = (list) => (rowsByList[list] ?? []).filter(matches)
 
   return [
     { list: 'inputs', count: channelCount(linked('inputs')) },
@@ -27,16 +27,17 @@ export function placedCounts(rowsByList, elementIds) {
 }
 
 /**
- * The list the dock shows once an element is selected: the open one when it holds a row of the
- * element, else the first in `lists` that does, else the open one still.
+ * The list the dock shows once elements are selected: the open one when it holds a row of one of
+ * them, else the first in `lists` that does, else the open one still.
  *
  * @param {Object<string, object[]>} rowsByList
- * @param {string} elementId
+ * @param {string[]} elementIds
  * @param {string} openList
  * @param {string[]} lists in the order of the tabs
  */
-export function dockListFor(rowsByList, elementId, openList, lists) {
-  const holds = (list) => (rowsByList[list] ?? []).some(rowMatcher(elementId))
+export function dockListFor(rowsByList, elementIds, openList, lists) {
+  const matches = rowMatcher(elementIds)
+  const holds = (list) => (rowsByList[list] ?? []).some(matches)
   if (holds(openList)) return openList
 
   return lists.find(holds) ?? openList

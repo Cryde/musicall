@@ -160,13 +160,15 @@
             :elements="elements"
             :stage="stage"
             :icons-by-slug="iconsBySlug"
-            :selected-element="selectedElement"
+            :selected-ids="selectedIds"
+            :groups="groups"
             :pointed-element="pointedElement"
             :read-only="readOnly"
-            @select="(id) => (selectedId = id)"
+            @select="select"
             @place="placeAt"
+            @double-click="handleDoubleClick"
             @edit-label="focusLabelFor"
-            @delete="removeElement"
+            @delete="removeElements"
             @gesture-end="commitStep"
             @unavailable="handle3dUnavailable"
           />
@@ -177,14 +179,16 @@
             :elements="elements"
             :stage="stage"
             :icons-by-slug="iconsBySlug"
-            :selected-element="selectedElement"
+            :selected-ids="selectedIds"
+            :groups="groups"
             :pointed-element="pointedElement"
             :channels-by-element="channelsByElement"
             :read-only="readOnly"
-            @select="(id) => (selectedId = id)"
+            @select="select"
             @place="placeAt"
+            @double-click="handleDoubleClick"
             @edit-label="focusLabelFor"
-            @delete="removeElement"
+            @delete="removeElements"
             @resized="followSizedLine"
             @gesture-end="commitStep"
           />
@@ -214,7 +218,39 @@
             @place="placeInMiddle"
           />
           <div v-show="panels.properties" class="flex flex-col gap-4 min-w-0">
+            <!-- A group selected whole, several elements, else one element or the stage (#1536). -->
+            <StagePlotGroupInspector
+              v-if="selectedGroup"
+              ref="groupInspectorRef"
+              :group="selectedGroup"
+              :members="selectedElements"
+              :icons-by-slug="iconsBySlug"
+              :stage="stage"
+              :read-only="readOnly"
+              @update-label="(label) => (selectedGroup.label = label)"
+              @turn-to="turnSelectionTo"
+              @move-to-gap="moveSelectionToGap"
+              @lock="lockSelection"
+              @duplicate="duplicateElements(selectedIds)"
+              @ungroup="ungroupSelection"
+              @delete="removeElements(selectedIds)"
+              @select-member="(id) => select([id])"
+              @leave="leaveGroupOf"
+              @remove-member="(id) => removeElements([id])"
+            />
+            <StagePlotSelectionInspector
+              v-else-if="selectedElements.length > 1"
+              :selected="selectedElements"
+              :elements="elements"
+              :read-only="readOnly"
+              @group="groupSelection"
+              @duplicate="duplicateElements(selectedIds)"
+              @delete="removeElements(selectedIds)"
+              @align="alignSelection"
+              @distribute="distributeSelection"
+            />
             <StagePlotElementInspector
+              v-else
               ref="inspectorRef"
               :element="selectedElement"
               :icon="selectedElement ? (modelOf(selectedElement, iconsBySlug) ?? null) : null"
@@ -222,8 +258,8 @@
               :read-only="readOnly"
               @update="updateElement"
               @update-stage="updateStage"
-              @duplicate="duplicateElement"
-              @delete="removeElement"
+              @duplicate="(id) => duplicateElements([id])"
+              @delete="(id) => removeElements([id])"
             />
             <StagePlotElementPatch
               v-if="selectedElement"
@@ -254,7 +290,7 @@
         :rider-id="riderId"
         :read-only="readOnly"
         :element-names="elementNames"
-        :highlighted-element-id="selectedId"
+        :highlighted-element-ids="selectedIds"
         @row-hover="(id) => (pointedId = id)"
         @select-element="selectAndFocus"
         @created="(lists) => recordStep(() => proposeRows([...elements], lists))"
@@ -295,6 +331,7 @@ import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_STAGE_WIDTH,
   MAX_ELEMENTS,
+  MAX_GROUPS,
   PDF_FRONT_BAR_MM,
   PDF_LABEL_FONT_SIZE_MM,
   PDF_LABEL_GAP_MM,
@@ -305,8 +342,28 @@ import { lineupPlacements } from '../../../stagePlot/lineups.js'
 import { modelOf } from '../../../stagePlot/variants.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
+import {
+  alignedPlacements,
+  distributedPlacements,
+  panelTurn,
+  placementsAtGap,
+  turnedTo
+} from '../../../utils/stagePlotArrange.js'
 import { placedCounts } from '../../../utils/stagePlotDock.js'
-import { duplicatePlacement, placePoint } from '../../../utils/stagePlotDrag.js'
+import {
+  anyLocked,
+  applyPlacements,
+  duplicatePlacements,
+  placePoint
+} from '../../../utils/stagePlotDrag.js'
+import {
+  copyGroups,
+  groupElements,
+  groupMembers,
+  leaveGroup,
+  ungroup,
+  withoutLoneGroups
+} from '../../../utils/stagePlotElementGroups.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
 import { labelSides } from '../../../utils/stagePlotLabels.js'
 import { describeElement, elementName, elementNamesOf } from '../../../utils/stagePlotNames.js'
@@ -317,26 +374,38 @@ import {
   placedEntries,
   ROW_LISTS,
   resizedLine,
-  rowMatcher,
   suggestedRows,
   suggestionsFor,
   variantLines
 } from '../../../utils/stagePlotPatch.js'
-import { linkedRowsBySection, rowSectionItems } from '../../../utils/stagePlotRowSections.js'
+import {
+  linkedRowsBySection,
+  rowMatcher,
+  rowSectionItems
+} from '../../../utils/stagePlotRowSections.js'
 import {
   newElementSize,
   pdfPlotWidth,
   stageWidthOf,
   storedSize
 } from '../../../utils/stagePlotScale.js'
+import {
+  inPlotOrder,
+  isMemberAlone,
+  selectedGroupId,
+  selectionAfterDoubleClick,
+  unitOf
+} from '../../../utils/stagePlotSelection.js'
 import { isWebglAvailable } from '../../../utils/webglSupport.js'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
 import StagePlotElementPatch from './StagePlot/StagePlotElementPatch.vue'
+import StagePlotGroupInspector from './StagePlot/StagePlotGroupInspector.vue'
 import StagePlotIconPicker from './StagePlot/StagePlotIconPicker.vue'
 import StagePlotLegendEditor from './StagePlot/StagePlotLegendEditor.vue'
 import StagePlotLineupPicker from './StagePlot/StagePlotLineupPicker.vue'
 import StagePlotPatchDock from './StagePlot/StagePlotPatchDock.vue'
+import StagePlotSelectionInspector from './StagePlot/StagePlotSelectionInspector.vue'
 
 /**
  * Three.js and the models ship in a chunk of their own, fetched the first time « 3D » or « Public » is
@@ -376,6 +445,22 @@ const PLACED_ROWS_KEYS = {
   backline: 'band_space_tech_rider.history.placed_backline'
 }
 
+/** The toast after a place or a removal, for one element or several, naming their rows or not. */
+const HISTORY_KEYS = {
+  placed: {
+    one: 'band_space_tech_rider.history.placed',
+    oneWithRows: 'band_space_tech_rider.history.placed_with_rows',
+    several: 'band_space_tech_rider.history.placed_several',
+    severalWithRows: 'band_space_tech_rider.history.placed_several_with_rows'
+  },
+  removed: {
+    one: 'band_space_tech_rider.history.removed',
+    oneWithRows: 'band_space_tech_rider.history.removed_with_rows',
+    several: 'band_space_tech_rider.history.removed_several',
+    severalWithRows: 'band_space_tech_rider.history.removed_several_with_rows'
+  }
+}
+
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
   riderId: { type: String, required: true },
@@ -393,6 +478,7 @@ const actionToast = useActionToast()
 const techRidersStore = useBandTechRidersStore()
 
 const inspectorRef = ref(null)
+const groupInspectorRef = ref(null)
 const canvasRef = ref(null)
 const stage3dRef = ref(null)
 const dockRef = ref(null)
@@ -400,9 +486,12 @@ const dockRef = ref(null)
 const pointedId = ref(null)
 
 const elements = reactive([])
+/** The element groups (#1536), `{ id, label }`: each member names its group in `group`. */
+const groups = reactive([])
 const legend = reactive([])
 const stage = reactive({ width: DEFAULT_STAGE_WIDTH, aspect_ratio: DEFAULT_ASPECT_RATIO })
-const selectedId = ref(null)
+/** The selected elements' ids, in plot order: a group selected whole, or a member alone inside it. */
+const selectedIds = ref([])
 
 /** « Plan », « 3D » or « Public ». Asked once: the probe costs a WebGL context, handed back at once. */
 const canShow3d = ref(isWebglAvailable())
@@ -500,10 +589,12 @@ const magnetism = useLocalStorage(MAGNETISM_STORAGE_KEY, true, { onError: () => 
 
 useEventListener(document, 'keydown', (event) => {
   const step = escapeStep(event, {
-    hasSelection: selectedId.value !== null,
+    hasSelection: selectedIds.value.length > 0,
+    isMemberAlone: isMemberAlone(selectedIds.value, elements),
     isFullScreen: isFullScreen.value
   })
-  if (step === 'deselect') selectedId.value = null
+  if (step === 'to_group') select(unitOf(selectedIds.value[0], elements))
+  else if (step === 'deselect') select([])
   else if (step === 'leave_full_screen') setFullScreen(false)
 })
 
@@ -517,9 +608,19 @@ let elementCounter = 0
 
 const icons = computed(() => techRidersStore.stagePlotIcons)
 const iconsBySlug = computed(() => techRidersStore.stagePlotIconsBySlug)
-const selectedElement = computed(
-  () => elements.find((element) => element.id === selectedId.value) ?? null
+const selectedElements = computed(() =>
+  elements.filter((element) => selectedIds.value.includes(element.id))
 )
+/** The one element selected, a member alone included, or null. */
+const selectedElement = computed(() =>
+  selectedElements.value.length === 1 ? selectedElements.value[0] : null
+)
+/** The group selected whole, or null. */
+const selectedGroup = computed(() => {
+  const id = selectedGroupId(selectedIds.value, elements)
+
+  return id ? (groups.find((group) => group.id === id) ?? null) : null
+})
 const pointedElement = computed(
   () => elements.find((element) => element.id === pointedId.value) ?? null
 )
@@ -604,13 +705,13 @@ function toggleSuggestion({ suggestion, checked }) {
     if (checked) {
       dockRef.value.addRows(suggestedRows([{ element, suggestion }], plotWith(rows)))
     } else {
-      removeRowsOf(suggestion.list, rowMatcher(element.id, suggestion.key))
+      removeRowsOf(suggestion.list, rowMatcher([element.id], suggestion.key))
     }
   })
 }
 
 function removeHintRow({ elementId, list, key }) {
-  recordStep(() => removeRowsOf(list, rowMatcher(elementId, key)))
+  recordStep(() => removeRowsOf(list, rowMatcher([elementId], key)))
 }
 
 /** A resizable element's line names its new size, unless the band named it (#1490). */
@@ -646,9 +747,9 @@ function dockRowsOf(type) {
   return Object.fromEntries(lists.map((list) => [list, plotRows.value[list] ?? []]))
 }
 
-/** The rows linked to `element`, named by section, or null when it has none. */
-function linkedRowsText(element) {
-  const sectionCounts = linkedRowsBySection(riderRowSections(), element.id)
+/** The rows linked to the elements of `ids`, named by section, or null when they have none. */
+function linkedRowsText(ids) {
+  const sectionCounts = linkedRowsBySection(riderRowSections(), ids)
   if (sectionCounts.length === 0) return null
 
   return new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
@@ -674,7 +775,7 @@ const documentIcons = shallowRef(iconsBySlug.value)
  * what the validator accepts; `undefined` never appears because JSON would drop it silently.
  */
 function toPlot() {
-  return plotDocument(elements, legend, stage)
+  return plotDocument(elements, legend, stage, groups)
 }
 
 /**
@@ -682,7 +783,7 @@ function toPlot() {
  * plot saved before #1463 reads here as it is drawn: 8 m wide, its risers as the squares their
  * `scale` drew, and a drum rug saved before #1527 at its model's size, so opening one does not save it.
  */
-function plotDocument(plotElements, plotLegend, plotStage) {
+function plotDocument(plotElements, plotLegend, plotStage, plotGroups = []) {
   const stageWidth = stageWidthOf(plotStage)
 
   return {
@@ -700,8 +801,18 @@ function plotDocument(plotElements, plotLegend, plotStage) {
       ...(element.variant ? { variant: element.variant } : {}),
       // Left out when false (#1535), for the same reason.
       ...(element.locked ? { locked: true } : {}),
+      // Like the groups below, only once there is one (#1536).
+      ...(element.group ? { group: element.group } : {}),
       ...storedSize(element, documentIcons.value[element.icon], stageWidth)
     })),
+    ...(plotGroups.length > 0
+      ? {
+          groups: plotGroups.map((group) => ({
+            id: group.id,
+            label: group.label?.trim() ? group.label.trim() : null
+          }))
+        }
+      : {}),
     legend: plotLegend.map((entry) => ({
       icon: entry.icon,
       label: entry.label?.trim() ? entry.label.trim() : null
@@ -714,18 +825,21 @@ function plotDocument(plotElements, plotLegend, plotStage) {
  * in the snapshot: it follows from the rest of the plot, so it never needs a save of its own.
  */
 function withLabelSides(plot) {
-  const sides = labelSides(plot.elements, iconsBySlug.value, plot.stage, {
+  const { labels, groupLabels } = labelSides(plot.elements, iconsBySlug.value, plot.stage, {
     width: pdfPlotWidth(plot.stage.aspect_ratio),
     fontSize: PDF_LABEL_FONT_SIZE_MM,
     gap: PDF_LABEL_GAP_MM,
-    frontBar: PDF_FRONT_BAR_MM
+    frontBar: PDF_FRONT_BAR_MM,
+    groups: plot.groups ?? []
   })
+  const withSide = (entry, side) => (side ? { ...entry, label_side: side } : entry)
 
   return {
     ...plot,
-    elements: plot.elements.map((element) =>
-      sides[element.id] ? { ...element, label_side: sides[element.id] } : element
-    )
+    elements: plot.elements.map((element) => withSide(element, labels[element.id])),
+    ...(plot.groups
+      ? { groups: plot.groups.map((group) => withSide(group, groupLabels[group.id])) }
+      : {})
   }
 }
 
@@ -747,6 +861,11 @@ function applyPlot(plot) {
       colour: element.colour ?? null
     }))
   )
+  groups.splice(
+    0,
+    groups.length,
+    ...(plot.groups ?? []).map((group) => ({ id: group.id, label: group.label ?? '' }))
+  )
   legend.splice(0, legend.length, ...(plot.legend ?? []).map((entry) => ({ ...entry })))
   Object.assign(stage, {
     width: stageWidth,
@@ -756,11 +875,10 @@ function applyPlot(plot) {
   // The selection survives a reseed when its element does. Clearing it unconditionally desynced
   // selection from focus: the canvas only selects on a focus *event*, so an element that keeps
   // focus across a cancel never re-emits, and the user ends up focused on an element whose
-  // inspector is empty and whose handles have vanished. Swapping items resolves to null on its
-  // own here, because none of the new ids match.
-  selectedId.value = elements.some((element) => element.id === selectedId.value)
-    ? selectedId.value
-    : null
+  // inspector is empty and whose handles have vanished. Swapping items empties it on its own here,
+  // because none of the new ids match.
+  const kept = inPlotOrder(selectedIds.value, elements)
+  if (kept.length !== selectedIds.value.length) selectedIds.value = kept
 }
 
 function seedPlot() {
@@ -782,13 +900,7 @@ function nextElementId() {
  * before it is placed: its rows are proposed next, and a voice's row is named after its label.
  */
 function addElement(slug, x, y, overrides = {}) {
-  if (elements.length >= MAX_ELEMENTS) {
-    globalError.value = t('band_space_tech_rider.stage_plot.too_many_elements', {
-      max: MAX_ELEMENTS
-    })
-
-    return null
-  }
+  if (!hasRoomForElements(1)) return null
 
   const icon = iconsBySlug.value[slug]
   const element = {
@@ -810,17 +922,33 @@ function addElement(slug, x, y, overrides = {}) {
   return element
 }
 
+/** Whether `count` more elements fit on the plot, else the error that says so. */
+function hasRoomForElements(count) {
+  if (elements.length + count <= MAX_ELEMENTS) return true
+  globalError.value = t('band_space_tech_rider.stage_plot.too_many_elements', { max: MAX_ELEMENTS })
+
+  return false
+}
+
+/** Whether `count` more groups fit on the plot, else the error that says so. */
+function hasRoomForGroups(count) {
+  if (groups.length + count <= MAX_GROUPS) return true
+  globalError.value = t('band_space_tech_rider.stage_plot.too_many_groups', { max: MAX_GROUPS })
+
+  return false
+}
+
 /**
- * The elements `place()` adds and all their rows, one step: the first is selected, and
- * `announce(placed)` says what was added in a toast that offers to undo it. Nothing when `place()`
- * adds none.
+ * The elements `place()` adds and all their rows, one step: the first is selected, or all of them
+ * with `selectAll`, and `announce(placed)` says what was added in a toast that offers to undo it.
+ * Nothing when `place()` adds none.
  */
-function recordPlace(place, announce) {
+function recordPlace(place, announce, { selectAll = false } = {}) {
   let placed = []
   recordStep(() => {
     placed = place()
     if (placed.length === 0) return
-    selectAndFocus(placed[0].id)
+    selectAndFocus(placed[0].id, selectAll ? placed.map(({ id }) => id) : undefined)
     proposeRows(placed)
   })
   if (placed.length > 0) announce(placed)
@@ -835,16 +963,25 @@ function placedRowsText(placed) {
     .join(', ')
 }
 
-/** « Batterie : 9 entrées, 2 retours, 3 lignes de backline ». */
-function announcePlaced([element]) {
-  const name = elementName(element, iconsBySlug.value)
-  const rows = placedRowsText([element])
+/** « Batterie : 9 entrées, 2 retours, 3 lignes de backline », or « 3 éléments : ... » for several. */
+function announcePlaced(placed) {
+  offerUndo(historyText('placed', placed, placedRowsText(placed)))
+}
 
-  offerUndo(
-    rows
-      ? t('band_space_tech_rider.history.placed_with_rows', { element: name, rows })
-      : t('band_space_tech_rider.history.placed', { element: name })
-  )
+/** What `verb`, 'placed' or 'removed', did to `list`, naming the `rows` that went with it if any. */
+function historyText(verb, list, rows) {
+  const keys = HISTORY_KEYS[verb]
+  if (list.length > 1) {
+    const count = t('band_space_tech_rider.history.placed_elements', list.length)
+
+    return rows
+      ? t(keys.severalWithRows, { elements: count, rows })
+      : t(keys.several, { elements: count })
+  }
+
+  const name = elementName(list[0], iconsBySlug.value)
+
+  return rows ? t(keys.oneWithRows, { element: name, rows }) : t(keys.one, { element: name })
 }
 
 /**
@@ -904,10 +1041,27 @@ function focusElement(id) {
   requestAnimationFrame(() => activeView()?.focusElement(id))
 }
 
-/** An element selected and focused as if clicked on the plot: a row's link in the dock, a place. */
-function selectAndFocus(id) {
-  selectedId.value = id
+function select(ids) {
+  selectedIds.value = ids
+}
+
+/**
+ * An element selected alone and focused as if clicked on the plot: a row's link in the dock, a place.
+ * `ids` selects more with it, the copies of a « Dupliquer ».
+ */
+function selectAndFocus(id, ids = [id]) {
+  select(ids)
   focusElement(id)
+}
+
+/**
+ * A double click on an element: a member of a group is selected alone, and a second double click,
+ * as on any other element, goes to its label.
+ */
+function handleDoubleClick(id) {
+  const { selectedIds: ids, editLabel } = selectionAfterDoubleClick(selectedIds.value, id, elements)
+  select(ids)
+  if (editLabel) focusLabelFor(id)
 }
 
 /** The scene could not start or lost its context: back to the Plan, and no switch to fail again. */
@@ -934,59 +1088,172 @@ function followVariantLines(element, previous) {
   }
 }
 
-function duplicateElement(id) {
-  const source = elements.find((element) => element.id === id)
-  if (!source) return
+/**
+ * « Dupliquer », one step: a copy of each element of `ids`, all selected. A group copied whole makes a
+ * new group with its label, a member copied alone joins its own group (#1536).
+ */
+function duplicateElements(ids) {
+  const sources = elements.filter((element) => ids.includes(element.id))
+  if (sources.length === 0 || !hasRoomForElements(sources.length)) return
+  const { groupOf, added } = copyGroups(sources, elements, groups, nextElementId)
+  if (!hasRoomForGroups(added.length)) return
 
-  // Offset, so the copy is visible instead of sitting on top of the original. Never locked: the
+  // Offset, so the copies are visible instead of sitting on top of the originals. Never locked: the
   // lock is not among the keys copied.
-  const { x, y } = duplicatePlacement(source, stage, magnetism.value)
-  const copyOf = () =>
-    addElement(source.icon, x, y, {
+  const places = new Map(
+    duplicatePlacements(sources, stage, magnetism.value).map((place) => [place.id, place])
+  )
+  const copyOf = (source) => {
+    const group = groupOf.get(source.id)
+
+    return addElement(source.icon, places.get(source.id).x, places.get(source.id).y, {
       rotation: source.rotation,
       label: source.label,
       colour: source.colour,
       variant: source.variant ?? null,
+      ...(group ? { group } : {}),
       ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
     })
-  recordPlace(() => [copyOf()].filter(Boolean), announcePlaced)
-}
+  }
+  recordPlace(
+    () => {
+      groups.push(...added)
 
-/**
- * Its linked rows go with it, in the same step, from every patch list and backline of the rider: they
- * described this element. Nothing asks first, the toast's « Annuler » brings both back.
- */
-function removeElement(id) {
-  const index = elements.findIndex((element) => element.id === id)
-  if (index === -1) return
-
-  const element = elements[index]
-  const name = elementName(element, iconsBySlug.value)
-  const rows = linkedRowsText(element)
-  recordStep(() => {
-    elements.splice(index, 1)
-    if (selectedId.value === id) selectedId.value = null
-    if (pointedId.value === id) pointedId.value = null
-    dockRef.value?.removeRows(rowMatcher(id))
-    offDockSections.removeRows(rowMatcher(id))
-  })
-
-  offerUndo(
-    rows
-      ? t('band_space_tech_rider.history.removed_with_rows', { element: name, rows })
-      : t('band_space_tech_rider.history.removed', { element: name })
+      return sources.map(copyOf)
+    },
+    announcePlaced,
+    { selectAll: true }
   )
 }
 
-/** A double click or Enter on the canvas sends the user to the label field rather than editing inline. */
-function focusLabelFor(id) {
-  selectedId.value = id
-  // The field is in « Propriétés », shown for it if the musician hid the panel. The switch is stored
-  // as shown too: it says what is on screen.
-  if (!panels.value.properties) setPanel('properties', true)
-  requestAnimationFrame(() => {
-    inspectorRef.value?.focusLabel()
+/**
+ * Their linked rows go with them, in the same step, from every patch list and backline of the rider:
+ * they described these elements. A group left with one member is undone. Nothing asks first, the
+ * toast's « Annuler » brings it all back.
+ */
+function removeElements(ids) {
+  const removed = elements.filter((element) => ids.includes(element.id))
+  if (removed.length === 0) return
+
+  const removedIds = removed.map(({ id }) => id)
+  const isLinked = rowMatcher(removedIds)
+  const rows = linkedRowsText(removedIds)
+  recordStep(() => {
+    elements.splice(
+      0,
+      elements.length,
+      ...elements.filter((element) => !removedIds.includes(element.id))
+    )
+    withoutLoneGroups(elements, groups)
+    select(selectedIds.value.filter((id) => !removedIds.includes(id)))
+    if (removedIds.includes(pointedId.value)) pointedId.value = null
+    dockRef.value?.removeRows(isLinked)
+    offDockSections.removeRows(isLinked)
   })
+
+  offerUndo(historyText('removed', removed, rows))
+}
+
+/** The field is in « Propriétés », shown for it if the musician hid the panel, and stored as shown. */
+function focusPropertiesField(inspector) {
+  if (!panels.value.properties) setPanel('properties', true)
+  requestAnimationFrame(() => inspector.value?.focusLabel())
+}
+
+/**
+ * A double click or Enter on the canvas sends the user to the label field rather than editing inline:
+ * the group's when it is selected whole, else the element's, selected alone.
+ */
+function focusLabelFor(id) {
+  if (selectedGroup.value && selectedIds.value.includes(id)) {
+    focusPropertiesField(groupInspectorRef)
+
+    return
+  }
+  select([id])
+  focusPropertiesField(inspectorRef)
+}
+
+// Element groups and arranging a selection (#1536) ------------------------------------------
+
+/**
+ * « Grouper », one step: the selection becomes one group, selected whole, and the focus goes to its
+ * label, empty for a new group.
+ */
+function groupSelection() {
+  const isNew = !selectedElements.value.some((element) => element.group)
+  if (isNew && !hasRoomForGroups(1)) return
+
+  let groupId = null
+  recordStep(() => {
+    groupId = groupElements(elements, groups, selectedIds.value, nextElementId())
+    if (groupId) select(groupMembers(elements, groupId).map(({ id }) => id))
+  })
+  if (groupId) focusPropertiesField(groupInspectorRef)
+}
+
+/** « Dégrouper », one step: its members stay selected, each on its own. */
+function ungroupSelection() {
+  const group = selectedGroup.value
+  if (group) recordStep(() => ungroup(elements, groups, group.id))
+}
+
+/** « Sortir du groupe », one step: the rest of the group stays selected. */
+function leaveGroupOf(id) {
+  recordStep(() => {
+    leaveGroup(elements, groups, id)
+    select(selectedIds.value.filter((selected) => selected !== id))
+  })
+}
+
+/** « Verrouiller » on a group, one step: every member at once. */
+function lockSelection(locked) {
+  recordStep(() => {
+    for (const element of selectedElements.value) element.locked = locked
+  })
+}
+
+function arrangeSelection(placements) {
+  if (anyLocked(selectedElements.value) || placements.length === 0) return
+
+  recordStep(() => applyPlacements(elements, placements))
+}
+
+function alignSelection(edge) {
+  arrangeSelection(
+    alignedPlacements(selectedElements.value, elements, edge, iconsBySlug.value, stage)
+  )
+}
+
+function distributeSelection(axis) {
+  arrangeSelection(
+    distributedPlacements(selectedElements.value, elements, axis, iconsBySlug.value, stage)
+  )
+}
+
+/** A position field of the group's box: written as the element's are, saved once typing stops. */
+function moveSelectionToGap({ edge, gap }) {
+  if (anyLocked(selectedElements.value)) return
+
+  applyPlacements(
+    elements,
+    placementsAtGap(edge, gap, selectedElements.value, iconsBySlug.value, stage)
+  )
+}
+
+/** The turn the group's slider is in, so dragging it back brings every member back. */
+let selectionTurn = null
+
+/** The group's angle, its first member's, the others turning about the group's centre with it. */
+function turnSelectionTo(rotation) {
+  if (anyLocked(selectedElements.value)) return
+
+  selectionTurn = panelTurn(selectionTurn, selectedElements.value, iconsBySlug.value, stage)
+  const turned = turnedTo(selectionTurn, rotation, stage)
+  if (!turned) return
+
+  selectionTurn = turned.turn
+  applyPlacements(elements, turned.placements)
 }
 
 function updateStage(size) {
@@ -1105,7 +1372,9 @@ function seed() {
 /** The server's plot in the shape `serialise` produces, to compare without reseeding. */
 function serialiseServerPlot() {
   const plot = props.content ?? {}
-  return JSON.stringify(plotDocument(plot.elements ?? [], plot.legend ?? [], plot.stage))
+  return JSON.stringify(
+    plotDocument(plot.elements ?? [], plot.legend ?? [], plot.stage, plot.groups ?? [])
+  )
 }
 
 // Reseeds when a save elsewhere replaces the rider. Never over an edit still on its way, and never

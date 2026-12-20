@@ -262,7 +262,7 @@ describe('labelSides', () => {
       { id: 'b', icon: 'drum_kit', x: 0.5, y: 0.5, rotation: 0, label: 'Batterie principale' }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), { a: 'below', b: 'above' })
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, { a: 'below', b: 'above' })
   })
 
   it('leaves room when the same plot is drawn wider apart', () => {
@@ -271,7 +271,7 @@ describe('labelSides', () => {
       { id: 'b', icon: 'drum_kit', x: 0.6, y: 0.5, rotation: 0, label: 'Batterie' }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), { a: 'below', b: 'below' })
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, { a: 'below', b: 'below' })
   })
 
   it('keeps a label off the audience bar along the front', () => {
@@ -280,8 +280,8 @@ describe('labelSides', () => {
       { id: 'a', icon: 'drum_kit', x: 0.5, y: 0.82, rotation: 0, label: 'Batterie' }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), { a: 'below' })
-    assert.deepEqual(labelSides(elements, icons, stage, { ...printed, frontBar: 5 }), {
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, { a: 'below' })
+    assert.deepEqual(labelSides(elements, icons, stage, { ...printed, frontBar: 5 }).labels, {
       a: 'above'
     })
   })
@@ -293,7 +293,7 @@ describe('labelSides', () => {
       { id: 'wedge', icon: 'wedge_monitor', x: 0.5, y: 0.63, rotation: 0 }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), { mic: 'above' })
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, { mic: 'above' })
   })
 
   it('lets a label sit on the riser under its element', () => {
@@ -303,7 +303,7 @@ describe('labelSides', () => {
       { id: 'kit', icon: 'drum_kit', x: 0.5, y: 0.3, rotation: 0, label: 'Batterie' }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), { kit: 'below' })
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, { kit: 'below' })
   })
 
   it('skips an element with no label', () => {
@@ -312,7 +312,65 @@ describe('labelSides', () => {
       { id: 'b', icon: 'drum_kit', x: 0.5, y: 0.5 }
     ]
 
-    assert.deepEqual(labelSides(elements, icons, stage, printed), {})
+    assert.deepEqual(labelSides(elements, icons, stage, printed).labels, {})
+  })
+
+  describe('with element groups (#1536)', () => {
+    // A mic and the wedge in front of it: alone, the mic's label goes above, clear of the wedge.
+    const mic = { id: 'mic', icon: 'vocal_mic', x: 0.5, y: 0.5, rotation: 0, label: 'Chant' }
+    const wedge = {
+      id: 'wedge',
+      icon: 'wedge_monitor',
+      x: 0.5,
+      y: 0.63,
+      rotation: 0,
+      label: 'Retour'
+    }
+
+    it("puts a group's label around its members, in place of theirs", () => {
+      const elements = [
+        { ...mic, group: 'g' },
+        { ...wedge, group: 'g' }
+      ]
+
+      assert.deepEqual(
+        labelSides(elements, icons, stage, {
+          ...printed,
+          groups: [{ id: 'g', label: 'Guitare 1' }]
+        }),
+        { labels: {}, groupLabels: { g: 'below' } }
+      )
+    })
+
+    it('leaves each member its own label while the group has none', () => {
+      const elements = [
+        { ...mic, group: 'g' },
+        { ...wedge, group: 'g' }
+      ]
+
+      assert.deepEqual(
+        labelSides(elements, icons, stage, { ...printed, groups: [{ id: 'g', label: '  ' }] }),
+        { labels: { mic: 'above', wedge: 'below' }, groupLabels: {} }
+      )
+    })
+
+    it("places a group's label apart from an element's, even one sharing its id", () => {
+      // The kit stands just in front of the group, so the group's label goes above it.
+      const elements = [
+        { ...mic, group: 'kit' },
+        { ...wedge, group: 'kit' },
+        { id: 'kit', icon: 'drum_kit', x: 0.5, y: 0.82, rotation: 0, label: 'Batterie' }
+      ]
+      const { labels, groupLabels } = labelSides(elements, icons, stage, {
+        ...printed,
+        groups: [{ id: 'kit', label: 'Guitare 1' }]
+      })
+
+      assert.deepEqual(
+        { labels, groupLabels },
+        { labels: { kit: 'below' }, groupLabels: { kit: 'above' } }
+      )
+    })
   })
 })
 
@@ -347,7 +405,7 @@ describe('textSides', () => {
         ...printed,
         channelsById: { amp: '1-2' }
       }),
-      { labels: { amp: 'below', di: 'below' }, channels: { amp: 'right' } }
+      { labels: { amp: 'below', di: 'below' }, groupLabels: {}, channels: { amp: 'right' } }
     )
   })
 
@@ -387,7 +445,7 @@ describe('textSides', () => {
 
     assert.deepEqual(
       textSides(elements, icons, stage, { ...printed, channelsById: { amp: '1-2' } }),
-      { labels: { amp: 'above' }, channels: { amp: 'right' } }
+      { labels: { amp: 'above' }, groupLabels: {}, channels: { amp: 'right' } }
     )
   })
 
@@ -400,7 +458,7 @@ describe('textSides', () => {
 
     assert.deepEqual(
       textSides(elements, icons, stage, { ...printed, channelsById: { amp: '1-2' } }),
-      { labels: { amp: 'below' }, channels: { amp: 'above' } }
+      { labels: { amp: 'below' }, groupLabels: {}, channels: { amp: 'above' } }
     )
   })
 })

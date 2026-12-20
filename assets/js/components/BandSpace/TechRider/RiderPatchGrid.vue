@@ -441,7 +441,7 @@ const props = defineProps({
   /** The stage plot's elements by id, to show which one a row came from. */
   elementNames: { type: Object, default: () => ({}) },
   /** The element selected on the plot, whose rows are tinted. */
-  highlightedElementId: { type: String, default: null },
+  highlightedElementIds: { type: Array, default: () => [] },
   /** A row's link selects its element, in the plot's dock. Elsewhere it is a mark. */
   selectableLinks: { type: Boolean, default: false },
   /** The rider's language, which the stands and monitor types offered are written in (#1498). */

@@ -9,7 +9,7 @@
       :errors="errors.backline"
       :read-only="readOnly"
       :element-names="elementNames ?? plotElementNames"
-      :highlighted-element-id="highlightedElementId"
+      :highlighted-element-ids="highlightedElementIds"
       :selectable-links="selectableLinks"
       @cell-left="flush"
       @row-hover="(elementId) => emit('row-hover', elementId)"
@@ -49,7 +49,7 @@ const props = defineProps({
   /** The stage plot's element names by id. Left out, they are read from the rider's plots. */
   elementNames: { type: Object, default: null },
   /** The element selected on the plot, whose rows the grid tints. */
-  highlightedElementId: { type: String, default: null },
+  highlightedElementIds: { type: Array, default: () => [] },
   /** In the plot's dock, a row's link selects its element. */
   selectableLinks: { type: Boolean, default: false }
 })

@@ -32,3 +32,21 @@ export function describeElement(element, iconsBySlug = {}) {
     position: describePosition(element.x, element.y)
   })
 }
+
+/**
+ * What a screen reader hears of an element group (#1536), where Tab stops on it: its label, how many
+ * elements it holds, and where their middle stands.
+ */
+export function describeGroup(members, label) {
+  const x = members.reduce((sum, member) => sum + member.x, 0) / members.length
+  const y = members.reduce((sum, member) => sum + member.y, 0) / members.length
+  const params = {
+    label: label?.trim() ?? '',
+    elements: i18n.global.t('band_space_tech_rider.stage_plot.group_size', members.length),
+    position: describePosition(x, y)
+  }
+
+  return params.label
+    ? i18n.global.t('band_space_tech_rider.stage_plot.group_description', params)
+    : i18n.global.t('band_space_tech_rider.stage_plot.group_description_unlabelled', params)
+}

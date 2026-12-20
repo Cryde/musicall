@@ -20,6 +20,7 @@
 
     <p class="text-xs text-surface-600 dark:text-surface-300">
       {{ t('band_space_tech_rider.stage_3d.help') }}
+      {{ t('band_space_tech_rider.stage_3d.help_selection') }}
     </p>
   </div>
 </template>
@@ -43,24 +44,37 @@ import {
   toPlanAxes
 } from '../../../../utils/stagePlot3d.js'
 import {
-  draggedElement,
+  applyPlacements,
+  carriedElements,
   dropPlacement,
-  elementKeyAction,
   isLocked,
   moveDraggedElement,
-  rotateDraggedElement,
+  selectionKeyAction,
   snapsWith,
   startMoveDrag,
-  startRotateDrag
+  startTurnDrag,
+  turnDraggedSelection
 } from '../../../../utils/stagePlotDrag.js'
+import { idsLabelledByGroup, labelledGroups } from '../../../../utils/stagePlotElementGroups.js'
 import { inkColour } from '../../../../utils/stagePlotInk.js'
-import { endTicks, measurementsFor } from '../../../../utils/stagePlotMeasurements.js'
+import {
+  endTicks,
+  selectionCentre,
+  selectionMeasurements
+} from '../../../../utils/stagePlotMeasurements.js'
 import {
   footprintOf,
   stageDepthOf,
   stageWidthOf,
   storedSize
 } from '../../../../utils/stagePlotScale.js'
+import {
+  isSelectAllKey,
+  isToggleKey,
+  pressedSelection,
+  selectionStops,
+  unitOf
+} from '../../../../utils/stagePlotSelection.js'
 
 /** A press that travels further than this, in pixels, orbited rather than clicked. */
 const CLICK_SLOP = 5
@@ -72,7 +86,10 @@ const props = defineProps({
   stage: { type: Object, required: true },
   /** The catalogue by slug, for an icon's traits and footprint. */
   iconsBySlug: { type: Object, default: () => ({}) },
-  selectedElement: { type: Object, default: null },
+  /** The selected elements' ids, in plot order (#1536). */
+  selectedIds: { type: Array, default: () => [] },
+  /** The plot's element groups, `{ id, label }`, whose label stands for their members'. */
+  groups: { type: Array, default: () => [] },
   /** The element of the dock's row under the pointer, ringed by a pulse. */
   pointedElement: { type: Object, default: null },
   readOnly: { type: Boolean, default: false },
@@ -84,8 +101,19 @@ const props = defineProps({
   magnetism: { type: Boolean, default: true }
 })
 
-/** `gesture-end` once a move or a turn by the pointer is over, the step the history keeps. */
-const emit = defineEmits(['select', 'place', 'edit-label', 'delete', 'unavailable', 'gesture-end'])
+/**
+ * `select` with the ids the selection is now, `delete` with the ids to remove, as the Plan sends them.
+ * `gesture-end` once a move or a turn by the pointer is over, the step the history keeps.
+ */
+const emit = defineEmits([
+  'select',
+  'place',
+  'double-click',
+  'edit-label',
+  'delete',
+  'unavailable',
+  'gesture-end'
+])
 
 const { t } = useI18n()
 const { isDarkMode } = useDarkMode()
@@ -108,8 +136,11 @@ function snaps(event) {
   return snapsWith(props.magnetism, event.altKey)
 }
 
-/** An element as the scene draws it, its traits read from the catalogue, never from its slug. */
-function sceneItem(element, stage) {
+/**
+ * An element as the scene draws it, its traits read from the catalogue, never from its slug. A member
+ * of a group with a label draws none of its own: the group's stands for it.
+ */
+function sceneItem(element, stage, labelledByGroup) {
   const icon = modelOf(element, props.iconsBySlug)
   const hex = techRiderColourHex(element.colour)
 
@@ -123,19 +154,47 @@ function sceneItem(element, stage) {
     footprint: footprintOf(element, icon, stage.width),
     centre: scenePoint(element, stage),
     rotation: element.rotation ?? 0,
-    label: element.label?.trim() ?? '',
+    label: labelledByGroup.has(element.id) ? '' : (element.label?.trim() ?? ''),
     isFloor: Boolean(icon?.is_floor),
     top: icon?.top_height ?? null,
     locked: isLocked(element)
   }
 }
 
-/** The Plan's dimension lines for the element being moved, on the deck. Only while it moves. */
-function measuredMove(stage) {
-  const moving = gesture?.kind === 'move' ? draggedElement(gesture.drag, props.elements) : null
-  if (!moving) return null
+const selectedIdSet = computed(() => new Set(props.selectedIds))
 
-  const { lines, outline } = measurementsFor(moving, props.elements, props.iconsBySlug, props.stage)
+const selectedElements = computed(() =>
+  props.elements.filter((element) => selectedIdSet.value.has(element.id))
+)
+
+/** Where the selection turns about, on the deck, and so where its ring sits; null for none. */
+const selectionPivot = computed(() =>
+  selectedElements.value.length === 0
+    ? null
+    : fromPlanMetres(
+        selectionCentre(selectedElements.value, props.iconsBySlug, props.stage),
+        stageSize()
+      )
+)
+
+/** The elements a move carries, as the list stands now, or an empty list once one is gone or locked. */
+function carriedByMove() {
+  if (gesture?.kind !== 'move') return []
+
+  return carriedElements(gesture.drag, props.elements) ?? []
+}
+
+/** The Plan's dimension lines for what is being moved, on the deck. Only while it moves. */
+function measuredMove(stage) {
+  const moving = carriedByMove()
+  if (moving.length === 0) return null
+
+  const { lines, outline } = selectionMeasurements(
+    moving,
+    props.elements,
+    props.iconsBySlug,
+    props.stage
+  )
   const onDeck = (point) => fromPlanMetres(point, stage)
 
   return {
@@ -148,7 +207,7 @@ function measuredMove(stage) {
       text: metres(line.length)
     })),
     outline: outline.map(onDeck),
-    base: scene.baseOf(moving.id)
+    base: Math.min(...moving.map((element) => scene.baseOf(element.id)))
   }
 }
 
@@ -157,9 +216,19 @@ const pointedId = computed(() => props.pointedElement?.id ?? null)
 /** Every field read here is tracked, so any edit, from here or from the Plan's panel, redraws. */
 function syncScene() {
   const stage = stageSize()
+  const labelled = labelledGroups(props.elements, props.groups)
+  const labelledByGroup = idsLabelledByGroup(labelled)
   scene.setStage(stage)
-  scene.setSelected(props.selectedElement?.id ?? null)
-  scene.setElements(props.elements.map((element) => sceneItem(element, stage)))
+  // Before the elements, whose layout places the group labels.
+  scene.setGroupLabels(
+    labelled.map(({ id, label, members }) => ({
+      id,
+      label,
+      memberIds: members.map((member) => member.id),
+      centre: fromPlanMetres(selectionCentre(members, props.iconsBySlug, props.stage), stage)
+    }))
+  )
+  scene.setElements(props.elements.map((element) => sceneItem(element, stage, labelledByGroup)))
   scene.setMeasurements(measuredMove(stage))
 }
 
@@ -183,12 +252,15 @@ onMounted(() => {
     return
   }
   stopSync = watchEffect(syncScene)
+  scene.setSelected(props.selectedIds, selectionPivot.value)
   scene.setPointed(pointedId.value)
 })
 
 watch(isDarkMode, (dark) => scene?.setTheme(dark))
 // Apart from syncScene: a row hovered redraws one ring, not every element and their shadows.
 watch(pointedId, (id) => scene?.setPointed(id))
+// A selection change moves the ring alone, without redrawing the elements.
+watch([() => props.selectedIds, selectionPivot], ([ids, centre]) => scene?.setSelected(ids, centre))
 watch(
   () => props.view,
   (view) => scene?.setMode(view)
@@ -199,7 +271,7 @@ watch(
 )
 
 defineExpose({
-  // The keys act on the selected element, so focusing the scene is enough. It scrolls into view:
+  // The keys act on the selection, so focusing the scene is enough. It scrolls into view:
   // below lg the catalogue that placed the element sits under it.
   focusElement() {
     containerRef.value?.focus()
@@ -218,25 +290,35 @@ function findElement(id) {
   return props.elements.find((element) => element.id === id) ?? null
 }
 
-function startGesture(event, kind, element) {
+/** What a gesture drags: `element` and the rest of the selection, `others`, turned about its centre. */
+function gestureDrag(kind, element, others, point, pointerId) {
+  const stage = stageSize()
+  if (kind === 'move') {
+    return startMoveDrag(element, stageFractions(point, stage), pointerId, others)
+  }
+
+  const selection = [element, ...others]
+  const pivot = selectionCentre(selection, props.iconsBySlug, props.stage)
+
+  return startTurnDrag(
+    selection,
+    toPlanAxes(fromPlanMetres(pivot, stage)),
+    toPlanAxes(point),
+    pointerId,
+    pivot
+  )
+}
+
+function startGesture(event, kind, element, others = []) {
   const height = scene.baseOf(element.id)
   const point = scene.floorAt(event, height)
   if (!point) return
 
-  const stage = stageSize()
   gesture = {
     kind,
     height,
     pointerId: event.pointerId,
-    drag:
-      kind === 'move'
-        ? startMoveDrag(element, stageFractions(point, stage), event.pointerId)
-        : startRotateDrag(
-            element,
-            toPlanAxes(scenePoint(element, stage)),
-            toPlanAxes(point),
-            event.pointerId
-          )
+    drag: gestureDrag(kind, element, others, point, event.pointerId)
   }
   // Ahead of OrbitControls, which this capture listener runs before: the press moves the element,
   // not the camera.
@@ -264,14 +346,16 @@ function handlePointerDown(event) {
   if (!scene || event.button !== 0 || gesture || event.target.tagName !== 'CANVAS') return
 
   containerRef.value.focus({ preventScroll: true })
-  press = { x: event.clientX, y: event.clientY, hit: false }
+  const toggle = isToggleKey(event)
+  press = { x: event.clientX, y: event.clientY, hit: false, toggle }
   if (props.readOnly) return
 
-  // The ring first: it lies round the selected element, which would otherwise take the press. The
-  // scene never finds a locked element's ring.
-  if (props.selectedElement && scene.isOnRing(event)) {
+  // The ring first: it lies round the selection, which would otherwise take the press. The scene
+  // never finds the ring of a selection holding a locked element.
+  const [first, ...others] = selectedElements.value
+  if (first && !toggle && scene.isOnRing(event)) {
     press.hit = true
-    startGesture(event, 'rotate', props.selectedElement)
+    startGesture(event, 'rotate', first, others)
     return
   }
 
@@ -279,9 +363,27 @@ function handlePointerDown(event) {
   if (!element) return
 
   press.hit = true
-  emit('select', element.id)
+  const { selectedIds, moving, locked } = pressedSelection(
+    props.selectedIds,
+    element.id,
+    props.elements,
+    toggle
+  )
+  if (selectedIds !== props.selectedIds) emit('select', selectedIds)
+  if (toggle) {
+    // A Shift press on an element adds it, rather than panning the view as it does on empty space.
+    event.stopPropagation()
+    return
+  }
+
   // Selected, but nothing to drag: the press orbits the view instead.
-  if (!isLocked(element)) startGesture(event, 'move', element)
+  if (locked) return
+  startGesture(
+    event,
+    'move',
+    element,
+    moving.filter((candidate) => candidate !== element)
+  )
 }
 
 function handlePointerMove(event) {
@@ -296,16 +398,19 @@ function handlePointerMove(event) {
 
   // The Plan's own moves, so the grid, Alt and the rotation steps are the same in every view.
   const snap = snaps(event)
-  const changed =
-    gesture.kind === 'move'
-      ? moveDraggedElement(
-          gesture.drag,
-          props.elements,
-          stageFractions(point, stageSize()),
-          props.stage,
-          snap
-        )
-      : rotateDraggedElement(gesture.drag, props.elements, toPlanAxes(point), snap)
+  const { drag } = gesture
+  let changed
+  if (gesture.kind === 'move') {
+    changed = moveDraggedElement(
+      drag,
+      props.elements,
+      stageFractions(point, stageSize()),
+      props.stage,
+      snap
+    )
+  } else {
+    changed = turnDraggedSelection(drag, props.elements, toPlanAxes(point), snap, props.stage)
+  }
   // The element left the plot under the gesture, a reseed or a delete elsewhere.
   if (!changed) endGesture(event)
 }
@@ -316,11 +421,12 @@ function handlePointerUp(event) {
   } else if (
     press &&
     !press.hit &&
+    !press.toggle &&
     !props.readOnly &&
     Math.hypot(event.clientX - press.x, event.clientY - press.y) < CLICK_SLOP
   ) {
-    // A click on empty space clears the selection; an orbit does not.
-    emit('select', null)
+    // A click on empty space clears the selection; an orbit, or a Shift click that missed, does not.
+    emit('select', [])
   }
   press = null
 }
@@ -328,38 +434,52 @@ function handlePointerUp(event) {
 function handleDoubleClick(event) {
   if (props.readOnly || !scene) return
   const id = scene.elementAt(event)
-  if (id) emit('edit-label', id)
+  if (id) emit('double-click', id)
 }
 
-/** The elements the scene draws, in the order Space walks through them. */
-const drawnIds = computed(() =>
-  props.elements.filter((element) => BUILDERS[element.icon]).map((element) => element.id)
+/** Where Space stops among the elements the scene draws: once on a group, as Tab does on the Plan. */
+const drawnStops = computed(() =>
+  selectionStops(props.elements.filter((element) => BUILDERS[element.icon]))
+)
+
+/** The stop the selection is at, or null. */
+const currentStop = computed(
+  () =>
+    drawnStops.value.find((id) =>
+      unitOf(id, props.elements).some((unitId) => selectedIdSet.value.has(unitId))
+    ) ?? null
 )
 
 /**
- * Space selects an element as a click does, then the Plan's keys act on it, so the view works without
- * a pointer too. The camera's keys are OrbitControls', set up by the scene.
+ * Space selects an element, or its group, as a click does, then the Plan's keys act on the selection,
+ * so the view works without a pointer too. The camera's keys are OrbitControls', set up by the scene.
  */
 function handleKeydown(event) {
   if (props.readOnly) return
 
-  const picked = keySelection(event, drawnIds.value, props.selectedElement?.id ?? null)
-  if (picked) {
+  if (isSelectAllKey(event)) {
     event.preventDefault()
-    emit('select', picked)
+    emit(
+      'select',
+      props.elements.map(({ id }) => id)
+    )
     return
   }
 
-  const element = props.selectedElement
-  if (!element) return
+  const picked = keySelection(event, drawnStops.value, currentStop.value)
+  if (picked) {
+    event.preventDefault()
+    emit('select', unitOf(picked, props.elements))
+    return
+  }
 
-  const action = elementKeyAction(event, element, props.stage, props.magnetism)
+  const action = selectionKeyAction(event, selectedElements.value, props.stage, props.magnetism)
   if (!action) return
 
   event.preventDefault()
   // 'delete' and 'edit-label' are the events the editor listens for.
-  if (action.type === 'moved') Object.assign(element, action.position)
-  else emit(action.type, element.id)
+  if (action.type === 'moved') applyPlacements(props.elements, action.placements)
+  else emit(action.type, action.ids ?? action.id)
 }
 
 /** The picker's drag placement, where the pointer meets the deck. */

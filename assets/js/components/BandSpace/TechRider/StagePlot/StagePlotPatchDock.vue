@@ -55,7 +55,7 @@
                 :item="item"
                 :read-only="readOnly"
                 :element-names="elementNames"
-                :highlighted-element-id="highlightedElementId"
+                :highlighted-element-ids="highlightedElementIds"
                 :selectable-links="!readOnly"
                 @row-hover="(elementId) => emit('row-hover', elementId)"
                 @select-element="(elementId) => emit('select-element', elementId)"
@@ -100,7 +100,8 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },
   /** The plot's element names by id, for the rows linked to one. */
   elementNames: { type: Object, default: () => ({}) },
-  highlightedElementId: { type: String, default: null }
+  /** The selected elements' ids (#1536): their rows are tinted, and the first one shown. */
+  highlightedElementIds: { type: Array, default: () => [] }
 })
 
 /**
@@ -204,25 +205,26 @@ function restoreRows(byList) {
   for (const { type } of PLOT_ROW_SECTIONS) editors[type]?.restoreRows(byList)
 }
 
-// A selected element shows its rows: the first tab holding one, unless the open one does, and the
-// first of them inside its panel. Once the page has drawn the rows a place has just added.
+// A selection shows its rows: the first tab holding one, unless the open one does, and the first of
+// them inside its panel. Once the page has drawn the rows a place has just added.
 watch(
-  () => props.highlightedElementId,
-  async (elementId) => {
-    if (!elementId) return
-    activeTab.value = dockListFor(rows.value, elementId, activeTab.value, TAB_LISTS)
+  () => props.highlightedElementIds,
+  async (elementIds) => {
+    if (elementIds.length === 0) return
+    activeTab.value = dockListFor(rows.value, elementIds, activeTab.value, TAB_LISTS)
     await nextTick()
-    revealFirstRow(elementId)
+    revealFirstRow(elementIds)
   },
   { flush: 'post' }
 )
 
 /** Scrolls the panel only: scrollIntoView() would scroll the page away from the stage too. */
-function revealFirstRow(elementId) {
+function revealFirstRow(elementIds) {
+  const ids = new Set(elementIds)
   // The hidden list's rows are there too, not displayed.
-  const row = [
-    ...(dockRef.value?.querySelectorAll(`tr[data-element-id="${CSS.escape(elementId)}"]`) ?? [])
-  ].find((candidate) => candidate.getClientRects().length > 0)
+  const row = [...(dockRef.value?.querySelectorAll('tr[data-element-id]') ?? [])].find(
+    (candidate) => ids.has(candidate.dataset.elementId) && candidate.getClientRects().length > 0
+  )
   const panel = row?.closest('[data-dock-panel]')
   if (!panel) return
 

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { rowMatcher } from '../utils/stagePlotRowSections.js'
 import { useRiderGridCells } from './useRiderGridCells.js'
 
 /**
@@ -8,7 +9,7 @@ import { useRiderGridCells } from './useRiderGridCells.js'
  * its own items, the patch list its stereo and its colour. Typing into the cells is useRiderGridCells.
  *
  * @param {object}   options
- * @param {object}   options.props          the grid's: rows, maxRows, errors, readOnly, elementNames, highlightedElementId
+ * @param {object}   options.props          the grid's: rows, maxRows, errors, readOnly, elementNames, highlightedElementIds
  * @param {function} options.newRow         (values) => a row to add, with its key
  * @param {string[]} [options.renewedFields] what a copy takes from a new row rather than its original
  * @param {function} options.deleteLabel    () => the menu's delete item
@@ -42,8 +43,11 @@ export function useRiderGridRows({
     return row.element_id ? (props.elementNames[row.element_id] ?? null) : null
   }
 
+  // Built once per selection, so every row of the template asks a Set.
+  const isLinkedToSelection = computed(() => rowMatcher(props.highlightedElementIds))
+
   function isHighlighted(row) {
-    return props.highlightedElementId !== null && row.element_id === props.highlightedElementId
+    return isLinkedToSelection.value(row)
   }
 
   function rowHasError(index) {

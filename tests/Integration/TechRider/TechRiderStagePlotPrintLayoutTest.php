@@ -201,6 +201,48 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
     }
 
     /**
+     * A group's label (#1536) is printed once, below the box around its members, on the side the
+     * editor stored, and its members' own labels are not printed while it has one. At 10 m wide a
+     * metre is 18.2 mm: the box runs from 65.884 to 79.716 mm across, the amp's width, and down to
+     * the pedalboard's front edge at 83.333 mm, 0.586 m deep around 78 mm.
+     */
+    public function test_a_group_label_is_printed_once_around_its_members(): void
+    {
+        $result = $this->layOutDocument([
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 10],
+            'elements' => [
+                ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.4, 'y' => 0.5, 'label' => 'Ampli', 'group' => 'g1'],
+                ['id' => 'board', 'icon' => 'pedalboard', 'x' => 0.4, 'y' => 0.6, 'label' => 'Pédalier', 'group' => 'g1'],
+                ['id' => 'mic', 'icon' => 'vocal_mic', 'x' => 0.7, 'y' => 0.6, 'label' => 'Chant'],
+            ],
+            'groups' => [['id' => 'g1', 'label' => 'Guitare 1', 'label_side' => 'below']],
+        ]);
+
+        $this->assertEquals(['guitar_amp' => null, 'pedalboard' => null, 'vocal_mic' => 'Chant'], array_column($result['elements'], 'label', 'icon'));
+        $this->assertSame([
+            ['label' => 'Guitare 1', 'label_side' => 'below', 'label_left' => 72.8, 'label_top' => 84.133],
+        ], $result['group_labels']);
+    }
+
+    /** A group with no label prints nothing of its own: each member keeps its label. */
+    public function test_the_members_of_a_group_without_a_label_keep_theirs(): void
+    {
+        $result = $this->layOutDocument([
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 10],
+            'elements' => [
+                ['id' => 'amp', 'icon' => 'guitar_amp', 'x' => 0.4, 'y' => 0.5, 'label' => 'Ampli', 'group' => 'g1'],
+                ['id' => 'board', 'icon' => 'pedalboard', 'x' => 0.4, 'y' => 0.6, 'label' => 'Pédalier', 'group' => 'g1'],
+            ],
+            'groups' => [['id' => 'g1', 'label' => null]],
+        ]);
+
+        $this->assertSame(['Ampli', 'Pédalier'], array_column($result['elements'], 'label'));
+        $this->assertSame([], $result['group_labels']);
+    }
+
+    /**
      * @return iterable<string, array{string, list<string>, string, string, string}>
      */
     public static function documentLanguageProvider(): iterable
@@ -235,6 +277,18 @@ class TechRiderStagePlotPrintLayoutTest extends KernelTestCase
         $this->assertSame($stageSize, $result['view']['stage_size']);
         $this->assertSame($scale, $result['view']['scale_bar']['label']);
         $this->assertSame($audience, $result['view']['audience']);
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     *
+     * @return array<string, mixed> the page's view
+     */
+    private function layOutDocument(array $document): array
+    {
+        $layout = self::getContainer()->get(TechRiderStagePlotPrintLayout::class);
+
+        return $layout->layout($document, sys_get_temp_dir(), [])['view'];
     }
 
     /**

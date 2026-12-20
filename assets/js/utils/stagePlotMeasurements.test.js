@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { toFraction } from '../constants/stagePlot.js'
 import {
+  boxGaps,
   edgeGaps,
   endTicks,
   footprintCorners,
@@ -10,7 +11,9 @@ import {
   isNewGap,
   measurements,
   measurementsFor,
-  positionAtGap
+  positionAtGap,
+  selectionBox,
+  selectionMeasurements
 } from './stagePlotMeasurements.js'
 
 const STAGE = { width: 8, depth: 6 }
@@ -318,6 +321,60 @@ describe('endTicks', () => {
           { x: 2, y: 1.045 }
         ]
       ]
+    )
+  })
+})
+
+describe('a selection measured by its box (#1536)', () => {
+  const icons = {
+    guitar_amp: { is_resizable: false, footprint_width: 0.6, footprint_depth: 0.4 },
+    riser: {
+      is_resizable: true,
+      size_ranges: { width: { min: 0.5, max: 12 }, depth: { min: 0.5, max: 12 } }
+    }
+  }
+  // 8 m by 4 m: the first amp at (2, 2), the second at (3, 2) turned a quarter, the riser at (6, 2).
+  const DOC_STAGE = { width: 8, aspect_ratio: 2 }
+  const amp = { id: 'amp', icon: 'guitar_amp', x: 0.25, y: 0.5, rotation: 0 }
+  const turned = { id: 'turned', icon: 'guitar_amp', x: 0.375, y: 0.5, rotation: 90 }
+  const riser = { id: 'riser', icon: 'riser', x: 0.75, y: 0.5, width: 2, depth: 2 }
+
+  it('is the box around every turned footprint, its gaps read as the position fields read them', () => {
+    const box = selectionBox([amp, turned], icons, DOC_STAGE)
+
+    assert.deepEqual(rounded({ x: box.left, y: box.back }), { x: 1.7, y: 1.7 })
+    assert.deepEqual(rounded({ x: box.right, y: box.front }), { x: 3.2, y: 2.3 })
+    const gaps = boxGaps(box, DOC_STAGE)
+    assert.deepEqual(rounded({ x: gaps.left, y: gaps.front }), { x: 1.7, y: 1.7 })
+  })
+
+  it('measures the box to each edge, and to the nearest element outside it', () => {
+    const { lines, outline } = selectionMeasurements(
+      [amp, turned],
+      [amp, turned, riser],
+      icons,
+      DOC_STAGE
+    )
+
+    assert.deepEqual(outline.map(rounded), [
+      { x: 1.7, y: 1.7 },
+      { x: 3.2, y: 1.7 },
+      { x: 3.2, y: 2.3 },
+      { x: 1.7, y: 2.3 }
+    ])
+    assert.deepEqual(linesBySide(lines), {
+      left: { from: { x: 0, y: 2 }, to: { x: 1.7, y: 2 }, length: 1.7 },
+      right: { from: { x: 3.2, y: 2 }, to: { x: 8, y: 2 }, length: 4.8 },
+      back: { from: { x: 2.45, y: 0 }, to: { x: 2.45, y: 1.7 }, length: 1.7 },
+      front: { from: { x: 2.45, y: 2.3 }, to: { x: 2.45, y: 4 }, length: 1.7 },
+      neighbour: { from: { x: 3.2, y: 1.7 }, to: { x: 5, y: 1.7 }, length: 1.8 }
+    })
+  })
+
+  it('measures one element as measurementsFor() does, turned outline included', () => {
+    assert.deepEqual(
+      selectionMeasurements([turned], [amp, turned, riser], icons, DOC_STAGE),
+      measurementsFor(turned, [amp, turned, riser], icons, DOC_STAGE)
     )
   })
 })

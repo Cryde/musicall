@@ -315,6 +315,7 @@
     "text_description": "Text description of the plot ({count})",
     "empty_stage": "The stage is empty.",
     "too_many_elements": "A stage plot cannot have more than {max} items.",
+    "too_many_groups": "A stage plot cannot have more than {max} groups.",
     "icons_failed": "The icons could not be loaded: {message}",
     "element_description": "{name}, {position}",
     "element_description_locked": "{name}, {position}, locked",
@@ -332,7 +333,10 @@
     "panel_patch": "Patch",
     "panel_patch_hint": "Show or hide the patch list and backline",
     "magnetism": "Snap",
-    "magnetism_hint": "Align items on a 10 cm grid (Alt inverts)"
+    "magnetism_hint": "Align items on a 10 cm grid (Alt inverts)",
+    "group_size": "{count} item | {count} items",
+    "group_description": "Group \"{label}\", {elements}, {position}",
+    "group_description_unlabelled": "Group of {elements}, {position}"
   },
   "lineups": {
     "title": "Start from a line-up",
@@ -359,7 +363,11 @@
     "placed_backline": "{count} backline row | {count} backline rows",
     "placed_lineup": "Added to the plot: \"{lineup}\", {elements}.",
     "placed_lineup_with_rows": "{lineup}: {elements}, {rows}.",
-    "placed_elements": "{count} item | {count} items"
+    "placed_elements": "{count} item | {count} items",
+    "removed_several": "Removed from the plot: {elements}.",
+    "removed_several_with_rows": "Removed from the plot: {elements}, with {rows}.",
+    "placed_several": "Added to the plot: {elements}.",
+    "placed_several_with_rows": "{elements}: {rows}."
   },
   "stage_position": {
     "back_left": "back left",
@@ -377,7 +385,9 @@
     "rotate": "Rotate {element}, currently {degrees} degrees",
     "rotate_tooltip": "Snap to the next quarter turn",
     "audience": "Audience",
-    "help": "Drag an icon from the list, or select it and press Enter. With Snap on, an item lands on a 10 cm grid and turns in 15° steps; Alt inverts it for one drag, drop or turn. Arrow keys move 10 cm, Shift + arrows 50 cm, Alt + arrows 1 cm off the grid, Delete to remove, Esc to deselect. On the selected item, the top left handle sets the angle and the top right button snaps it to the next quarter turn. A riser or a rug is sized with the handles on its right and bottom edges, a backdrop with the one on its right edge. Lock, in the properties, pins an item: it no longer moves, turns or resizes, and a padlock replaces its handles."
+    "help": "Drag an icon from the list, or select it and press Enter. With Snap on, an item lands on a 10 cm grid and turns in 15° steps; Alt inverts it for one drag, drop or turn. Arrow keys move 10 cm, Shift + arrows 50 cm, Alt + arrows 1 cm off the grid, Delete to remove, Esc to deselect. On the selected item, the top left handle sets the angle and the top right button snaps it to the next quarter turn. A riser or a rug is sized with the handles on its right and bottom edges, a backdrop with the one on its right edge. Lock, in the properties, pins an item: it no longer moves, turns or resizes, and a padlock replaces its handles.",
+    "turn_selection": "Turn the selection a quarter turn",
+    "help_selection": "Shift or Ctrl + click adds an item to the selection or takes it out, a drag from an empty part of the stage selects the items inside the frame and Ctrl + A selects them all: the selection moves and turns as one. An item of a group selects the whole group; a double click selects it alone, Esc goes back to the group."
   },
   "stage_3d": {
     "view_switch": "Stage plot view",
@@ -388,7 +398,8 @@
     "lights_hint": "Turn the lights on the stage on or off",
     "label": "Stage plot in 3D, {count} items. Space selects the next item, then the arrow keys move it. I, J, K and L move the view, with Shift to orbit the stage.",
     "help": "Drag an item to move it and the ring around the selected item to turn it: with Snap on, on a 10 cm grid and in 15° steps, Alt inverting it for that gesture. A locked item does not move. Drag anywhere else to orbit the stage, scroll or pinch to zoom. From the keyboard, Space selects the next item (Shift + Space the previous one), arrow keys move it 10 cm (Shift + arrows 50 cm, Alt + arrows 1 cm), Enter edits its label, Delete removes it, Esc deselects it. I, J, K and L move the view, Shift + I, J, K or L orbits the stage.",
-    "load_failed": "The 3D view could not be loaded. The plan is still available."
+    "load_failed": "The 3D view could not be loaded. The plan is still available.",
+    "help_selection": "Shift + click adds an item to the selection or takes it out, Ctrl + A selects them all, and the ring around the selection turns it as one. An item of a group selects the whole group; a double click selects it alone, Esc goes back to the group."
   },
   "stage_size": {
     "title": "Stage",
@@ -423,6 +434,46 @@
       "one_tom": "1 tom",
       "two_toms": "2 toms"
     }
+  },
+  "selection": {
+    "label": "Selected items",
+    "title": "Selection",
+    "count": "{count} item selected | {count} items selected",
+    "group": "Group",
+    "group_hint": "A group is selected, moved and turned as one",
+    "align": "Align",
+    "align_across": "Align across",
+    "align_depth": "Align in depth",
+    "align_left": "Left",
+    "align_centre": "Centre",
+    "align_right": "Right",
+    "align_back": "Back",
+    "align_middle": "Middle",
+    "align_front": "Front",
+    "distribute": "Distribute",
+    "distribute_x": "Across",
+    "distribute_y": "In depth",
+    "distribute_hint": "The first and the last stay where they are, the others are spaced evenly between their centres. A group counts as one.",
+    "duplicate_aria": "Duplicate the {count} selected items",
+    "remove_aria": "Remove the {count} selected items"
+  },
+  "group": {
+    "label": "Selected group",
+    "title": "Group",
+    "label_field": "Group label",
+    "label_hint": "Replaces its items' labels on the plan and the PDF. Empty, each keeps its own.",
+    "rotation_aria": "Rotation of the group",
+    "ungroup": "Ungroup",
+    "members": "Items of the group",
+    "select_member": "Select alone",
+    "select_member_aria": "Select \"{name}\" alone",
+    "leave": "Take out of the group",
+    "leave_aria": "Take \"{name}\" out of the group",
+    "remove_member_aria": "Remove \"{name}\"",
+    "duplicate_aria": "Duplicate the group",
+    "remove_aria": "Remove the group and its items",
+    "size": "{width} × {depth} m",
+    "width": "{width} m wide"
   },
   "legend": {
     "title": "Legend",
