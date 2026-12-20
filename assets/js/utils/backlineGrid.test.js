@@ -4,7 +4,9 @@ import {
   backlineGridRowFrom,
   backlinePayloadRowFrom,
   blankBacklineRow,
-  firstBacklineProblem
+  firstBacklineProblem,
+  setProvider,
+  sharedProvider
 } from './backlineGrid.js'
 
 /**
@@ -91,5 +93,33 @@ describe('firstBacklineProblem', () => {
 
   it('points at a row without a name, blank text included', () => {
     assert.deepEqual(firstBacklineProblem([row({ name: '   ' })]), { index: 0, field: 'name' })
+  })
+})
+
+describe('« Fourni par le groupe » (#1539)', () => {
+  const line = (element_id, provided_by) => ({ ...blankBacklineRow(), element_id, provided_by })
+  const ofKick = (row) => row.element_id === 'kick'
+
+  it("reads on only while every line is the band's", () => {
+    assert.equal(sharedProvider([line('kick', 'band'), line('kick', 'band')]), 'band')
+    assert.equal(sharedProvider([line('kick', 'band'), line('kick', 'venue')]), null)
+    assert.equal(sharedProvider([line('kick', 'venue')]), 'venue')
+    assert.equal(sharedProvider([]), null)
+  })
+
+  it('sets every line of the element to the band, then back to the organiser, and no other', () => {
+    const rows = [line('kick', 'venue'), line('kick', 'band'), line('snare', 'venue')]
+
+    setProvider(rows, ofKick, 'band')
+    assert.deepEqual(
+      rows.map((row) => row.provided_by),
+      ['band', 'band', 'venue']
+    )
+
+    setProvider(rows, ofKick, 'venue')
+    assert.deepEqual(
+      rows.map((row) => row.provided_by),
+      ['venue', 'venue', 'venue']
+    )
   })
 })

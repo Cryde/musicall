@@ -63,6 +63,13 @@
               </label>
             </div>
           </fieldset>
+          <!-- Under its lines: they are what it sets, all at once (#1539). -->
+          <StagePlotBandProvidesSwitch
+            v-if="section.lists.includes('backline') && lines.length > 0"
+            :lines="lines"
+            :read-only="readOnly"
+            @set="(provider) => emit('provide', provider)"
+          />
         </template>
       </template>
 
@@ -79,6 +86,7 @@ import Checkbox from 'primevue/checkbox'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PLOT_ROW_SECTIONS } from '../../../../constants/plotRowSections.js'
+import StagePlotBandProvidesSwitch from './StagePlotBandProvidesSwitch.vue'
 
 /**
  * The patch list and backline rows the selected element suggests (#1466, #1467). Ticked means the
@@ -92,10 +100,13 @@ const props = defineProps({
   hints: { type: Array, default: () => [] },
   /** The lists the rider has a section for, among `inputs`, `outputs` and `backline`. */
   availableLists: { type: Array, default: () => [] },
+  /** Its lines of backline, which « Fourni par le groupe » sets (#1539). */
+  lines: { type: Array, default: () => [] },
   readOnly: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['toggle', 'remove'])
+/** `provide` with the provider every one of its lines of backline takes (#1539). */
+const emit = defineEmits(['toggle', 'remove', 'provide'])
 
 const { t } = useI18n()
 const uid = useId()

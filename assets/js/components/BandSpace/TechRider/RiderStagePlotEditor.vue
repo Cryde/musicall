@@ -267,9 +267,18 @@
               :suggestions="selectedSuggestions"
               :hints="selectedHints"
               :available-lists="availableLists"
+              :lines="selectedLines"
               :read-only="readOnly"
               @toggle="toggleSuggestion"
               @remove="removeHintRow"
+              @provide="provideSelectedLines"
+            />
+            <!-- A group or a selection: over every member's lines, a drummer's whole kit (#1539). -->
+            <StagePlotBandProvidesSwitch
+              v-else-if="selectedElements.length > 1 && selectedLines.length > 0"
+              :lines="selectedLines"
+              :read-only="readOnly"
+              @set="provideSelectedLines"
             />
             <StagePlotLegendEditor
               :legend="legend"
@@ -315,6 +324,7 @@ import {
   reactive,
   ref,
   shallowRef,
+  toRaw,
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -382,7 +392,8 @@ import {
   ROW_LISTS,
   renamedLines,
   suggestedRows,
-  suggestionsFor
+  suggestionsFor,
+  versionRows
 } from '../../../utils/stagePlotPatch.js'
 import {
   linkedRowsBySection,
@@ -403,6 +414,7 @@ import {
   unitOf
 } from '../../../utils/stagePlotSelection.js'
 import { isWebglAvailable } from '../../../utils/webglSupport.js'
+import StagePlotBandProvidesSwitch from './StagePlot/StagePlotBandProvidesSwitch.vue'
 import StagePlotCanvas from './StagePlot/StagePlotCanvas.vue'
 import StagePlotElementInspector from './StagePlot/StagePlotElementInspector.vue'
 import StagePlotElementPatch from './StagePlot/StagePlotElementPatch.vue'
@@ -449,6 +461,13 @@ const PLACED_ROWS_KEYS = {
   inputs: 'band_space_tech_rider.history.placed_inputs',
   outputs: 'band_space_tech_rider.history.placed_outputs',
   backline: 'band_space_tech_rider.history.placed_backline'
+}
+
+/** The toast after a new version, by what its rows did (#1539). */
+const VERSION_ROWS_KEYS = {
+  added: 'band_space_tech_rider.history.version_rows_added',
+  removed: 'band_space_tech_rider.history.version_rows_removed',
+  both: 'band_space_tech_rider.history.version_rows_added_removed'
 }
 
 /** The toast after a place or a removal, for one element or several, naming their rows or not. */
@@ -726,6 +745,17 @@ function removeHintRow({ elementId, list, key }) {
   recordStep(() => removeRowsOf(list, rowMatcher([elementId], key)))
 }
 
+/** The lines of backline of the selected elements, which « Fourni par le groupe » sets (#1539). */
+const selectedLines = computed(() =>
+  (plotRows.value.backline ?? []).filter(rowMatcher(selectedIds.value))
+)
+
+/** « Fourni par le groupe », one step: every line of the selection the band's, or the organiser's. */
+function provideSelectedLines(provider) {
+  const matches = rowMatcher(selectedIds.value)
+  recordStep(() => dockRef.value?.provideBacklineRows(matches, provider))
+}
+
 /**
  * An element's lines name its new size, version or properties, unless the band named them (#1490,
  * #1528, #1537). `previous` is the element before, whole or only what changed.
@@ -979,13 +1009,19 @@ function recordPlace(place, announce, { selectAll = false, tickedInputs = new Ma
   if (placed.length > 0) announce(placed)
 }
 
-/** « 9 entrées, 2 retours, 3 lignes de backline » for the rows `placed` brought, or '' for none. */
-function placedRowsText(placed) {
-  const ids = placed.map(({ id }) => id)
-
-  return placedCounts(plotRows.value, ids)
+/** « 9 entrées, 2 retours, 3 lignes de backline » for the rows of `ids` in `rowsByList`, or '' for none. */
+function rowCountsText(rowsByList, ids) {
+  return placedCounts(rowsByList, ids)
     .map(({ list, count }) => t(PLACED_ROWS_KEYS[list], count))
     .join(', ')
+}
+
+/** The rows `placed` brought, counted. */
+function placedRowsText(placed) {
+  return rowCountsText(
+    plotRows.value,
+    placed.map(({ id }) => id)
+  )
 }
 
 /** « Batterie : 9 entrées, 2 retours, 3 lignes de backline », or « 3 éléments : ... » for several. */
@@ -1140,6 +1176,12 @@ function updateElement({ id, ...patch }) {
   const element = elements.find((candidate) => candidate.id === id)
   if (!element) return
 
+  if ('variant' in patch) changeVersion(element, patch.variant)
+  else applyPatch(element, patch)
+}
+
+/** Writes `patch` on an element, its lines renamed after it, and returns the element as it was. */
+function applyPatch(element, patch) {
   const previous = { ...element }
   Object.assign(element, patch)
   // A new version keeps only the properties it has (#1537): a kick down to one tom loses the second's.
@@ -1147,6 +1189,67 @@ function updateElement({ id, ...patch }) {
   const model = modelOf(element, iconsBySlug.value)
   if ('variant' in patch && model) element.props = propsUnder(model.properties, element.props)
   if (NAMING_FIELDS.some((field) => field in patch)) followRenamedLines(element, previous)
+
+  return previous
+}
+
+/**
+ * A new version, one step with the rows it brings and those it takes (#1539), which a toast names. A
+ * row the band renamed stays.
+ */
+function changeVersion(element, variant) {
+  let added = {}
+  let removed = {}
+  recordStep(() => {
+    const previous = applyPatch(element, { variant })
+    const change = versionRows(element, previous, plotWith(plotRows.value))
+    // The very row versionRows() judged by its name: a second row of the same key stays.
+    const doomed = new Set(
+      change.removed.map(({ list, key }) =>
+        toRaw(linkedRow(plotRows.value[list] ?? [], element.id, key))
+      )
+    )
+    const isRemoved = (row) => doomed.has(toRaw(row))
+    removed = rowsWhere(isRemoved)
+    dockRef.value?.removeRows(isRemoved)
+    if (change.added.length === 0) return
+
+    // After the removal, so a new line takes the provider of the lines its element keeps.
+    dockRef.value.addRows(suggestedRows(change.added, plotWith(plotRows.value)))
+    // Read back from the dock: a list without a section, or a full one, took none.
+    const addedKeys = new Set(change.added.map(({ suggestion }) => listKey(suggestion)))
+    const isLinked = rowMatcher([element.id])
+    added = rowsWhere(
+      (row, list) => isLinked(row) && addedKeys.has(listKey({ list, key: row.suggestion }))
+    )
+  })
+  announceVersionRows(element, added, removed)
+}
+
+const listKey = ({ list, key }) => `${list}:${key}`
+
+/** The rows of each list on screen that `test` accepts, by list. */
+function rowsWhere(test) {
+  return Object.fromEntries(
+    Object.entries(plotRows.value).map(([list, rows]) => [
+      list,
+      rows.filter((row) => test(row, list))
+    ])
+  )
+}
+
+/** « Grosse caisse » change de version : 2 entrées, 1 ligne de backline en plus. */
+function announceVersionRows(element, added, removed) {
+  const ids = [element.id]
+  const params = {
+    element: elementName(element, iconsBySlug.value),
+    added: rowCountsText(added, ids),
+    removed: rowCountsText(removed, ids)
+  }
+  if (!params.added && !params.removed) return
+
+  const key = params.added && params.removed ? 'both' : params.added ? 'added' : 'removed'
+  offerUndo(t(VERSION_ROWS_KEYS[key], params))
 }
 
 /**

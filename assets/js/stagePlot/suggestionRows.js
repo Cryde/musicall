@@ -28,3 +28,11 @@ export const backline = (key, name, { qty = 1, checked = true, former = null } =
   checked,
   ...(former ? { former } : {})
 })
+
+/** An entry's rows on its stand or table, and its `no_stand` version's: all but the line `standKey` (#1539). */
+export const onItsStand = (rows, standKey) => ({
+  items: rows,
+  variants: {
+    no_stand: rows.filter((row) => !(row.list === 'backline' && row.key === standKey))
+  }
+})

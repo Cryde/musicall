@@ -39,18 +39,19 @@ warns when it finds another.
 ## Formats, and their weight
 
 The pictures are committed, so the script warns when they pass 5 MiB (5,242,880 bytes) together,
-the manifest included. 140 models (135 icons and 5 kick drum variants) weigh 4,234,707 bytes
-(4.04 MiB): 1,008,173 bytes (0.96 MiB) under the budget, room for about 33 more models at today's
-average of 30,248 bytes (#1538).
+the manifest included. 149 models (135 icons and 14 variants) weigh 4,346,783 bytes (4.15 MiB):
+896,097 bytes (0.85 MiB) under the budget, room for about 30 more models at today's average of
+29,173 bytes (#1539). A variant weighs less than an icon, having no tile: from 7,818 bytes for the
+pad sampler without its stand to 21,332 for the DJ controller without its table.
 
 | Set | Format | Bytes |
 |---|---|---|
-| `plan/light` | lossless WebP, by cwebp | 2,510,452 |
-| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,202,982 |
-| `plan/ink` | lossless WebP, by cwebp | 308,678 |
+| `plan/light` | lossless WebP, by cwebp | 2,578,648 |
+| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,238,994 |
+| `plan/ink` | lossless WebP, by cwebp | 315,814 |
 | `thumb` | lossy WebP, 168 pixels square | 202,522 |
-| `manifest.json` | JSON, counted in the budget too | 10,073 |
-| Total | | 4,234,707 |
+| `manifest.json` | JSON, counted in the budget too | 10,805 |
+| Total | | 4,346,783 |
 
 - **The light fill and the ink mask are lossless**, because the PDF reads them with GD, which tints
   the ink and puts a resizable element's slices together: every pixel has to come back as it was drawn. GD reads
@@ -91,10 +92,13 @@ picture size, so the editor needs no pixel arithmetic of its own.
 ## Variants (#1528)
 
 An entry may come in versions, which an element names as `variant`: a kick drum with a double pedal,
-with one or two rack toms. The choices « Propriétés » offers live in the family's `catalogue.js`
-(`VARIANTS`), each option away from the default joined in order to name the variant
-(`stagePlot/variants.js`), and `TechRiderStagePlotIcon::variants()` lists the same names. An element
-without the key is the default model, as every plot saved before.
+with one or two rack toms, a rack in 2U to 12U, gear without its stand (#1539). The choices
+« Propriétés » offers are written once in `stagePlot/variantChoices.js`, and a family's
+`catalogue.js` names the ones each of its entries offers (`VARIANTS`). Each option away from the
+default, joined in order, names the variant (`stagePlot/variants.js`), and
+`TechRiderStagePlotIcon::variants()` lists the same names. The manifest pins the two: `registry.test.js`
+compares it with the JS models, `TechRiderStagePlotIconArtworkTest` with the enum. An element without
+the key is the default model, as every plot saved before.
 
 Each variant is a model of its own, filed as `{slug}.{variant}`: its three plan pictures and its
 manifest entry take that name, and the catalogue serves them under the entry's `variants`. It has no

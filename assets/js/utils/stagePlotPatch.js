@@ -1,3 +1,4 @@
+import { DEFAULT_BACKLINE_PROVIDER } from '../constants/techRiderBacklineColumns.js'
 import {
   DI_TYPES,
   MONITOR_TYPES,
@@ -299,6 +300,46 @@ export function renamedLines(element, previous, plot) {
   })
 }
 
+/** A row's place in its element's suggestions, `list:key`. */
+const suggestionKey = ({ list, key }) => `${list}:${key}`
+
+/**
+ * The rows a new version adds and removes (#1539), so a kick down to no tom loses its toms' rows; a row
+ * the band renamed is theirs and stays. `previous` is the element before, whole or only what changed.
+ */
+export function versionRows(element, previous, plot) {
+  const before = { ...element, ...previous }
+  const language = languageOf(plot)
+  const old = suggestionsFor(before, plot.iconsBySlug, plot.stage, language, plot.elements)
+  const oldKeys = new Set(old.map(suggestionKey))
+  const newKeys = new Set(
+    suggestionsFor(element, plot.iconsBySlug, plot.stage, language, plot.elements).map(
+      suggestionKey
+    )
+  )
+  // A kit's input keeps the name it had alone when it was placed before its group was.
+  const alone = suggestionsFor(before, plot.iconsBySlug, plot.stage, language)
+  const namesOf = (suggestion) =>
+    [suggestion, alone[suggestion.index]].flatMap(({ name, former }) => [name, former ?? name])
+
+  const added = placedEntries([element], plot).filter(
+    ({ suggestion }) =>
+      !oldKeys.has(suggestionKey(suggestion)) &&
+      !hasRow(plot, element, suggestion.list, suggestion.key)
+  )
+  const removed = old
+    .filter((was) => {
+      const row = linkedRow(plot.rows[was.list] ?? [], element.id, was.key)
+
+      return (
+        !newKeys.has(suggestionKey(was)) && row !== null && isPlotName(row.name ?? '', namesOf(was))
+      )
+    })
+    .map(({ list, key }) => ({ list, key }))
+
+  return { added, removed }
+}
+
 function distanceBetween(a, b, stage) {
   const [from, to] = [toMetres(a, stage), toMetres(b, stage)]
 
@@ -559,22 +600,53 @@ function compareOrder(a, b) {
   return 0
 }
 
+/** « BACK VOX 2 »: `name` told apart from the rows already bearing it, which isPlotName() reads back. */
+const numberedName = (name, n) => `${name} ${n}`
+
 /** Two « BACK VOX » become « BACK VOX » and « BACK VOX 2 », so the console's scribble strips tell them apart. */
 function uniqueName(name, rows) {
   const taken = new Set(rows.map((row) => (row.name ?? '').toLocaleUpperCase('fr-FR')))
   if (!taken.has(name.toLocaleUpperCase('fr-FR'))) return name
   let n = 2
-  while (taken.has(`${name} ${n}`.toLocaleUpperCase('fr-FR'))) n++
+  while (taken.has(numberedName(name, n).toLocaleUpperCase('fr-FR'))) n++
 
-  return `${name} ${n}`
+  return numberedName(name, n)
 }
 
-/** A line of backline counts its gear, and the organiser provides it until the band says otherwise. */
-function backlineRowFrom(element, suggestion) {
+/**
+ * Whether `name` is one of `names` the plot gave a row, or one of them as uniqueName() numbers it. A
+ * band's own « TOM 3 » beside a plot's « TOM » reads as the plot's too.
+ */
+function isPlotName(name, names) {
+  return names.some((given) => {
+    const numbered = numberedName(given, '')
+
+    return (
+      name === given || (name.startsWith(numbered) && /^\d+$/.test(name.slice(numbered.length)))
+    )
+  })
+}
+
+/**
+ * The provider each element's lines of backline share, by element id, null for an element whose lines
+ * name several (#1539).
+ */
+function sharedProviders(lines) {
+  const providers = new Map()
+  for (const { element_id: id, provided_by: provider } of lines) {
+    providers.set(id, providers.has(id) && providers.get(id) !== provider ? null : provider)
+  }
+
+  return providers
+}
+
+/** A line of backline counts its gear, provided by `provider`. */
+function backlineRowFrom(element, suggestion, provider) {
   return {
     ...blankBacklineRow(),
     name: suggestion.name,
     quantity: suggestion.qty ?? 1,
+    provided_by: provider,
     element_id: element.id,
     suggestion: suggestion.key
   }
@@ -604,6 +676,8 @@ function rowFrom(element, suggestion) {
 export function suggestedRows(entries, plot) {
   const added = Object.fromEntries(ROW_LISTS.map((list) => [list, []]))
   const places = placesOf(plot.elements)
+  // A new line takes the provider its element's other lines share, else the organiser's (#1539).
+  const providers = sharedProviders(plot.rows.backline ?? [])
   const ordered = entries
     .map((entry) => ({ entry, order: orderOf(entry, plot, places) }))
     .sort((a, b) => compareOrder(a.order, b.order))
@@ -611,7 +685,8 @@ export function suggestedRows(entries, plot) {
   for (const { entry } of ordered) {
     const { element, suggestion } = entry
     if (suggestion.list === 'backline') {
-      added.backline.push(backlineRowFrom(element, suggestion))
+      const provider = providers.get(element.id) ?? DEFAULT_BACKLINE_PROVIDER
+      added.backline.push(backlineRowFrom(element, suggestion, provider))
       continue
     }
     const taken = [...(plot.rows[suggestion.list] ?? []), ...added[suggestion.list]]

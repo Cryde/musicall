@@ -17,7 +17,43 @@ import {
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
 import { MAT, std } from '../../materials.js'
-import { speakerGrille } from '../../textures.js'
+import { rackFace, speakerGrille } from '../../textures.js'
+import { choicesIn } from '../../variants.js'
+import { VARIANTS } from './catalogue.js'
+
+/**
+ * A rack case in metres (#1539): 44.45 mm a unit, and the lids and rails around them, as on the 12U
+ * drawn before. Its face is painted over all but `faceMargin` of its height.
+ */
+const RACK = { w: 0.56, d: 0.52, unit: 0.04445, case: 0.1266, faceMargin: 0.07 }
+
+/** A rack's height in units, as the options of its « Taille » name it: `12u`. */
+const unitsOf = (size) => Number.parseInt(size, 10)
+
+/** How tall the 12U's face is painted, in pixels: a smaller face is as dense. */
+const FACE_PIXELS_12U = 560
+
+/** From 8U up a rack rolls on casters; a smaller one sits on a table or a stand, on its corners. */
+const CASTERS_FROM = 8
+
+/** A rack's case: its height `h` and the height `y` it stands at, on its casters or on its corners. */
+export function rackCase(units) {
+  const onCasters = units >= CASTERS_FROM
+
+  return { h: RACK.case + units * RACK.unit, y: onCasters ? 0.05 : 0.005, onCasters }
+}
+
+/** How tall a rack's face is painted, in metres. */
+const faceHeight = (units) => rackCase(units).h - RACK.faceMargin
+
+/** The units of a rack of each height, from the top: two rows of XLR first, as on a stagebox. */
+const RACK_LAYOUTS = {
+  2: ['xlr'],
+  4: ['xlr', 'screen', 'display'],
+  6: ['xlr', 'screen', 'xlr', 'display'],
+  8: ['xlr', 'screen', 'xlr', 'display', 'display', 'blank'],
+  12: ['xlr', 'screen', 'xlr', 'display', 'display', 'vents', 'blank', 'power']
+}
 
 // Each baffle's grille, in metres: the speakers painted behind it where they sit.
 const PA_GRILLE = { w: 0.4, h: 0.66 }
@@ -38,7 +74,18 @@ const M = lazyRecord({
         metal: '#17181b',
         cones: [{ x: 0, y: 0, r: 0.23 }]
       })
-    })
+    }),
+  // A face per height, as dense as the 12U's, so its units are not stretched.
+  ...Object.fromEntries(
+    Object.entries(RACK_LAYOUTS).map(([units, layout]) => [
+      `rack${units}`,
+      () => {
+        const pixels = Math.round((FACE_PIXELS_12U * faceHeight(Number(units))) / faceHeight(12))
+
+        return std('#ffffff', 0.6, 0.2, { map: rackFace(layout, pixels) })
+      }
+    ])
+  )
 })
 
 function buildVocalMic(root) {
@@ -212,14 +259,21 @@ function buildMixingDesk(root) {
   add(inner, new THREE.PlaneGeometry(0.38, 0.22), MAT.deskScreen, 0, top + 0.29, -0.254)
 }
 
-function buildIoRack(root) {
-  casters(root, 0.22, 0.2)
-  const w = 0.56
-  const h = 0.66
-  const d = 0.52
-  const y = 0.05
+/** « Rack I/O » in each of its heights (#1539): a stagebox case, on casters from 8U up. */
+function buildIoRack(root, { variant = null }) {
+  const units = unitsOf(choicesIn(VARIANTS.io_rack, variant).rack_size)
+  const { h, y, onCasters } = rackCase(units)
+  if (onCasters) casters(root, 0.22, 0.2)
+  const { w, d } = RACK
   carryingTop(add(root, rboxG(w, h, d, 0.02), MAT.tolex, 0, y + h / 2, 0))
-  add(root, new THREE.PlaneGeometry(w - 0.06, h - 0.07), MAT.rack, 0, y + h / 2, d / 2 + 0.002)
+  add(
+    root,
+    new THREE.PlaneGeometry(w - 0.06, faceHeight(units)),
+    M[`rack${units}`],
+    0,
+    y + h / 2,
+    d / 2 + 0.002
+  )
   for (const sx of [-1, 1]) {
     for (const sy of [0, 1]) {
       for (const sz of [-1, 1]) {

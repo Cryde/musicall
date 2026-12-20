@@ -1,3 +1,5 @@
+import { choicesOf } from '../../variantChoices.js'
+
 export const TAGS = {
   dj_decks: {
     fr: 'dj platines vinyles table mixage',
@@ -16,3 +18,10 @@ export const TAGS = {
     en: 'drum machine beat box rhythm machine step sequencer 16 steps groovebox electro techno'
   }
 }
+
+/** The choices an entry's element offers in « Propriétés »: on its stand or table, or alone (#1539). */
+export const VARIANTS = choicesOf({
+  dj_controller: ['support'],
+  sampler: ['support'],
+  drum_machine: ['support']
+})

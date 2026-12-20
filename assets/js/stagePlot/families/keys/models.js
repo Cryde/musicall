@@ -21,6 +21,8 @@ import {
 import { lazyRecord } from '../../lazyRecord.js'
 import { MAT, std } from '../../materials.js'
 import { canvasTexture, circle, knobRing, woodGrain } from '../../textures.js'
+import { isOnStand } from '../../variants.js'
+import { VARIANTS } from './catalogue.js'
 
 // A white key's width: a keybed's size follows from its number of white keys.
 const WHITE_KEY = 0.0235
@@ -880,12 +882,22 @@ function buildElectricPiano(root) {
   centreFootprint(model)
 }
 
-/** « Synthétiseur »: a compact 37-key analog synth with wooden cheeks, on a single-tier column stand. */
-function buildSynth(root) {
+/**
+ * « Synthétiseur »: a compact 37-key analog synth with wooden cheeks, on a single-tier column stand, or
+ * alone (#1539).
+ */
+function buildSynth(root, { variant = null }) {
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
-  // The stand: a cross foot, a telescopic column, two arms.
+  const base = isOnStand(VARIANTS.synth, variant) ? 0.8025 : 0
+  if (base) synthStand(inner)
+  synth(inner, base)
+  centreFootprint(model)
+}
+
+/** A column stand: a cross foot, a telescopic column, two arms. */
+function synthStand(inner) {
   add(inner, rboxG(0.64, 0.035, 0.06, 0.012), MAT.plastic, 0, 0.0175, -0.06)
   add(inner, rboxG(0.06, 0.035, 0.5, 0.012), MAT.plastic, 0, 0.0175, 0.0)
   for (const x of [-0.31, 0.31])
@@ -895,8 +907,10 @@ function buildSynth(root) {
   tube(inner, [0, 0.5, -0.06], [0, 0.76, -0.06], 0.019, MAT.steel, 14)
   add(inner, boxG(0.46, 0.035, 0.05), MAT.plastic, 0, 0.775, -0.06)
   for (const x of [-0.21, 0.21]) add(inner, boxG(0.04, 0.025, 0.38), MAT.plastic, x, 0.79, 0.0)
-  // The synth on the arms: a body sunk at the front for the keys, a panel rising toward the back.
-  const base = 0.8025
+}
+
+/** The synth, its underside at `base`: a body sunk at the front for the keys, a panel rising behind. */
+function synth(inner, base) {
   const width = 0.617
   const profile = [
     [0.18, 0],
@@ -956,7 +970,6 @@ function buildSynth(root) {
       add(panel, cylG(0.0115, 0.013, 0.018, 14), MAT.silver, kx, 0.009, kz)
     }
   }
-  centreFootprint(model)
 }
 
 /** Pleated bellows along x from x0 to x1: rings alternately at full size and drawn in by `depth`, flat-shaded. */
@@ -1094,10 +1107,16 @@ function buildKeyboardStand(root) {
   add(root, cylG(0.03, 0.03, 0.27, 12), MAT.steel, 0, 0.42, 0, Math.PI / 2)
 }
 
-function buildKeyboard(root) {
+/** « Clavier »: a stage keyboard on an X stand, or alone (#1539). */
+function buildKeyboard(root, { variant = null }) {
   const inner = facingUpstage(root)
-  buildKeyboardStand(inner)
-  const y = 0.85
+  const y = isOnStand(VARIANTS.keyboard, variant) ? 0.85 : 0
+  if (y) buildKeyboardStand(inner)
+  keyboard(inner, y)
+}
+
+/** The keyboard, its underside at `y`. */
+function keyboard(inner, y) {
   add(inner, rboxG(1.3, 0.11, 0.34, 0.015), MAT.keyboardBody, 0, y + 0.055, 0)
   add(inner, new THREE.PlaneGeometry(1.2, 0.165), MAT.keys, 0, y + 0.111, 0.075, -Math.PI / 2)
   add(inner, new THREE.PlaneGeometry(1.2, 0.1), MAT.panel, 0, y + 0.111, -0.1, -Math.PI / 2)

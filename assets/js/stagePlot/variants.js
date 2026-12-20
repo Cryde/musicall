@@ -37,6 +37,9 @@ export function choicesIn(choices, variant) {
   return all.find((chosen) => variantFrom(choices, chosen) === variant) ?? all[0]
 }
 
+/** Whether gear offering its « Support » (#1539) is drawn on its stand or table in `variant`. */
+export const isOnStand = (choices, variant) => choicesIn(choices, variant).support === 'on_stand'
+
 /** What a model's pictures and its manifest entry are named: the slug, followed by the variant for one. */
 export function modelName(slug, variant = null) {
   return variant ? `${slug}.${variant}` : slug

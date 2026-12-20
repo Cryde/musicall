@@ -66,7 +66,7 @@ class TechRiderStagePlotCatalogueNamesTest extends TestCase
             }
         }
 
-        self::assertCount(5, $keys);
+        self::assertCount(14, $keys);
         self::assertSame([], array_values(array_diff($keys, $catalogue)));
         self::assertSame(array_unique($names), $names);
     }
@@ -87,6 +87,9 @@ class TechRiderStagePlotCatalogueNamesTest extends TestCase
     {
         yield 'an unknown kick drum version' => [TechRiderStagePlotIcon::KickDrum, 'three_toms'];
         yield 'a kick drum version on another icon' => [TechRiderStagePlotIcon::SnareDrum, 'one_tom'];
+        // The default is the model without a variant, so it has no name of its own (#1539).
+        yield 'the default rack size' => [TechRiderStagePlotIcon::IoRack, '12u'];
+        yield 'without a stand, on a stand' => [TechRiderStagePlotIcon::KeyboardStand, 'no_stand'];
     }
 
     /**

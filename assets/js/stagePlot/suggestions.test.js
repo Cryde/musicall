@@ -332,4 +332,24 @@ describe('stage plot suggestions', () => {
       ['22" kick drum and double pedal', '10" and 12" rack toms']
     )
   })
+
+  it('suggests gear without its stand its rows but the line of that stand or table (#1539)', () => {
+    const standLines = {
+      sampler: 'backline:stand Pied de sampler',
+      drum_machine: 'backline:stand Pied ou table',
+      dj_controller: 'backline:table Table DJ',
+      synth: 'backline:stand Stand de clavier',
+      keyboard: null
+    }
+    for (const [icon, standLine] of Object.entries(standLines)) {
+      const onItsStand = rowsOf(icon)
+
+      assert.deepEqual(
+        rowsOf(icon, 'no_stand'),
+        onItsStand.filter((row) => row !== standLine),
+        icon
+      )
+      assert.equal(onItsStand.includes(standLine), standLine !== null, icon)
+    }
+  })
 })
