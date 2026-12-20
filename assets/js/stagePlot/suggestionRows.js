@@ -16,10 +16,15 @@ export const output = (key, name, type, { stereo = false, checked = true } = {})
   checked
 })
 
-export const backline = (key, name, { qty = 1, checked = true } = {}) => ({
+/**
+ * A line of backline. Its name may write in its element's properties, `{diameter}` for a size in
+ * inches (#1537); `former` is then the name it had before, so a line made then still follows a change.
+ */
+export const backline = (key, name, { qty = 1, checked = true, former = null } = {}) => ({
   key,
   list: 'backline',
   name,
   qty,
-  checked
+  checked,
+  ...(former ? { former } : {})
 })

@@ -98,6 +98,10 @@ class TechRiderStagePlot extends Constraint
     public string $sizeOffStepMessage = 'band_space.tech_rider.stage_plot.size_off_step';
     public string $unknownLabelSideMessage = 'band_space.tech_rider.stage_plot.label_side_unknown';
     public string $unknownVariantMessage = 'band_space.tech_rider.stage_plot.variant_unknown';
+    public string $unknownPropertyMessage = 'band_space.tech_rider.stage_plot.property_unknown';
+    public string $propertyOutOfRangeMessage = 'band_space.tech_rider.stage_plot.property_out_of_range';
+    public string $propertyOffStepMessage = 'band_space.tech_rider.stage_plot.property_off_step';
+    public string $unknownPropertyValueMessage = 'band_space.tech_rider.stage_plot.property_value_unknown';
     public string $tooManyGroupsMessage = 'band_space.tech_rider.stage_plot.too_many_groups';
     public string $duplicateGroupIdMessage = 'band_space.tech_rider.stage_plot.group_id_duplicate';
     public string $unknownGroupMessage = 'band_space.tech_rider.stage_plot.group_unknown';

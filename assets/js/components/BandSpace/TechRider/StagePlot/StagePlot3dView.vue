@@ -33,6 +33,7 @@ import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.j
 import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
 import { intlLocale } from '../../../../i18n/formatLocale.js'
 import { DECK_HEIGHT } from '../../../../stagePlot/constants.js'
+import { storedProps } from '../../../../stagePlot/properties.js'
 import { BUILDERS } from '../../../../stagePlot/registry.js'
 import { createStageScene } from '../../../../stagePlot/stageScene.js'
 import { drawnVariant, modelOf } from '../../../../stagePlot/variants.js'
@@ -148,6 +149,8 @@ function sceneItem(element, stage, labelledByGroup) {
     id: element.id,
     slug: element.icon,
     variant: drawnVariant(element, props.iconsBySlug),
+    // Its sizes and finish (#1537): the model takes them, the Plan and the PDF draw the default.
+    props: storedProps(element.props),
     colour: hex,
     labelColour: hex ? inkColour(hex, isDarkMode.value) : null,
     size: icon?.is_resizable ? storedSize(element, icon, stage.width) : null,

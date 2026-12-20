@@ -4,14 +4,16 @@ import {
   PATCH_STANDS,
   patchOptionIn
 } from '../constants/techRiderPatchOptions.js'
+import { inchesIn, propertyValues } from '../stagePlot/properties.js'
 import { SUGGESTIONS } from '../stagePlot/suggestions.js'
+import { modelOf } from '../stagePlot/variants.js'
 import { blankBacklineRow } from './backlineGrid.js'
 import { blankPatchRow, nextChannelFor } from './patchGrid.js'
 import { PATCH_DIRECTIONS } from './patchListTabs.js'
 import { DEFAULT_RIDER_LANGUAGE, inRiderLanguage } from './riderLanguage.js'
 import { elementName } from './stagePlotNames.js'
 import { rowMatcher } from './stagePlotRowSections.js'
-import { stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
+import { sizeFormat, stageWidthOf, storedSize, toMetres } from './stagePlotScale.js'
 
 /**
  * The patch list and the backline a stage plot proposes, and the rules of the stage around each
@@ -78,14 +80,37 @@ function itemsOf({ icon, variant }) {
   return entry?.variants?.[variant] ?? entry?.items ?? []
 }
 
+/** `{diameter}` in a line's name: its element's property of that name (#1537). */
+const PROPERTY_PLACEHOLDER = /\{(\w+)\}/g
+
+/**
+ * A name with its element's properties written in, each a size in inches in the rider's language,
+ * or null when the catalogue gives no value for one of them.
+ */
+function withPropertiesIn(name, values, language) {
+  const named = [...name.matchAll(PROPERTY_PLACEHOLDER)].map(([, property]) => property)
+  if (named.length === 0) return name
+  if (named.some((property) => typeof values[property] !== 'number')) return null
+  const inches = inchesIn(language)
+
+  return name.replace(PROPERTY_PLACEHOLDER, (_placeholder, property) => inches(values[property]))
+}
+
 /**
  * An element's suggestions written in `language`. A line of backline and a monitor name themselves
- * in each language, a DI, a stand or a monitor type follows the patch list's own lists, and the trade
- * English of an input name or a microphone model is the same in both.
+ * in each language, a line naming its element's sizes with the catalogue's (#1537), a DI, a stand or
+ * a monitor type follows the patch list's own lists, and the trade English of an input name or a
+ * microphone model is the same in both.
  */
-function suggestionItems(element, language) {
+function suggestionItems(element, language, iconsBySlug) {
+  const values = propertyValues(modelOf(element, iconsBySlug)?.properties, element.props)
+
   return itemsOf(element).map((item) => {
-    const written = { ...item, name: inRiderLanguage(item.name, language) }
+    const name = inRiderLanguage(item.name, language)
+    const former = item.former ? inRiderLanguage(item.former, language) : null
+    // Without the catalogue's sizes, a line keeps the name it had before it named them.
+    const written = { ...item, name: withPropertiesIn(name, values, language) ?? former ?? name }
+    if (former) written.former = former
     if (item.microphone !== undefined) {
       written.microphone = patchOptionIn(DI_TYPES, item.microphone, language)
     }
@@ -125,9 +150,6 @@ export const NAMING_RULES = {
   'in-ear': (_label, upper) => `IEM ${upper.replace(/^IN-?EAR\s*/, '')}`.trim()
 }
 
-/** « 2,5 » for 2.5 in French, "2.5" in English: a size as the rider prints it, one decimal at most. */
-const sizeMetres = (language) => new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
-
 /**
  * The line of backline a resizable element brings names the size the venue must provide (#1490):
  * a riser's, a drum rug's. Known once the catalogue says the element is resizable.
@@ -139,7 +161,7 @@ function isSizedLine(suggestion, element, iconsBySlug) {
 /** « Praticable 2,5 × 1,5 m », width by depth, or only the width of an element sized along it. */
 function sizedName(name, element, iconsBySlug, stage, language) {
   const size = storedSize(element, iconsBySlug[element.icon], stageWidthOf(stage))
-  const metres = sizeMetres(language)
+  const metres = sizeFormat(language)
   const sides = [size.width, size.depth].filter((side) => side !== undefined)
 
   return `${name} ${sides.map((side) => metres.format(side)).join(' × ')} m`
@@ -167,63 +189,37 @@ export function suggestionsFor(
   stage = null,
   language = DEFAULT_RIDER_LANGUAGE
 ) {
-  return suggestionItems(element, language).map((suggestion, index) => ({
+  return suggestionItems(element, language, iconsBySlug).map((suggestion, index) => ({
     ...suggestion,
     index,
-    name: suggestedName(element, suggestion, iconsBySlug, stage, language)
+    name: suggestedName(element, suggestion, iconsBySlug, stage, language),
+    // Named bare before sizes were (#1490).
+    ...(isSizedLine(suggestion, element, iconsBySlug) ? { former: suggestion.name } : {})
   }))
 }
 
 /**
- * A resizable element's line once it is resized (#1490): the row and the name of its new size, or
- * null when it has no line or keeps its name. A line is renamed only while its name is still one the
- * plot gives it in the rider's language, the previous size's or the bare name of a line made before
- * sizes were named: a name the band typed stays, and so does one of another language.
+ * The backline lines a resize, a version or a property renames (#1490, #1528, #1537), only while the
+ * plot named them, now or before they named sizes: a name the band typed stays.
  *
- * @param {object}   element   the element, at its new size
- * @param {{width?: number, depth?: number}} previous its `width` and `depth` before, as stored:
- *                             undefined on an element not sized yet
- * @param {{rows: object, iconsBySlug: object, stage: object, language?: string}} plot
- * @returns {{ row: object, name: string } | null}
- */
-export function resizedLine(element, previous, plot) {
-  const language = languageOf(plot)
-  const suggestion = suggestionItems(element, language).find((candidate) =>
-    isSizedLine(candidate, element, plot.iconsBySlug)
-  )
-  const row = suggestion ? linkedRow(plot.rows.backline ?? [], element.id, suggestion.key) : null
-  if (!row) return null
-
-  const nameOf = (sized) =>
-    sizedName(suggestion.name, sized, plot.iconsBySlug, plot.stage, language)
-  const before = nameOf({ ...element, ...previous })
-  const name = nameOf(element)
-
-  // A grip let go where it was taken resized nothing.
-  return name !== before && [suggestion.name, before].includes(row.name) ? { row, name } : null
-}
-
-/**
- * The lines of backline an element's new variant renames (#1528): a kick's once its pedal is double.
- * As for a size, only a line still named as the previous variant suggested it follows.
- *
- * @param {object}      element  the element, with its new `variant`
- * @param {string|null} previous its variant before
+ * @param {object} previous the element before, whole or only what changed
  * @returns {Array<{ row: object, name: string }>}
  */
-export function variantLines(element, previous, plot) {
+export function renamedLines(element, previous, plot) {
   const language = languageOf(plot)
-  const lines = (variant) =>
-    suggestionItems({ ...element, variant }, language).filter((item) => item.list === 'backline')
-  const before = lines(previous)
+  const linesOf = (state) =>
+    suggestionsFor(state, plot.iconsBySlug, plot.stage, language).filter(
+      (line) => line.list === 'backline'
+    )
+  const before = linesOf({ ...element, ...previous })
 
-  return lines(element.variant).flatMap((suggestion) => {
-    const was = before.find((item) => item.key === suggestion.key)
-    const row = was ? linkedRow(plot.rows.backline ?? [], element.id, suggestion.key) : null
+  return linesOf(element).flatMap((line) => {
+    const was = before.find((item) => item.key === line.key)
+    const row = was ? linkedRow(plot.rows.backline ?? [], element.id, line.key) : null
+    const namedByPlot = row !== null && [was.name, was.former].includes(row.name)
 
-    return row && row.name === was.name && was.name !== suggestion.name
-      ? [{ row, name: suggestion.name }]
-      : []
+    // A grip let go where it was taken, or a property set back as it was, renames nothing.
+    return namedByPlot && line.name !== was.name ? [{ row, name: line.name }] : []
   })
 }
 
@@ -337,7 +333,7 @@ function extraInputRule(element, plot, context) {
  */
 function sharedGearRule(partnerRole) {
   return (element, plot, context) => {
-    const shared = suggestionItems(element, languageOf(plot))
+    const shared = suggestionItems(element, languageOf(plot), plot.iconsBySlug)
       .map((item) => ({
         item,
         partner: nearestElement(

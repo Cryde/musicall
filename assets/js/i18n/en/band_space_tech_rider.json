@@ -28,6 +28,18 @@
     "purple": "Purple",
     "grey": "Grey"
   },
+  "finish": {
+    "title": "Finish",
+    "none": "Original",
+    "black": "Black",
+    "white": "White",
+    "silver": "Silver",
+    "red": "Red",
+    "blue": "Blue",
+    "green": "Green",
+    "natural_wood": "Natural wood",
+    "dark_wood": "Dark wood"
+  },
   "page": {
     "title": "Tech riders",
     "intro": "The technical documents sent to venues before a gig.",
@@ -425,6 +437,8 @@
     "quarter_turn": "{degrees}°",
     "duplicate_aria": "Duplicate {icon}",
     "remove_aria": "Remove {icon}",
+    "plan_colour": "Plan colour",
+    "plan_colour_hint": "Marks the item out on the plan and the PDF.",
     "variants": {
       "pedal": "Pedal",
       "single_pedal": "Single",
@@ -433,6 +447,23 @@
       "no_tom": "None",
       "one_tom": "1 tom",
       "two_toms": "2 toms"
+    },
+    "properties": {
+      "kick_drum": "Kick drum",
+      "snare_drum": "Snare drum",
+      "floor_tom": "Floor tom",
+      "tom": "Tom",
+      "hi_hat": "Hi-hat",
+      "cymbal": "Cymbal",
+      "tom_1": "Tom 1",
+      "tom_2": "Tom 2",
+      "diameter": "Diameter",
+      "depth": "Depth",
+      "type": "Type",
+      "crash": "Crash",
+      "ride": "Ride",
+      "china": "China",
+      "splash": "Splash"
     }
   },
   "selection": {
@@ -473,7 +504,8 @@
     "duplicate_aria": "Duplicate the group",
     "remove_aria": "Remove the group and its items",
     "size": "{width} × {depth} m",
-    "width": "{width} m wide"
+    "width": "{width} m wide",
+    "property": "{name}: {value}"
   },
   "legend": {
     "title": "Legend",

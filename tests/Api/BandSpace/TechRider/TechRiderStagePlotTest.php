@@ -632,6 +632,142 @@ class TechRiderStagePlotTest extends ApiTestCase
     }
 
     /**
+     * An element's properties (#1537): only what differs from each default is stored, under `props`,
+     * and comes back as sent. A kick's toms are sized by part, its finish dresses them all.
+     */
+    public function test_a_kick_drum_with_its_sizes_two_toms_and_a_finish_is_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 8.0],
+            'elements' => [
+                [
+                    'id' => 'el-1', 'icon' => 'kick_drum', 'x' => 0.5, 'y' => 0.3, 'rotation' => 0, 'label' => 'Grosse caisse', 'colour' => null,
+                    'variant' => 'double_pedal_two_toms',
+                    'props' => ['depth' => 16, 'diameter' => 20, 'finish' => 'natural_wood', 'tom_1_depth' => 6.5, 'tom_2_diameter' => 13],
+                ],
+                ['id' => 'el-2', 'icon' => 'snare_drum', 'x' => 0.6, 'y' => 0.4, 'rotation' => 0, 'label' => 'Caisse claire', 'colour' => 'red', 'props' => ['depth' => 6.5]],
+                ['id' => 'el-3', 'icon' => 'cymbal_boom', 'x' => 0.7, 'y' => 0.3, 'rotation' => 0, 'label' => 'China', 'colour' => null, 'props' => ['diameter' => 18, 'type' => 'china']],
+                // Without `props`, as every plot saved before: each property reads as its default.
+                ['id' => 'el-4', 'icon' => 'floor_tom', 'x' => 0.4, 'y' => 0.4, 'rotation' => 0, 'label' => 'Tom basse', 'colour' => null],
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
+    /** `{}` and `[]` decode alike in PHP, so an empty map is accepted and read back as an empty list. */
+    public function test_an_empty_map_of_properties_is_accepted(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $element = ['id' => 'el-1', 'icon' => 'snare_drum', 'x' => 0.5, 'y' => 0.5, 'rotation' => 0, 'label' => 'Caisse claire', 'colour' => null];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => ['version' => 1, 'elements' => [[...$element, 'props' => new \stdClass()]]]]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => ['version' => 1, 'elements' => [[...$element, 'props' => []]]],
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
+    /**
+     * Each property is checked against the schema of the element's version, the refusal naming it.
+     *
+     * @param array<string, mixed> $element
+     */
+    #[DataProvider('refusedProperties')]
+    public function test_a_property_its_version_does_not_accept_is_refused(array $element, string $path, string $message): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [['id' => 'el-1', 'x' => 0.5, 'y' => 0.5, ...$element]]],
+        ]);
+
+        $this->assertViolation("plot.elements[0].$path", $message);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string, string}> */
+    public static function refusedProperties(): iterable
+    {
+        $noSuchProperty = '« Grosse caisse » n\'a pas cette propriété';
+
+        yield 'an unknown property' => [['icon' => 'kick_drum', 'props' => ['colour_code' => 'red']], 'props.colour_code', $noSuchProperty];
+        yield 'a diameter out of range' => [['icon' => 'kick_drum', 'props' => ['diameter' => 30]], 'props.diameter', 'Cette valeur doit être comprise entre 16 et 28'];
+        yield 'a tom too small' => [['icon' => 'kick_drum', 'variant' => 'one_tom', 'props' => ['tom_1_diameter' => 5.5]], 'props.tom_1_diameter', 'Cette valeur doit être comprise entre 6 et 16'];
+        yield 'a depth off its step' => [['icon' => 'snare_drum', 'props' => ['depth' => 5.25]], 'props.depth', 'Cette valeur doit être un multiple de 0.5'];
+        yield 'a size that is not a number' => [['icon' => 'floor_tom', 'props' => ['diameter' => '16']], 'props.diameter', 'Cette valeur doit être comprise entre 12 et 20'];
+        yield 'an unknown finish' => [['icon' => 'kick_drum', 'props' => ['finish' => 'gold_sparkle']], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        // No value is the model's own colour: the key is left out, never written as null.
+        yield 'a finish written as null' => [['icon' => 'tom_stand', 'props' => ['finish' => null]], 'props.finish', 'Cette valeur n\'est pas proposée'];
+        yield 'an unknown cymbal type' => [['icon' => 'cymbal_straight', 'props' => ['type' => 'gong']], 'props.type', 'Cette valeur n\'est pas proposée'];
+        yield 'a second tom on a kick with one' => [['icon' => 'kick_drum', 'variant' => 'double_pedal_one_tom', 'props' => ['tom_2_diameter' => 12]], 'props.tom_2_diameter', $noSuchProperty];
+        yield 'a tom on a kick without any' => [['icon' => 'kick_drum', 'props' => ['tom_1_diameter' => 12]], 'props.tom_1_diameter', $noSuchProperty];
+        yield 'a finish on a cymbal' => [['icon' => 'hi_hat', 'props' => ['finish' => 'black']], 'props.finish', '« Charleston » n\'a pas cette propriété'];
+        yield 'props on an entry without properties' => [['icon' => 'drum_kit', 'props' => ['diameter' => 22]], 'props.diameter', '« Batterie » n\'a pas cette propriété'];
+        yield 'props as a list' => [['icon' => 'kick_drum', 'props' => [22, 18]], 'props', 'Cette entrée est mal formée'];
+        yield 'props as a string' => [['icon' => 'kick_drum', 'props' => 'diameter=22'], 'props', 'Cette entrée est mal formée'];
+    }
+
+    /** A version the kick does not come in is the one mistake reported, not the toms its properties name. */
+    public function test_properties_of_a_refused_version_are_not_reported_as_well(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'kick_drum', 'x' => 0.5, 'y' => 0.5, 'variant' => 'three_toms', 'props' => ['tom_3_diameter' => 12]],
+            ]],
+        ]);
+
+        $this->assertViolation('plot.elements[0].variant', '« Grosse caisse » n\'existe pas dans cette version');
+    }
+
+    /**
      * A locked element (#1535) stays where it is in the editor: the key comes back as sent, and an
      * element without it is not locked, as every plot saved before.
      */

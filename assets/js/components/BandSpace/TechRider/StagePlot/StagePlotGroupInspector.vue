@@ -117,6 +117,14 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMetreNumber } from '../../../../composables/useStagePlotMetres.js'
 import { MAX_LABEL_LENGTH } from '../../../../constants/stagePlot.js'
+import { intlLocale } from '../../../../i18n/formatLocale.js'
+import {
+  changedRows,
+  inchesIn,
+  propertyLabels,
+  propertyValues,
+  rowLabel
+} from '../../../../stagePlot/properties.js'
 import { modelOf } from '../../../../stagePlot/variants.js'
 import { anyLocked } from '../../../../utils/stagePlotDrag.js'
 import { boxGaps, selectionBox } from '../../../../utils/stagePlotMeasurements.js'
@@ -173,12 +181,30 @@ const gaps = computed(() =>
 
 const metreNumber = useMetreNumber()
 
-/** Its version when it is not the default, and its size when the plot sizes it. */
+const inches = computed(() => inchesIn(intlLocale()))
+
+/** Its properties set away from their defaults (#1537): « Tom 1 10" × 7" », « Finition : Noir ». */
+function propertySummary(member, model) {
+  const labels = propertyLabels(t, model)
+  const values = propertyValues(model?.properties, member.props)
+
+  return changedRows(model?.properties, member.props).map((row) =>
+    row.kind === 'size'
+      ? `${rowLabel(row, labels)} ${row.properties.map((property) => inches.value(values[property.name])).join(' × ')}`
+      : t('band_space_tech_rider.group.property', {
+          name: rowLabel(row, labels),
+          value: labels.value(row.property, values[row.property.name])
+        })
+  )
+}
+
+/** Its version when it is not the default, its size when the plot sizes it, then its properties. */
 function summaryOf(member) {
   const icon = props.iconsBySlug[member.icon]
+  const model = modelOf(member, props.iconsBySlug)
   const parts = []
-  if (member.variant && modelOf(member, props.iconsBySlug) !== icon) {
-    parts.push(modelOf(member, props.iconsBySlug).label)
+  if (member.variant && model !== icon) {
+    parts.push(model.label)
   }
   const ranges = icon?.size_ranges
   if (ranges) {
@@ -193,7 +219,7 @@ function summaryOf(member) {
     )
   }
 
-  return parts.join(', ')
+  return [...parts, ...propertySummary(member, model)].join(', ')
 }
 
 const memberRows = computed(() =>

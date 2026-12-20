@@ -250,6 +250,24 @@ describe('modelKey', () => {
       'backdrop|#dc2626|6x'
     )
   })
+
+  it('builds a model per set of properties (#1537)', () => {
+    const snare = (props) =>
+      modelKey({ slug: 'snare_drum', colour: null, size: null, props }, false)
+
+    assert.equal(snare({ depth: 6.5, finish: 'black' }), 'snare_drum|||depth=6.5,finish=black')
+    assert.notEqual(snare({ depth: 6.5 }), snare({ depth: 7 }))
+    assert.notEqual(snare({ finish: 'black' }), snare({ finish: 'white' }))
+  })
+
+  it('keeps the key of an element without properties, read back as a list or not', () => {
+    for (const props of [undefined, null, {}, []]) {
+      assert.equal(
+        modelKey({ slug: 'kick_drum', colour: null, size: null, props }, false),
+        'kick_drum||'
+      )
+    }
+  })
 })
 
 describe('standingHeights', () => {

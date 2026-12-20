@@ -8,10 +8,12 @@ import {
   percentOfStageWidth,
   percentStyle,
   rotatedHalfExtent,
+  sizeFormat,
   sizeWithin,
   stageDepthOf,
   stageSizeFrom,
   stageWidthOf,
+  steppedSize,
   storedSize,
   toMetres,
   withStageWidth
@@ -84,6 +86,25 @@ describe('sizeWithin', () => {
     assert.equal(sizeWithin(0.5, DRUM_RUG.size_ranges.width), 1)
     assert.equal(sizeWithin(8, DRUM_RUG.size_ranges.depth), 6)
     assert.equal(sizeWithin(30, BACKDROP.size_ranges.width), 12)
+  })
+})
+
+describe('steppedSize', () => {
+  // A snare's depth in inches (#1537): 3" to 9" on the half inch.
+  it('rounds to a step of its own, then keeps the value within the range', () => {
+    assert.equal(steppedSize(5.3, 3, 9, 0.5), 5.5)
+    assert.equal(steppedSize(5.2, 3, 9, 0.5), 5)
+    assert.equal(steppedSize(2, 3, 9, 0.5), 3)
+    assert.equal(steppedSize(12, 3, 9, 0.5), 9)
+    assert.equal(steppedSize(2.06, 0.5, 12), 2.1)
+  })
+})
+
+describe('sizeFormat', () => {
+  it('writes a size with one decimal at most, in the decimals of the language', () => {
+    assert.equal(sizeFormat('fr').format(2.5), '2,5')
+    assert.equal(sizeFormat('en').format(2.54), '2.5')
+    assert.equal(sizeFormat('fr').format(22), '22')
   })
 })
 

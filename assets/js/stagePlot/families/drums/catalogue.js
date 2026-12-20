@@ -93,3 +93,19 @@ export const VARIANTS = {
     }
   ]
 }
+
+/**
+ * How « Propriétés » names each row of a drum's sizes (#1537): a kick's toms by their part, the
+ * element's own drum by its slug.
+ */
+export const PROPERTY_PARTS = {
+  kick_drum: 'band_space_tech_rider.inspector.properties.kick_drum',
+  snare_drum: 'band_space_tech_rider.inspector.properties.snare_drum',
+  floor_tom: 'band_space_tech_rider.inspector.properties.floor_tom',
+  tom_stand: 'band_space_tech_rider.inspector.properties.tom',
+  hi_hat: 'band_space_tech_rider.inspector.properties.hi_hat',
+  cymbal_straight: 'band_space_tech_rider.inspector.properties.cymbal',
+  cymbal_boom: 'band_space_tech_rider.inspector.properties.cymbal',
+  tom_1: 'band_space_tech_rider.inspector.properties.tom_1',
+  tom_2: 'band_space_tech_rider.inspector.properties.tom_2'
+}

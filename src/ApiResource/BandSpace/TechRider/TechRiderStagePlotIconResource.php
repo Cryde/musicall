@@ -7,6 +7,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Enum\BandSpace\TechRiderStagePlotIcon;
 use App\State\Provider\BandSpace\TechRider\TechRiderStagePlotIconProvider;
 
 /**
@@ -20,7 +21,9 @@ use App\State\Provider\BandSpace\TechRider\TechRiderStagePlotIconProvider;
  * no synchronous client need that would justify the copy: the picker is a screen the user opens,
  * so it can wait for a request.
  *
- * @phpstan-type StagePlotIconVariant array{value: string, label: string, image_url: string, dark_image_url: string, ink_mask_url: string, footprint_width: float, footprint_depth: float, picture_width: float, picture_depth: float, top_height: float|null}
+ * @phpstan-import-type StagePlotProperty from TechRiderStagePlotIcon
+ *
+ * @phpstan-type StagePlotIconVariant array{value: string, label: string, image_url: string, dark_image_url: string, ink_mask_url: string, footprint_width: float, footprint_depth: float, picture_width: float, picture_depth: float, top_height: float|null, properties: list<StagePlotProperty>|null}
  */
 #[ApiResource(
     shortName: 'TechRiderStagePlotIcon',
@@ -131,4 +134,12 @@ class TechRiderStagePlotIconResource
      * @var list<StagePlotIconVariant>|null
      */
     public ?array $variants;
+
+    /**
+     * What an element of its default model may store in `props` (#1537), in the order « Propriétés »
+     * shows it, or null for an entry without any. Each version carries its own.
+     *
+     * @var list<StagePlotProperty>|null
+     */
+    public ?array $properties;
 }

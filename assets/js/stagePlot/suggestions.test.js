@@ -23,7 +23,10 @@ const ROW_LISTS = Object.entries(SUGGESTIONS).flatMap(([slug, entry]) => [
   ])
 ])
 
-/** What a model suggests in French, one `list:key name` per row. */
+/**
+ * What a model suggests in French, one `list:key name` per row. Without the catalogue's sizes, a line
+ * that names them keeps the name it had before (#1537).
+ */
 const rowsOf = (icon, variant = null) =>
   suggestionsFor({ id: 'e1', icon, variant }, {}, null, 'fr').map(
     (row) => `${row.list}:${row.key} ${row.name}`
@@ -148,6 +151,43 @@ describe('stage plot suggestions', () => {
     )
 
     assert.deepEqual(unnamed, [])
+  })
+
+  // A line named before it named its sizes still follows a change, in the rider's language (#1537).
+  it('keeps the former name of each line naming its sizes in every rider language', () => {
+    const halfWritten = ROW_LISTS.flatMap(([name, , items]) =>
+      items
+        .filter((row) => /\{\w+\}/.test(Object.values(row.name).join(' ')))
+        .filter(
+          (row) =>
+            typeof row.former !== 'object' ||
+            RIDER_LANGUAGES.some((language) => !row.former[language]?.trim())
+        )
+        .map((row) => `${name}:${row.list}:${row.key}`)
+    )
+
+    assert.deepEqual(halfWritten, [])
+  })
+
+  // TechRiderStagePlotIcon::properties() names a drum's sizes so: its own, or its tom's.
+  it("writes in a drum's sizes only, the same in every rider language", () => {
+    const offTheSchema = ROW_LISTS.flatMap(([name, , items]) =>
+      items
+        .filter((row) => typeof row.name === 'object')
+        .filter((row) => {
+          const placeholders = RIDER_LANGUAGES.map((language) =>
+            [...row.name[language].matchAll(/\{(\w+)\}/g)].map(([, property]) => property).sort()
+          )
+
+          return (
+            placeholders.some((names) => names.join() !== placeholders[0].join()) ||
+            placeholders[0].some((property) => !/^(tom_\d_)?(diameter|depth)$/.test(property))
+          )
+        })
+        .map((row) => `${name}:${row.list}:${row.key}`)
+    )
+
+    assert.deepEqual(offTheSchema, [])
   })
 
   // Input names are trade English, written once; a name written per language has to be written in each.

@@ -18,26 +18,29 @@ import {
   tube
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
-import { MAT, std } from '../../materials.js'
-import { canvasTexture, circle, woodGrain } from '../../textures.js'
+import { finishMaterial, MAT, std } from '../../materials.js'
+import { modelValues } from '../../properties.js'
+import { canvasTexture, circle } from '../../textures.js'
 import { choicesIn } from '../../variants.js'
 import { VARIANTS } from './catalogue.js'
 
 const TAU = Math.PI * 2
+const INCH = 0.0254
+
+/** A radius in metres from a diameter in inches (#1537). */
+const radiusOf = (inches) => (inches * INCH) / 2
+
+/** A drum's radius and depth in metres from its sizes, named as drumSize() in PHP names them. */
+function shellSize(values, part = null) {
+  const prefix = part ? `${part}_` : ''
+
+  return { r: radiusOf(values[`${prefix}diameter`]), depth: values[`${prefix}depth`] * INCH }
+}
+
+/** A shell in its « Finition », or the burgundy of every piece without one. */
+const shellOf = (values) => finishMaterial(values.finish) ?? MAT.shell
 
 const TEX = lazyRecord({
-  // The lathe-free shell is a CylinderGeometry: u runs round the shell, v along its depth.
-  woodShell: () =>
-    canvasTexture(512, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#c58a49'
-      ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 14; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(255, 214, 150, 0.16)' : 'rgba(120, 62, 18, 0.12)'
-        ctx.fillRect((i * 97) % w, 0, 12 + ((i * 29) % 30), h)
-      }
-      woodGrain(ctx, w, h, 'rgba(96, 48, 14, 0.26)', 110)
-    }),
-
   // A generic patterned rug: border band, field, one medallion. The rug most drummers end up with.
   rug: () =>
     canvasTexture(512, 464, (ctx, w, h) => {
@@ -183,9 +186,6 @@ const TEX = lazyRecord({
 })
 
 const M = lazyRecord({
-  wood: () => std('#ffffff', 0.34, 0.05, { map: TEX.woodShell }),
-  // Gloss black: a touch of metal so the room's reflections keep it from reading as a flat silhouette.
-  black: () => std('#141519', 0.22, 0.45),
   rug: () => std('#ffffff', 0.95, 0, { map: TEX.rug }),
   mesh: () => std('#ffffff', 0.85, 0, { map: TEX.mesh }),
   module: () => std('#ffffff', 0.5, 0, { map: TEX.module }),
@@ -478,6 +478,12 @@ function cymbalStand(
   )
 }
 
+/** A cymbal of its type at `y` on its stand's top: a china hangs upside down, its bell over the rod. */
+function cymbalOnTop(top, r, type, y = 0) {
+  if (type === 'china') add(top, chinaGeometry(r), MAT.brass, 0, y + 0.025, 0, Math.PI)
+  else add(top, cymbalGeometry(r), MAT.brass, 0, y, 0)
+}
+
 /** A china: flat-topped bell and an upturned edge, built right side up like cymbalGeometry(). */
 function chinaGeometry(r) {
   return new THREE.LatheGeometry(
@@ -534,9 +540,10 @@ function rug(parent, width, depth, material) {
 /** « Batterie jazz 4 fûts »: 18" kick, 12" rack tom on it, 14" floor tom, 14" snare, hi-hat, 20" ride, 16" crash. */
 function buildJazzKit(root) {
   rug(root, 1.8, 1.6, M.rug)
-  const head = bassDrum(root, M.wood, { r: 0.229, depth: 0.356, z: 0.25 })
+  const wood = finishMaterial('natural_wood')
+  const head = bassDrum(root, wood, { r: 0.229, depth: 0.356, z: 0.25 })
   kickPedal(root, 0, head, 0.31)
-  rackTom(root, M.wood, {
+  rackTom(root, wood, {
     r: 0.152,
     depth: 0.203,
     x: 0.09,
@@ -546,8 +553,8 @@ function buildJazzKit(root) {
     rz: 0.1,
     from: [0.03, 0.47, 0.25]
   })
-  floorTom(root, M.wood, { x: -0.42, z: -0.08, r: 0.178, depth: 0.356, top: 0.62, phase: 1.45 })
-  snareOnStand(root, M.wood, { x: 0.2, z: -0.13, top: 0.64 })
+  floorTom(root, wood, { x: -0.42, z: -0.08, r: 0.178, depth: 0.356, top: 0.62, phase: 1.45 })
+  snareOnStand(root, wood, { x: 0.2, z: -0.13, top: 0.64 })
   hiHat(root, 0.52, -0.2, { top: 0.88 })
   cymbalStand(root, {
     x: -0.62,
@@ -573,8 +580,9 @@ function buildDoubleKickKit(root) {
   // Fewer segments than the other kits: seven drums and six cymbals must stay under the budget.
   const round = { segments: 24, hoop: [4, 24] }
   rug(root, 2.4, 2.1, MAT.carpet)
+  const black = finishMaterial('black')
   for (const x of [-0.29, 0.29]) {
-    const head = bassDrum(root, M.black, {
+    const head = bassDrum(root, black, {
       r: 0.28,
       depth: 0.457,
       x,
@@ -591,10 +599,10 @@ function buildDoubleKickKit(root) {
   ]) {
     const from = [Math.sign(tom.x) * 0.19, 0.56, 0.16]
     add(root, boxG(0.04, 0.03, 0.07), MAT.chrome, ...from)
-    rackTom(root, M.black, { ...tom, z: 0.1, rx: -0.48, from, ...round })
+    rackTom(root, black, { ...tom, z: 0.1, rx: -0.48, from, ...round })
   }
   // The snare between the two pedals, in front of the throne.
-  snareOnStand(root, M.black, {
+  snareOnStand(root, black, {
     x: 0,
     z: -0.24,
     top: 0.66,
@@ -602,7 +610,7 @@ function buildDoubleKickKit(root) {
     phase: Math.PI / 2,
     hoop: round.hoop
   })
-  floorTom(root, M.black, {
+  floorTom(root, black, {
     x: -0.58,
     z: -0.22,
     r: 0.203,
@@ -612,7 +620,7 @@ function buildDoubleKickKit(root) {
     ...round
   })
   // The 16" sits past the 14" and nearer the throne, its head a little lower, both in reach of the right hand.
-  floorTom(root, M.black, {
+  floorTom(root, black, {
     x: -0.95,
     z: -0.52,
     r: 0.229,
@@ -752,54 +760,90 @@ function doublePedal(parent, headZ) {
 }
 
 /**
- * The rack toms a kick carries (#1528): a 12", or a 10" on the drummer's left and a 12", nearer the
- * drummer than the shell's centre and tilted toward them, as buildDrumKit() mounts its own.
+ * Where a kick holds its rack toms (#1528), at their default sizes: one, or one on the drummer's left
+ * and another, nearer the drummer than the shell's centre and tilted toward them, as buildDrumKit().
  */
 const KICK_TOMS = {
-  one_tom: [{ r: 0.152, depth: 0.2, x: 0.08, y: 0.84, rz: 0.1 }],
+  one_tom: [{ x: 0.08, y: 0.84, rz: 0.1 }],
   two_toms: [
-    { r: 0.127, depth: 0.178, x: 0.15, y: 0.82, rz: 0.12 },
-    { r: 0.152, depth: 0.2, x: -0.18, y: 0.84, rz: -0.12 }
+    { x: 0.15, y: 0.82, rz: 0.12 },
+    { x: -0.18, y: 0.84, rz: -0.12 }
   ]
 }
 
+/**
+ * A kick's tom `part` at its size (#1537): moved out by as much as it grew from its default, so two
+ * toms keep the gap between them, and up or down by `lift` with the top of the kick it rides.
+ */
+function sizedTom(tom, part, values, defaults, lift) {
+  const size = shellSize(values, part)
+
+  return {
+    ...tom,
+    ...size,
+    x: tom.x + Math.sign(tom.x) * (size.r - shellSize(defaults, part).r),
+    y: tom.y + lift
+  }
+}
+
 /** The holder clamped on the top of a kick's shell at `top`, its post, and an arm out to each tom. */
-function kickToms(parent, toms, top) {
+function kickToms(parent, shell, toms, top) {
   add(parent, boxG(0.05, 0.03, 0.09), MAT.chrome, 0, top + 0.01, -0.02)
   const post = [0, top + 0.13, -0.05]
   tube(parent, [0, top + 0.02, -0.02], post, 0.013, MAT.chrome)
   for (const tom of toms)
-    rackTom(parent, MAT.shell, { ...tom, z: -0.1, rx: -0.42, from: post, lugCount: 6 })
+    rackTom(parent, shell, { ...tom, z: -0.1, rx: -0.42, from: post, lugCount: 6 })
 }
 
-/** « Grosse caisse »: a 22" kick on its spurs, with its pedal, single or double, and no, one or two rack toms (#1528). */
-function buildKickDrum(root, { variant = null }) {
+/**
+ * « Grosse caisse »: a kick on its spurs at its sizes (#1537), with its pedal, single or double, and
+ * no, one or two rack toms (#1528), all in its finish.
+ */
+function buildKickDrum(root, { variant = null, props = {} }) {
   const { pedal, toms } = choicesIn(VARIANTS.kick_drum, variant)
+  const defaults = modelValues('kick_drum', variant, {})
+  const values = modelValues('kick_drum', variant, props)
+  const shell = shellOf(values)
   const model = new THREE.Group()
   root.add(model)
-  const r = 0.28
-  const head = bassDrum(model, MAT.shell, { r, depth: 0.457, lugCount: 10 })
+  const { r, depth } = shellSize(values)
+  const head = bassDrum(model, shell, { r, depth, lugCount: 10 })
   if (pedal === 'double_pedal') doublePedal(model, head)
   else kickPedal(model, 0, head)
-  if (KICK_TOMS[toms]) kickToms(model, KICK_TOMS[toms], 2 * r + 0.012)
+  const lift = 2 * (r - shellSize(defaults).r)
+  if (KICK_TOMS[toms]) {
+    const sized = KICK_TOMS[toms].map((tom, i) =>
+      sizedTom(tom, `tom_${i + 1}`, values, defaults, lift)
+    )
+    kickToms(model, shell, sized, 2 * r + 0.012)
+  }
   centreFootprint(model)
 }
 
-/** « Caisse claire sur pied »: a 14" snare in its basket stand. */
-function buildSnareDrum(root) {
-  snareOnStand(root, MAT.shell, { x: 0, z: 0, top: 0.66, lugCount: 10, phase: Math.PI / 2 })
+/** « Caisse claire sur pied »: a snare in its basket stand, at its sizes (#1537). */
+function buildSnareDrum(root, { props = {} }) {
+  const values = modelValues('snare_drum', null, props)
+  snareOnStand(root, shellOf(values), {
+    x: 0,
+    z: 0,
+    ...shellSize(values),
+    top: 0.66,
+    lugCount: 10,
+    phase: Math.PI / 2
+  })
 }
 
-/** « Tom basse »: a 16" floor tom on its three legs. */
-function buildFloorTom(root) {
-  floorTom(root, MAT.shell, { x: 0, z: 0, r: 0.203, depth: 0.406, top: 0.63, lugCount: 8 })
+/** « Tom basse »: a floor tom on its three legs, at its sizes (#1537). */
+function buildFloorTom(root, { props = {} }) {
+  const values = modelValues('floor_tom', null, props)
+  floorTom(root, shellOf(values), { x: 0, z: 0, ...shellSize(values), top: 0.63, lugCount: 8 })
 }
 
-/** « Tom sur pied »: a 12" tom held in a snare basket stand, tilted a little toward the drummer. */
-function buildTomStand(root) {
-  const r = 0.152
-  const depth = 0.203
-  const tom = snareOnStand(root, MAT.shell, {
+/** « Tom sur pied »: a tom held in a snare basket stand, tilted toward the drummer, at its sizes. */
+function buildTomStand(root, { props = {} }) {
+  const values = modelValues('tom_stand', null, props)
+  const { r, depth } = shellSize(values)
+  const tom = snareOnStand(root, shellOf(values), {
     x: 0,
     z: 0,
     r,
@@ -811,16 +855,21 @@ function buildTomStand(root) {
   lugs(tom, r, depth, 6)
 }
 
-/** « Charleston »: the stand, its pedal toward the drummer, two 14" cymbals. */
-function buildHiHat(root) {
+/** « Charleston »: the stand, its pedal toward the drummer, two cymbals at their size (#1537). */
+function buildHiHat(root, { props = {} }) {
   const model = new THREE.Group()
   root.add(model)
-  hiHat(model, 0, 0, { top: 0.92 })
+  const { diameter } = modelValues('hi_hat', null, props)
+  hiHat(model, 0, 0, { top: 0.92, r: radiusOf(diameter) })
   centreFootprint(model)
 }
 
-/** « Cymbale sur pied droit »: an 18" crash on a straight stand, tilted toward the drummer. */
-function buildCymbalStraight(root) {
+/**
+ * « Cymbale sur pied droit »: a cymbal on a straight stand, tilted toward the drummer, of its type and
+ * size (#1537).
+ */
+function buildCymbalStraight(root, { props = {} }) {
+  const { type, diameter } = modelValues('cymbal_straight', null, props)
   tripod(root, 0, 0, 0.36, 0.3, MAT.chrome, 0.01, Math.PI / 2)
   tube(root, [0, 0.01, 0], [0, 0.92, 0], 0.013, MAT.chrome, 10)
   add(root, cylG(0.018, 0.018, 0.035, 12), MAT.chrome, 0, 0.92, 0)
@@ -832,7 +881,7 @@ function buildCymbalStraight(root) {
   top.position.set(0, 1.345, 0)
   top.rotation.set(-0.14, 0, -0.16)
   root.add(top)
-  add(top, cymbalGeometry(0.229), MAT.brass)
+  cymbalOnTop(top, radiusOf(diameter), type)
   add(top, cylG(0.016, 0.016, 0.012, 10), MAT.plastic, 0, 0.037, 0)
   add(top, boxG(0.04, 0.014, 0.008), MAT.chrome, 0, 0.05, 0)
   for (let i = 0; i < 3; i++) {
@@ -848,8 +897,12 @@ function buildCymbalStraight(root) {
   }
 }
 
-/** « Cymbale sur pied perche »: a 20" ride on a boom reaching back over the drummer's side. */
-function buildCymbalBoom(root) {
+/**
+ * « Cymbale sur pied perche »: a cymbal on a boom reaching back over the drummer's side, of its type
+ * and size (#1537).
+ */
+function buildCymbalBoom(root, { props = {} }) {
+  const { type, diameter } = modelValues('cymbal_boom', null, props)
   const model = new THREE.Group()
   root.add(model)
   tripod(model, 0, 0, 0.36, 0.3, MAT.chrome, 0.01, Math.PI / 2)
@@ -869,7 +922,7 @@ function buildCymbalBoom(root) {
   top.rotation.set(-0.12, 0, -0.14)
   model.add(top)
   add(top, cylG(0.016, 0.016, 0.03, 10), MAT.chrome)
-  add(top, cymbalGeometry(0.254), MAT.brass, 0, 0.016, 0)
+  cymbalOnTop(top, radiusOf(diameter), type, 0.016)
   add(top, cylG(0.014, 0.014, 0.012, 10), MAT.chrome, 0, 0.052, 0)
   for (let i = 0; i < 3; i++) {
     const angle = Math.PI / 2 + (i * TAU) / 3

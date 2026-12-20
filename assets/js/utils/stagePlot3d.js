@@ -1,4 +1,5 @@
 import { DECK_HEIGHT } from '../stagePlot/constants.js'
+import { hasProps } from '../stagePlot/properties.js'
 import { modelName } from '../stagePlot/variants.js'
 import { boxesOverlap } from './stagePlotLabels.js'
 import { carriersOf, covers, largestFirst } from './stagePlotStacking.js'
@@ -105,15 +106,20 @@ export function yaw(rotation) {
 
 /**
  * What a built model is shared by: its slug and variant, its colour when the model takes one (a light,
- * the musician), and the sides the plot sizes (a riser's two, a backdrop's width).
+ * the musician), the sides the plot sizes (a riser's two, a backdrop's width), and its properties
+ * (#1537), sorted as they are written. An element without any keeps the key it had before.
  *
- * @param {{slug: string, variant?: string|null, colour: string|null, size: {width?: number, depth?: number}|null}} item
+ * @param {{slug: string, variant?: string|null, colour: string|null, size: {width?: number, depth?: number}|null, props?: object}} item
  * @param {boolean} takesColour
  */
-export function modelKey({ slug, variant = null, colour, size }, takesColour) {
+export function modelKey({ slug, variant = null, colour, size, props }, takesColour) {
   const sides = size ? `${size.width ?? ''}x${size.depth ?? ''}` : ''
+  const key = [modelName(slug, variant), takesColour ? (colour ?? '') : '', sides].join('|')
+  if (!hasProps(props)) return key
 
-  return [modelName(slug, variant), takesColour ? (colour ?? '') : '', sides].join('|')
+  return `${key}|${Object.entries(props)
+    .map(([name, value]) => `${name}=${value}`)
+    .join(',')}`
 }
 
 /**

@@ -2,12 +2,32 @@ import { backline, input } from '../../suggestionRows.js'
 import { choicesIn, variantsOf } from '../../variants.js'
 import { VARIANTS } from './catalogue.js'
 
+// A drum's line names its sizes (#1537), each `{property}` of its element written in inches, and keeps
+// the name it had before as `former`.
+
+/** A kick's line, by its pedal. */
 const KICK_LINES = {
-  single_pedal: { fr: 'Grosse caisse 22" et sa pédale', en: '22" kick drum and pedal' },
-  double_pedal: {
-    fr: 'Grosse caisse 22" et sa double pédale',
-    en: '22" kick drum and double pedal'
-  }
+  single_pedal: backline(
+    'kick',
+    {
+      fr: 'Grosse caisse {diameter} × {depth} et sa pédale',
+      en: '{diameter} × {depth} kick drum and pedal'
+    },
+    { former: { fr: 'Grosse caisse 22" et sa pédale', en: '22" kick drum and pedal' } }
+  ),
+  double_pedal: backline(
+    'kick',
+    {
+      fr: 'Grosse caisse {diameter} × {depth} et sa double pédale',
+      en: '{diameter} × {depth} kick drum and double pedal'
+    },
+    {
+      former: {
+        fr: 'Grosse caisse 22" et sa double pédale',
+        en: '22" kick drum and double pedal'
+      }
+    }
+  )
 }
 
 /** The rack toms a kick carries, with the kit's mics and keys. */
@@ -15,12 +35,26 @@ const KICK_TOMS = {
   no_tom: [],
   one_tom: [
     input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
-    backline('toms', { fr: 'Tom 12"', en: '12" rack tom' })
+    backline(
+      'toms',
+      {
+        fr: 'Tom {tom_1_diameter} × {tom_1_depth}',
+        en: '{tom_1_diameter} × {tom_1_depth} rack tom'
+      },
+      { former: { fr: 'Tom 12"', en: '12" rack tom' } }
+    )
   ],
   two_toms: [
     input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
     input('tom-2', 'TOM 2', 'e604', { stand: 'Pince' }),
-    backline('toms', { fr: 'Toms 10" et 12"', en: '10" and 12" rack toms' })
+    backline(
+      'toms',
+      {
+        fr: 'Toms {tom_1_diameter} × {tom_1_depth} et {tom_2_diameter} × {tom_2_depth}',
+        en: '{tom_1_diameter} × {tom_1_depth} and {tom_2_diameter} × {tom_2_depth} rack toms'
+      },
+      { former: { fr: 'Toms 10" et 12"', en: '10" and 12" rack toms' } }
+    )
   ]
 }
 
@@ -32,7 +66,7 @@ function kickItems({ pedal, toms }) {
     input('kick-in', 'KICK IN', 'Beta 91A', { phantom: true }),
     input('kick-out', 'KICK OUT', 'Beta 52A', { stand: 'Petit pied perche' }),
     ...tomRows.filter((row) => row.list === 'inputs'),
-    backline('kick', KICK_LINES[pedal]),
+    KICK_LINES[pedal],
     ...tomRows.filter((row) => row.list === 'backline')
   ]
 }
@@ -163,7 +197,14 @@ export const SUGGESTIONS = {
     items: [
       input('snare-top', 'SNARE TOP', 'SM57', { stand: 'Petit pied perche' }),
       input('snare-bottom', 'SNARE BOTTOM', 'e604', { stand: 'Pince', checked: false }),
-      backline('snare', { fr: 'Caisse claire 14" et son pied', en: '14" snare drum and stand' })
+      backline(
+        'snare',
+        {
+          fr: 'Caisse claire {diameter} × {depth} et son pied',
+          en: '{diameter} × {depth} snare drum and stand'
+        },
+        { former: { fr: 'Caisse claire 14" et son pied', en: '14" snare drum and stand' } }
+      )
     ]
   },
   floor_tom: {
@@ -171,7 +212,11 @@ export const SUGGESTIONS = {
     role: 'kit-part',
     items: [
       input('floor-tom', 'FLOOR TOM', 'e604', { stand: 'Pince' }),
-      backline('toms', { fr: 'Tom basse 16"', en: '16" floor tom' })
+      backline(
+        'toms',
+        { fr: 'Tom basse {diameter} × {depth}', en: '{diameter} × {depth} floor tom' },
+        { former: { fr: 'Tom basse 16"', en: '16" floor tom' } }
+      )
     ]
   },
   // A tom more than the kit's own: its keys are not the kit's, so beside a kit it starts checked.
@@ -179,10 +224,14 @@ export const SUGGESTIONS = {
     group: 'drums',
     items: [
       input('tom', 'TOM', 'e604', { stand: 'Pince' }),
-      backline('tom-stand', {
-        fr: 'Tom 12" et son pied de caisse claire',
-        en: '12" tom and snare stand'
-      })
+      backline(
+        'tom-stand',
+        {
+          fr: 'Tom {diameter} × {depth} et son pied de caisse claire',
+          en: '{diameter} × {depth} tom and snare stand'
+        },
+        { former: { fr: 'Tom 12" et son pied de caisse claire', en: '12" tom and snare stand' } }
+      )
     ]
   },
   hi_hat: {
@@ -190,9 +239,14 @@ export const SUGGESTIONS = {
     role: 'kit-part',
     items: [
       input('hi-hat', 'HI-HAT', 'SM81', { stand: 'Petit pied perche', phantom: true }),
-      backline('hi-hat', { fr: 'Charleston 14" et son pied', en: '14" hi-hat and stand' })
+      backline(
+        'hi-hat',
+        { fr: 'Charleston {diameter} et son pied', en: '{diameter} hi-hat and stand' },
+        { former: { fr: 'Charleston 14" et son pied', en: '14" hi-hat and stand' } }
+      )
     ]
   },
+  // A cymbal's line asks the venue for its stand alone: drummers usually bring their cymbals.
   cymbal_straight: {
     group: 'drums',
     role: 'kit-part',

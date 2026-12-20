@@ -1,6 +1,7 @@
 // Materials, shared by every model, so a whole plot stays a handful of shaders. Each is made the
 // first time a model asks for it, since a textured one draws its canvas then.
 import * as THREE from 'three'
+import { STAGE_PLOT_FINISHES } from './finishes.js'
 import { lazyRecord } from './lazyRecord.js'
 import { TEXTURES } from './textures.js'
 
@@ -182,3 +183,18 @@ export const personMaterial = (hex) =>
   tinted('person', hex ?? '#a7b0bb', (colour) =>
     std(new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.18), 0.7)
   )
+
+// Kept with the shared materials, not tinted(): a drum kit's own black and wood are two of them.
+const FINISHES = lazyRecord(
+  Object.fromEntries(
+    Object.entries(STAGE_PLOT_FINISHES).map(([value, { colour, roughness, metalness, grain }]) => [
+      value,
+      () => std(colour, roughness, metalness, grain ? { map: TEXTURES.woodShell } : {})
+    ])
+  )
+)
+
+/** Gear in its « Finition » (#1537), or null for none or one this build does not know. */
+export function finishMaterial(value) {
+  return Object.hasOwn(FINISHES, value) ? FINISHES[value] : null
+}
