@@ -1,8 +1,9 @@
 import { i18n } from '../i18n/index.js'
 
 /**
- * The only colours a tech rider may use, for text emphasis and patch list rows today and for
- * stage plot items once #769 lands.
+ * The only colours a tech rider may use: for text emphasis, patch list rows, and stage plot elements
+ * as their « Couleur sur le plan », a code that marks them out on the plan and the PDF. An object's
+ * own colour in 3D is its finish, in stagePlot/finishes.js (#1537).
  *
  * A closed palette rather than a colour picker, for two reasons. Whatever renders the export
  * receives a value from a known list instead of arbitrary user CSS, and one definition keeps

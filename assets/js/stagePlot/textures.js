@@ -101,6 +101,17 @@ export function speakerGrille(width, height, { metal, cones, horns = [], px = 51
 }
 
 export const TEXTURES = lazyRecord({
+  // A drum's wood shell, a CylinderGeometry: u runs round the shell, v along its depth.
+  woodShell: () =>
+    canvasTexture(512, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#c58a49'
+      ctx.fillRect(0, 0, w, h)
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255, 214, 150, 0.16)' : 'rgba(120, 62, 18, 0.12)'
+        ctx.fillRect((i * 97) % w, 0, 12 + ((i * 29) % 30), h)
+      }
+      woodGrain(ctx, w, h, 'rgba(96, 48, 14, 0.26)', 110)
+    }),
   grilleCloth: () =>
     canvasTexture(
       128,

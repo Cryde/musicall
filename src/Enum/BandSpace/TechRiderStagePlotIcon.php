@@ -15,6 +15,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * Declared family by family, in the catalogue's order. Adding one means adding a case, its name in
  * both reference catalogues, and rendering its model's pictures (see the README beside them);
  * TechRiderStagePlotIconArtworkTest and TechRiderStagePlotCatalogueNamesTest fail if one is missing.
+ *
+ * @phpstan-type StagePlotNumberProperty array{name: string, part: string|null, kind: 'number', default: float, unit: 'inch', min: float, max: float, step: float}
+ * @phpstan-type StagePlotChoiceProperty array{name: string, part: string|null, kind: 'choice', default: string|null, values: list<string>}
+ * @phpstan-type StagePlotProperty StagePlotNumberProperty|StagePlotChoiceProperty
  */
 enum TechRiderStagePlotIcon: string implements TranslatableInterface
 {
@@ -166,6 +170,22 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     /** Directory only, so the path is built in one place and the tests can check it. */
     public const string IMAGE_DIRECTORY = 'images/band_space/stage_plot';
 
+    /** Every drum and cymbal size a plot stores is on the half inch (#1537). */
+    private const float INCH_STEP = 0.5;
+
+    /** Each version of the kick (#1528) and the rack toms it carries, which properties() sizes. */
+    private const array KICK_VERSIONS = [
+        'one_tom' => 1,
+        'two_toms' => 2,
+        'double_pedal' => 0,
+        'double_pedal_one_tom' => 1,
+        'double_pedal_two_toms' => 2,
+    ];
+
+    private const array TOM_DIAMETERS = [6, 16];
+    private const array TOM_DEPTHS = [5, 14];
+    private const array CYMBAL_DIAMETERS = [6, 24];
+
     /** @return list<string> for Assert\Choice, which cannot take an enum directly here. */
     public static function values(): array
     {
@@ -191,7 +211,7 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     public function variants(): array
     {
         return match ($this) {
-            self::KickDrum => ['one_tom', 'two_toms', 'double_pedal', 'double_pedal_one_tom', 'double_pedal_two_toms'],
+            self::KickDrum => array_keys(self::KICK_VERSIONS),
             default => [],
         };
     }
@@ -547,5 +567,99 @@ enum TechRiderStagePlotIcon: string implements TranslatableInterface
     public function isFloor(): bool
     {
         return $this === self::Riser || $this === self::DrumRug || $this === self::Rug;
+    }
+
+    /**
+     * What an element of a version may store in `props` (#1537), in the order « Propriétés » shows it.
+     * Each default is the model as drawn before, so a plot saved before reads the same.
+     *
+     * @return list<StagePlotProperty>
+     */
+    public function properties(?string $variant = null): array
+    {
+        return match ($this) {
+            self::KickDrum => [
+                ...self::drumSize(null, 22, 18, [16, 28], [10, 24]),
+                ...self::kickToms($variant),
+                self::finish(),
+            ],
+            self::SnareDrum => [...self::drumSize(null, 14, 5.5, [10, 15], [3, 9]), self::finish()],
+            self::FloorTom => [...self::drumSize(null, 16, 16, [12, 20], [10, 20]), self::finish()],
+            self::TomStand => [...self::drumSize(null, 12, 8, self::TOM_DIAMETERS, self::TOM_DEPTHS), self::finish()],
+            self::HiHat => [self::inches('diameter', null, 14, [8, 16])],
+            self::CymbalStraight => [self::cymbalType('crash'), self::inches('diameter', null, 18, self::CYMBAL_DIAMETERS)],
+            self::CymbalBoom => [self::cymbalType('ride'), self::inches('diameter', null, 20, self::CYMBAL_DIAMETERS)],
+            default => [],
+        };
+    }
+
+    /**
+     * The rack toms a kick carries in a version: a 12" × 8", or a 10" × 7" and a 12" × 8".
+     *
+     * @return list<StagePlotNumberProperty>
+     */
+    private static function kickToms(?string $variant): array
+    {
+        return match (self::KICK_VERSIONS[$variant ?? ''] ?? 0) {
+            1 => self::drumSize('tom_1', 12, 8, self::TOM_DIAMETERS, self::TOM_DEPTHS),
+            2 => [
+                ...self::drumSize('tom_1', 10, 7, self::TOM_DIAMETERS, self::TOM_DEPTHS),
+                ...self::drumSize('tom_2', 12, 8, self::TOM_DIAMETERS, self::TOM_DEPTHS),
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * A drum's diameter then its depth, named after its part when it is not the element itself.
+     *
+     * @param array{int|float, int|float} $diameters
+     * @param array{int|float, int|float} $depths
+     *
+     * @return list<StagePlotNumberProperty>
+     */
+    private static function drumSize(?string $part, int|float $diameter, int|float $depth, array $diameters, array $depths): array
+    {
+        $prefix = $part === null ? '' : $part . '_';
+
+        return [
+            self::inches($prefix . 'diameter', $part, $diameter, $diameters),
+            self::inches($prefix . 'depth', $part, $depth, $depths),
+        ];
+    }
+
+    /**
+     * @param array{int|float, int|float} $range
+     *
+     * @return StagePlotNumberProperty
+     */
+    private static function inches(string $name, ?string $part, int|float $default, array $range): array
+    {
+        return [
+            'name' => $name,
+            'part' => $part,
+            'kind' => 'number',
+            'default' => (float) $default,
+            'unit' => 'inch',
+            'min' => (float) $range[0],
+            'max' => (float) $range[1],
+            'step' => self::INCH_STEP,
+        ];
+    }
+
+    /** @return StagePlotChoiceProperty */
+    private static function cymbalType(string $default): array
+    {
+        return ['name' => 'type', 'part' => null, 'kind' => 'choice', 'default' => $default, 'values' => ['crash', 'ride', 'china', 'splash']];
+    }
+
+    /**
+     * « Finition », the shell's own colour: none is the model's.
+     *
+     * @return StagePlotChoiceProperty
+     */
+    private static function finish(): array
+    {
+        return ['name' => 'finish', 'part' => null, 'kind' => 'choice', 'default' => null, 'values' => TechRiderStagePlotFinish::values()];
     }
 }

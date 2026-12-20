@@ -16,6 +16,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * @implements ProviderInterface<TechRiderStagePlotIconResource>
  *
  * @phpstan-import-type StagePlotIconVariant from TechRiderStagePlotIconResource
+ * @phpstan-import-type StagePlotProperty from TechRiderStagePlotIcon
  */
 readonly class TechRiderStagePlotIconProvider implements ProviderInterface
 {
@@ -85,12 +86,14 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
             fn (string $variant): array => $this->variant($icon, $variant),
             $variants,
         );
+        $resource->properties = $this->properties($icon, null);
 
         return $resource;
     }
 
     /**
-     * A variant's name and what the Plan draws it with: never resizable, so it has no slices.
+     * A variant's name, what the Plan draws it with, and its properties: never resizable, so it has
+     * no slices.
      *
      * @return StagePlotIconVariant
      */
@@ -110,6 +113,19 @@ readonly class TechRiderStagePlotIconProvider implements ProviderInterface
             'picture_width' => $picture['width'],
             'picture_depth' => $picture['depth'],
             'top_height' => $this->artwork->topHeight($icon, $variant),
+            'properties' => $this->properties($icon, $variant),
         ];
+    }
+
+    /**
+     * A version's properties (#1537), so the inspector reads the schema of the model it shows.
+     *
+     * @return list<StagePlotProperty>|null
+     */
+    private function properties(TechRiderStagePlotIcon $icon, ?string $variant): ?array
+    {
+        $properties = $icon->properties($variant);
+
+        return $properties === [] ? null : $properties;
     }
 }

@@ -56,9 +56,14 @@ export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }
 
-/** A size the server accepts: on the step, within the range, and free of float noise. */
-function steppedSize(value, min, max) {
-  return Number(clamp(Math.round(value / SIZE_STEP) * SIZE_STEP, min, max).toFixed(1))
+/** A size the server accepts: on its step, then within the range, and free of float noise. */
+export function steppedSize(value, min, max, step = SIZE_STEP) {
+  return Number(clamp(Math.round(value / step) * step, min, max).toFixed(3))
+}
+
+/** « 2,5 » in French, 2.5 in English: a size as the rider prints it, one decimal at most. */
+export function sizeFormat(language) {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 }
 
 /** A side of a resizable element as the server accepts it, within the range the catalogue gives it. */

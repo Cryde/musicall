@@ -339,6 +339,7 @@ import {
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
 import { lineupPlacements } from '../../../stagePlot/lineups.js'
+import { hasProps, propsUnder, sortedProps } from '../../../stagePlot/properties.js'
 import { modelOf } from '../../../stagePlot/variants.js'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { channelRangesByElement } from '../../../utils/patchGrid.js'
@@ -373,10 +374,9 @@ import {
   linkedRow,
   placedEntries,
   ROW_LISTS,
-  resizedLine,
+  renamedLines,
   suggestedRows,
-  suggestionsFor,
-  variantLines
+  suggestionsFor
 } from '../../../utils/stagePlotPatch.js'
 import {
   linkedRowsBySection,
@@ -714,11 +714,20 @@ function removeHintRow({ elementId, list, key }) {
   recordStep(() => removeRowsOf(list, rowMatcher([elementId], key)))
 }
 
-/** A resizable element's line names its new size, unless the band named it (#1490). */
+/**
+ * An element's lines name its new size, version or properties, unless the band named them (#1490,
+ * #1528, #1537). `previous` is the element before, whole or only what changed.
+ */
+function followRenamedLines(element, previous) {
+  for (const line of renamedLines(element, previous, plotWith(plotRows.value))) {
+    dockRef.value?.renameBacklineRow(line.row, line.name)
+  }
+}
+
+/** A grip let go on the Plan. */
 function followSizedLine({ id, previous }) {
   const element = elements.find((candidate) => candidate.id === id)
-  const line = element ? resizedLine(element, previous, plotWith(plotRows.value)) : null
-  if (line) dockRef.value?.renameBacklineRow(line.row, line.name)
+  if (element) followRenamedLines(element, previous)
 }
 
 /** The sections the dock shows, whose editors save their rows. */
@@ -803,6 +812,8 @@ function plotDocument(plotElements, plotLegend, plotStage, plotGroups = []) {
       ...(element.locked ? { locked: true } : {}),
       // Like the groups below, only once there is one (#1536).
       ...(element.group ? { group: element.group } : {}),
+      // Only what differs from a default (#1537), sorted as « Propriétés » writes it.
+      ...(hasProps(element.props) ? { props: { ...element.props } } : {}),
       ...storedSize(element, documentIcons.value[element.icon], stageWidth)
     })),
     ...(plotGroups.length > 0
@@ -858,7 +869,9 @@ function applyPlot(plot) {
       ...element,
       rotation: element.rotation ?? 0,
       label: element.label ?? '',
-      colour: element.colour ?? null
+      colour: element.colour ?? null,
+      // PHP reads `{}` back as `[]` (#1537).
+      ...('props' in element ? { props: sortedProps(element.props) } : {})
     }))
   )
   groups.splice(
@@ -1070,22 +1083,20 @@ function handle3dUnavailable() {
   view.value = 'plan'
 }
 
+/** What changes how an element's lines are named. */
+const NAMING_FIELDS = ['width', 'depth', 'variant', 'props']
+
 function updateElement({ id, ...patch }) {
   const element = elements.find((candidate) => candidate.id === id)
   if (!element) return
 
-  const previous = { width: element.width, depth: element.depth }
-  const previousVariant = element.variant ?? null
+  const previous = { ...element }
   Object.assign(element, patch)
-  if ('width' in patch || 'depth' in patch) followSizedLine({ id, previous })
-  if ('variant' in patch) followVariantLines(element, previousVariant)
-}
-
-/** A kick's line names its new pedal, unless the band named it (#1528). */
-function followVariantLines(element, previous) {
-  for (const line of variantLines(element, previous, plotWith(plotRows.value))) {
-    dockRef.value?.renameBacklineRow(line.row, line.name)
-  }
+  // A new version keeps only the properties it has (#1537): a kick down to one tom loses the second's.
+  // Only once the catalogue is known: without it every property would look unknown and be dropped.
+  const model = modelOf(element, iconsBySlug.value)
+  if ('variant' in patch && model) element.props = propsUnder(model.properties, element.props)
+  if (NAMING_FIELDS.some((field) => field in patch)) followRenamedLines(element, previous)
 }
 
 /**
@@ -1111,6 +1122,7 @@ function duplicateElements(ids) {
       label: source.label,
       colour: source.colour,
       variant: source.variant ?? null,
+      ...(hasProps(source.props) ? { props: { ...source.props } } : {}),
       ...(group ? { group } : {}),
       ...storedSize(source, iconsBySlug.value[source.icon], stage.width)
     })

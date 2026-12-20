@@ -28,6 +28,18 @@
     "purple": "Violet",
     "grey": "Gris"
   },
+  "finish": {
+    "title": "Finition",
+    "none": "D'origine",
+    "black": "Noir",
+    "white": "Blanc",
+    "silver": "Argent",
+    "red": "Rouge",
+    "blue": "Bleu",
+    "green": "Vert",
+    "natural_wood": "Bois naturel",
+    "dark_wood": "Bois foncé"
+  },
   "page": {
     "title": "Tech riders",
     "intro": "Les documents techniques envoyés aux salles avant un concert.",
@@ -425,6 +437,8 @@
     "quarter_turn": "{degrees}°",
     "duplicate_aria": "Dupliquer {icon}",
     "remove_aria": "Retirer {icon}",
+    "plan_colour": "Couleur sur le plan",
+    "plan_colour_hint": "Sert à repérer l'élément sur le plan et le PDF.",
     "variants": {
       "pedal": "Pédale",
       "single_pedal": "Simple",
@@ -433,6 +447,23 @@
       "no_tom": "Aucun",
       "one_tom": "1 tom",
       "two_toms": "2 toms"
+    },
+    "properties": {
+      "kick_drum": "Grosse caisse",
+      "snare_drum": "Caisse claire",
+      "floor_tom": "Tom basse",
+      "tom": "Tom",
+      "hi_hat": "Charleston",
+      "cymbal": "Cymbale",
+      "tom_1": "Tom 1",
+      "tom_2": "Tom 2",
+      "diameter": "Diamètre",
+      "depth": "Profondeur",
+      "type": "Type",
+      "crash": "Crash",
+      "ride": "Ride",
+      "china": "China",
+      "splash": "Splash"
     }
   },
   "selection": {
@@ -473,7 +504,8 @@
     "duplicate_aria": "Dupliquer le groupe",
     "remove_aria": "Retirer le groupe et ses éléments",
     "size": "{width} × {depth} m",
-    "width": "{width} m de large"
+    "width": "{width} m de large",
+    "property": "{name} : {value}"
   },
   "legend": {
     "title": "Légende",

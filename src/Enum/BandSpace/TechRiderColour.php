@@ -6,8 +6,9 @@ use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * The only colours a tech rider may use, for patch list rows today and for stage plot items
- * once #769 lands.
+ * The only colours a tech rider may use: for patch list rows, and for stage plot elements as their
+ * « Couleur sur le plan », a code that marks them out on the plan and the PDF. An object's own colour
+ * in 3D is its finish, TechRiderStagePlotFinish (#1537).
  *
  * A closed palette rather than a colour picker, for two reasons. Whatever renders the export
  * receives a value from a known list instead of arbitrary user CSS, and one definition keeps

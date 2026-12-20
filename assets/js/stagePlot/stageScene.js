@@ -330,7 +330,8 @@ function buildStageScene(
           variant: item.variant,
           colour: item.colour,
           width: item.size?.width,
-          depth: item.size?.depth
+          depth: item.size?.depth,
+          props: item.props
         })
       )
     }
@@ -402,7 +403,7 @@ function buildStageScene(
   }
 
   /**
-   * @param {Array<{id: string, slug: string, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean, top: number|null, locked: boolean}>} items
+   * @param {Array<{id: string, slug: string, variant: string|null, props: object, colour: string|null, labelColour: string|null, size: {width: number, depth: number}|null, footprint: {width: number, depth: number}, centre: {x: number, z: number}, rotation: number, label: string, isFloor: boolean, top: number|null, locked: boolean}>} items
    */
   function setElements(items) {
     const present = new Set()

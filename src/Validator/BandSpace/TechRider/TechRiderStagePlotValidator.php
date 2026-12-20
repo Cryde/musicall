@@ -15,7 +15,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class TechRiderStagePlotValidator extends ConstraintValidator
 {
     private const array DOCUMENT_KEYS = ['version', 'stage', 'elements', 'legend', 'groups'];
-    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant', 'locked', 'group'];
+    private const array ELEMENT_KEYS = ['id', 'icon', 'x', 'y', 'scale', 'rotation', 'label', 'colour', 'label_side', 'variant', 'locked', 'group', 'props'];
     private const array LEGEND_KEYS = ['icon', 'label'];
     private const array GROUP_KEYS = ['id', 'label', 'label_side'];
     private const array STAGE_KEYS = ['aspect_ratio', 'width'];
@@ -199,8 +199,14 @@ class TechRiderStagePlotValidator extends ConstraintValidator
             $this->violation($constraint->invalidRotationMessage, "$path.rotation", $constraint)->addViolation();
         }
 
+        $knownVersion = true;
         if ($icon !== null && array_key_exists('variant', $element)) {
-            $this->validateVariant($element['variant'], $icon, "$path.variant", $constraint);
+            $knownVersion = $this->validateVariant($element['variant'], $icon, "$path.variant", $constraint);
+        }
+
+        // Checked against the version's own properties, so a version refused above is not reported twice.
+        if ($icon !== null && $knownVersion && array_key_exists('props', $element)) {
+            $this->validateProps($element['props'], $icon, $icon->variantOf($element['variant'] ?? null), "$path.props", $constraint);
         }
 
         // Pins the element in the editor (#1535). The editor leaves it out when false; the PDF ignores it.
@@ -374,12 +380,49 @@ class TechRiderStagePlotValidator extends ConstraintValidator
      * One of the versions its entry comes in (#1528), never null: the default model has no key, so
      * each model is written one way, and an entry in one version takes none.
      */
-    private function validateVariant(mixed $variant, TechRiderStagePlotIcon $icon, string $path, TechRiderStagePlot $constraint): void
+    private function validateVariant(mixed $variant, TechRiderStagePlotIcon $icon, string $path, TechRiderStagePlot $constraint): bool
     {
-        if ($icon->variantOf($variant) === null) {
-            $this->violation($constraint->unknownVariantMessage, $path, $constraint)
-                ->setParameter('{{ element }}', $icon->trans($this->translator))
-                ->addViolation();
+        if ($icon->variantOf($variant) !== null) {
+            return true;
+        }
+
+        $this->violation($constraint->unknownVariantMessage, $path, $constraint)
+            ->setParameter('{{ element }}', $icon->trans($this->translator))
+            ->addViolation();
+
+        return false;
+    }
+
+    /**
+     * An element's properties (#1537), a map of name to value checked against its version's schema.
+     * Only what differs from a default is stored, but a default sent anyway is no error. An empty map
+     * passes, since PHP decodes `{}` as `[]`; the editor never writes one.
+     */
+    private function validateProps(mixed $props, TechRiderStagePlotIcon $icon, ?string $variant, string $path, TechRiderStagePlot $constraint): void
+    {
+        if (!$this->isMap($props)) {
+            $this->violation($constraint->invalidEntryMessage, $path, $constraint)->addViolation();
+
+            return;
+        }
+
+        $element = ['{{ element }}' => $icon->trans($this->translator)];
+        $schema = array_column($icon->properties($variant), null, 'name');
+        foreach ($props as $name => $value) {
+            $property = $schema[$name] ?? null;
+            if ($property === null) {
+                $this->violation($constraint->unknownPropertyMessage, "$path.$name", $constraint)
+                    ->setParameters($element)
+                    ->addViolation();
+
+                continue;
+            }
+
+            if ($property['kind'] === 'number') {
+                $this->validateSize($props, (string) $name, $property['min'], $property['max'], $constraint->propertyOutOfRangeMessage, $path, $constraint, step: $property['step'], stepMessage: $constraint->propertyOffStepMessage);
+            } elseif (!in_array($value, $property['values'], true)) {
+                $this->violation($constraint->unknownPropertyValueMessage, "$path.$name", $constraint)->addViolation();
+            }
         }
     }
 
@@ -458,11 +501,12 @@ class TechRiderStagePlotValidator extends ConstraintValidator
     }
 
     /**
-     * A length in metres, in range and on the editor's SIZE_STEP, so a hand-made PUT cannot store a
-     * 2.37 m riser. A value out of range is not reported off the step as well.
+     * A size in range and on its step, the editor's SIZE_STEP for a length in metres, so a hand-made
+     * PUT cannot store a 2.37 m riser. A value out of range is not reported off the step as well.
      *
      * @param array<array-key, mixed> $subject
-     * @param array<string, string>   $parameters what else the range message names
+     * @param array<string, string>   $parameters  what else the range message names
+     * @param string|null             $stepMessage the size's own, sizeOffStepMessage when null
      */
     private function validateSize(
         array $subject,
@@ -473,16 +517,18 @@ class TechRiderStagePlotValidator extends ConstraintValidator
         string $path,
         TechRiderStagePlot $constraint,
         array $parameters = [],
+        float $step = TechRiderStagePlot::SIZE_STEP,
+        ?string $stepMessage = null,
     ): void {
         $value = $this->validateRange($subject, $key, $min, $max, $rangeMessage, $path, $constraint, $parameters);
         if ($value === null) {
             return;
         }
 
-        $steps = $value / TechRiderStagePlot::SIZE_STEP;
+        $steps = $value / $step;
         if (abs($steps - round($steps)) > self::STEP_TOLERANCE) {
-            $this->violation($constraint->sizeOffStepMessage, "$path.$key", $constraint)
-                ->setParameter('{{ step }}', (string) TechRiderStagePlot::SIZE_STEP)
+            $this->violation($stepMessage ?? $constraint->sizeOffStepMessage, "$path.$key", $constraint)
+                ->setParameter('{{ step }}', (string) $step)
                 ->addViolation();
         }
     }

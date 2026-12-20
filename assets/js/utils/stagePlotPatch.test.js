@@ -6,10 +6,9 @@ import {
   linkedRow,
   placedEntries,
   placedSuggestions,
-  resizedLine,
+  renamedLines,
   suggestedRows,
-  suggestionsFor,
-  variantLines
+  suggestionsFor
 } from './stagePlotPatch.js'
 
 // 10 m by 5 m, so a tenth of the width is a metre and a fifth of the depth is a metre.
@@ -43,6 +42,93 @@ const ICONS = {
     footprint_depth: 1.8,
     is_resizable: true,
     size_ranges: RUG_SIZES
+  }
+}
+
+// The drums' properties, as TechRiderStagePlotIcon::properties() serves them (#1537).
+const inches = (name, part, value, [min, max]) => ({
+  name,
+  part,
+  kind: 'number',
+  default: value,
+  unit: 'inch',
+  min,
+  max,
+  step: 0.5
+})
+const drumSize = (part, [diameter, depth], diameters, depths) => {
+  const prefix = part ? `${part}_` : ''
+
+  return [
+    inches(`${prefix}diameter`, part, diameter, diameters),
+    inches(`${prefix}depth`, part, depth, depths)
+  ]
+}
+const FINISH = {
+  name: 'finish',
+  part: null,
+  kind: 'choice',
+  default: null,
+  values: ['black', 'white', 'silver', 'red', 'blue', 'green', 'natural_wood', 'dark_wood']
+}
+const TOM = [
+  [6, 16],
+  [5, 14]
+]
+const KICK_SHELL = drumSize(null, [22, 18], [16, 28], [10, 24])
+const ONE_TOM = [...KICK_SHELL, ...drumSize('tom_1', [12, 8], ...TOM), FINISH]
+const TWO_TOMS = [
+  ...KICK_SHELL,
+  ...drumSize('tom_1', [10, 7], ...TOM),
+  ...drumSize('tom_2', [12, 8], ...TOM),
+  FINISH
+]
+const DRUM_ICONS = {
+  kick_drum: {
+    slug: 'kick_drum',
+    label: 'Grosse caisse',
+    properties: [...KICK_SHELL, FINISH],
+    variants: [
+      { value: 'one_tom', properties: ONE_TOM },
+      { value: 'two_toms', properties: TWO_TOMS },
+      { value: 'double_pedal', properties: [...KICK_SHELL, FINISH] },
+      { value: 'double_pedal_one_tom', properties: ONE_TOM },
+      { value: 'double_pedal_two_toms', properties: TWO_TOMS }
+    ]
+  },
+  snare_drum: {
+    slug: 'snare_drum',
+    label: 'Caisse claire sur pied',
+    properties: [...drumSize(null, [14, 5.5], [10, 15], [3, 9]), FINISH]
+  },
+  floor_tom: {
+    slug: 'floor_tom',
+    label: 'Tom basse',
+    properties: [...drumSize(null, [16, 16], [12, 20], [10, 20]), FINISH]
+  },
+  tom_stand: {
+    slug: 'tom_stand',
+    label: 'Tom sur pied',
+    properties: [...drumSize(null, [12, 8], ...TOM), FINISH]
+  },
+  hi_hat: {
+    slug: 'hi_hat',
+    label: 'Charleston',
+    properties: [inches('diameter', null, 14, [8, 16])]
+  },
+  cymbal_straight: {
+    slug: 'cymbal_straight',
+    label: 'Cymbale sur pied droit',
+    properties: [
+      {
+        name: 'type',
+        part: null,
+        kind: 'choice',
+        default: 'crash',
+        values: ['crash', 'ride', 'china', 'splash']
+      },
+      inches('diameter', null, 18, [6, 24])
+    ]
   }
 }
 
@@ -736,10 +822,9 @@ describe("a riser's line (#1490)", () => {
 
     for (const name of ['Praticable 2 × 2 m', 'Praticable']) {
       const rows = [line('r', 'riser', name)]
-      assert.deepEqual(resizedLine(resized, previous, plotWith(rows)), {
-        row: rows[0],
-        name: 'Praticable 2,5 × 2 m'
-      })
+      assert.deepEqual(renamedLines(resized, previous, plotWith(rows)), [
+        { row: rows[0], name: 'Praticable 2,5 × 2 m' }
+      ])
     }
   })
 
@@ -747,17 +832,17 @@ describe("a riser's line (#1490)", () => {
     const rows = [line('r', 'riser', 'Praticable 2,4 × 2,4 m')]
     const resized = riser({ scale: 4, width: 3 })
 
-    assert.deepEqual(resizedLine(resized, { width: undefined, depth: undefined }, plotWith(rows)), {
-      row: rows[0],
-      name: 'Praticable 3 × 2,4 m'
-    })
+    assert.deepEqual(
+      renamedLines(resized, { width: undefined, depth: undefined }, plotWith(rows)),
+      [{ row: rows[0], name: 'Praticable 3 × 2,4 m' }]
+    )
   })
 
   it('renames nothing when the size did not change, a line made before #1490 included', () => {
     const riserNow = riser({ width: 2, depth: 2 })
     const rows = [line('r', 'riser', 'Praticable')]
 
-    assert.equal(resizedLine(riserNow, { width: 2, depth: 2 }, plotWith(rows)), null)
+    assert.deepEqual(renamedLines(riserNow, { width: 2, depth: 2 }, plotWith(rows)), [])
   })
 
   it('leaves a name the band typed alone', () => {
@@ -765,7 +850,7 @@ describe("a riser's line (#1490)", () => {
     const previous = { width: 2, depth: 2 }
 
     for (const name of ['Estrade batterie', 'Praticable 4 × 4 m', 'Praticable 3 × 2 m']) {
-      assert.equal(resizedLine(resized, previous, plotWith([line('r', 'riser', name)])), null)
+      assert.deepEqual(renamedLines(resized, previous, plotWith([line('r', 'riser', name)])), [])
     }
   })
 
@@ -777,47 +862,205 @@ describe("a riser's line (#1490)", () => {
       line('r', 'stand', 'Praticable 2 × 2 m')
     ]
 
-    assert.equal(resizedLine(resized, previous, plotWith(others)), null)
+    assert.deepEqual(renamedLines(resized, previous, plotWith(others)), [])
 
     const rows = [...others, line('r', 'riser', 'Praticable 2 × 2 m')]
-    assert.equal(resizedLine(resized, previous, plotWith(rows)).row, rows[2])
+    assert.equal(renamedLines(resized, previous, plotWith(rows))[0].row, rows[2])
   })
 })
 
 describe("a kick drum's lines when its variant changes (#1528)", () => {
-  const kick = (variant) => ({ ...element('kick', 'kick_drum', 0.5, 0.3), variant })
+  const kick = (variant, props) => ({ ...element('kick', 'kick_drum', 0.5, 0.3), variant, props })
   const line = (suggestion, name) => ({ element_id: 'kick', suggestion, name })
-  const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: ICONS })
+  const plotWith = (backline) => ({ rows: { backline }, stage: STAGE, iconsBySlug: DRUM_ICONS })
 
   it('names its new pedal and its toms while the lines are named as suggested', () => {
-    const rows = [line('kick', 'Grosse caisse 22" et sa pédale'), line('toms', 'Toms 10" et 12"')]
+    const rows = [
+      line('kick', 'Grosse caisse 22" × 18" et sa pédale'),
+      line('toms', 'Toms 10" × 7" et 12" × 8"')
+    ]
 
-    assert.deepEqual(variantLines(kick('double_pedal_one_tom'), 'two_toms', plotWith(rows)), [
-      { row: rows[0], name: 'Grosse caisse 22" et sa double pédale' },
-      { row: rows[1], name: 'Tom 12"' }
-    ])
+    assert.deepEqual(
+      renamedLines(kick('double_pedal_one_tom'), { variant: 'two_toms' }, plotWith(rows)),
+      [
+        { row: rows[0], name: 'Grosse caisse 22" × 18" et sa double pédale' },
+        { row: rows[1], name: 'Tom 12" × 8"' }
+      ]
+    )
   })
 
   it('goes back to a single pedal, the default model', () => {
-    const rows = [line('kick', 'Grosse caisse 22" et sa double pédale')]
+    const rows = [line('kick', 'Grosse caisse 22" × 18" et sa double pédale')]
 
-    assert.deepEqual(variantLines(kick(null), 'double_pedal', plotWith(rows)), [
-      { row: rows[0], name: 'Grosse caisse 22" et sa pédale' }
+    assert.deepEqual(renamedLines(kick(null), { variant: 'double_pedal' }, plotWith(rows)), [
+      { row: rows[0], name: 'Grosse caisse 22" × 18" et sa pédale' }
     ])
   })
 
   it('leaves a name the band typed, and a line the new variant does not suggest, alone', () => {
-    const rows = [line('kick', 'Ma grosse caisse'), line('toms', 'Tom 12"')]
+    const rows = [line('kick', 'Ma grosse caisse'), line('toms', 'Tom 12" × 8"')]
 
-    assert.deepEqual(variantLines(kick('double_pedal'), 'one_tom', plotWith(rows)), [])
+    assert.deepEqual(renamedLines(kick('double_pedal'), { variant: 'one_tom' }, plotWith(rows)), [])
   })
 
   it('writes the new name in the language of the rider', () => {
-    const rows = [line('kick', '22" kick drum and pedal')]
+    const rows = [line('kick', '22" × 18" kick drum and pedal')]
 
     assert.deepEqual(
-      variantLines(kick('double_pedal'), null, { ...plotWith(rows), language: 'en' }),
-      [{ row: rows[0], name: '22" kick drum and double pedal' }]
+      renamedLines(kick('double_pedal'), { variant: null }, { ...plotWith(rows), language: 'en' }),
+      [{ row: rows[0], name: '22" × 18" kick drum and double pedal' }]
+    )
+  })
+
+  // A line placed before #1537 named no depth: it follows as one named as suggested.
+  it('follows a line named before its sizes were', () => {
+    const rows = [line('kick', 'Grosse caisse 22" et sa pédale'), line('toms', 'Toms 10" et 12"')]
+
+    assert.deepEqual(
+      renamedLines(kick('double_pedal_one_tom'), { variant: 'two_toms' }, plotWith(rows)),
+      [
+        { row: rows[0], name: 'Grosse caisse 22" × 18" et sa double pédale' },
+        { row: rows[1], name: 'Tom 12" × 8"' }
+      ]
+    )
+  })
+
+  it('names the sizes a kick keeps across its versions', () => {
+    const rows = [line('kick', 'Grosse caisse 20" × 16" et sa pédale')]
+
+    assert.deepEqual(
+      renamedLines(
+        kick('double_pedal', { diameter: 20, depth: 16 }),
+        { variant: null },
+        plotWith(rows)
+      ),
+      [{ row: rows[0], name: 'Grosse caisse 20" × 16" et sa double pédale' }]
+    )
+  })
+})
+
+describe("a drum's lines name its sizes (#1537)", () => {
+  const drum = (icon, variant = null, props = undefined) => ({
+    ...element('d', icon, 0.5, 0.3),
+    variant,
+    props
+  })
+  const backlineOf = (placed, language = 'fr') =>
+    suggestionsFor(placed, DRUM_ICONS, STAGE, language)
+      .filter((suggestion) => suggestion.list === 'backline')
+      .map((suggestion) => suggestion.name)
+
+  it('names each drum by its diameter and depth, a hi-hat by its diameter, in French', () => {
+    assert.deepEqual(backlineOf(drum('kick_drum')), ['Grosse caisse 22" × 18" et sa pédale'])
+    assert.deepEqual(backlineOf(drum('kick_drum', 'two_toms')), [
+      'Grosse caisse 22" × 18" et sa pédale',
+      'Toms 10" × 7" et 12" × 8"'
+    ])
+    assert.deepEqual(backlineOf(drum('kick_drum', 'one_tom')), [
+      'Grosse caisse 22" × 18" et sa pédale',
+      'Tom 12" × 8"'
+    ])
+    assert.deepEqual(backlineOf(drum('snare_drum')), ['Caisse claire 14" × 5,5" et son pied'])
+    assert.deepEqual(backlineOf(drum('floor_tom')), ['Tom basse 16" × 16"'])
+    assert.deepEqual(backlineOf(drum('tom_stand')), ['Tom 12" × 8" et son pied de caisse claire'])
+    assert.deepEqual(backlineOf(drum('hi_hat')), ['Charleston 14" et son pied'])
+  })
+
+  it('writes them with English decimals on an English rider', () => {
+    assert.deepEqual(backlineOf(drum('kick_drum', 'double_pedal_two_toms'), 'en'), [
+      '22" × 18" kick drum and double pedal',
+      '10" × 7" and 12" × 8" rack toms'
+    ])
+    assert.deepEqual(backlineOf(drum('snare_drum'), 'en'), ['14" × 5.5" snare drum and stand'])
+    assert.deepEqual(backlineOf(drum('floor_tom'), 'en'), ['16" × 16" floor tom'])
+    assert.deepEqual(backlineOf(drum('tom_stand'), 'en'), ['12" × 8" tom and snare stand'])
+    assert.deepEqual(backlineOf(drum('hi_hat'), 'en'), ['14" hi-hat and stand'])
+  })
+
+  it('names the sizes the element was given, a half inch with a comma in French', () => {
+    const snare = drum('snare_drum', null, { diameter: 13, depth: 6.5 })
+
+    assert.deepEqual(backlineOf(snare), ['Caisse claire 13" × 6,5" et son pied'])
+    assert.deepEqual(backlineOf(snare, 'en'), ['13" × 6.5" snare drum and stand'])
+  })
+
+  // Drummers usually bring their cymbals: the venue is asked for a stand.
+  it('asks for a cymbal stand alone, whatever its cymbal', () => {
+    assert.deepEqual(backlineOf(drum('cymbal_straight', null, { type: 'china', diameter: 16 })), [
+      'Pied de cymbale droit'
+    ])
+  })
+
+  it('keeps the name a line had before it named its sizes while the catalogue gives none', () => {
+    assert.deepEqual(
+      suggestionsFor(drum('snare_drum'), {}, STAGE, 'fr')
+        .filter((suggestion) => suggestion.list === 'backline')
+        .map((suggestion) => suggestion.name),
+      ['Caisse claire 14" et son pied']
+    )
+  })
+})
+
+describe("a drum's lines when a property changes (#1537)", () => {
+  const plotWith = (backline, language = 'fr') => ({
+    rows: { backline },
+    stage: STAGE,
+    iconsBySlug: DRUM_ICONS,
+    language
+  })
+  const line = (elementId, suggestion, name) => ({ element_id: elementId, suggestion, name })
+
+  it('renames a line still named as suggested, and leaves one the band edited', () => {
+    const snare = { ...element('s', 'snare_drum', 0.5, 0.3), props: { depth: 6.5 } }
+    const untouched = [line('s', 'snare', 'Caisse claire 14" × 5,5" et son pied')]
+    const edited = [line('s', 'snare', 'Caisse claire en laiton 14" × 5,5"')]
+
+    assert.deepEqual(renamedLines(snare, { props: undefined }, plotWith(untouched)), [
+      { row: untouched[0], name: 'Caisse claire 14" × 6,5" et son pied' }
+    ])
+    assert.deepEqual(renamedLines(snare, { props: undefined }, plotWith(edited)), [])
+  })
+
+  it("renames a kick's toms when a tom's size changes, and its own line when its own does", () => {
+    const kick = {
+      ...element('k', 'kick_drum', 0.5, 0.3),
+      variant: 'two_toms',
+      props: { tom_2_diameter: 13 }
+    }
+    const rows = [
+      line('k', 'kick', 'Grosse caisse 22" × 18" et sa pédale'),
+      line('k', 'toms', 'Toms 10" × 7" et 12" × 8"')
+    ]
+
+    assert.deepEqual(renamedLines(kick, { props: {} }, plotWith(rows)), [
+      { row: rows[1], name: 'Toms 10" × 7" et 13" × 8"' }
+    ])
+  })
+
+  it('renames nothing for a finish, which no line names', () => {
+    const tom = { ...element('t', 'floor_tom', 0.5, 0.3), props: { finish: 'black' } }
+
+    assert.deepEqual(
+      renamedLines(tom, { props: {} }, plotWith([line('t', 'toms', 'Tom basse 16" × 16"')])),
+      []
+    )
+  })
+
+  it('follows on an English rider, never a line written in French', () => {
+    const tom = { ...element('t', 'floor_tom', 0.5, 0.3), props: { diameter: 18 } }
+
+    assert.deepEqual(
+      renamedLines(tom, { props: {} }, plotWith([line('t', 'toms', '16" × 16" floor tom')], 'en')),
+      [
+        {
+          row: { element_id: 't', suggestion: 'toms', name: '16" × 16" floor tom' },
+          name: '18" × 16" floor tom'
+        }
+      ]
+    )
+    assert.deepEqual(
+      renamedLines(tom, { props: {} }, plotWith([line('t', 'toms', 'Tom basse 16" × 16"')], 'en')),
+      []
     )
   })
 })
@@ -844,12 +1087,12 @@ describe("a drum rug's line (#1527)", () => {
     const rows = [line('Tapis de batterie 2 × 1,8 m')]
 
     assert.deepEqual(
-      resizedLine(
+      renamedLines(
         rug({ width: 3, depth: 1.8 }),
         { width: undefined, depth: undefined },
         plotWith(rows)
       ),
-      { row: rows[0], name: 'Tapis de batterie 3 × 1,8 m' }
+      [{ row: rows[0], name: 'Tapis de batterie 3 × 1,8 m' }]
     )
   })
 
@@ -857,7 +1100,7 @@ describe("a drum rug's line (#1527)", () => {
     const kit = element('kit', 'drum_kit', 0.5, 0.3)
     const rows = [{ element_id: 'kit', suggestion: 'rug', name: 'Tapis de batterie' }]
 
-    assert.equal(resizedLine(kit, { width: 2, depth: 2 }, plotWith(rows)), null)
+    assert.deepEqual(renamedLines(kit, { width: 2, depth: 2 }, plotWith(rows)), [])
   })
 })
 
@@ -968,9 +1211,12 @@ describe('on an English rider (#1498)', () => {
     })
 
     assert.equal(
-      resizedLine(resized, { width: 2, depth: 2 }, plotWith('Riser 2 × 2 m')).name,
+      renamedLines(resized, { width: 2, depth: 2 }, plotWith('Riser 2 × 2 m'))[0].name,
       'Riser 2.5 × 2 m'
     )
-    assert.equal(resizedLine(resized, { width: 2, depth: 2 }, plotWith('Praticable 2 × 2 m')), null)
+    assert.deepEqual(
+      renamedLines(resized, { width: 2, depth: 2 }, plotWith('Praticable 2 × 2 m')),
+      []
+    )
   })
 })

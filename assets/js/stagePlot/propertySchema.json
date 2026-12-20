@@ -1,0 +1,70 @@
+{
+  "kick_drum": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "finish", "default": null }
+  ],
+  "kick_drum.one_tom": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 12, "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 8, "min": 5, "max": 14 },
+    { "name": "finish", "default": null }
+  ],
+  "kick_drum.two_toms": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 10, "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 7, "min": 5, "max": 14 },
+    { "name": "tom_2_diameter", "default": 12, "min": 6, "max": 16 },
+    { "name": "tom_2_depth", "default": 8, "min": 5, "max": 14 },
+    { "name": "finish", "default": null }
+  ],
+  "kick_drum.double_pedal": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "finish", "default": null }
+  ],
+  "kick_drum.double_pedal_one_tom": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 12, "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 8, "min": 5, "max": 14 },
+    { "name": "finish", "default": null }
+  ],
+  "kick_drum.double_pedal_two_toms": [
+    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 10, "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 7, "min": 5, "max": 14 },
+    { "name": "tom_2_diameter", "default": 12, "min": 6, "max": 16 },
+    { "name": "tom_2_depth", "default": 8, "min": 5, "max": 14 },
+    { "name": "finish", "default": null }
+  ],
+  "snare_drum": [
+    { "name": "diameter", "default": 14, "min": 10, "max": 15 },
+    { "name": "depth", "default": 5.5, "min": 3, "max": 9 },
+    { "name": "finish", "default": null }
+  ],
+  "floor_tom": [
+    { "name": "diameter", "default": 16, "min": 12, "max": 20 },
+    { "name": "depth", "default": 16, "min": 10, "max": 20 },
+    { "name": "finish", "default": null }
+  ],
+  "tom_stand": [
+    { "name": "diameter", "default": 12, "min": 6, "max": 16 },
+    { "name": "depth", "default": 8, "min": 5, "max": 14 },
+    { "name": "finish", "default": null }
+  ],
+  "hi_hat": [
+    { "name": "diameter", "default": 14, "min": 8, "max": 16 }
+  ],
+  "cymbal_straight": [
+    { "name": "type", "default": "crash" },
+    { "name": "diameter", "default": 18, "min": 6, "max": 24 }
+  ],
+  "cymbal_boom": [
+    { "name": "type", "default": "ride" },
+    { "name": "diameter", "default": 20, "min": 6, "max": 24 }
+  ]
+}

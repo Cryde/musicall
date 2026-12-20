@@ -87,9 +87,10 @@
         />
       </div>
 
+      <!-- A colour code on the plan, not the object's own colour: that is « Finition » (#1537). -->
       <div>
         <label :for="`${uid}-colour`" class="block text-xs font-medium mb-1">{{
-          t('band_space_tech_rider.common.colour')
+          t('band_space_tech_rider.inspector.plan_colour')
         }}</label>
         <Select
           :id="`${uid}-colour`"
@@ -98,6 +99,7 @@
           option-label="label"
           option-value="value"
           :disabled="readOnly"
+          :aria-describedby="`${uid}-colour-hint`"
           class="w-full"
           size="small"
           @update:model-value="(value) => update({ colour: value })"
@@ -125,6 +127,9 @@
             </span>
           </template>
         </Select>
+        <p :id="`${uid}-colour-hint`" class="mt-1 text-xs text-surface-600 dark:text-surface-300">
+          {{ t('band_space_tech_rider.inspector.plan_colour_hint') }}
+        </p>
       </div>
 
       <!-- The versions an entry comes in (#1528): a kick's pedal and its rack toms. -->
@@ -146,6 +151,15 @@
           />
         </div>
       </div>
+
+      <!-- Its version's properties (#1537): a drum's sizes, a cymbal's type, a finish. -->
+      <StagePlotPropertyFields
+        v-if="icon?.properties?.length > 0"
+        :model="icon"
+        :stored="element.props ?? null"
+        :read-only="readOnly"
+        @update="(value) => update({ props: value })"
+      />
 
       <!-- Only the sides a resizable element names are sized by the plot: everything else is its
            model's real size, a backdrop's depth included. -->
@@ -223,6 +237,7 @@ import {
   withStageWidth
 } from '../../../../utils/stagePlotScale.js'
 import StagePlotPlacementFields from './StagePlotPlacementFields.vue'
+import StagePlotPropertyFields from './StagePlotPropertyFields.vue'
 
 const SIZE_FIELDS = [
   { axis: 'width', labelKey: 'band_space_tech_rider.stage_size.width' },

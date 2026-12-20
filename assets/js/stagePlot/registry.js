@@ -53,7 +53,8 @@ export const MODELS = Object.keys(BUILDERS).flatMap((slug) =>
 /**
  * The baked model of a slug. `options` reach its builder: `colour` tints the lights and the musician,
  * `width` and `depth` size a resizable model (a riser, a rug, a backdrop's width), `variant` names
- * the version of an entry that comes in several (#1528), and each builder has its own default.
+ * the version of an entry that comes in several (#1528), `props` holds the element's properties set
+ * away from their defaults (#1537), and each builder has its own default.
  * Its footprint is centred on the origin, so a picture centred on an element shows the model where
  * the 3D view stands it.
  */

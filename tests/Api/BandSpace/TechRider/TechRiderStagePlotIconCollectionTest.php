@@ -112,6 +112,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => false,
             'top_height' => null,
             'variants' => null,
+            'properties' => null,
         ], $drumKit[0]);
     }
 
@@ -204,6 +205,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => false,
             'top_height' => null,
             'variants' => null,
+            'properties' => null,
         ]);
     }
 
@@ -248,6 +250,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => false,
             'top_height' => null,
             'variants' => null,
+            'properties' => null,
         ]);
     }
 
@@ -322,6 +325,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => true,
             'top_height' => null,
             'variants' => null,
+            'properties' => null,
         ]);
     }
 
@@ -351,6 +355,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_resizable' => true,
             'top_height' => null,
             'variants' => null,
+            'properties' => null,
         ]);
     }
 
@@ -440,15 +445,35 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => false,
             'top_height' => 0.75,
             'variants' => null,
+            'properties' => null,
         ]);
     }
 
     /**
      * A kick drum comes in versions (#1528): each one's name, pictures and size, the entry's own
-     * fields and its catalogue tile staying the default model's.
+     * fields and its catalogue tile staying the default model's. Each names its properties (#1537),
+     * its toms' sizes with them.
      */
     public function test_the_kick_drum_lists_the_versions_it_comes_in(): void
     {
+        $inches = static fn (string $name, ?string $part, float $default, float $min, float $max): array => [
+            'name' => $name, 'part' => $part, 'kind' => 'number', 'default' => $default, 'unit' => 'inch', 'min' => $min, 'max' => $max, 'step' => 0.5,
+        ];
+        $shell = [$inches('diameter', null, 22, 16, 28), $inches('depth', null, 18, 10, 24)];
+        $finish = [
+            'name' => 'finish', 'part' => null, 'kind' => 'choice', 'default' => null,
+            'values' => ['black', 'white', 'silver', 'red', 'blue', 'green', 'natural_wood', 'dark_wood'],
+        ];
+        $oneTom = [...$shell, $inches('tom_1_diameter', 'tom_1', 12, 6, 16), $inches('tom_1_depth', 'tom_1', 8, 5, 14), $finish];
+        $twoToms = [
+            ...$shell,
+            $inches('tom_1_diameter', 'tom_1', 10, 6, 16),
+            $inches('tom_1_depth', 'tom_1', 7, 5, 14),
+            $inches('tom_2_diameter', 'tom_2', 12, 6, 16),
+            $inches('tom_2_depth', 'tom_2', 8, 5, 14),
+            $finish,
+        ];
+
         $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
         $this->client->request('GET', self::URL . '/kick_drum', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
 
@@ -491,6 +516,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'picture_width' => 1.675,
                     'picture_depth' => 1.866,
                     'top_height' => null,
+                    'properties' => $oneTom,
                 ],
                 [
                     'value' => 'two_toms',
@@ -503,6 +529,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'picture_width' => 1.689,
                     'picture_depth' => 1.868,
                     'top_height' => null,
+                    'properties' => $twoToms,
                 ],
                 [
                     'value' => 'double_pedal',
@@ -515,6 +542,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'picture_width' => 1.645,
                     'picture_depth' => 1.717,
                     'top_height' => null,
+                    'properties' => [...$shell, $finish],
                 ],
                 [
                     'value' => 'double_pedal_one_tom',
@@ -527,6 +555,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'picture_width' => 1.815,
                     'picture_depth' => 1.887,
                     'top_height' => null,
+                    'properties' => $oneTom,
                 ],
                 [
                     'value' => 'double_pedal_two_toms',
@@ -539,7 +568,50 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'picture_width' => 1.828,
                     'picture_depth' => 1.889,
                     'top_height' => null,
+                    'properties' => $twoToms,
                 ],
+            ],
+            'properties' => [...$shell, $finish],
+        ]);
+    }
+
+    /** A cymbal's type is a choice with a default (#1537), then its diameter; it comes in one version. */
+    public function test_a_cymbal_names_its_type_and_its_diameter(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/cymbal_boom', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/cymbal_boom',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'cymbal_boom',
+            'label' => 'Cymbale sur pied perche',
+            'document_labels' => ['fr' => 'Cymbale sur pied perche', 'en' => 'Cymbal on boom stand'],
+            'category' => 'instrument',
+            'category_colour' => '#059669',
+            'family' => 'drums',
+            'family_label' => 'Batterie',
+            'family_position' => 0,
+            'image_url' => '/images/band_space/stage_plot/plan/light/cymbal_boom.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/cymbal_boom.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/cymbal_boom.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/cymbal_boom.webp',
+            'footprint_width' => 0.566,
+            'footprint_depth' => 0.926,
+            'picture_width' => 1.542,
+            'picture_depth' => 1.902,
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => null,
+            'variants' => null,
+            'properties' => [
+                ['name' => 'type', 'part' => null, 'kind' => 'choice', 'default' => 'ride', 'values' => ['crash', 'ride', 'china', 'splash']],
+                ['name' => 'diameter', 'part' => null, 'kind' => 'number', 'default' => 20, 'unit' => 'inch', 'min' => 6, 'max' => 24, 'step' => 0.5],
             ],
         ]);
     }
