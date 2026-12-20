@@ -32,12 +32,17 @@ export function toMetres(element, stage) {
   return { x: element.x * stageWidthOf(stage), y: element.y * stageDepthOf(stage) }
 }
 
+/** toMetres() undone: a point in metres from the back left corner as fractions of the stage, unclamped. */
+export function fromMetres(point, stage) {
+  return { x: point.x / stageWidthOf(stage), y: point.y / stageDepthOf(stage) }
+}
+
 /** A length in metres as a share of the stage width, which is what CSS sizes an element in. */
 export function percentOfStageWidth(metres, stageWidth) {
   return (metres / stageWidth) * 100
 }
 
-function clamp(value, min, max) {
+export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }
 

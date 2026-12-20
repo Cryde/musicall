@@ -1,7 +1,9 @@
+import { METRE_FRACTION_DIGITS, toFraction } from '../constants/stagePlot.js'
 import { modelOf } from '../stagePlot/variants.js'
 import {
   cosSin,
   footprintOf,
+  fromMetres,
   rotatedHalfExtent,
   stageDepthOf,
   stageWidthOf,
@@ -101,6 +103,18 @@ function nearestNeighbour(corners, others) {
   return nearest && nearest.length <= MAX_NEIGHBOUR_GAP ? nearest : null
 }
 
+/** The box a turned footprint fills, in metres from the stage's back left corner. */
+function footprintBox({ centre, size, rotation }) {
+  const half = rotatedHalfExtent(size, rotation)
+
+  return {
+    left: centre.x - half.x,
+    right: centre.x + half.x,
+    back: centre.y - half.y,
+    front: centre.y + half.y
+  }
+}
+
 /**
  * From the element's box to each edge of the stage and to its nearest neighbour.
  *
@@ -108,13 +122,7 @@ function nearestNeighbour(corners, others) {
  */
 export function measurements(element, others, stage) {
   const { centre } = element
-  const half = rotatedHalfExtent(element.size, element.rotation)
-  const box = {
-    left: centre.x - half.x,
-    right: centre.x + half.x,
-    back: centre.y - half.y,
-    front: centre.y + half.y
-  }
+  const box = footprintBox(element)
 
   const lines = [
     { side: 'left', from: { x: 0, y: centre.y }, to: { x: box.left, y: centre.y } },
@@ -145,6 +153,43 @@ export function measurementsFor(element, elements, iconsBySlug, stage) {
   const size = { width: stageWidthOf(stage), depth: stageDepthOf(stage) }
 
   return { lines: measurements(shape, others, size), outline: footprintCorners(shape) }
+}
+
+/**
+ * The position fields of « Propriétés », in metres: the gaps the left and front dimension lines show,
+ * from the left edge and from the front edge to the element's turned footprint, so the fields and the
+ * lines always agree. Negative when the footprint runs past the edge.
+ */
+export function edgeGaps(element, icon, stage) {
+  const box = footprintBox(onFloor(element, icon, stage))
+
+  return { left: box.left, front: stageDepthOf(stage) - box.front }
+}
+
+/**
+ * Whether a value sent by a position field moves the element. Leaving the field sends back the gap
+ * as shown, rounded to the centimetre, which must not nudge an element off the grid.
+ */
+export function isNewGap(value, gap) {
+  const scale = 10 ** METRE_FRACTION_DIGITS
+
+  return Math.round(value * scale) !== Math.round(gap * scale)
+}
+
+/**
+ * Where a gap typed in a position field puts the element: its centre at the gap plus half its turned
+ * footprint on that axis, within the stage and not snapped, as `{ x }` for 'left' or `{ y }` for
+ * 'front'.
+ *
+ * @param {'left'|'front'} edge
+ * @param {number} gap In metres.
+ */
+export function positionAtGap(edge, gap, element, icon, stage) {
+  const { size, rotation } = onFloor(element, icon, stage)
+  const half = rotatedHalfExtent(size, rotation)
+  const centre = fromMetres({ x: gap + half.x, y: stageDepthOf(stage) - gap - half.y }, stage)
+
+  return edge === 'left' ? { x: toFraction(centre.x) } : { y: toFraction(centre.y) }
 }
 
 /** The tick across each end of a dimension line, as two segments. */

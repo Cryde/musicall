@@ -631,6 +631,93 @@ class TechRiderStagePlotTest extends ApiTestCase
         $this->assertViolation('plot.elements[0].variant', '« Batterie » n\'existe pas dans cette version');
     }
 
+    /**
+     * A locked element (#1535) stays where it is in the editor: the key comes back as sent, and an
+     * element without it is not locked, as every plot saved before.
+     */
+    public function test_a_locked_element_is_stored_and_read_back(): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+        $plot = [
+            'version' => 1,
+            'stage' => ['aspect_ratio' => 1.4, 'width' => 6.0],
+            'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.2625, 'rotation' => 0, 'label' => 'Praticable batterie', 'colour' => null, 'width' => 2.0, 'depth' => 2.0, 'locked' => true],
+                ['id' => 'el-2', 'icon' => 'kick_drum', 'x' => 0.5167, 'y' => 0.2625, 'rotation' => 0, 'label' => 'Grosse caisse', 'colour' => null],
+            ],
+            'legend' => [],
+        ];
+
+        $this->put($user, $bandSpace, $rider, $item, ['plot' => $plot]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderItem',
+            '@id' => $this->itemUrl($bandSpace, $rider, $item),
+            '@type' => 'TechRiderItem',
+            'id' => (string) $item->id,
+            'band_space_id' => (string) $bandSpace->id,
+            'rider_id' => (string) $rider->id,
+            'type' => 'stage_plot',
+            'is_included' => true,
+            'is_empty' => false,
+            'title' => 'Plan de scène',
+            'content' => $plot,
+            'file' => null,
+            'patch_list' => null,
+            'backline' => null,
+            'contacts' => null,
+            'position' => 0,
+            'creation_datetime' => $item->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => $item->updateDatetime?->format(\DateTimeInterface::ATOM),
+        ]);
+        $stored = self::getContainer()->get(TechRiderItemRepository::class)
+            ->findOneByIdAndRider((string) $item->id, $rider);
+        $this->assertSame($plot, $stored?->content);
+    }
+
+    /** A boolean only: anything else would be read as locked by one client and not by another. */
+    #[DataProvider('lockedValuesNotBoolean')]
+    public function test_a_locked_value_that_is_not_a_boolean_is_refused(mixed $locked): void
+    {
+        [$user, $bandSpace, $rider, $item] = $this->seed();
+
+        $this->put($user, $bandSpace, $rider, $item, [
+            'plot' => ['version' => 1, 'elements' => [
+                ['id' => 'el-1', 'icon' => 'riser', 'x' => 0.5, 'y' => 0.5, 'locked' => $locked],
+            ]],
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'plot.elements[0].locked',
+                    'message' => 'Cette entrée est mal formée',
+                    'code' => TechRiderStagePlot::ERROR_CODE,
+                ],
+            ],
+            'detail' => 'plot.elements[0].locked: Cette entrée est mal formée',
+            'type' => '/validation_errors/' . TechRiderStagePlot::ERROR_CODE,
+            'title' => 'An error occurred',
+            'description' => 'plot.elements[0].locked: Cette entrée est mal formée',
+        ]);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function lockedValuesNotBoolean(): iterable
+    {
+        yield 'a string' => ['yes'];
+        yield 'the string true' => ['true'];
+        yield 'an integer' => [1];
+        yield 'null' => [null];
+        yield 'a list' => [[true]];
+    }
+
     public function test_an_unknown_label_side_is_refused(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();

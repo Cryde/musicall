@@ -317,6 +317,7 @@
     "too_many_elements": "Un plan de scène ne peut pas dépasser {max} éléments.",
     "icons_failed": "Les icônes n'ont pas pu être chargées : {message}",
     "element_description": "{name}, {position}",
+    "element_description_locked": "{name}, {position}, verrouillé",
     "metres": "{value} m",
     "full_screen": "Plein écran",
     "full_screen_hint": "Masquer le menu du Band Space et la page autour du plan",
@@ -329,7 +330,9 @@
     "panel_properties": "Propriétés",
     "panel_properties_hint": "Afficher ou masquer les propriétés de l'élément et la légende",
     "panel_patch": "Patch",
-    "panel_patch_hint": "Afficher ou masquer la patch list et la backline"
+    "panel_patch_hint": "Afficher ou masquer la patch list et la backline",
+    "magnetism": "Magnétisme",
+    "magnetism_hint": "Aligner les éléments sur une grille de 10 cm (Alt inverse)"
   },
   "lineups": {
     "title": "Partir d'une formation",
@@ -374,7 +377,7 @@
     "rotate": "Faire pivoter {element}, actuellement {degrees} degrés",
     "rotate_tooltip": "Aligner sur le prochain quart de tour",
     "audience": "Face public",
-    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Flèches pour déplacer, Maj + flèches pour aller plus vite, Alt + flèches pour un réglage fin, Alt pendant un déplacement à la souris pour ignorer la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation (par pas de 15°, ou Alt pour un angle libre) et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable ou un tapis se dimensionne avec les poignées de ses bords droit et bas, une toile de fond avec celle de son bord droit."
+    "help": "Glisse une icône depuis la liste, ou sélectionne-la et appuie sur Entrée. Avec « Magnétisme », un élément se pose sur une grille de 10 cm et pivote par pas de 15° ; Alt inverse ce réglage le temps d'un déplacement, d'un dépôt ou d'une rotation. Flèches pour déplacer de 10 cm, Maj + flèches de 50 cm, Alt + flèches de 1 cm hors de la grille, Suppr pour retirer, Échap pour désélectionner. Sur l'élément sélectionné, la poignée en haut à gauche règle l'orientation et le bouton en haut à droite l'aligne sur le prochain quart de tour. Un praticable ou un tapis se dimensionne avec les poignées de ses bords droit et bas, une toile de fond avec celle de son bord droit. « Verrouiller », dans les propriétés, fige un élément : il ne se déplace plus, ne pivote plus et ne change plus de taille, et un cadenas remplace ses poignées."
   },
   "stage_3d": {
     "view_switch": "Vue du plan de scène",
@@ -384,7 +387,7 @@
     "lights": "Lumières",
     "lights_hint": "Allumer ou éteindre les lumières sur la scène",
     "label": "Plan de scène en 3D, {count} éléments. Espace sélectionne l'élément suivant, puis les flèches le déplacent. I, J, K et L déplacent la vue, avec Maj pour tourner autour de la scène.",
-    "help": "Glisse un élément pour le déplacer (Alt pour ignorer la grille) et l'anneau autour de l'élément sélectionné pour le faire pivoter (par pas de 15°, ou Alt pour un angle libre). Glisse ailleurs pour tourner autour de la scène, molette ou pincement pour zoomer. Au clavier, Espace pour sélectionner l'élément suivant (Maj + Espace pour le précédent), flèches pour le déplacer, Entrée pour modifier son libellé, Suppr pour le retirer, Échap pour le désélectionner. I, J, K et L pour déplacer la vue, Maj + I, J, K ou L pour tourner autour de la scène.",
+    "help": "Glisse un élément pour le déplacer et l'anneau autour de l'élément sélectionné pour le faire pivoter : avec « Magnétisme », sur une grille de 10 cm et par pas de 15°, Alt inversant ce réglage le temps du geste. Un élément verrouillé ne bouge plus. Glisse ailleurs pour tourner autour de la scène, molette ou pincement pour zoomer. Au clavier, Espace pour sélectionner l'élément suivant (Maj + Espace pour le précédent), flèches pour le déplacer de 10 cm (Maj + flèches de 50 cm, Alt + flèches de 1 cm), Entrée pour modifier son libellé, Suppr pour le retirer, Échap pour le désélectionner. I, J, K et L pour déplacer la vue, Maj + I, J, K ou L pour tourner autour de la scène.",
     "load_failed": "La vue 3D n'a pas pu être chargée. Le plan reste disponible."
   },
   "stage_size": {
@@ -402,6 +405,9 @@
     "title": "Élément",
     "empty": "Sélectionne un élément sur la scène pour le modifier.",
     "label_field": "Libellé",
+    "from_left_edge": "Depuis le bord gauche (m)",
+    "from_front_edge": "Depuis le nez de scène (m)",
+    "locked": "Verrouiller",
     "rotation": "Rotation ({degrees}°)",
     "rotation_aria": "Rotation de {icon}",
     "quarter_turns": "Quarts de tour",

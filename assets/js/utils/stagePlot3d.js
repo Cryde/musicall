@@ -80,7 +80,7 @@ export function scenePoint(element, stage) {
   return { x: (element.x - 0.5) * stage.width, z: (element.y - 0.5) * stage.depth }
 }
 
-/** A point on the deck as fractions of the stage, unclamped: placeFraction() clamps and snaps them. */
+/** A point on the deck as fractions of the stage, unclamped: placePoint() clamps and snaps them. */
 export function stageFractions(point, stage) {
   return { x: point.x / stage.width + 0.5, y: point.z / stage.depth + 0.5 }
 }

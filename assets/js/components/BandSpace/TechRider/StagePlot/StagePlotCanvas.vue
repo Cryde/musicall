@@ -6,7 +6,7 @@
     <div
       ref="stageRef"
       class="stage-plot-stage relative w-full rounded-lg border-2 border-surface-300 dark:border-surface-600 bg-white dark:bg-[#1a212b] overflow-hidden select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-      :style="{ aspectRatio: String(stage.aspect_ratio), backgroundImage: gridImage, backgroundSize: gridSize }"
+      :style="{ aspectRatio: String(stage.aspect_ratio) }"
       tabindex="-1"
       role="application"
       :aria-label="t('band_space_tech_rider.stage_canvas.label', { count: elements.length })"
@@ -14,6 +14,30 @@
       @dragover.prevent
       @drop.prevent="handleDrop"
     >
+      <!-- A line every metre, from the centre line across and from the front edge in depth, as the
+           snap grid counts: the centre line a little stronger. Under every element. -->
+      <svg
+        class="absolute inset-0 w-full h-full pointer-events-none"
+        :viewBox="`0 0 ${stageWidth} ${stageDepth}`"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          :d="planGrid.lines"
+          stroke="currentColor"
+          stroke-opacity="0.12"
+          stroke-width="1"
+          vector-effect="non-scaling-stroke"
+        />
+        <path
+          :d="planGrid.centre"
+          stroke="currentColor"
+          stroke-opacity="0.3"
+          stroke-width="1"
+          vector-effect="non-scaling-stroke"
+        />
+      </svg>
+
       <!-- The wrapper is the element's footprint, turned with it. Never under 20px, so a microphone
            on a festival stage can still be grabbed. A floor element, a riser, sits under everything
            else, and what stands on a table, a rack or an amp over it, whatever order they were placed in. -->
@@ -22,11 +46,11 @@
         :key="element.id"
         :ref="(el) => registerElement(element.id, el)"
         class="absolute rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-        :class="readOnly ? '' : 'cursor-move'"
+        :class="readOnly || isLocked(element) ? '' : 'cursor-move'"
         :style="elementStyle(element)"
         :tabindex="readOnly ? -1 : 0"
         role="button"
-        :aria-label="describeElement(element)"
+        :aria-label="describeElement(element, iconsBySlug)"
         :aria-pressed="element.id === selectedElement?.id"
         @pointerdown.stop="handleElementPointerDown($event, element)"
         @keydown="handleElementKeydown($event, element)"
@@ -111,13 +135,22 @@
         class="absolute z-30 rounded-sm ring-2 ring-primary-500 pointer-events-none"
         :style="footprintStyle(selectedElement)"
       >
-        <template v-if="!readOnly">
+        <!-- A locked element has no grip: a padlock stands where they would be. Its accessible name
+             says it is locked. -->
+        <span
+          v-if="isLocked(selectedElement)"
+          class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow"
+          aria-hidden="true"
+        >
+          <i class="pi pi-lock text-[8px]" />
+        </span>
+        <template v-else-if="!readOnly">
           <button
             type="button"
             class="absolute -top-2 -right-2 w-4 h-4 flex items-center justify-center rounded-full bg-primary text-primary-contrast shadow pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500"
             :aria-label="
               t('band_space_tech_rider.stage_canvas.rotate', {
-                element: describeElement(selectedElement),
+                element: describeElement(selectedElement, iconsBySlug),
                 degrees: selectedElement.rotation ?? 0
               })
             "
@@ -198,21 +231,23 @@ import { useI18n } from 'vue-i18n'
 import { useDarkMode } from '../../../../composables/useDarkMode.js'
 import { useStagePlotMetres } from '../../../../composables/useStagePlotMetres.js'
 import {
-  describePosition,
   findAlignmentGuides,
+  gridLines,
   nextQuarterTurn,
   RESIZABLE_OUTLINE_METRES,
-  SNAP_STEP,
   toFraction
 } from '../../../../constants/stagePlot.js'
 import { techRiderColourHex } from '../../../../constants/techRiderColours.js'
 import { modelOf } from '../../../../stagePlot/variants.js'
 import {
+  alignmentTolerance,
   dropPlacement,
   elementKeyAction,
+  isLocked,
   moveDraggedElement,
   resizeDraggedElement,
   rotateDraggedElement,
+  snapsWith,
   startMoveDrag,
   startResizeDrag,
   startRotateDrag
@@ -220,7 +255,7 @@ import {
 import { inkColour } from '../../../../utils/stagePlotInk.js'
 import { labelAnchor, textSides } from '../../../../utils/stagePlotLabels.js'
 import { endTicks, measurementsFor, onFloor } from '../../../../utils/stagePlotMeasurements.js'
-import { elementName } from '../../../../utils/stagePlotNames.js'
+import { describeElement } from '../../../../utils/stagePlotNames.js'
 import {
   footprintOf,
   percentOfStageWidth,
@@ -266,7 +301,9 @@ const props = defineProps({
   pointedElement: { type: Object, default: null },
   /** Each element's input channels as they read beside it, « 1-9 », by its id. */
   channelsByElement: { type: Object, default: () => ({}) },
-  readOnly: { type: Boolean, default: false }
+  readOnly: { type: Boolean, default: false },
+  /** « Magnétisme »: whether a drag, a drop and a turn land on the grid, Alt flipping it. */
+  magnetism: { type: Boolean, default: true }
 })
 
 /**
@@ -317,15 +354,25 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 
 const stageWidth = computed(() => stageWidthOf(props.stage))
 const stageDepth = computed(() => stageDepthOf(props.stage))
+const guideTolerance = computed(() => alignmentTolerance(props.stage))
 
-const gridImage = computed(() => {
-  // Drawn with a gradient rather than an SVG asset: it is two lines, and this way it inherits the
-  // theme's border colour instead of shipping a light and a dark image.
-  const line = 'color-mix(in srgb, currentColor 12%, transparent)'
-  return `linear-gradient(to right, ${line} 1px, transparent 1px), linear-gradient(to bottom, ${line} 1px, transparent 1px)`
+/** Whether the gesture `event` belongs to lands on the grid. */
+function snaps(event) {
+  return snapsWith(props.magnetism, event.altKey)
+}
+
+/** The grid lines as SVG paths in metres, in the text colour so they follow the theme. */
+const planGrid = computed(() => {
+  const width = stageWidth.value
+  const depth = stageDepth.value
+  const { centre, across, depth: inDepth } = gridLines({ width, depth })
+  const vertical = (x) => `M${x} 0V${depth}`
+
+  return {
+    centre: vertical(centre),
+    lines: [...across.map(vertical), ...inDepth.map((y) => `M0 ${y}H${width}`)].join('')
+  }
 })
-
-const gridSize = computed(() => `${SNAP_STEP * 4 * 100}% ${SNAP_STEP * 4 * 100}%`)
 
 /** Metres as a length CSS draws inside the stage. */
 function cqw(metres) {
@@ -500,17 +547,6 @@ function registerElement(id, el) {
   }
 }
 
-/**
- * What a screen reader hears. The position is words rather than numbers because "0.42, 0.55" says
- * nothing, and this is the only description of the drawing a non-sighted user gets.
- */
-function describeElement(element) {
-  return t('band_space_tech_rider.stage_plot.element_description', {
-    name: elementName(element, props.iconsBySlug),
-    position: describePosition(element.x, element.y)
-  })
-}
-
 /** Where a pointer sits inside the stage, as fractions. */
 function stageFractions(event) {
   const box = stageRef.value.getBoundingClientRect()
@@ -546,6 +582,8 @@ function handleElementPointerDown(event, element) {
   if (isGestureRunning()) return
 
   emit('select', element.id)
+  // Selected, but nothing to drag: a press on a riser locked under a kit no longer moves it.
+  if (isLocked(element)) return
   drag = startMoveDrag(element, stageFractions(event), event.pointerId)
 
   // Captured on the stage, so a fast drag that outruns the pointer keeps moving the element
@@ -570,7 +608,13 @@ function endMoveDrag(pointerId) {
 function handlePointerMove(event) {
   if (!drag || event.pointerId !== drag.pointerId) return
 
-  const moved = moveDraggedElement(drag, props.elements, stageFractions(event), event.altKey)
+  const moved = moveDraggedElement(
+    drag,
+    props.elements,
+    stageFractions(event),
+    props.stage,
+    snaps(event)
+  )
   // The element left the list under the gesture, a reseed dropping it or a delete elsewhere. There
   // is nothing to move, so the gesture ends here rather than throwing on every further move.
   if (!moved) {
@@ -579,7 +623,7 @@ function handlePointerMove(event) {
     return
   }
 
-  alignmentGuides.value = findAlignmentGuides(moved, props.elements)
+  alignmentGuides.value = findAlignmentGuides(moved, props.elements, guideTolerance.value)
 }
 
 function handlePointerUp(event) {
@@ -599,12 +643,11 @@ function rotateElement(element) {
 }
 
 /**
- * Rotation by drag: the element follows the pointer's bearing around its own centre. Snapping to
- * 15 degrees keeps a plot tidy, and Alt frees it to whole degrees, which is the same bargain Alt
- * already makes with the position grid.
+ * Rotation by drag: the element follows the pointer's bearing around its own centre, by 15 degrees
+ * while « Magnétisme » is on and to the degree while it is off, Alt flipping it as for a move.
  */
 function handleRotatePointerDown(event, element) {
-  if (props.readOnly || isGestureRunning()) return
+  if (props.readOnly || isGestureRunning() || isLocked(element)) return
 
   const point = { x: event.clientX, y: event.clientY }
   rotateDrag = startRotateDrag(element, clientCentre(element), point, event.pointerId)
@@ -629,7 +672,7 @@ function handleRotatePointerMove(event) {
   if (!rotateDrag || event.pointerId !== rotateDrag.pointerId) return
 
   const point = { x: event.clientX, y: event.clientY }
-  const turned = rotateDraggedElement(rotateDrag, props.elements, point, !event.altKey)
+  const turned = rotateDraggedElement(rotateDrag, props.elements, point, snaps(event))
   if (!turned) endRotateDrag(event.pointerId)
 }
 
@@ -644,7 +687,7 @@ function handleRotatePointerUp(event) {
 
 /** A resizable element's width or depth by drag, both edges moving so it keeps its place. */
 function handleResizePointerDown(event, element, axis) {
-  if (props.readOnly || isGestureRunning()) return
+  if (props.readOnly || isGestureRunning() || isLocked(element)) return
 
   // An element not sized yet takes the size it is drawn at, so the grip starts from there.
   const icon = props.iconsBySlug[element.icon]
@@ -707,7 +750,7 @@ function handleDrop(event) {
   const slug = event.dataTransfer?.getData('text/plain')
   if (!slug) return
 
-  emit('place', dropPlacement(slug, stageFractions(event), event.altKey))
+  emit('place', dropPlacement(slug, stageFractions(event), props.stage, snaps(event)))
 }
 
 /**
@@ -717,7 +760,7 @@ function handleDrop(event) {
 function handleElementKeydown(event, element) {
   if (props.readOnly) return
 
-  const action = elementKeyAction(event, element)
+  const action = elementKeyAction(event, element, props.stage, props.magnetism)
   if (!action) return
 
   event.preventDefault()

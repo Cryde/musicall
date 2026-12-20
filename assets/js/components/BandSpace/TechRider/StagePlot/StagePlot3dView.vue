@@ -46,8 +46,10 @@ import {
   draggedElement,
   dropPlacement,
   elementKeyAction,
+  isLocked,
   moveDraggedElement,
   rotateDraggedElement,
+  snapsWith,
   startMoveDrag,
   startRotateDrag
 } from '../../../../utils/stagePlotDrag.js'
@@ -77,7 +79,9 @@ const props = defineProps({
   /** « 3D » orbits above the stage, « Public » stands in the audience. */
   view: { type: String, default: '3d', validator: (value) => ['3d', 'front'].includes(value) },
   /** « Lumières »: the lights shine and the stage goes dark. Shown only, never saved. */
-  lights: { type: Boolean, default: false }
+  lights: { type: Boolean, default: false },
+  /** « Magnétisme »: whether a drag, a drop and a turn land on the grid, Alt flipping it. */
+  magnetism: { type: Boolean, default: true }
 })
 
 /** `gesture-end` once a move or a turn by the pointer is over, the step the history keeps. */
@@ -99,6 +103,11 @@ function stageSize() {
   return { width: stageWidthOf(props.stage), depth: stageDepthOf(props.stage) }
 }
 
+/** Whether the gesture `event` belongs to lands on the grid. */
+function snaps(event) {
+  return snapsWith(props.magnetism, event.altKey)
+}
+
 /** An element as the scene draws it, its traits read from the catalogue, never from its slug. */
 function sceneItem(element, stage) {
   const icon = modelOf(element, props.iconsBySlug)
@@ -116,7 +125,8 @@ function sceneItem(element, stage) {
     rotation: element.rotation ?? 0,
     label: element.label?.trim() ?? '',
     isFloor: Boolean(icon?.is_floor),
-    top: icon?.top_height ?? null
+    top: icon?.top_height ?? null,
+    locked: isLocked(element)
   }
 }
 
@@ -257,7 +267,8 @@ function handlePointerDown(event) {
   press = { x: event.clientX, y: event.clientY, hit: false }
   if (props.readOnly) return
 
-  // The ring first: it lies round the selected element, which would otherwise take the press.
+  // The ring first: it lies round the selected element, which would otherwise take the press. The
+  // scene never finds a locked element's ring.
   if (props.selectedElement && scene.isOnRing(event)) {
     press.hit = true
     startGesture(event, 'rotate', props.selectedElement)
@@ -269,7 +280,8 @@ function handlePointerDown(event) {
 
   press.hit = true
   emit('select', element.id)
-  startGesture(event, 'move', element)
+  // Selected, but nothing to drag: the press orbits the view instead.
+  if (!isLocked(element)) startGesture(event, 'move', element)
 }
 
 function handlePointerMove(event) {
@@ -283,15 +295,17 @@ function handlePointerMove(event) {
   if (!point) return
 
   // The Plan's own moves, so the grid, Alt and the rotation steps are the same in every view.
+  const snap = snaps(event)
   const changed =
     gesture.kind === 'move'
       ? moveDraggedElement(
           gesture.drag,
           props.elements,
           stageFractions(point, stageSize()),
-          event.altKey
+          props.stage,
+          snap
         )
-      : rotateDraggedElement(gesture.drag, props.elements, toPlanAxes(point), !event.altKey)
+      : rotateDraggedElement(gesture.drag, props.elements, toPlanAxes(point), snap)
   // The element left the plot under the gesture, a reseed or a delete elsewhere.
   if (!changed) endGesture(event)
 }
@@ -339,7 +353,7 @@ function handleKeydown(event) {
   const element = props.selectedElement
   if (!element) return
 
-  const action = elementKeyAction(event, element)
+  const action = elementKeyAction(event, element, props.stage, props.magnetism)
   if (!action) return
 
   event.preventDefault()
@@ -356,6 +370,6 @@ function handleDrop(event) {
   const point = slug ? scene.floorAt(event, DECK_HEIGHT) : null
   if (!point) return
 
-  emit('place', dropPlacement(slug, stageFractions(point, stageSize()), event.altKey))
+  emit('place', dropPlacement(slug, stageFractions(point, stageSize()), props.stage, snaps(event)))
 }
 </script>

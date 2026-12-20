@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { toFraction } from '../constants/stagePlot.js'
 import {
+  edgeGaps,
   endTicks,
   footprintCorners,
   footprintsOverlap,
   gapBetween,
+  isNewGap,
   measurements,
-  measurementsFor
+  measurementsFor,
+  positionAtGap
 } from './stagePlotMeasurements.js'
 
 const STAGE = { width: 8, depth: 6 }
@@ -218,6 +222,83 @@ describe('measurementsFor', () => {
       lines.map((line) => line.side),
       ['left', 'right', 'back', 'front']
     )
+  })
+})
+
+describe('the position fields', () => {
+  const AMP = { is_resizable: false, footprint_width: 0.6, footprint_depth: 0.4 }
+  // 8 m by 4 m.
+  const DOC_STAGE = { width: 8, aspect_ratio: 2 }
+
+  /** As the fields show them: to the centimetre, the stored fractions being to 4 decimals. */
+  function shown(gaps) {
+    return { left: Math.round(gaps.left * 100) / 100, front: Math.round(gaps.front * 100) / 100 }
+  }
+
+  it('reads the gaps from the left edge and the front edge to the footprint', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.25, y: 0.5, rotation: 0 }
+
+    assert.deepEqual(shown(edgeGaps(amp, AMP, DOC_STAGE)), { left: 1.7, front: 1.8 })
+  })
+
+  it('reads the footprint turned with the element', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.25, y: 0.5, rotation: 90 }
+
+    assert.deepEqual(shown(edgeGaps(amp, AMP, DOC_STAGE)), { left: 1.8, front: 1.7 })
+  })
+
+  it('shows what the left and front dimension lines show', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.3141, y: 0.7183, rotation: 30 }
+    const gaps = edgeGaps(amp, AMP, DOC_STAGE)
+    const { lines } = measurementsFor(amp, [amp], { guitar_amp: AMP }, DOC_STAGE)
+    const length = (side) => lines.find((line) => line.side === side).length
+
+    assert.ok(Math.abs(length('left') - gaps.left) < 1e-12)
+    assert.ok(Math.abs(length('front') - gaps.front) < 1e-12)
+  })
+
+  it('turns a gap into the centre that leaves it, and back', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 90 }
+
+    // 1.25 m from the left edge, plus half the turned depth: a centre 1.45 m in.
+    assert.deepEqual(positionAtGap('left', 1.25, amp, AMP, DOC_STAGE), { x: toFraction(1.45 / 8) })
+    // 0.8 m from the front edge, plus half the turned width: a centre 1.1 m from it.
+    assert.deepEqual(positionAtGap('front', 0.8, amp, AMP, DOC_STAGE), {
+      y: toFraction(1 - 1.1 / 4)
+    })
+
+    const moved = {
+      ...amp,
+      ...positionAtGap('left', 1.25, amp, AMP, DOC_STAGE),
+      ...positionAtGap('front', 0.8, amp, AMP, DOC_STAGE)
+    }
+    assert.deepEqual(shown(edgeGaps(moved, AMP, DOC_STAGE)), { left: 1.25, front: 0.8 })
+  })
+
+  it('keeps a typed value as typed, off the grid', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 0 }
+    const moved = { ...amp, ...positionAtGap('left', 1.23, amp, AMP, DOC_STAGE) }
+
+    assert.equal(shown(edgeGaps(moved, AMP, DOC_STAGE)).left, 1.23)
+  })
+
+  it('keeps the centre within the stage', () => {
+    const amp = { id: 'amp', icon: 'guitar_amp', x: 0.5, y: 0.5, rotation: 0 }
+
+    assert.deepEqual(positionAtGap('left', 20, amp, AMP, DOC_STAGE), { x: 1 })
+    assert.deepEqual(positionAtGap('front', -3, amp, AMP, DOC_STAGE), { y: 1 })
+  })
+})
+
+describe('isNewGap', () => {
+  it('ignores the gap sent back as the field shows it, so leaving a field moves nothing', () => {
+    assert.equal(isNewGap(1.68, 1.68234), false)
+    assert.equal(isNewGap(-0.3, -0.29999), false)
+  })
+
+  it('takes a value typed a centimetre or more away', () => {
+    assert.equal(isNewGap(1.69, 1.68234), true)
+    assert.equal(isNewGap(0, 0.3), true)
   })
 })
 

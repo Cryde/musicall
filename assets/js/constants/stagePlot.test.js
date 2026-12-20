@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  ALIGNMENT_TOLERANCE,
   findAlignmentGuides,
+  gridLines,
   iconCategoryLabel,
   MAX_ROTATION,
   MIN_ROTATION,
@@ -12,7 +12,7 @@ import {
   ROTATION_SNAP_STEP,
   rotationFromPointer,
   rotationGrabOffset,
-  SNAP_STEP
+  toFraction
 } from './stagePlot.js'
 
 /**
@@ -111,19 +111,21 @@ describe('rotationFromPointer', () => {
 
 describe('findAlignmentGuides', () => {
   const at = (id, x, y) => ({ id, x, y })
+  // 5 cm on an 8 m by 5 m stage.
+  const TOLERANCE = { x: 0.00625, y: 0.01 }
 
   it('finds an alignment on one axis without inventing one on the other', () => {
     const dragged = at('dragged', 0.5, 0.5)
     const others = [at('a', 0.5, 0.2)]
 
-    assert.deepEqual(findAlignmentGuides(dragged, others), { x: 0.5, y: null })
+    assert.deepEqual(findAlignmentGuides(dragged, others, TOLERANCE), { x: 0.5, y: null })
   })
 
   it('finds both axes when two different elements each line up', () => {
     const dragged = at('dragged', 0.5, 0.5)
     const others = [at('a', 0.5, 0.2), at('b', 0.9, 0.5)]
 
-    assert.deepEqual(findAlignmentGuides(dragged, others), { x: 0.5, y: 0.5 })
+    assert.deepEqual(findAlignmentGuides(dragged, others, TOLERANCE), { x: 0.5, y: 0.5 })
   })
 
   // The line is drawn at the reference element's coordinate, not the dragged one's, so it reads as
@@ -132,7 +134,7 @@ describe('findAlignmentGuides', () => {
     const dragged = at('dragged', 0.504, 0.5)
     const others = [at('a', 0.5, 0.1)]
 
-    assert.deepEqual(findAlignmentGuides(dragged, others).x, 0.5)
+    assert.deepEqual(findAlignmentGuides(dragged, others, TOLERANCE).x, 0.5)
   })
 
   // Both orderings, because either one alone passes against an implementation that simply lets the
@@ -140,24 +142,27 @@ describe('findAlignmentGuides', () => {
   it('prefers the nearest candidate whichever order they come in', () => {
     const dragged = at('dragged', 0.5, 0.5)
     const near = at('near', 0.502, 0.1)
-    const far = at('far', 0.51, 0.1)
+    const far = at('far', 0.505, 0.1)
 
-    assert.equal(findAlignmentGuides(dragged, [near, far]).x, 0.502)
-    assert.equal(findAlignmentGuides(dragged, [far, near]).x, 0.502)
+    assert.equal(findAlignmentGuides(dragged, [near, far], TOLERANCE).x, 0.502)
+    assert.equal(findAlignmentGuides(dragged, [far, near], TOLERANCE).x, 0.502)
   })
 
   it('never aligns an element against itself', () => {
     const dragged = at('dragged', 0.5, 0.5)
 
-    assert.deepEqual(findAlignmentGuides(dragged, [dragged]), { x: null, y: null })
+    assert.deepEqual(findAlignmentGuides(dragged, [dragged], TOLERANCE), { x: null, y: null })
   })
 
   it('ignores a centre just outside the tolerance', () => {
     const dragged = at('dragged', 0.5, 0.5)
-    const justOutside = ALIGNMENT_TOLERANCE + 0.0001
 
     assert.deepEqual(
-      findAlignmentGuides(dragged, [at('a', 0.5 + justOutside, 0.5 + justOutside)]),
+      findAlignmentGuides(
+        dragged,
+        [at('a', 0.5 + TOLERANCE.x + 0.0001, 0.5 + TOLERANCE.y + 0.0001)],
+        TOLERANCE
+      ),
       { x: null, y: null }
     )
   })
@@ -166,18 +171,23 @@ describe('findAlignmentGuides', () => {
    * The boundary itself, which is the only value that distinguishes <= from <. Without it an
    * off-by-one on the comparison ships silently, exactly as it did for MAX_ROTATION in #802.
    *
-   * Measured from zero deliberately. The obvious construction, a neighbour at 0.5 plus or minus the
-   * tolerance, cannot test this: the two directions land either side of the boundary in floating
-   * point, 0.0124999... one way and 0.0125000... the other. Subtracting from zero is exact.
+   * Measured from zero deliberately: a neighbour at 0.5 plus or minus the tolerance lands either side
+   * of the boundary in floating point. Subtracting from zero is exact.
    */
   it('includes a centre exactly at the tolerance', () => {
     const dragged = at('dragged', 0, 0)
-    const onTheBoundary = at('a', ALIGNMENT_TOLERANCE, ALIGNMENT_TOLERANCE)
+    const onTheBoundary = at('a', TOLERANCE.x, TOLERANCE.y)
 
-    assert.deepEqual(findAlignmentGuides(dragged, [onTheBoundary]), {
-      x: ALIGNMENT_TOLERANCE,
-      y: ALIGNMENT_TOLERANCE
-    })
+    assert.deepEqual(findAlignmentGuides(dragged, [onTheBoundary], TOLERANCE), TOLERANCE)
+  })
+
+  // The tolerance is a fraction of the stage on each axis: 5 cm is a different share of its width
+  // and of its depth unless it is square.
+  it('measures each axis against its own tolerance', () => {
+    const dragged = at('dragged', 0.5, 0.5)
+    const near = at('a', 0.508, 0.508)
+
+    assert.deepEqual(findAlignmentGuides(dragged, [near], TOLERANCE), { x: null, y: 0.508 })
   })
 
   // Two elements that both lack an id must still see each other. Filtering self by id rather than by
@@ -186,24 +196,59 @@ describe('findAlignmentGuides', () => {
     const dragged = { x: 0.5, y: 0.5 }
     const other = { x: 0.5, y: 0.1 }
 
-    assert.equal(findAlignmentGuides(dragged, [dragged, other]).x, 0.5)
+    assert.equal(findAlignmentGuides(dragged, [dragged, other], TOLERANCE).x, 0.5)
   })
 
   it('copes with an empty stage', () => {
-    assert.deepEqual(findAlignmentGuides(at('dragged', 0.5, 0.5), []), { x: null, y: null })
+    assert.deepEqual(findAlignmentGuides(at('dragged', 0.5, 0.5), [], TOLERANCE), {
+      x: null,
+      y: null
+    })
   })
 
   /**
-   * The tolerance is half a grid step, which means it can never fire on a near miss while snapping is
-   * on: two snapped centres are either identical or a full step apart. So a guide during an ordinary
-   * drag always means exactly aligned, and only Alt placement can produce the approximate kind.
+   * The tolerance is half a 10 cm step, so it can never fire on a near miss while snapping is on: two
+   * snapped centres are either identical or a full step apart, 0.0125 of an 8 m stage across.
    */
   it('cannot report a near miss between two snapped positions', () => {
     const dragged = at('dragged', 0.5, 0.5)
-    const oneStepAway = at('a', 0.5 + SNAP_STEP, 0.5 + SNAP_STEP)
+    const oneStepAway = at('a', 0.5125, 0.52)
 
-    assert.deepEqual(findAlignmentGuides(dragged, [oneStepAway]), { x: null, y: null })
-    assert.ok(ALIGNMENT_TOLERANCE < SNAP_STEP, 'the tolerance must stay inside one grid step')
+    assert.deepEqual(findAlignmentGuides(dragged, [oneStepAway], TOLERANCE), { x: null, y: null })
+  })
+})
+
+describe('toFraction', () => {
+  it('keeps 4 decimals: 4 mm on a 40 m stage', () => {
+    assert.equal(toFraction(0.12344), 0.1234)
+    assert.equal(toFraction(0.12346), 0.1235)
+  })
+})
+
+describe('gridLines', () => {
+  /** The order lines are drawn in does not matter. */
+  const sorted = (values) => [...values].sort((a, b) => a - b)
+
+  it('draws a line every metre either side of the centre line, and from the front edge', () => {
+    const { centre, across, depth } = gridLines({ width: 8, depth: 5.5 })
+
+    assert.equal(centre, 4)
+    assert.deepEqual(sorted(across), [1, 2, 3, 5, 6, 7])
+    assert.deepEqual(sorted(depth), [0.5, 1.5, 2.5, 3.5, 4.5])
+  })
+
+  it('counts from the centre on a width no whole metre divides', () => {
+    const { centre, across } = gridLines({ width: 7.5, depth: 5 })
+
+    assert.equal(centre, 3.75)
+    assert.deepEqual(sorted(across), [0.75, 1.75, 2.75, 4.75, 5.75, 6.75])
+  })
+
+  it('draws no line on an edge, which the stage draws already', () => {
+    const { across, depth } = gridLines({ width: 12, depth: 8 })
+
+    assert.deepEqual(sorted(across), [1, 2, 3, 4, 5, 7, 8, 9, 10, 11])
+    assert.deepEqual(sorted(depth), [1, 2, 3, 4, 5, 6, 7])
   })
 })
 
