@@ -7,6 +7,7 @@ namespace App\Entity\Message;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\Message\MessageAttachmentRepository;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -53,6 +54,14 @@ class MessageAttachment
     #[ORM\Column(type: Types::STRING, length: 255)]
     public string $label;
 
+    /**
+     * The date an agenda card names (#1547), as the UTC day key availability answers and cancellations
+     * use. Only for an occurrence of a recurring entry: a one-off's date is read live, so a moved event
+     * never leaves a stale date behind.
+     */
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $agendaOccurrenceDate = null;
+
     #[ORM\Column(type: Types::DATETIME_MUTABLE)]
     public DateTimeInterface $creationDatetime;
 
@@ -61,11 +70,13 @@ class MessageAttachment
         BandSpaceSearchResultType $targetType,
         string $targetId,
         string $label,
+        ?DateTimeImmutable $agendaOccurrenceDate = null,
     ) {
         $this->message = $message;
         $this->targetType = $targetType;
         $this->targetId = $targetId;
         $this->label = $label;
+        $this->agendaOccurrenceDate = $agendaOccurrenceDate;
         $this->creationDatetime = new DateTime();
     }
 }

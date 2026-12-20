@@ -5,6 +5,7 @@ import {
   canSendDraft,
   draftAfterSend,
   draftIdentifiers,
+  draftTargets,
   MAX_CHAT_ATTACHMENTS,
   removeFromDraft
 } from './chatAttachmentDraft.js'
@@ -69,6 +70,35 @@ describe('addToDraft', () => {
 
     assert.equal(error, 'Cet élément est déjà joint à ce message.')
     assert.deepEqual(draftIdentifiers(attachments), ['file-contrat'])
+  })
+
+  it('refuses a second date of an entry already in the draft, as the server does (#1547)', () => {
+    const before = addToDraft([], {
+      id: 'agenda-abc@2030-07-16',
+      type: 'agenda',
+      title: 'Répète'
+    }).attachments
+    const { attachments, error } = addToDraft(before, {
+      id: 'agenda-abc@2030-07-23',
+      type: 'agenda',
+      title: 'Répète'
+    })
+
+    assert.equal(error, 'Cet élément est déjà joint à ce message.')
+    assert.deepEqual(draftIdentifiers(attachments), ['agenda-abc@2030-07-16'])
+  })
+
+  it('keeps the date the picker chose for the chip', () => {
+    const { attachments } = addToDraft([], {
+      id: 'agenda-abc@2030-07-16',
+      type: 'agenda',
+      title: 'Répète',
+      when: 'mar. 16 juil.'
+    })
+
+    assert.deepEqual(attachments, [
+      { id: 'agenda-abc@2030-07-16', type: 'agenda', title: 'Répète', when: 'mar. 16 juil.' }
+    ])
   })
 
   it('tells apart two kinds of record sharing one id, which the synthetic identifier is for', () => {
@@ -164,6 +194,17 @@ describe('draftIdentifiers', () => {
 
   it('answers an empty draft with an empty list rather than nothing', () => {
     assert.deepEqual(draftIdentifiers([]), [])
+  })
+})
+
+describe('draftTargets', () => {
+  it('names what the draft points at without the dates, for the picker to mark « Joint »', () => {
+    const draft = addToDraft(draftOf(1), {
+      id: 'agenda-abc@2030-07-16',
+      type: 'agenda'
+    }).attachments
+
+    assert.deepEqual(draftTargets(draft), ['task-task-0', 'agenda-abc'])
   })
 })
 

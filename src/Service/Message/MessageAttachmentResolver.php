@@ -2,9 +2,12 @@
 
 namespace App\Service\Message;
 
+use App\Date\CalendarDay;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\Message\MessageAttachmentRepository;
+use App\Service\Builder\BandSpace\ChatAgendaCardBuilder;
+use DateTimeImmutable;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -16,11 +19,14 @@ use Symfony\Component\Uid\Uuid;
  * attachment: resolving per message is the single mistake that would make a chat scroll expensive,
  * and the projection ChatMessageCollectionProvider reads exists precisely to avoid that class of
  * cost (#730).
+ *
+ * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
  */
 readonly class MessageAttachmentResolver
 {
     public function __construct(
         private MessageAttachmentRepository $messageAttachmentRepository,
+        private ChatAgendaCardBuilder $agendaCardBuilder,
     ) {
     }
 
@@ -41,9 +47,12 @@ readonly class MessageAttachmentResolver
      * One query per kind of target present for the titles, plus one more only for the kinds where some
      * target came back without one, to tell a deleted target from a hidden one. Never one per message.
      *
+     * An agenda card the reader can see also carries `agenda`, its date and availability (#1547), when
+     * it names a date; see ChatAgendaCardBuilder for its fixed cost.
+     *
      * @param string[] $messageIds
      *
-     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool}>>
+     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard}>>
      */
     public function resolveForMessages(array $messageIds, string $bandSpaceId, BandSpaceMembership $viewer): array
     {
@@ -61,6 +70,7 @@ readonly class MessageAttachmentResolver
 
         $titlesByType = $this->titlesByType($idsByType, $bandSpaceId, $viewer);
         $existingByType = $this->untitledTargetsThatExist($idsByType, $titlesByType, $bandSpaceId);
+        $agendaCards = $this->agendaCardsFor($rowsByMessage, $titlesByType, $viewer);
 
         $cardsByMessage = [];
         foreach ($rowsByMessage as $messageId => $rows) {
@@ -69,16 +79,46 @@ readonly class MessageAttachmentResolver
                 $targetId = mb_strtolower($row['targetId']);
                 $title = $titlesByType[$type][$targetId] ?? null;
 
-                $cardsByMessage[$messageId][] = [
+                $card = [
                     'type' => $type,
                     'target_id' => $row['targetId'],
                     'label' => $title ?? $row['label'],
                     'is_available' => $title !== null || isset($existingByType[$type][$targetId]),
                 ];
+                $agendaKey = ChatAgendaCardBuilder::key($targetId, $row['agendaOccurrenceDate']);
+                if ($row['type'] === BandSpaceSearchResultType::Agenda && isset($agendaCards[$agendaKey])) {
+                    $card['agenda'] = $agendaCards[$agendaKey];
+                }
+                $cardsByMessage[$messageId][] = $card;
             }
         }
 
         return $cardsByMessage;
+    }
+
+    /**
+     * Only for the agenda cards whose title came back: details follow the live title (#1048), so a
+     * deleted entry or one hidden from this reader stays a plain chip.
+     *
+     * @param array<string, list<array{type: BandSpaceSearchResultType, targetId: string, label: string, agendaOccurrenceDate: string|null}>> $rowsByMessage
+     * @param array<string, array<string, string>> $titlesByType
+     *
+     * @return array<string, AgendaCard>
+     */
+    private function agendaCardsFor(array $rowsByMessage, array $titlesByType, BandSpaceMembership $viewer): array
+    {
+        $visibleTitles = $titlesByType[BandSpaceSearchResultType::Agenda->value] ?? [];
+        $cards = [];
+        foreach ($rowsByMessage as $rows) {
+            foreach ($rows as $row) {
+                $entryId = mb_strtolower($row['targetId']);
+                if ($row['type'] === BandSpaceSearchResultType::Agenda && isset($visibleTitles[$entryId])) {
+                    $cards[] = ['entryId' => $entryId, 'storedDate' => $row['agendaOccurrenceDate']];
+                }
+            }
+        }
+
+        return $this->agendaCardBuilder->build($cards, $viewer);
     }
 
     /**
@@ -115,16 +155,16 @@ readonly class MessageAttachmentResolver
 
     /**
      * The targets a client named with the synthetic `<type>-<uuid>` identifiers BandSpaceSearchResult
-     * hands it, in the order they were sent.
+     * hands it, in the order they were sent, with `occurrenceDate` the date an agenda card stores (#1547).
      *
      * An entry is null when the identifier is unusable or names nothing this member can reach in this
-     * space, which is what both the validator and the write path read as "refuse this one". Resolving
-     * here rather than trusting the client is what stops a pasted URL (#972) reaching into a space the
-     * sender is not a member of.
+     * space, a date the entry has no occurrence on included, which is what both the validator and the
+     * write path read as "refuse this one". Resolving here rather than trusting the client is what stops
+     * a pasted URL (#972) reaching into a space the sender is not a member of.
      *
      * @param mixed[] $identifiers
      *
-     * @return array<int, array{type: BandSpaceSearchResultType, targetId: string, label: string}|null>
+     * @return array<int, array{type: BandSpaceSearchResultType, targetId: string, label: string, occurrenceDate: string|null}|null>
      */
     public function resolveIdentifiers(array $identifiers, string $bandSpaceId, BandSpaceMembership $viewer): array
     {
@@ -138,22 +178,46 @@ readonly class MessageAttachmentResolver
         }
 
         $titlesByType = $this->titlesByType($idsByType, $bandSpaceId, $viewer);
+        $datesToStore = $this->agendaDatesToStore($parsed, $titlesByType, $bandSpaceId);
 
-        return array_map(
-            static function (?array $target) use ($titlesByType): ?array {
-                if ($target === null) {
-                    return null;
-                }
+        $resolved = [];
+        foreach ($parsed as $index => $target) {
+            $title = $target !== null ? ($titlesByType[$target[0]->value][$target[1]] ?? null) : null;
+            $dateToStore = $datesToStore[$index] ?? null;
+            $resolved[$index] = $target === null || $title === null || $dateToStore === false
+                ? null
+                : ['type' => $target[0], 'targetId' => $target[1], 'label' => $title, 'occurrenceDate' => $dateToStore];
+        }
 
-                [$type, $targetId] = $target;
-                $title = $titlesByType[$type->value][$targetId] ?? null;
+        return $resolved;
+    }
 
-                return $title === null
-                    ? null
-                    : ['type' => $type, 'targetId' => $targetId, 'label' => $title];
-            },
-            $parsed,
-        );
+    /**
+     * The visible agenda targets sent with a date, checked by ChatAgendaCardBuilder::datesToStore().
+     *
+     * @param array<int, array{BandSpaceSearchResultType, string, string|null}|null> $parsed
+     * @param array<string, array<string, string>> $titlesByType
+     *
+     * @return array<int, string|false|null>
+     */
+    private function agendaDatesToStore(array $parsed, array $titlesByType, string $bandSpaceId): array
+    {
+        $dated = [];
+        foreach ($parsed as $index => $target) {
+            if ($target !== null && $target[2] !== null && isset($titlesByType[$target[0]->value][$target[1]])) {
+                $dated[$index] = ['entryId' => $target[1], 'date' => $target[2]];
+            }
+        }
+
+        return $dated === [] ? [] : $this->agendaCardBuilder->datesToStore($bandSpaceId, $dated);
+    }
+
+    /**
+     * The identifier a stored target is named by, the inverse of parseIdentifier().
+     */
+    public static function identifierOf(BandSpaceSearchResultType $type, string $targetId, ?string $occurrenceDate): string
+    {
+        return $type->value . '-' . $targetId . ($occurrenceDate !== null ? '@' . $occurrenceDate : '');
     }
 
     /**
@@ -181,9 +245,9 @@ readonly class MessageAttachmentResolver
     /**
      * `<type>-<uuid>`, split on the first hyphen because a uuid is full of them and no type value has
      * one. The uuid is checked here rather than left to the query, because nothing else checks the
-     * shape of a target id before it is stored.
+     * shape of a target id before it is stored. Only an agenda target takes an `@<Y-m-d>` (#1547).
      *
-     * @return array{BandSpaceSearchResultType, string}|null
+     * @return array{BandSpaceSearchResultType, string, string|null}|null
      */
     private function parseIdentifier(mixed $identifier): ?array
     {
@@ -191,7 +255,9 @@ readonly class MessageAttachmentResolver
             return null;
         }
 
-        $parts = explode('-', $identifier, 2);
+        $at = strpos($identifier, '@');
+        $date = $at === false ? null : substr($identifier, $at + 1);
+        $parts = explode('-', $at === false ? $identifier : substr($identifier, 0, $at), 2);
         if (count($parts) !== 2) {
             return null;
         }
@@ -200,7 +266,10 @@ readonly class MessageAttachmentResolver
         if ($type === null || !Uuid::isValid($parts[1])) {
             return null;
         }
+        if ($date !== null && ($type !== BandSpaceSearchResultType::Agenda || !CalendarDay::parse($date) instanceof DateTimeImmutable)) {
+            return null;
+        }
 
-        return [$type, mb_strtolower($parts[1])];
+        return [$type, mb_strtolower($parts[1]), $date];
     }
 }

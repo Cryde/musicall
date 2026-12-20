@@ -4,6 +4,7 @@ namespace App\Service\BandSpace;
 
 use App\ApiResource\BandSpace\AgendaItem;
 use App\Entity\BandSpace\AgendaEntry;
+use App\Entity\BandSpace\AgendaEntryException;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\BandSpace\FinanceEntry;
@@ -82,7 +83,7 @@ readonly class AgendaAggregator
             }
 
             foreach ($this->expandOccurrences($entry, $from, $to) as $occurrenceStart) {
-                $occurrenceEnd = $this->shiftEnd($entry->eventDatetime, $entry->endDatetime, $occurrenceStart);
+                $occurrenceEnd = $this->occurrenceEndFor($entry, $occurrenceStart);
                 $manualItems[] = $this->buildManual($bandSpace, $entry, $occurrenceStart, $occurrenceEnd, $availability);
             }
         }
@@ -177,17 +178,46 @@ readonly class AgendaAggregator
      */
     public function occurrenceStartOn(AgendaEntry $entry, string $occurrenceDate): ?DateTimeImmutable
     {
+        return self::isCancelledOn($entry, $occurrenceDate) ? null : $this->ruleStartOn($entry, $occurrenceDate);
+    }
+
+    /**
+     * The start of the occurrence the entry's rule puts on this date, a cancelled one included, or
+     * null when the rule lands nothing there: a chat card still shows when a removed date was (#1547).
+     */
+    public function ruleStartOn(AgendaEntry $entry, string $occurrenceDate): ?DateTimeImmutable
+    {
         if ($entry->recurrenceFrequency === null) {
             return self::occurrenceDateOf($entry->eventDatetime) === $occurrenceDate ? $entry->eventDatetime : null;
         }
 
         $utc = new DateTimeZone('UTC');
 
-        return $this->expandOccurrences(
+        return $this->expandRule(
             $entry,
             new DateTimeImmutable($occurrenceDate . ' 00:00:00', $utc),
             new DateTimeImmutable($occurrenceDate . ' 23:59:59', $utc),
         )[0] ?? null;
+    }
+
+    /** Whether this date of a recurring entry has been removed. A one-off is never cancelled, only deleted. */
+    public static function isCancelledOn(AgendaEntry $entry, string $occurrenceDate): bool
+    {
+        return $entry->recurrenceFrequency !== null && $entry->exceptions->exists(
+            static fn (int $key, AgendaEntryException $exception): bool => $exception->occurrenceDate->format('Y-m-d') === $occurrenceDate,
+        );
+    }
+
+    /** The end of one occurrence: the entry's own duration, measured from that occurrence's start. */
+    public function occurrenceEndFor(AgendaEntry $entry, DateTimeImmutable $occurrenceStart): ?DateTimeImmutable
+    {
+        if (!$entry->endDatetime instanceof DateTimeImmutable) {
+            return null;
+        }
+
+        $durationSeconds = $entry->endDatetime->getTimestamp() - $entry->eventDatetime->getTimestamp();
+
+        return $occurrenceStart->modify('+' . $durationSeconds . ' seconds');
     }
 
     public static function occurrenceDateOf(DateTimeImmutable $occurrenceStart): string
@@ -441,17 +471,6 @@ readonly class AgendaAggregator
         }
 
         return $occurrences;
-    }
-
-    private function shiftEnd(DateTimeImmutable $originalStart, ?DateTimeImmutable $originalEnd, DateTimeImmutable $occurrenceStart): ?DateTimeImmutable
-    {
-        if (!$originalEnd instanceof DateTimeImmutable) {
-            return null;
-        }
-
-        $durationSeconds = $originalEnd->getTimestamp() - $originalStart->getTimestamp();
-
-        return $occurrenceStart->modify('+' . $durationSeconds . ' seconds');
     }
 
     private function buildTask(BandSpace $bandSpace, Task $task): AgendaItem

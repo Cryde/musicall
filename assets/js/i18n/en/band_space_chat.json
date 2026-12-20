@@ -91,7 +91,19 @@
     "remove_one": "Remove one to attach another.",
     "results_label": "Items to attach",
     "picked": "Attached",
-    "picked_count": "{count} / {max} attached"
+    "picked_count": "{count} / {max} attached",
+    "date_step": {
+      "header": "Which date?",
+      "intro": "{title} repeats. Pick the date to attach.",
+      "dates_label": "Dates of {title}",
+      "next": "Next",
+      "more": "More dates",
+      "attach": "Attach",
+      "cancel": "Cancel",
+      "loading": "Loading dates...",
+      "none": "No upcoming date in this series.",
+      "error": "Could not load the dates. Try again in a moment."
+    }
   },
   "composer": {
     "image_alt": "Image to send",
@@ -118,7 +130,12 @@
     "remove_untitled": "Remove this item"
   },
   "message_attachments": {
-    "deleted": "(deleted)"
+    "deleted": "(deleted)",
+    "agenda": {
+      "past": "Past",
+      "cancelled": "Date cancelled",
+      "open": "Open {title} in the calendar"
+    }
   },
   "message_list": {
     "label": "Chat messages",

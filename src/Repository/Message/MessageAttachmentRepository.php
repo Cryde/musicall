@@ -31,7 +31,7 @@ class MessageAttachmentRepository extends ServiceEntityRepository
      *
      * @param string[] $messageIds
      *
-     * @return array<string, list<array{type: BandSpaceSearchResultType, targetId: string, label: string}>>
+     * @return array<string, list<array{type: BandSpaceSearchResultType, targetId: string, label: string, agendaOccurrenceDate: string|null}>>
      */
     public function findByMessageIds(array $messageIds): array
     {
@@ -45,6 +45,7 @@ class MessageAttachmentRepository extends ServiceEntityRepository
                 'attachment.targetType AS targetType',
                 'attachment.targetId AS targetId',
                 'attachment.label AS label',
+                'attachment.agendaOccurrenceDate AS agendaOccurrenceDate',
             )
             ->where('attachment.message IN (:messageIds)')
             ->orderBy('attachment.targetType', 'ASC')
@@ -59,6 +60,7 @@ class MessageAttachmentRepository extends ServiceEntityRepository
                 'type' => $row['targetType'],
                 'targetId' => (string) $row['targetId'],
                 'label' => (string) $row['label'],
+                'agendaOccurrenceDate' => $row['agendaOccurrenceDate']?->format('Y-m-d'),
             ];
         }
 

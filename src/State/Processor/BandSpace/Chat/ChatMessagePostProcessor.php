@@ -23,6 +23,7 @@ use App\Service\Builder\BandSpace\ChatMessageBuilder;
 use App\Service\Message\MessageAttachmentResolver;
 use App\Service\Message\ReplyTargetResolver;
 use App\Service\Procedure\Message\MessageSenderProcedure;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -192,7 +193,7 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
      * path, and which is what snapshots the label: the title stored here is what the message still
      * reads once the target is deleted.
      *
-     * @param mixed[] $identifiers the synthetic `<type>-<uuid>` identifiers the client sent
+     * @param mixed[] $identifiers the synthetic `<type>-<uuid>` identifiers the client sent, `@<Y-m-d>` on an agenda date
      */
     private function recordAttachments(
         Message $message,
@@ -215,9 +216,13 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
             }
 
             foreach ($targets as $target) {
-                $this->entityManager->persist(
-                    new MessageAttachment($message, $target['type'], $target['targetId'], $target['label']),
-                );
+                $this->entityManager->persist(new MessageAttachment(
+                    $message,
+                    $target['type'],
+                    $target['targetId'],
+                    $target['label'],
+                    $target['occurrenceDate'] !== null ? new DateTimeImmutable($target['occurrenceDate']) : null,
+                ));
             }
             $this->entityManager->flush();
         } catch (\Throwable $e) {

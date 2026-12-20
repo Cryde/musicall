@@ -24,6 +24,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
  * @phpstan-import-type AnsweredMessage from ReplyQuoteBuilder
  * @phpstan-import-type ReplyQuote from ReplyQuoteBuilder
  * @phpstan-import-type Reactor from MessageReactionRepository
+ * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
  */
 readonly class ChatMessageBuilder
 {
@@ -331,7 +332,7 @@ readonly class ChatMessageBuilder
     /**
      * @param array<string, string> $usernamesById user id => username, for the mentions this message carries
      * @param array<array-key, non-empty-list<Reactor>> $reactorsByEmoji emoji key => who left it
-     * @param list<array{type: string, target_id: string, label: string, is_available: bool}> $attachments
+     * @param list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard}> $attachments
      * @param list<array{userId: string, username: string}> $readers
      * @param array{file_id: string, is_available: bool}|null $image
      * @param array{file_id: string, duration_seconds: int, peaks: list<int>, is_available: bool}|null $voiceNote

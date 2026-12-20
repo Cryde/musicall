@@ -66,6 +66,30 @@ class AgendaEntryAvailabilityRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every answer on these entries on any of these dates, in one query for a page of chat cards
+     * (#1547). A superset of the pairs asked for: AgendaAvailabilityContext keys each answer by its own.
+     *
+     * @param AgendaEntry[] $entries
+     * @param string[]      $occurrenceDates 'Y-m-d'
+     *
+     * @return AgendaEntryAvailability[]
+     */
+    public function findForEntriesOn(array $entries, array $occurrenceDates): array
+    {
+        if ($entries === [] || $occurrenceDates === []) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('a')
+            ->where('a.agendaEntry IN (:entries)')
+            ->andWhere('a.occurrenceDate IN (:dates)')
+            ->setParameter('entries', $entries)
+            ->setParameter('dates', $occurrenceDates)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Every answer on these entries between two dates, for the agenda feed: one query for the window
      * rather than one per occurrence.
      *

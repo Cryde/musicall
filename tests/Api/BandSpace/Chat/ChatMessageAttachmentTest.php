@@ -154,7 +154,12 @@ class ChatMessageAttachmentTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $channel = $this->channelOf($space);
 
-        $agenda = AgendaEntryFactory::new()->create(['bandSpace' => $space, 'title' => 'Concert au Botanique']);
+        $agenda = AgendaEntryFactory::new()->create([
+            'bandSpace' => $space,
+            'title' => 'Concert au Botanique',
+            'eventDatetime' => new \DateTimeImmutable('2030-07-06 20:00:00', new \DateTimeZone('UTC')),
+            'askAvailability' => false,
+        ]);
         $task = TaskFactory::new()->create(['bandSpace' => $space, 'title' => 'Réparer l\'ampli']);
         $note = BandSpaceNoteFactory::new()->create(['bandSpace' => $space, 'title' => 'Idées de reprises']);
         $file = BandSpaceFileFactory::new()->create(['bandSpace' => $space, 'originalName' => 'contrat.pdf']);
@@ -204,7 +209,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             // Ordered by kind then target id, which is what makes the payload predictable: the rows
             // are written in one flush, so their second-granular datetime cannot separate them.
             'attachments' => [
-                $this->expectedCard('agenda', (string) $agenda->id, 'Concert au Botanique'),
+                $this->expectedAgendaCard((string) $agenda->id),
                 $this->expectedCard('file', (string) $file->id, 'contrat.pdf'),
                 $this->expectedCard('finance', (string) $finance->id, 'Location du local'),
                 $this->expectedCard('note', (string) $note->id, 'Idées de reprises'),
@@ -232,7 +237,12 @@ class ChatMessageAttachmentTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $channel = $this->channelOf($space);
 
-        $agenda = AgendaEntryFactory::new()->create(['bandSpace' => $space, 'title' => 'Concert au Botanique']);
+        $agenda = AgendaEntryFactory::new()->create([
+            'bandSpace' => $space,
+            'title' => 'Concert au Botanique',
+            'eventDatetime' => new \DateTimeImmutable('2030-07-06 20:00:00', new \DateTimeZone('UTC')),
+            'askAvailability' => false,
+        ]);
         $task = TaskFactory::new()->create(['bandSpace' => $space, 'title' => 'Réparer l\'ampli']);
         $note = BandSpaceNoteFactory::new()->create(['bandSpace' => $space, 'title' => 'Idées de reprises']);
         $file = BandSpaceFileFactory::new()->create(['bandSpace' => $space, 'originalName' => 'contrat.pdf']);
@@ -277,7 +287,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'totalItems' => 1,
             'member' => [
                 $this->expectedMessage($message, $space, $member, 'tout est là', '2026-09-10T20:00:00+00:00', [
-                    $this->expectedCard('agenda', (string) $agenda->id, 'Concert au Botanique'),
+                    $this->expectedAgendaCard((string) $agenda->id),
                     $this->expectedCard('file', (string) $file->id, 'contrat.pdf'),
                     $this->expectedCard('finance', (string) $finance->id, 'Location du local'),
                     $this->expectedCard('note', (string) $note->id, 'Idées de reprises'),
@@ -1205,6 +1215,30 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'target_id' => $targetId,
             'label' => $label,
             'is_available' => true,
+        ];
+    }
+
+    /**
+     * A one-off agenda entry carries its date (#1547); this one does not ask, so no tally.
+     *
+     * @return array<string, mixed>
+     */
+    private function expectedAgendaCard(string $targetId): array
+    {
+        return [
+            ...$this->expectedCard('agenda', $targetId, 'Concert au Botanique'),
+            'agenda' => [
+                'occurrence_date' => '2030-07-06',
+                'starts_at' => '2030-07-06T20:00:00+00:00',
+                'ends_at' => null,
+                'is_all_day' => false,
+                'location' => null,
+                'status' => 'upcoming',
+                'asks_availability' => false,
+                'can_answer' => false,
+                'my_answer' => null,
+                'totals' => null,
+            ],
         ];
     }
 

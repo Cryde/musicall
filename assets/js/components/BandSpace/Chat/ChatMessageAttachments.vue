@@ -1,8 +1,15 @@
 <template>
   <ul class="mt-2 first:mt-0 flex list-none flex-col gap-1 p-0 m-0">
     <li v-for="card in cards" :key="card.key">
+      <ChatAgendaCard
+        v-if="card.agendaAttachment"
+        :attachment="card.agendaAttachment"
+        :band-space-id="bandSpaceId"
+        @answered="emit('answered', $event)"
+      />
+
       <RouterLink
-        v-if="card.route"
+        v-else-if="card.route"
         :to="card.route"
         :class="['no-underline!', CARD_CLASS, isMine ? MINE_CARD_CLASS : THEIR_CARD_CLASS]"
       >
@@ -29,6 +36,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { routeForResult, searchTypeFor } from '../../../utils/bandSpaceSearch.js'
+import ChatAgendaCard from './ChatAgendaCard.vue'
 
 const CARD_CLASS = 'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm max-w-full'
 const THEIR_CARD_CLASS =
@@ -46,14 +54,20 @@ const props = defineProps({
   isMine: { type: Boolean, default: false }
 })
 
+const emit = defineEmits(['answered'])
+
 /**
  * The deep link comes from the same mapping the command palette uses: those paths belong to the Vue
  * router, which is why the API sends a kind and an id rather than a ready made url. A kind the router
  * does not know, and a target that has been deleted, both render as plain text.
+ *
+ * An agenda entry the API could place on a date comes with `agenda` and gets the full card (#1547);
+ * one it could not place, deleted or a series attached without its date, stays the chip.
  */
 const cards = computed(() =>
   props.attachments.map((attachment) => ({
     key: `${attachment.type}-${attachment.target_id}`,
+    agendaAttachment: attachment.agenda ? attachment : null,
     label: attachment.label,
     icon: searchTypeFor(attachment.type)?.icon ?? FALLBACK_ICON,
     isAvailable: attachment.is_available,

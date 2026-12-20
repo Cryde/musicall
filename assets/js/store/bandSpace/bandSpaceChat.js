@@ -2,6 +2,11 @@ import { defineStore } from 'pinia'
 import { computed, readonly, ref } from 'vue'
 import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
 import { i18n } from '../../i18n/index.js'
+import {
+  createAgendaAnswerLedger,
+  holdsAgendaCard,
+  withAgendaAnswer
+} from '../../utils/chatAgendaCard.js'
 import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import { replyQuoteFromMessage, withQuotesRefreshed } from '../../utils/chatReply.js'
 import { createTypingNotifier, createTypistTracker } from '../../utils/chatTyping.js'
@@ -111,6 +116,22 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   // land on top of the space the member has already moved to.
   let loadToken = 0
 
+  // Answers given from an agenda card (#1547), put back on any read that left before they landed.
+  const agendaAnswers = createAgendaAnswerLedger()
+
+  /** Every read of messages goes through these two, so none can bring back a tally already answered. */
+  async function readMessages(bandSpaceId, query) {
+    const mark = agendaAnswers.mark()
+    const response = await bandSpaceChatApi.getMessages(bandSpaceId, query)
+    return { ...response, member: agendaAnswers.apply(response.member || [], mark) }
+  }
+
+  async function readWindow(bandSpaceId, anchor) {
+    const mark = agendaAnswers.mark()
+    const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, anchor)
+    return { ...page, messages: agendaAnswers.apply(page.messages ?? [], mark) }
+  }
+
   /**
    * Silent is a live signal refetching the newest page (#963): no spinner over a conversation that is
    * already readable, and a failure leaves what is on screen alone rather than replacing a working
@@ -131,7 +152,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     }
 
     try {
-      const response = await bandSpaceChatApi.getMessages(bandSpaceId)
+      const response = await readMessages(bandSpaceId)
       // A silent refetch is page 1, which only belongs in a pane that runs back from the newest
       // message: one that left for a window meanwhile must not have today spliced into it (#1039).
       if (token !== loadToken || !mayMergeNewestPage({ silent, isAtTail: isAtTail.value })) {
@@ -171,7 +192,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
 
     try {
       if (!isAtTail.value) {
-        const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, {
+        const page = await readWindow(bandSpaceId, {
           before: messages.value[0]?.id
         })
         if (token !== loadToken) {
@@ -183,7 +204,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
         return
       }
 
-      const response = await bandSpaceChatApi.getMessages(bandSpaceId, {
+      const response = await readMessages(bandSpaceId, {
         page: nextOlderPageToLoad(messages.value.length)
       })
       if (token !== loadToken) {
@@ -214,7 +235,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     loadNewerError.value = null
 
     try {
-      const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, {
+      const page = await readWindow(bandSpaceId, {
         after: messages.value.at(-1)?.id
       })
       if (token !== loadToken) {
@@ -269,7 +290,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     isAtTail.value = false
     jumpingTo.value = messageId
     try {
-      const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, { around: messageId })
+      const page = await readWindow(bandSpaceId, { around: messageId })
       if (token !== loadToken) {
         return
       }
@@ -643,6 +664,26 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   /**
+   * The agenda moved (#1547): every card on screen may show a stale tally, time or state, so the
+   * messages carrying one are re-read the way a changed message is. Already coalesced by the caller.
+   */
+  function refreshAgendaCards() {
+    for (const message of messages.value) {
+      if (holdsAgendaCard(message)) changedMessageIds.add(message.id)
+    }
+    if (changedMessageIds.size > 0) {
+      messageChangeRefresh.cancel()
+      refreshChangedMessages()
+    }
+  }
+
+  /** An answer from a card shows at once on every card of that date. */
+  function applyAgendaAnswer({ entryId, occurrenceDate, availability }) {
+    agendaAnswers.record(entryId, occurrenceDate, availability)
+    messages.value = withAgendaAnswer(messages.value, entryId, occurrenceDate, availability)
+  }
+
+  /**
    * Re-reads each changed message through the window around it, which also works for one far up the
    * history (#1039), and swaps in the copies of what the pane holds. One window covers its
    * neighbours, so a burst of changes close together is one request.
@@ -664,7 +705,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
         continue
       }
       try {
-        const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, { around: messageId })
+        const page = await readWindow(bandSpaceId, { around: messageId })
         if (token !== loadToken) {
           return
         }
@@ -778,6 +819,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     messageChangeRefresh.cancel()
     changedMessageIds.clear()
     pinnedBarIsStale = false
+    agendaAnswers.clear()
     // Bumped so nothing already in flight lands in a pane the member has left, a silent refresh
     // included. BandChatPanel clears on unmount, which is the one moment a response has nowhere to go.
     loadToken += 1
@@ -846,6 +888,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     handleIncomingMessage,
     handleChatRead,
     handleMessageChanged,
+    refreshAgendaCards,
+    applyAgendaAnswer,
     handleTyping,
     handlePresence,
     beatPresence,

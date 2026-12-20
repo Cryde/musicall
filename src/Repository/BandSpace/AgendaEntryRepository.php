@@ -78,6 +78,30 @@ class AgendaEntryRepository extends ServiceEntityRepository
     }
 
     /**
+     * These entries of one space with their cancelled dates, in one query: expanding a rule reads them,
+     * and the chat resolves every agenda card of a page at once (#1547).
+     *
+     * @param string[] $ids
+     * @return AgendaEntry[]
+     */
+    public function findWithExceptionsByIds(string $bandSpaceId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('a')
+            ->addSelect('e')
+            ->leftJoin('a.exceptions', 'e')
+            ->where('a.bandSpace = :bandSpace')
+            ->andWhere('a.id IN (:ids)')
+            ->setParameter('bandSpace', $bandSpaceId)
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * @param string[] $ids
      * @return AgendaEntry[]
      */

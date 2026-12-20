@@ -175,7 +175,7 @@
       v-if="canAttach"
       v-model:visible="isPickerVisible"
       :band-space-id="bandSpaceId"
-      :picked-ids="pickedIds"
+      :picked-ids="pickedTargets"
       @pick="addAttachment"
     />
   </div>
@@ -195,6 +195,7 @@ import {
   canSendDraft,
   draftAfterSend,
   draftIdentifiers,
+  draftTargets,
   removeFromDraft
 } from '../../../utils/chatAttachmentDraft.js'
 import {
@@ -284,6 +285,7 @@ const voiceNotes = createVoiceNoteSender({
 })
 const canRecord = computed(() => props.media && recorder.isSupported.value)
 const pickedIds = computed(() => draftIdentifiers(attachments.value))
+const pickedTargets = computed(() => draftTargets(attachments.value))
 
 const suggestionSource = computed(() => (props.mentions ? [EVERYONE_MEMBER, ...props.members] : []))
 

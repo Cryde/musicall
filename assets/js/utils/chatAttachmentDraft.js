@@ -1,4 +1,5 @@
 import { i18n } from '../i18n/index.js'
+import { attachmentTargetOf } from './chatAttachmentIdentifier.js'
 
 /**
  * The chat composer's pending attachment list: the Band Space objects a message will point at, held
@@ -22,9 +23,11 @@ export function fullDraftMessage() {
 
 /**
  * @typedef {Object} DraftAttachment
- * @property {string} id the synthetic `<type>-<uuid>` identifier, which is what goes on the wire
+ * @property {string} id the synthetic `<type>-<uuid>` identifier, which is what goes on the wire,
+ *   with `@<Y-m-d>` for one date of a recurring agenda entry (#1547)
  * @property {string} type a BandSpaceSearchResultType value, for the chip's icon
  * @property {string} title what the chip reads
+ * @property {string} [when] the date the picker chose, as the chip shows it
  */
 
 /**
@@ -35,8 +38,8 @@ export function fullDraftMessage() {
  * here is what keeps those two 422s meaning « the client has a bug ».
  *
  * @param {ReadonlyArray<DraftAttachment>} draft
- * @param {{id?: string, type?: string, title?: string}} candidate a BandSpaceSearchResult, or
- *   anything else carrying the same three fields
+ * @param {{id?: string, type?: string, title?: string, when?: string}} candidate a
+ *   BandSpaceSearchResult, or anything else carrying the same fields
  * @returns {{attachments: DraftAttachment[], error: string|null}}
  */
 export function addToDraft(draft, candidate) {
@@ -46,7 +49,9 @@ export function addToDraft(draft, candidate) {
     return { attachments, error: i18n.global.t('band_space_chat.draft.unusable') }
   }
 
-  if (attachments.some((attachment) => attachment.id === candidate.id)) {
+  // One card per entry in a message, whatever its date: the server keys a duplicate the same way.
+  const target = attachmentTargetOf(candidate.id)
+  if (attachments.some((attachment) => attachmentTargetOf(attachment.id) === target)) {
     return { attachments, error: i18n.global.t('band_space_chat.draft.duplicate') }
   }
 
@@ -54,7 +59,11 @@ export function addToDraft(draft, candidate) {
     return { attachments, error: fullDraftMessage() }
   }
 
-  attachments.push({ id: candidate.id, type: candidate.type, title: candidate.title ?? '' })
+  const attachment = { id: candidate.id, type: candidate.type, title: candidate.title ?? '' }
+  if (candidate.when) {
+    attachment.when = candidate.when
+  }
+  attachments.push(attachment)
 
   return { attachments, error: null }
 }
@@ -93,6 +102,17 @@ export function draftAfterSend(draft, wasSent) {
  */
 export function draftIdentifiers(draft) {
   return draft.map((attachment) => attachment.id)
+}
+
+/**
+ * What the draft points at, dates left out: a search row whose object is already in the draft reads
+ * « Joint », whichever date of it was taken.
+ *
+ * @param {ReadonlyArray<DraftAttachment>} draft
+ * @returns {string[]}
+ */
+export function draftTargets(draft) {
+  return draft.map((attachment) => attachmentTargetOf(attachment.id))
 }
 
 /**
