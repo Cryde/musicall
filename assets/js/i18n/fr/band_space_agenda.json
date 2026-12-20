@@ -65,6 +65,7 @@
     "ask_availability_kept": "Les réponses déjà données sont conservées et réapparaîtront si tu réactives l’option.",
     "ask_availability_series": "S’applique à toutes les dates de la série.",
     "ask_availability_error": "Impossible de modifier cette option",
+    "send_to_chat": "Envoyer dans la discussion",
     "series_notice": "Cet événement fait partie d’une série : tes modifications s’appliqueront à toutes les occurrences, passées comme futures.",
     "series_start": "Début de la série : {date}.",
     "title_label": "Titre",

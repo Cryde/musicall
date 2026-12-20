@@ -70,7 +70,9 @@ readonly class MessagePostedListener
             return;
         }
 
-        $this->push($message, $members);
+        if ($event->pushesRecipients) {
+            $this->push($message, $members);
+        }
 
         try {
             // A tag, not the message. The browser refetches through the API it already uses, so no

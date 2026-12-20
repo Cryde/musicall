@@ -15,6 +15,7 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Event\BandSpaceAgendaEntryCreatedEvent;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
+use App\Service\BandSpace\Chat\AgendaEntryChatPoster;
 use App\Service\Builder\BandSpace\AgendaEntryBuilder;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -35,6 +36,7 @@ readonly class AgendaEntryCreateProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
+        private AgendaEntryChatPoster $agendaEntryChatPoster,
     ) {
     }
 
@@ -110,6 +112,12 @@ readonly class AgendaEntryCreateProcessor implements ProcessorInterface
         // Best-effort notification dispatched after the commit (epic #689 contract).
         $this->eventDispatcher->dispatch(new BandSpaceAgendaEntryCreatedEvent($entry, $user));
 
-        return $this->agendaEntryBuilder->buildItem($entry);
+        // Built before the post, which can leave the entity manager closed when it fails.
+        $result = $this->agendaEntryBuilder->buildItem($entry);
+        if ($data->postToChat) {
+            $this->agendaEntryChatPoster->post($entry, $user);
+        }
+
+        return $result;
     }
 }

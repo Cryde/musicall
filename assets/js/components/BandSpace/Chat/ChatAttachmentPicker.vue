@@ -166,10 +166,13 @@ import {
   useBandSpaceSearch
 } from '../../../composables/useBandSpaceSearch.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
-import { agendaDayLabel, agendaHoursLabel } from '../../../utils/chatAgendaCard.js'
+import {
+  agendaDayLabel,
+  agendaDraftAttachment,
+  agendaHoursLabel
+} from '../../../utils/chatAgendaCard.js'
 import { readUpcomingOccurrences } from '../../../utils/chatAgendaDates.js'
 import { fullDraftMessage, MAX_CHAT_ATTACHMENTS } from '../../../utils/chatAttachmentDraft.js'
-import { attachmentIdentifier } from '../../../utils/chatAttachmentIdentifier.js'
 import BandSpaceSearchResults from '../BandSpaceSearchResults.vue'
 
 /**
@@ -355,11 +358,6 @@ function attachChosenDate() {
   if (!occurrence) return
 
   closeDateStep()
-  emitPick({
-    id: attachmentIdentifier('agenda', step.entry.id, step.chosen),
-    type: 'agenda',
-    title: step.title,
-    when: agendaDayLabel(occurrence.datetime, occurrence.is_all_day)
-  })
+  emitPick(agendaDraftAttachment(occurrence))
 }
 </script>

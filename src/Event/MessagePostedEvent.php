@@ -16,8 +16,13 @@ use Symfony\Contracts\EventDispatcher\Event;
  */
 class MessagePostedEvent extends Event
 {
+    /**
+     * @param bool $pushesRecipients false when the act behind the message already pushed its own notice,
+     *                               an agenda entry posted to the chat (#1548): one push for one act
+     */
     public function __construct(
         public readonly Message $message,
+        public readonly bool $pushesRecipients = true,
     ) {
     }
 }

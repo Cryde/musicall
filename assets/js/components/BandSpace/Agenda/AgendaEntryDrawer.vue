@@ -40,6 +40,18 @@
 
     <AgendaEntryReadView v-if="isReading" :item="agendaItem" class="mb-4" />
 
+    <!-- A phone offers it while reading the entry; a computer opens straight on the form. -->
+    <Button
+      v-if="canSendToChat && (isReading || !isBelowMd)"
+      icon="pi pi-comments"
+      :label="t('band_space_agenda.entry.send_to_chat')"
+      severity="secondary"
+      outlined
+      size="small"
+      class="mb-4 max-md:w-full"
+      @click="sendToChat"
+    />
+
     <AgendaAskAvailabilityToggle
       v-if="isEditMode && !isBelowMd"
       class="mb-3"
@@ -202,6 +214,13 @@
         <Checkbox v-model="form.askAvailability" inputId="agenda-ask-availability" binary />
         <label for="agenda-ask-availability" class="text-sm font-medium select-none">
           {{ t('band_space_agenda.entry.ask_availability') }}
+        </label>
+      </div>
+
+      <div v-if="!isEditMode" class="flex items-center gap-2">
+        <Checkbox v-model="form.postToChat" inputId="agenda-post-to-chat" binary />
+        <label for="agenda-post-to-chat" class="text-sm font-medium select-none">
+          {{ t('band_space_agenda.entry.send_to_chat') }}
         </label>
       </div>
 
@@ -414,8 +433,10 @@ import { useConfirm } from 'primevue/useconfirm'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceAgendaApi from '../../../api/bandSpace/band-space-agenda.js'
+import { useBandSpaceNavigation } from '../../../composables/useBandSpaceNavigation.js'
 import { useIsBelowMd } from '../../../composables/useIsPhone.js'
 import { useSheetDialog } from '../../../composables/useSheetDialog.js'
+import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
 import { dateFnsLocale, datePattern } from '../../../i18n/formatLocale.js'
 import { useBandAgendaStore } from '../../../store/bandSpace/bandSpaceAgenda.js'
 import { seriesCutDate, toAgendaDate } from '../../../utils/agendaDate.js'
@@ -424,7 +445,9 @@ import {
   SERIES_IMPACT_NONE,
   SERIES_IMPACT_RECURRENCE_REMOVED
 } from '../../../utils/agendaSeriesEdit.js'
+import { agendaDraftAttachment } from '../../../utils/chatAgendaCard.js'
 import { recordOpenedItem } from '../../../utils/openedItemRecorder.js'
+import { holdChatAttachment, takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import BottomSheet from '../../Global/BottomSheet.vue'
 import PhoneBackBar from '../../Global/PhoneBackBar.vue'
 import SheetAction from '../../Global/SheetAction.vue'
@@ -471,6 +494,8 @@ const form = reactive({
   location: '',
   description: '',
   askAvailability: true,
+  // Create only: the card goes to the chat once, with the new entry (#1548).
+  postToChat: false,
   recurrenceFrequency: null,
   recurrenceUntilDate: null,
   recurrenceMonthlyMode: null
@@ -546,6 +571,22 @@ watch(
 )
 
 const isEditMode = computed(() => props.agendaItem !== null && props.agendaItem.source === 'manual')
+
+// « Envoyer dans la discussion » (#1548), for the date on screen. A space pending deletion takes no message.
+const { currentSpace, navigateToSpace } = useBandSpaceNavigation()
+const canSendToChat = computed(
+  () => isEditMode.value && !currentSpace.value?.deletion_scheduled_datetime
+)
+
+/** The chat opens with the card in its draft, so the member can add « Qui est dispo ? » before sending. */
+async function sendToChat() {
+  holdChatAttachment(props.bandSpaceId, agendaDraftAttachment(props.agendaItem))
+  isVisible.value = false
+  // A navigation stopped on the way leaves no card waiting for the member's next visit to the chat.
+  if (await navigateToSpace(props.bandSpaceId, BAND_SPACE_ROUTES.CHAT)) {
+    takeChatAttachment(props.bandSpaceId)
+  }
+}
 
 const phoneHeaderTitle = computed(() => {
   if (isReading.value) return t('band_space_agenda.phone.event')
@@ -768,6 +809,7 @@ function seedForm() {
     form.location = ''
     form.description = ''
     form.askAvailability = true
+    form.postToChat = false
     form.recurrenceFrequency = null
     form.recurrenceUntilDate = null
     form.recurrenceMonthlyMode = null
@@ -855,7 +897,8 @@ async function persistEntry(submission) {
         ? format(form.recurrenceUntilDate, 'yyyy-MM-dd')
         : null,
     recurrenceMonthlyMode:
-      form.recurrenceFrequency === 'monthly' ? form.recurrenceMonthlyMode : null
+      form.recurrenceFrequency === 'monthly' ? form.recurrenceMonthlyMode : null,
+    ...(isEditMode.value ? {} : { postToChat: form.postToChat })
   }
 
   try {

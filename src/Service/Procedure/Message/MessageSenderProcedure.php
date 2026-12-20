@@ -109,7 +109,7 @@ class MessageSenderProcedure
         // for a message that failed to persist. The throttle decision +
         // pending-flag flip already happened inside the transaction above,
         // so the listener is now a pure email sender.
-        $this->signalAndNotify($message, $eventsToDispatch);
+        $this->signalAndNotify($message, $eventsToDispatch, pushesRecipients: true);
 
         return $message;
     }
@@ -118,8 +118,9 @@ class MessageSenderProcedure
      * @param (callable(Message): void)|null $complete sets what the message carries besides its text
      *                                                 (#1247) before the flush, so that a reader refetching
      *                                                 on the live signal already finds it
+     * @param bool $pushesRecipients see MessagePostedEvent
      */
-    public function processByThread(MessageThread $thread, User $sender, string $content, ?callable $complete = null): Message
+    public function processByThread(MessageThread $thread, User $sender, string $content, ?callable $complete = null, bool $pushesRecipients = true): Message
     {
         /** @var MessageSentEvent[] $eventsToDispatch */
         $eventsToDispatch = [];
@@ -144,7 +145,7 @@ class MessageSenderProcedure
 
         // Same rule as process(): only emit notifications once the message is
         // actually persisted, never before.
-        $this->signalAndNotify($message, $eventsToDispatch);
+        $this->signalAndNotify($message, $eventsToDispatch, $pushesRecipients);
 
         return $message;
     }
@@ -164,9 +165,9 @@ class MessageSenderProcedure
      *
      * @param MessageSentEvent[] $emailEvents
      */
-    private function signalAndNotify(Message $message, array $emailEvents): void
+    private function signalAndNotify(Message $message, array $emailEvents, bool $pushesRecipients): void
     {
-        $this->eventDispatcher->dispatch(new MessagePostedEvent($message));
+        $this->eventDispatcher->dispatch(new MessagePostedEvent($message, $pushesRecipients));
 
         foreach ($emailEvents as $event) {
             $this->eventDispatcher->dispatch($event);

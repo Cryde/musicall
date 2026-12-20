@@ -89,6 +89,12 @@ class MessageThreadRepository extends ServiceEntityRepository
         return $this->findOneBy(['bandSpace' => $bandSpace]);
     }
 
+    /** The space's « Général » channel, by name, which stays right once #1013 gives a space several channels. */
+    public function findGeneralChannelForBandSpace(BandSpace $bandSpace): ?MessageThread
+    {
+        return $this->findOneBy(['bandSpace' => $bandSpace, 'name' => MessageThread::DEFAULT_CHANNEL_NAME]);
+    }
+
     /**
      * Deletes a Band Space's channels and everything in them, for app:band-space:purge.
      *
