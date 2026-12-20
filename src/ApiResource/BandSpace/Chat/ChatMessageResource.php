@@ -127,7 +127,12 @@ class ChatMessageResource
      * otherwise. `occurrence_date` is the UTC day key the availability endpoints take; `status` is
      * `upcoming`, `past` or `cancelled`; `can_answer` says whether to offer « Dispo » / « Pas dispo ».
      *
-     * @var list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: array{occurrence_date: string, starts_at: string, ends_at: string|null, is_all_day: bool, location: string|null, status: string, asks_availability: bool, can_answer: bool, my_answer: string|null, totals: array{yes: int, no: int, absent: int, pending: int}|null}}>
+     * A file card the reader can see carries `file`, its current version (#1549), the key left out for a
+     * file in the bin: `{"mime_type": "audio/mpeg", "size": 4823112, "version_number": 3}`. An `audio/*`
+     * file plays from `/band_spaces/{bandSpaceId}/files/{id}/versions/{version_number}/download`,
+     * which serves byte ranges.
+     *
+     * @var list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: array{occurrence_date: string, starts_at: string, ends_at: string|null, is_all_day: bool, location: string|null, status: string, asks_availability: bool, can_answer: bool, my_answer: string|null, totals: array{yes: int, no: int, absent: int, pending: int}|null}, file?: array{mime_type: string, size: int|null, version_number: int}}>
      */
     public array $attachments = [];
 

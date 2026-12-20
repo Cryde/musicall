@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import {
   formatVoiceNoteDuration,
   pickRecordingMimeType,
+  playerTimeLabel,
   recordingErrorMessage,
   recordingExtension,
   voiceNoteEnvelopePath
@@ -88,5 +89,53 @@ describe('voiceNoteEnvelopePath', () => {
 
   it('never goes past the edges, whatever the API sends', () => {
     assert.equal(voiceNoteEnvelopePath([999, -5], 10, 20), 'M0,0 L10,9.2 L10,10.8 L0,20 Z')
+  })
+})
+
+describe('playerTimeLabel', () => {
+  it('shows a voice note length until it plays, then how far it has played', () => {
+    assert.equal(playerTimeLabel({ currentSeconds: 0, totalSeconds: 42, isPlaying: false }), '0:42')
+    assert.equal(playerTimeLabel({ currentSeconds: 0, totalSeconds: 42, isPlaying: true }), '0:00')
+    assert.equal(
+      playerTimeLabel({ currentSeconds: 7.6, totalSeconds: 42, isPlaying: false }),
+      '0:07'
+    )
+  })
+
+  it('shows a file both how far it has played and its length', () => {
+    assert.equal(
+      playerTimeLabel(
+        { currentSeconds: 63, totalSeconds: 195, isPlaying: true },
+        { withTotal: true }
+      ),
+      '1:03 / 3:15'
+    )
+  })
+
+  it('shows a file nothing before it loads, and only how far it has played until its length is known', () => {
+    assert.equal(
+      playerTimeLabel(
+        { currentSeconds: 0, totalSeconds: 0, isPlaying: false },
+        { withTotal: true }
+      ),
+      ''
+    )
+    assert.equal(
+      playerTimeLabel(
+        { currentSeconds: 0.4, totalSeconds: 0, isPlaying: true },
+        { withTotal: true }
+      ),
+      '0:00'
+    )
+  })
+
+  it('shows a file length again once it has played to the end', () => {
+    assert.equal(
+      playerTimeLabel(
+        { currentSeconds: 0, totalSeconds: 195, isPlaying: false },
+        { withTotal: true }
+      ),
+      '3:15'
+    )
   })
 })

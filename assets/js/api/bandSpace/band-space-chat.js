@@ -157,10 +157,7 @@ export default {
     return Routing.generate('api_band_space_chat_images_get', { bandSpaceId, id: fileId })
   },
 
-  /**
-   * The whole note as a blob, rather than a URL handed to `<audio>`: the stream serves no byte
-   * ranges, which Safari insists on before it plays a URL. A note is a couple of megabytes at most.
-   */
+  /** The whole note as a blob, a couple of megabytes at most. */
   getVoiceNote(bandSpaceId, fileId) {
     return axios
       .get(Routing.generate('api_band_space_chat_voice_notes_get', { bandSpaceId, id: fileId }), {

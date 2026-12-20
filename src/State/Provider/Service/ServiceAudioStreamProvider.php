@@ -16,8 +16,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
- * No byte ranges, which Safari wants before it plays an `<audio>` straight from a URL: the player fetches the whole
- * sound into a blob instead, as a voice note's does.
+ * The player fetches the whole sound into a blob, as a voice note's does.
  *
  * @implements ProviderInterface<object>
  */

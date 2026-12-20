@@ -8,7 +8,7 @@ use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * A stored upload streamed back through an access-checked endpoint: the band space files and the chat
- * media of both kinds of conversation (#1247).
+ * media of both kinds of conversation (#1247). Serves byte ranges when the size is known (#1549).
  */
 final class StoredFileResponse
 {
@@ -30,13 +30,7 @@ final class StoredFileResponse
             throw new NotFoundHttpException('band_space.file.version_binary_not_found');
         }
 
-        $response = new StreamedResponse(function () use ($stream): void {
-            if (is_resource($stream)) {
-                fpassthru($stream);
-                fclose($stream);
-            }
-        });
-
+        $response = new ByteRangeStreamedResponse($stream, $size);
         $response->headers->set('Content-Type', $mimeType);
         // Stop browsers from MIME-sniffing the body into an executable type
         // (defence-in-depth alongside the attachment disposition below).
@@ -47,9 +41,6 @@ final class StoredFileResponse
             'Content-Disposition',
             $inline ? ContentDisposition::inline($fileName) : ContentDisposition::attachment($fileName),
         );
-        if ($size !== null) {
-            $response->headers->set('Content-Length', (string) $size);
-        }
 
         return $response;
     }

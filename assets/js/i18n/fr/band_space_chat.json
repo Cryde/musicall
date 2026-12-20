@@ -135,6 +135,13 @@
       "past": "Passé",
       "cancelled": "Date annulée",
       "open": "Ouvrir {title} dans l'agenda"
+    },
+    "file": {
+      "play": "Écouter {name}",
+      "pause": "Mettre {name} en pause",
+      "position": "Position dans {name}",
+      "version": "v{number}",
+      "failed": "Lecture impossible. Ouvre le fichier pour le télécharger."
     }
   },
   "message_list": {

@@ -152,7 +152,7 @@ const TILES = {
 }
 const tileClass = computed(() => TILES[action.value])
 
-// Fetched whole before it plays: the API streams without byte ranges, which Safari needs from a URL.
+// Fetched whole before it plays.
 const { isPlaying, isLoading, hasFailed, currentSeconds, totalSeconds, togglePlayback, seek } =
   useBlobAudio(async () => {
     const response = await fetch(fileUrl.value)

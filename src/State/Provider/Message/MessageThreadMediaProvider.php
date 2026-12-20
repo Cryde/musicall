@@ -19,7 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
- * No byte ranges, as in the band chat: the voice note player fetches the whole note into a blob.
+ * As in the band chat, the voice note player fetches the whole note into a blob.
  *
  * @implements ProviderInterface<object>
  */

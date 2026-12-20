@@ -135,6 +135,13 @@
       "past": "Past",
       "cancelled": "Date cancelled",
       "open": "Open {title} in the calendar"
+    },
+    "file": {
+      "play": "Play {name}",
+      "pause": "Pause {name}",
+      "position": "Position in {name}",
+      "version": "v{number}",
+      "failed": "Cannot play it. Open the file to download it."
     }
   },
   "message_list": {

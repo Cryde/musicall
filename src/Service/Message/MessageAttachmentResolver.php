@@ -5,6 +5,7 @@ namespace App\Service\Message;
 use App\Date\CalendarDay;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
+use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Service\Builder\BandSpace\ChatAgendaCardBuilder;
 use DateTimeImmutable;
@@ -21,12 +22,15 @@ use Symfony\Component\Uid\Uuid;
  * cost (#730).
  *
  * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
+ *
+ * @phpstan-type FileCard array{mime_type: string, size: int|null, version_number: int}
  */
 readonly class MessageAttachmentResolver
 {
     public function __construct(
         private MessageAttachmentRepository $messageAttachmentRepository,
         private ChatAgendaCardBuilder $agendaCardBuilder,
+        private BandSpaceFileRepository $bandSpaceFileRepository,
     ) {
     }
 
@@ -48,11 +52,12 @@ readonly class MessageAttachmentResolver
      * target came back without one, to tell a deleted target from a hidden one. Never one per message.
      *
      * An agenda card the reader can see also carries `agenda`, its date and availability (#1547), when
-     * it names a date; see ChatAgendaCardBuilder for its fixed cost.
+     * it names a date; see ChatAgendaCardBuilder for its fixed cost. A file card the reader can see
+     * carries `file`, its current version (#1549), unless the file is in the bin: one more query.
      *
      * @param string[] $messageIds
      *
-     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard}>>
+     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard, file?: FileCard}>>
      */
     public function resolveForMessages(array $messageIds, string $bandSpaceId, BandSpaceMembership $viewer): array
     {
@@ -71,6 +76,7 @@ readonly class MessageAttachmentResolver
         $titlesByType = $this->titlesByType($idsByType, $bandSpaceId, $viewer);
         $existingByType = $this->untitledTargetsThatExist($idsByType, $titlesByType, $bandSpaceId);
         $agendaCards = $this->agendaCardsFor($rowsByMessage, $titlesByType, $viewer);
+        $fileCards = $this->fileCardsFor($titlesByType, $bandSpaceId);
 
         $cardsByMessage = [];
         foreach ($rowsByMessage as $messageId => $rows) {
@@ -88,6 +94,9 @@ readonly class MessageAttachmentResolver
                 $agendaKey = ChatAgendaCardBuilder::key($targetId, $row['agendaOccurrenceDate']);
                 if ($row['type'] === BandSpaceSearchResultType::Agenda && isset($agendaCards[$agendaKey])) {
                     $card['agenda'] = $agendaCards[$agendaKey];
+                }
+                if ($row['type'] === BandSpaceSearchResultType::File && isset($fileCards[$targetId])) {
+                    $card['file'] = $fileCards[$targetId];
                 }
                 $cardsByMessage[$messageId][] = $card;
             }
@@ -119,6 +128,20 @@ readonly class MessageAttachmentResolver
         }
 
         return $this->agendaCardBuilder->build($cards, $viewer);
+    }
+
+    /**
+     * Only for the files whose title came back, like agendaCardsFor().
+     *
+     * @param array<string, array<string, string>> $titlesByType
+     *
+     * @return array<string, FileCard> lower-cased file id => card
+     */
+    private function fileCardsFor(array $titlesByType, string $bandSpaceId): array
+    {
+        $visibleIds = array_map('strval', array_keys($titlesByType[BandSpaceSearchResultType::File->value] ?? []));
+
+        return $this->bandSpaceFileRepository->findLiveCurrentVersions($visibleIds, $bandSpaceId);
     }
 
     /**
