@@ -456,8 +456,9 @@ async function focusTextBox() {
   composer.value?.focus()
 }
 
-// Picking a message to answer puts the member in the text box (#1377).
-defineExpose({ focus: focusTextBox })
+// Picking a message to answer puts the member in the text box (#1377); another screen can hand the
+// draft a chip (#1548).
+defineExpose({ focus: focusTextBox, attach: addAttachment })
 
 function toggleDraftPlayback() {
   const audio = draftAudio.value

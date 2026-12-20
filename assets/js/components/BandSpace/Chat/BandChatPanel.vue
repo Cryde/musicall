@@ -98,6 +98,7 @@ import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
 import { memberNames } from '../../../utils/chatTyping.js'
+import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import ChatComposer from './ChatComposer.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
@@ -133,6 +134,8 @@ const composer = useTemplateRef('composer')
 
 // Synchronously, before the first render, so another band's conversation never flashes here.
 chatStore.clear()
+// « Envoyer dans la discussion » from an agenda date (#1548): its card waits in the composer for a line.
+const offeredAttachment = takeChatAttachment(bandSpaceId)
 
 async function load() {
   // Not awaited: the conversation is what the member came for, and a dropdown that is not usable for
@@ -160,7 +163,13 @@ watch(
   }
 )
 
-onMounted(load)
+onMounted(() => {
+  if (offeredAttachment) {
+    composer.value?.attach(offeredAttachment)
+    composer.value?.focus()
+  }
+  load()
+})
 
 // « En ligne » (#1040). The space never changes under this panel, which is keyed by it.
 useChatPresence({

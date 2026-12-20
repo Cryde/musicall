@@ -4,6 +4,7 @@ import { i18n } from '../i18n/index.js'
 import { availabilitySummary, isOccurrencePast } from './agendaAvailability.js'
 import { toAgendaDate } from './agendaDate.js'
 import { agendaItemLink, agendaItemTimeLabel } from './agendaItem.js'
+import { attachmentIdentifier } from './chatAttachmentIdentifier.js'
 import { formatDateWithWeekday, formatDayWithWeekday } from './date.js'
 
 /**
@@ -27,6 +28,25 @@ export function agendaDayLabel(value, isAllDay = true, now = new Date()) {
 /** « 20:00 → 22:00 », or « Toute la journée » for a date that covers the day. */
 export function agendaHoursLabel(item) {
   return agendaItemTimeLabel(item) ?? i18n.global.t('band_space_agenda.common.all_day')
+}
+
+/**
+ * The composer chip for one agenda feed item, from the picker's date step or « Envoyer dans la
+ * discussion » (#1548): a date of a series names it, a one-off is read live.
+ */
+export function agendaDraftAttachment(item, now = new Date()) {
+  const occurrenceDate = item.metadata?.is_recurring_occurrence
+    ? item.metadata.occurrence_date
+    : null
+  const attachment = {
+    id: attachmentIdentifier('agenda', item.source_id, occurrenceDate),
+    type: 'agenda',
+    title: item.title
+  }
+  if (occurrenceDate) {
+    attachment.when = agendaDayLabel(item.datetime, item.is_all_day, now)
+  }
+  return attachment
 }
 
 /**

@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import {
   agendaCardView,
   agendaDayLabel,
+  agendaDraftAttachment,
   createAgendaAnswerLedger,
   holdsAgendaCard,
   withAgendaAnswer
@@ -40,6 +41,20 @@ function card(agenda = {}, attachment = {}) {
   }
 }
 
+/** An agenda feed item for a manual entry, the shape the agenda and the picker's date step hold. */
+function feedItem(overrides = {}) {
+  return {
+    source: 'manual',
+    source_id: ENTRY,
+    title: 'Répète',
+    datetime: '2030-07-16T18:00:00+00:00',
+    end_datetime: null,
+    is_all_day: false,
+    metadata: {},
+    ...overrides
+  }
+}
+
 function describeInTimeZone(timeZone, defineTests) {
   describe(`in ${timeZone}`, () => {
     const original = process.env.TZ
@@ -63,6 +78,23 @@ for (const timeZone of ['Europe/Paris', 'America/Martinique']) {
 
       it('adds the year of a date in another year', () => {
         assert.equal(agendaDayLabel('2031-07-16', true, BEFORE_THE_DATE), 'mer. 16 juil. 2031')
+      })
+    })
+
+    describe('agendaDraftAttachment', () => {
+      it('names the date of a series and shows it on the chip', () => {
+        const occurrence = feedItem({
+          is_all_day: true,
+          datetime: '2030-07-16T00:00:00+00:00',
+          metadata: { is_recurring_occurrence: true, occurrence_date: '2030-07-16' }
+        })
+
+        assert.deepEqual(agendaDraftAttachment(occurrence, BEFORE_THE_DATE), {
+          id: `agenda-${ENTRY}@2030-07-16`,
+          type: 'agenda',
+          title: 'Répète',
+          when: 'mar. 16 juil.'
+        })
       })
     })
 
@@ -204,6 +236,20 @@ describe('withAgendaAnswer', () => {
     assert.deepEqual(updated[0].attachments[0].agenda.totals, ANSWER.totals)
     assert.equal(updated[1], messages[1])
     assert.equal(updated[2], text)
+  })
+})
+
+describe('agendaDraftAttachment', () => {
+  it('leaves the date out of a one-off, whose date the card reads live', () => {
+    const oneOff = feedItem({
+      metadata: { is_recurring_occurrence: false, occurrence_date: '2030-07-16' }
+    })
+
+    assert.deepEqual(agendaDraftAttachment(oneOff, BEFORE_THE_DATE), {
+      id: `agenda-${ENTRY}`,
+      type: 'agenda',
+      title: 'Répète'
+    })
   })
 })
 

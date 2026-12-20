@@ -65,6 +65,7 @@
     "ask_availability_kept": "Answers already given are kept and will come back if you turn the option on again.",
     "ask_availability_series": "Applies to every date in the series.",
     "ask_availability_error": "Could not change this option",
+    "send_to_chat": "Send to the chat",
     "series_notice": "This event is part of a series: your changes will apply to every occurrence, past and future.",
     "series_start": "Series starts on {date}.",
     "title_label": "Title",

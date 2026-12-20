@@ -72,4 +72,7 @@ class AgendaEntryCreate
     public ?string $recurrenceUntilDate = null;
 
     public ?string $recurrenceMonthlyMode = null;
+
+    /** Also posts the entry's card in the space's « Général » channel, from its creator, with no text. */
+    public bool $postToChat = false;
 }
