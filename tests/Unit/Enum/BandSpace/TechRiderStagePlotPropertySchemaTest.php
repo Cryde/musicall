@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The 3D models draw each property's default from a mirror of properties() (#1537): a default changed
  * on one side alone would move the inspector and the backline, and not the model, or the other way.
+ * A size's unit and a choice's values are mirrored too (#1540): a riser's height is read in
+ * centimetres, and each value an entry offers must be one its model can draw.
  */
 class TechRiderStagePlotPropertySchemaTest extends TestCase
 {
@@ -23,7 +25,8 @@ class TechRiderStagePlotPropertySchemaTest extends TestCase
     }
 
     /**
-     * Each model with properties, by its model name: a size's default and range, a choice's default.
+     * Each model with properties, by its model name: a size's default, unit and range, a choice's
+     * default and values.
      *
      * @return array<string, list<array<string, mixed>>>
      */
@@ -39,8 +42,8 @@ class TechRiderStagePlotPropertySchemaTest extends TestCase
 
                 $models[$icon->modelName($variant)] = array_map(
                     static fn (array $property): array => $property['kind'] === 'number'
-                        ? ['name' => $property['name'], 'default' => $property['default'], 'min' => $property['min'], 'max' => $property['max']]
-                        : ['name' => $property['name'], 'default' => $property['default']],
+                        ? ['name' => $property['name'], 'default' => $property['default'], 'unit' => $property['unit'], 'min' => $property['min'], 'max' => $property['max']]
+                        : ['name' => $property['name'], 'default' => $property['default'], 'values' => $property['values']],
                     $properties,
                 );
             }

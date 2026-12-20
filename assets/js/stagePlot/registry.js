@@ -19,6 +19,7 @@ import * as WINDS from './families/winds/models.js'
 import { centreFootprint, poolsUnderBeams } from './geometry.js'
 import { releaseLazyRecords } from './lazyRecord.js'
 import { releaseTintedMaterials } from './materials.js'
+import { modelColour, modelValues } from './properties.js'
 import { modelName, variantsOf } from './variants.js'
 
 // Each family's models.js exports BUILDERS and COLOURED, so a new model only edits its own family.
@@ -51,16 +52,13 @@ export const MODELS = Object.keys(BUILDERS).flatMap((slug) =>
 )
 
 /**
- * The baked model of a slug. `options` reach its builder: `colour` tints the lights and the musician,
- * `width` and `depth` size a resizable model (a riser, a rug, a backdrop's width), `variant` names
- * the version of an entry that comes in several (#1528), `props` holds the element's properties set
- * away from their defaults (#1537), and each builder has its own default.
- * Its footprint is centred on the origin, so a picture centred on an element shows the model where
- * the 3D view stands it.
+ * The baked model of a slug, its footprint centred on the origin as the 3D view stands it. Its builder
+ * gets `options` with `values`, every property's value, and `colour` as modelColour() resolves it.
  */
 export function buildModel(slug, options = {}) {
   const root = new THREE.Group()
-  BUILDERS[slug](root, options)
+  const values = modelValues(slug, options.variant, options.props)
+  BUILDERS[slug](root, { ...options, values, colour: modelColour(options.colour, values) })
   poolsUnderBeams(root)
   centreFootprint(root)
   return bake(root)

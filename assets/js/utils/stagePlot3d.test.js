@@ -215,6 +215,42 @@ describe('the deck and the document', () => {
 })
 
 describe('modelKey', () => {
+  it('builds a riser per height, one at 40 cm keeping the key it had (#1540)', () => {
+    const riser = (props) =>
+      modelKey({ slug: 'riser', colour: null, size: { width: 2, depth: 2 }, props }, false)
+
+    assert.equal(riser(undefined), 'riser||2x2')
+    assert.equal(riser({ height: 60 }), 'riser||2x2|height=60')
+    assert.notEqual(riser({ height: 60 }), riser({ height: 80 }))
+  })
+
+  it('builds a guitar per finish, its « Couleur sur le plan » no part of it (#1540)', () => {
+    const guitar = (colour, props) =>
+      modelKey({ slug: 'electric_guitar', colour, size: null, props }, false)
+
+    assert.equal(guitar('#dc2626', { finish: 'white' }), guitar(null, { finish: 'white' }))
+    assert.notEqual(guitar(null, { finish: 'white' }), guitar(null, { finish: 'black' }))
+  })
+
+  it('builds a light by its beam colour, whatever its « Couleur sur le plan » (#1540)', () => {
+    const light = (colour, props) => modelKey({ slug: 'par_can', colour, size: null, props }, true)
+
+    assert.equal(
+      light('#16a34a', { beam_colour: 'blue' }),
+      light('#dc2626', { beam_colour: 'blue' })
+    )
+    assert.notEqual(light('#16a34a', { beam_colour: 'blue' }), light('#16a34a', {}))
+    // Without one, it is still built per colour on the plan, as before.
+    assert.equal(light('#16a34a', undefined), 'par_can|#16a34a|')
+  })
+
+  it('builds a sofa by its finish, whatever its « Couleur sur le plan » (#1540)', () => {
+    const sofa = (colour, props) => modelKey({ slug: 'sofa', colour, size: null, props }, true)
+
+    assert.equal(sofa('#16a34a', { finish: 'grey' }), sofa('#dc2626', { finish: 'grey' }))
+    assert.notEqual(sofa('#16a34a', {}), sofa('#dc2626', {}))
+  })
+
   it('shares one model between every element of a slug, whatever its colour', () => {
     assert.equal(
       modelKey({ slug: 'guitar_amp', colour: '#dc2626', size: null }, false),

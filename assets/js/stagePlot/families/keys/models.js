@@ -19,7 +19,7 @@ import {
   tube
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
-import { MAT, std } from '../../materials.js'
+import { coveringMaterial, finishMaterial, MAT, std } from '../../materials.js'
 import { canvasTexture, circle, knobRing, woodGrain } from '../../textures.js'
 import { isOnStand } from '../../variants.js'
 import { VARIANTS } from './catalogue.js'
@@ -830,7 +830,8 @@ function buildOrgan(root) {
 }
 
 /** « Piano électrique »: a 73-key vintage electric piano, flat black lid, four chrome legs, its sustain pedal linked under it. */
-function buildElectricPiano(root) {
+function buildElectricPiano(root, { values }) {
+  const tolex = coveringMaterial(values.finish) ?? MAT.tolex
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
@@ -849,20 +850,20 @@ function buildElectricPiano(root) {
   // The tolex case; the keys in front, between raised cheeks; the name rail; the flat lid over the harp, kept
   // low so the thumbnail, seen from the audience, still catches the white keys beyond it.
   const keysTop = bottom + 0.12
-  add(inner, rboxG(W, 0.12, D, 0.014), MAT.tolex, 0, bottom + 0.06, 0)
+  add(inner, rboxG(W, 0.12, D, 0.014), tolex, 0, bottom + 0.06, 0)
   const keysW = 43 * WHITE_KEY
   keybed(inner, M.keys73, 43, 0, keysTop + 0.001, 0.19, 0.155)
   for (const side of [-1, 1])
     add(
       inner,
       rboxG((W - keysW) / 2, 0.05, 0.2, 0.01),
-      MAT.tolex,
+      tolex,
       (side * (W + keysW)) / 4,
       keysTop + 0.015,
       0.18
     )
   add(inner, boxG(keysW, 0.022, 0.025), MAT.silver, 0, keysTop + 0.011, 0.1)
-  add(inner, rboxG(W, 0.03, 0.36, 0.01), MAT.tolex, 0, keysTop + 0.0, -0.1)
+  add(inner, rboxG(W, 0.03, 0.36, 0.01), tolex, 0, keysTop + 0.0, -0.1)
   add(inner, rboxG(W - 0.01, 0.008, 0.355, 0.004), MAT.blackLacquer, 0, keysTop + 0.019, -0.1)
   // Metal corners, the road-case detail of a vintage stage piano.
   for (const sx of [-1, 1]) {
@@ -886,13 +887,13 @@ function buildElectricPiano(root) {
  * « Synthétiseur »: a compact 37-key analog synth with wooden cheeks, on a single-tier column stand, or
  * alone (#1539).
  */
-function buildSynth(root, { variant = null }) {
+function buildSynth(root, { variant = null, values }) {
   const model = new THREE.Group()
   root.add(model)
   const inner = facingUpstage(model)
   const base = isOnStand(VARIANTS.synth, variant) ? 0.8025 : 0
   if (base) synthStand(inner)
-  synth(inner, base)
+  synth(inner, base, finishMaterial(values.finish) ?? M.synthBody)
   centreFootprint(model)
 }
 
@@ -909,8 +910,8 @@ function synthStand(inner) {
   for (const x of [-0.21, 0.21]) add(inner, boxG(0.04, 0.025, 0.38), MAT.plastic, x, 0.79, 0.0)
 }
 
-/** The synth, its underside at `base`: a body sunk at the front for the keys, a panel rising behind. */
-function synth(inner, base) {
+/** The synth, its underside at `base`: a `body` sunk at the front for the keys, a panel rising behind. */
+function synth(inner, base, body) {
   const width = 0.617
   const profile = [
     [0.18, 0],
@@ -920,7 +921,7 @@ function synth(inner, base) {
     [-0.18, 0.098],
     [-0.18, 0]
   ]
-  add(inner, profileX(profile, width), M.synthBody, 0, base, 0)
+  add(inner, profileX(profile, width), body, 0, base, 0)
   const cheek = [
     [0.19, 0],
     [0.19, 0.052],
@@ -1108,16 +1109,16 @@ function buildKeyboardStand(root) {
 }
 
 /** « Clavier »: a stage keyboard on an X stand, or alone (#1539). */
-function buildKeyboard(root, { variant = null }) {
+function buildKeyboard(root, { variant = null, values }) {
   const inner = facingUpstage(root)
   const y = isOnStand(VARIANTS.keyboard, variant) ? 0.85 : 0
   if (y) buildKeyboardStand(inner)
-  keyboard(inner, y)
+  keyboard(inner, y, finishMaterial(values.finish) ?? MAT.keyboardBody)
 }
 
-/** The keyboard, its underside at `y`. */
-function keyboard(inner, y) {
-  add(inner, rboxG(1.3, 0.11, 0.34, 0.015), MAT.keyboardBody, 0, y + 0.055, 0)
+/** The keyboard, its `body` and its underside at `y`. */
+function keyboard(inner, y, body) {
+  add(inner, rboxG(1.3, 0.11, 0.34, 0.015), body, 0, y + 0.055, 0)
   add(inner, new THREE.PlaneGeometry(1.2, 0.165), MAT.keys, 0, y + 0.111, 0.075, -Math.PI / 2)
   add(inner, new THREE.PlaneGeometry(1.2, 0.1), MAT.panel, 0, y + 0.111, -0.1, -Math.PI / 2)
   for (let i = 0; i < 9; i++)

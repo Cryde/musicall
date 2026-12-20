@@ -325,7 +325,51 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_floor' => true,
             'top_height' => null,
             'variants' => null,
-            'properties' => null,
+            // Its height in the 3D view (#1540), 40 cm as every riser stood before.
+            'properties' => [
+                ['name' => 'height', 'part' => null, 'kind' => 'number', 'default' => 40, 'unit' => 'cm', 'min' => 20, 'max' => 100, 'step' => 20],
+            ],
+        ]);
+    }
+
+    /** A light offers « Couleur du faisceau » (#1540): left empty, it shines its « Couleur sur le plan ». */
+    public function test_a_light_offers_its_beam_colour(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', self::URL . '/par_can', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TechRiderStagePlotIcon',
+            '@id' => self::URL . '/par_can',
+            '@type' => 'TechRiderStagePlotIcon',
+            'slug' => 'par_can',
+            'label' => 'Projecteur PAR',
+            'document_labels' => ['fr' => 'Projecteur PAR', 'en' => 'PAR can'],
+            'category' => 'lighting',
+            'category_colour' => '#d97706',
+            'family' => 'lighting',
+            'family_label' => 'Lumière',
+            'family_position' => 9,
+            'image_url' => '/images/band_space/stage_plot/plan/light/par_can.webp',
+            'dark_image_url' => '/images/band_space/stage_plot/plan/dark/par_can.webp',
+            'ink_mask_url' => '/images/band_space/stage_plot/plan/ink/par_can.webp',
+            'thumbnail_url' => '/images/band_space/stage_plot/thumb/par_can.webp',
+            'footprint_width' => 0.3,
+            'footprint_depth' => 0.365,
+            'picture_width' => 0.883,
+            'picture_depth' => 0.949,
+            'is_resizable' => false,
+            'size_ranges' => null,
+            'slice_width' => null,
+            'slice_depth' => null,
+            'is_floor' => false,
+            'top_height' => null,
+            'variants' => null,
+            'properties' => [[
+                'name' => 'beam_colour', 'part' => null, 'kind' => 'choice', 'default' => null,
+                'values' => ['warm_white', 'cold_white', 'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'pink'],
+            ]],
         ]);
     }
 
@@ -355,7 +399,6 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'is_resizable' => true,
             'top_height' => null,
             'variants' => null,
-            'properties' => null,
         ]);
     }
 
@@ -364,6 +407,11 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
     {
         $other = ['category' => 'other', 'category_colour' => '#64748b', 'family' => 'other', 'family_label' => 'Divers', 'family_position' => 10];
         $rugSizes = ['width' => ['min' => 1, 'max' => 6], 'depth' => ['min' => 1, 'max' => 6]];
+        // A fabric's « Finition » (#1540); the drum rug keeps its own.
+        $fabricFinish = [[
+            'name' => 'finish', 'part' => null, 'kind' => 'choice', 'default' => null,
+            'values' => ['black', 'white', 'cream', 'grey', 'red', 'blue', 'green'],
+        ]];
 
         yield 'the drum rug, its fringe kept' => ['drum_rug', [
             'label' => 'Tapis de batterie',
@@ -381,6 +429,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_width' => 0.517,
             'slice_depth' => 0.477,
             'is_floor' => true,
+            'properties' => null,
         ]];
         yield 'the rug, its border and its fringe kept' => ['rug', [
             'label' => 'Tapis',
@@ -394,6 +443,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_width' => 0.642,
             'slice_depth' => 0.581,
             'is_floor' => true,
+            'properties' => $fabricFinish,
         ]];
         // Sized along its width only, its stands kept; it stands, so nothing lies under it.
         yield 'the backdrop, its stands kept' => ['backdrop', [
@@ -408,6 +458,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'slice_width' => 0.666,
             'slice_depth' => 0.608,
             'is_floor' => false,
+            'properties' => $fabricFinish,
         ]];
     }
 
@@ -642,9 +693,10 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
      * @param array{fr: string, en: string} $documentLabels
      * @param array{float, float, float, float} $own its footprint then its picture's size
      * @param array{string, float, float, float, float} $alone its name, its footprint then its picture's size
+     * @param list<array<string, mixed>>|null $properties the same with or without its stand
      */
     #[DataProvider('gearOnItsStand')]
-    public function test_gear_on_its_stand_comes_without_it(string $slug, array $entry, array $alone): void
+    public function test_gear_on_its_stand_comes_without_it(string $slug, array $entry, array $alone, ?array $properties): void
     {
         $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
         $this->client->request('GET', self::URL . '/' . $slug, [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
@@ -676,18 +728,22 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
                     'dark_image_url' => "/images/band_space/stage_plot/plan/dark/$slug.no_stand.webp",
                     'ink_mask_url' => "/images/band_space/stage_plot/plan/ink/$slug.no_stand.webp",
                     'top_height' => null,
-                    'properties' => null,
+                    'properties' => $properties,
                 ],
             ],
-            'properties' => null,
+            'properties' => $properties,
         ]);
     }
 
-    /** @return iterable<string, array{string, array<string, mixed>, array<string, mixed>}> */
+    /** @return iterable<string, array{string, array<string, mixed>, array<string, mixed>, list<array<string, mixed>>|null}> */
     public static function gearOnItsStand(): iterable
     {
         $machines = ['family' => 'machines', 'family_label' => 'Machines et DJ', 'family_position' => 7];
         $keys = ['family' => 'keys', 'family_label' => 'Claviers', 'family_position' => 4];
+        // A keyboard's « Finition » (#1540), the colour its model already wears left out.
+        $bodyFinish = static fn (string ...$values): array => [[
+            'name' => 'finish', 'part' => null, 'kind' => 'choice', 'default' => null, 'values' => $values,
+        ]];
 
         yield 'a pad sampler' => ['sampler', [
             'label' => 'Sampler à pads',
@@ -703,7 +759,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'footprint_depth' => 0.32,
             'picture_width' => 0.832,
             'picture_depth' => 0.791,
-        ]];
+        ], null];
         yield 'a drum machine' => ['drum_machine', [
             'label' => 'Boîte à rythmes',
             'document_labels' => ['fr' => 'Boîte à rythmes', 'en' => 'Drum machine'],
@@ -718,7 +774,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'footprint_depth' => 0.28,
             'picture_width' => 1.004,
             'picture_depth' => 0.764,
-        ]];
+        ], null];
         yield 'a DJ controller' => ['dj_controller', [
             'label' => 'Contrôleur DJ',
             'document_labels' => ['fr' => 'Contrôleur DJ', 'en' => 'DJ controller'],
@@ -733,7 +789,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'footprint_depth' => 0.633,
             'picture_width' => 1.417,
             'picture_depth' => 1.33,
-        ]];
+        ], null];
         yield 'a synth' => ['synth', [
             'label' => 'Synthétiseur',
             'document_labels' => ['fr' => 'Synthétiseur', 'en' => 'Synth'],
@@ -748,7 +804,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'footprint_depth' => 0.38,
             'picture_width' => 1.213,
             'picture_depth' => 0.921,
-        ]];
+        ], $bodyFinish('white', 'cream', 'grey', 'silver', 'red', 'blue')];
         yield 'a keyboard' => ['keyboard', [
             'label' => 'Clavier',
             'document_labels' => ['fr' => 'Clavier', 'en' => 'Keyboard'],
@@ -763,7 +819,7 @@ class TechRiderStagePlotIconCollectionTest extends ApiTestCase
             'footprint_depth' => 0.34,
             'picture_width' => 1.9,
             'picture_depth' => 0.94,
-        ]];
+        ], $bodyFinish('black', 'white', 'cream', 'grey', 'silver', 'blue')];
     }
 
     /** A cymbal's type is a choice with a default (#1537), then its diameter; it comes in one version. */

@@ -1,70 +1,196 @@
 {
   "kick_drum": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "kick_drum.one_tom": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "tom_1_diameter", "default": 12, "min": 6, "max": 16 },
-    { "name": "tom_1_depth", "default": 8, "min": 5, "max": 14 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 12, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 8, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "kick_drum.two_toms": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "tom_1_diameter", "default": 10, "min": 6, "max": 16 },
-    { "name": "tom_1_depth", "default": 7, "min": 5, "max": 14 },
-    { "name": "tom_2_diameter", "default": 12, "min": 6, "max": 16 },
-    { "name": "tom_2_depth", "default": 8, "min": 5, "max": 14 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 10, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 7, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "tom_2_diameter", "default": 12, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_2_depth", "default": 8, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "kick_drum.double_pedal": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "kick_drum.double_pedal_one_tom": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "tom_1_diameter", "default": 12, "min": 6, "max": 16 },
-    { "name": "tom_1_depth", "default": 8, "min": 5, "max": 14 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 12, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 8, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "kick_drum.double_pedal_two_toms": [
-    { "name": "diameter", "default": 22, "min": 16, "max": 28 },
-    { "name": "depth", "default": 18, "min": 10, "max": 24 },
-    { "name": "tom_1_diameter", "default": 10, "min": 6, "max": 16 },
-    { "name": "tom_1_depth", "default": 7, "min": 5, "max": 14 },
-    { "name": "tom_2_diameter", "default": 12, "min": 6, "max": 16 },
-    { "name": "tom_2_depth", "default": 8, "min": 5, "max": 14 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 22, "unit": "inch", "min": 16, "max": 28 },
+    { "name": "depth", "default": 18, "unit": "inch", "min": 10, "max": 24 },
+    { "name": "tom_1_diameter", "default": 10, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_1_depth", "default": 7, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "tom_2_diameter", "default": 12, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "tom_2_depth", "default": 8, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "snare_drum": [
-    { "name": "diameter", "default": 14, "min": 10, "max": 15 },
-    { "name": "depth", "default": 5.5, "min": 3, "max": 9 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 14, "unit": "inch", "min": 10, "max": 15 },
+    { "name": "depth", "default": 5.5, "unit": "inch", "min": 3, "max": 9 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "floor_tom": [
-    { "name": "diameter", "default": 16, "min": 12, "max": 20 },
-    { "name": "depth", "default": 16, "min": 10, "max": 20 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 16, "unit": "inch", "min": 12, "max": 20 },
+    { "name": "depth", "default": 16, "unit": "inch", "min": 10, "max": 20 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "tom_stand": [
-    { "name": "diameter", "default": 12, "min": 6, "max": 16 },
-    { "name": "depth", "default": 8, "min": 5, "max": 14 },
-    { "name": "finish", "default": null }
+    { "name": "diameter", "default": 12, "unit": "inch", "min": 6, "max": 16 },
+    { "name": "depth", "default": 8, "unit": "inch", "min": 5, "max": 14 },
+    { "name": "finish", "default": null, "values": ["black", "white", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
   ],
   "hi_hat": [
-    { "name": "diameter", "default": 14, "min": 8, "max": 16 }
+    { "name": "diameter", "default": 14, "unit": "inch", "min": 8, "max": 16 }
   ],
   "cymbal_straight": [
-    { "name": "type", "default": "crash" },
-    { "name": "diameter", "default": 18, "min": 6, "max": 24 }
+    { "name": "type", "default": "crash", "values": ["crash", "ride", "china", "splash"] },
+    { "name": "diameter", "default": 18, "unit": "inch", "min": 6, "max": 24 }
   ],
   "cymbal_boom": [
-    { "name": "type", "default": "ride" },
-    { "name": "diameter", "default": 20, "min": 6, "max": 24 }
+    { "name": "type", "default": "ride", "values": ["crash", "ride", "china", "splash"] },
+    { "name": "diameter", "default": 20, "unit": "inch", "min": 6, "max": 24 }
+  ],
+  "electric_guitar": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
+  ],
+  "electric_guitar_single_cut": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
+  ],
+  "electric_guitar_hollow": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "silver", "blue", "green", "natural_wood", "dark_wood"] }
+  ],
+  "electric_guitar_slab": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "silver", "red", "green", "natural_wood", "dark_wood"] }
+  ],
+  "bass_guitar": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "silver", "red", "blue", "green", "natural_wood", "dark_wood"] }
+  ],
+  "bass_guitar_5": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "silver", "red", "blue", "green", "dark_wood"] }
+  ],
+  "keyboard": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "silver", "blue"] }
+  ],
+  "keyboard.no_stand": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "silver", "blue"] }
+  ],
+  "synth": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "silver", "red", "blue"] }
+  ],
+  "synth.no_stand": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "silver", "red", "blue"] }
+  ],
+  "electric_piano": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "guitar_amp": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "guitar_stack": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "guitar_combo": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "guitar_combo_small": [
+    { "name": "finish", "default": null, "values": ["black", "white", "grey", "red", "blue", "green"] }
+  ],
+  "bass_amp": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "bass_combo": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "bass_cab": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "keyboard_amp": [
+    { "name": "finish", "default": null, "values": ["white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "par_can": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "led_par": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "led_par_bar_set": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "light_bar": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "moving_head": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "moving_head_bar": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "blinder": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "followspot": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "profile_spot": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "fresnel": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "led_wash": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "pinspot": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "led_effect": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "laser": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "led_tube": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "uplight": [
+    { "name": "beam_colour", "default": null, "values": ["warm_white", "cold_white", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"] }
+  ],
+  "riser": [
+    { "name": "height", "default": 40, "unit": "cm", "min": 20, "max": 100 }
+  ],
+  "sofa": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "armchair": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "rug": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "backdrop": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "roll_up_banner": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
+  ],
+  "floor_lamp": [
+    { "name": "finish", "default": null, "values": ["black", "white", "cream", "grey", "red", "blue", "green"] }
   ]
 }

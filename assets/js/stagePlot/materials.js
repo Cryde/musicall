@@ -1,7 +1,8 @@
 // Materials, shared by every model, so a whole plot stays a handful of shaders. Each is made the
 // first time a model asks for it, since a textured one draws its canvas then.
 import * as THREE from 'three'
-import { STAGE_PLOT_FINISHES } from './finishes.js'
+import { WARM_LIGHT } from './beamColours.js'
+import { finishColour, STAGE_PLOT_FINISHES } from './finishes.js'
 import { lazyRecord } from './lazyRecord.js'
 import { TEXTURES } from './textures.js'
 
@@ -64,7 +65,6 @@ export const MAT = lazyRecord({
     })
 })
 
-export const WARM_LIGHT = '#ffd59a'
 const tintedMaterials = new Map()
 
 function tinted(kind, hex, create) {
@@ -196,4 +196,14 @@ const FINISHES = lazyRecord(
 /** Gear in its « Finition » (#1537), or null for none or one this build does not know. */
 export function finishMaterial(value) {
   return Object.hasOwn(FINISHES, value) ? FINISHES[value] : null
+}
+
+/**
+ * Tolex in its « Finition » (#1540), an amp's covering or an electric piano's case: matte whatever
+ * its colour. Null for none or one this build does not know.
+ */
+export function coveringMaterial(value) {
+  const colour = finishColour(value)
+
+  return colour === null ? null : tinted('covering', colour, (hex) => std(hex, 0.8))
 }

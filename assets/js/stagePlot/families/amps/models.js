@@ -19,7 +19,7 @@ import {
   tube
 } from '../../geometry.js'
 import { lazyRecord } from '../../lazyRecord.js'
-import { MAT, std } from '../../materials.js'
+import { coveringMaterial, MAT, std } from '../../materials.js'
 import { canvasTexture, speakerGrille } from '../../textures.js'
 
 /** Metres of grille cloth per texture tile: cloth planes count tiles in their UVs, so the weave keeps one size. */
@@ -272,14 +272,15 @@ function boxCorners(parent, w, h, d, y, material) {
 }
 
 /** A 2 x 12 combo in black tolex: a black front panel with chrome knobs, a silver grille in chrome piping. */
-function buildGuitarCombo(root) {
+function buildGuitarCombo(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   const w = 0.7
   const h = 0.52
   const d = 0.27
   const y0 = 0.014
   const front = d / 2
   feet(root, w / 2 - 0.06, d / 2 - 0.05, MAT.rubber, y0)
-  carryingTop(add(root, rboxG(w, h, d, 0.02), MAT.tolex, 0, y0 + h / 2, 0))
+  carryingTop(add(root, rboxG(w, h, d, 0.02), covering, 0, y0 + h / 2, 0))
 
   const panelY = y0 + h - 0.072
   add(root, new THREE.PlaneGeometry(w - 0.06, 0.084), MAT.plastic, 0, panelY, front + 0.001)
@@ -297,14 +298,15 @@ function buildGuitarCombo(root) {
 }
 
 /** A small vintage 1 x 12 in cream tolex: a brown grille in gold piping, a chrome panel set in the top, a leather handle. */
-function buildGuitarComboSmall(root) {
+function buildGuitarComboSmall(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? M.cream
   const w = 0.52
   const h = 0.44
   const d = 0.24
   const y0 = 0.012
   const front = d / 2
   feet(root, w / 2 - 0.05, d / 2 - 0.045, MAT.plastic, y0)
-  carryingTop(add(root, rboxG(w, h, d, 0.03), M.cream, 0, y0 + h / 2, 0))
+  carryingTop(add(root, rboxG(w, h, d, 0.03), covering, 0, y0 + h / 2, 0))
 
   const grilleW = w - 0.07
   const grilleH = h - 0.07
@@ -366,7 +368,8 @@ function foldedGrille(width, [z0, y0], [z1, y1], [z2, y2]) {
 }
 
 /** A head on two 4 x 12 cabinets, the top one slanted: grey basket weave in white piping, silver corners, about 1.8 m. */
-function buildGuitarStack(root) {
+function buildGuitarStack(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   const w = 0.75
   const cabH = 0.75
   const d = 0.36
@@ -376,7 +379,7 @@ function buildGuitarStack(root) {
   casters(root, w / 2 - 0.06, d / 2 - 0.05)
 
   // Bottom cabinet, straight.
-  add(root, rboxG(w, cabH, d, 0.018), MAT.tolex, 0, y0 + cabH / 2, 0)
+  add(root, rboxG(w, cabH, d, 0.018), covering, 0, y0 + cabH / 2, 0)
   add(root, clothPlane(gw, cabH - 0.07), M.basketWeave, 0, y0 + cabH / 2, front + 0.001)
   piping(root, rectangle(gw, cabH - 0.07, y0 + cabH / 2, front + 0.002), MAT.whitePlastic)
   boxCorners(root, w, cabH, d, y0, MAT.silver)
@@ -395,7 +398,7 @@ function buildGuitarStack(root) {
     [front - lean - b, cabH - b],
     [-front + b, cabH - b]
   ]
-  add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y1, 0)
+  add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), covering, 0, y1, 0)
   const leanAt = (y) => (y <= fold ? 0 : (lean * (y - fold)) / (cabH - fold))
   const gTop = cabH - 0.035
   const lower = [front + 0.0015, y1 + 0.035]
@@ -429,7 +432,7 @@ function buildGuitarStack(root) {
   const head = { w: 0.74, h: 0.26, d: 0.25 }
   const headZ = -front + head.d / 2 + 0.01
   const headFront = headZ + head.d / 2
-  carryingTop(add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, y2 + head.h / 2, headZ))
+  carryingTop(add(root, rboxG(head.w, head.h, head.d, 0.014), covering, 0, y2 + head.h / 2, headZ))
   const stripY = y2 + head.h - 0.07
   add(root, clothPlane(head.w - 0.07, 0.085), M.basketWeave, 0, stripY, headFront + 0.001)
   piping(root, rectangle(head.w - 0.07, 0.085, stripY, headFront + 0.002), MAT.whitePlastic)
@@ -444,7 +447,8 @@ function buildGuitarStack(root) {
 }
 
 /** A 1 x 15 bass combo: a black metal grille over its speaker, a port below, the controls on a slanted band on top. */
-function buildBassCombo(root) {
+function buildBassCombo(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   const w = 0.56
   const h = 0.64
   const d = 0.44
@@ -461,7 +465,7 @@ function buildBassCombo(root) {
     [front - setBack, h - b],
     [-front + b, h - b]
   ]
-  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0))
+  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), covering, 0, y0, 0))
 
   const grilleY = y0 + 0.07 + BASS_COMBO_GRILLE.h / 2
   add(
@@ -503,13 +507,14 @@ function buildBassCombo(root) {
 }
 
 /** A 4 x 10 bass cabinet on casters: four speakers and a horn behind a black metal grille, steel corners. */
-function buildBassCab(root) {
+function buildBassCab(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   const w = 0.6
   const h = 0.6
   const d = 0.45
   const y0 = 0.05
   casters(root, w / 2 - 0.06, d / 2 - 0.06)
-  carryingTop(add(root, rboxG(w, h, d, 0.016), MAT.tolex, 0, y0 + h / 2, 0))
+  carryingTop(add(root, rboxG(w, h, d, 0.016), covering, 0, y0 + h / 2, 0))
   add(
     root,
     new THREE.PlaneGeometry(BASS_CAB_GRILLE.w, BASS_CAB_GRILLE.h),
@@ -579,7 +584,8 @@ function buildAcousticAmp(root) {
 }
 
 /** A keyboard amp: a light metal grille over a 15-inch speaker and a horn, a four-channel panel on top, the back sloped. */
-function buildKeyboardAmp(root) {
+function buildKeyboardAmp(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   const w = 0.56
   const h = 0.6
   const d = 0.42
@@ -594,7 +600,7 @@ function buildKeyboardAmp(root) {
     [front - b, h - b],
     [front - topDepth + b, h - b]
   ]
-  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), MAT.tolex, 0, y0, 0))
+  carryingTop(add(root, profileX(profile, w, { bevel: b, bevelSegments: 2 }), covering, 0, y0, 0))
   add(
     root,
     new THREE.PlaneGeometry(KEYBOARD_GRILLE.w, KEYBOARD_GRILLE.h),
@@ -800,10 +806,11 @@ function buildPedalboard(root) {
   )
 }
 
-function buildGuitarAmp(root) {
+function buildGuitarAmp(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   casters(root, 0.33, 0.14)
   const cab = { w: 0.76, h: 0.76, d: 0.36, y: 0.05 }
-  add(root, rboxG(cab.w, cab.h, cab.d, 0.018), MAT.tolex, 0, cab.y + cab.h / 2, 0)
+  add(root, rboxG(cab.w, cab.h, cab.d, 0.018), covering, 0, cab.y + cab.h / 2, 0)
   add(
     root,
     new THREE.PlaneGeometry(cab.w - 0.07, cab.h - 0.07),
@@ -818,7 +825,7 @@ function buildGuitarAmp(root) {
   const head = { w: 0.74, h: 0.26, d: 0.25, z: -0.04 }
   const front = head.z + head.d / 2
   carryingTop(
-    add(root, rboxG(head.w, head.h, head.d, 0.014), MAT.tolex, 0, headY + head.h / 2, head.z)
+    add(root, rboxG(head.w, head.h, head.d, 0.014), covering, 0, headY + head.h / 2, head.z)
   )
   add(
     root,
@@ -844,10 +851,11 @@ function buildGuitarAmp(root) {
   add(root, rboxG(0.22, 0.025, 0.04, 0.01), MAT.plastic, 0, headY + head.h + 0.012, head.z)
 }
 
-function buildBassAmp(root) {
+function buildBassAmp(root, { values }) {
+  const covering = coveringMaterial(values.finish) ?? MAT.tolex
   casters(root, 0.24, 0.16)
   const cab = { w: 0.6, h: 1.18, d: 0.42, y: 0.05 }
-  add(root, rboxG(cab.w, cab.h, cab.d, 0.018), MAT.tolex, 0, cab.y + cab.h / 2, 0)
+  add(root, rboxG(cab.w, cab.h, cab.d, 0.018), covering, 0, cab.y + cab.h / 2, 0)
   add(
     root,
     new THREE.PlaneGeometry(cab.w - 0.05, cab.h - 0.05),
@@ -871,7 +879,7 @@ function buildBassAmp(root) {
   const head = { w: 0.56, h: 0.15, d: 0.33, z: -0.03 }
   const front = head.z + head.d / 2
   carryingTop(
-    add(root, rboxG(head.w, head.h, head.d, 0.012), MAT.tolex, 0, headY + head.h / 2, head.z)
+    add(root, rboxG(head.w, head.h, head.d, 0.012), covering, 0, headY + head.h / 2, head.z)
   )
   add(
     root,

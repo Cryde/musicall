@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import {
   cosSin,
   footprintOf,
-  inchesIn,
+  measureIn,
   newElementSize,
   pdfPlotWidth,
   percentOfStageWidth,
@@ -18,6 +18,7 @@ import {
   steppedSize,
   storedSize,
   toMetres,
+  unitSuffix,
   withStageWidth
 } from './stagePlotScale.js'
 
@@ -108,11 +109,22 @@ describe('sizeFormat', () => {
     assert.equal(sizeFormat('en').format(2.54), '2.5')
     assert.equal(sizeFormat('fr').format(22), '22')
   })
+})
 
-  it('writes inches with the decimal of the language', () => {
-    assert.equal(inchesIn('fr')(5.5), '5,5"')
-    assert.equal(inchesIn('en')(5.5), '5.5"')
-    assert.equal(inchesIn('fr')(22), '22"')
+describe('measureIn', () => {
+  it("writes a property's size in its unit: a drum's in inches, a riser's in centimetres (#1540)", () => {
+    assert.equal(measureIn('fr')(5.5, 'inch'), '5,5"')
+    assert.equal(measureIn('en')(5.5, 'inch'), '5.5"')
+    assert.equal(measureIn('fr')(22, 'inch'), '22"')
+    assert.equal(measureIn('fr')(60, 'cm'), '60 cm')
+    assert.equal(measureIn('en')(60, 'cm'), '60 cm')
+    assert.equal(measureIn('fr')(60, undefined), '60')
+  })
+
+  it("names a unit's suffix, none for a unit it does not know", () => {
+    assert.equal(unitSuffix('inch'), '"')
+    assert.equal(unitSuffix('cm'), ' cm')
+    assert.equal(unitSuffix(undefined), '')
   })
 })
 

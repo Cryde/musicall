@@ -14,7 +14,7 @@ import { TAGS as GUITARS } from './families/guitars/catalogue.js'
 import { TAGS as KEYS, VARIANTS as KEYS_VARIANTS } from './families/keys/catalogue.js'
 import { TAGS as LIGHTING } from './families/lighting/catalogue.js'
 import { TAGS as MACHINES, VARIANTS as MACHINES_VARIANTS } from './families/machines/catalogue.js'
-import { TAGS as OTHER } from './families/other/catalogue.js'
+import { TAGS as OTHER, PROPERTY_PARTS as OTHER_PARTS } from './families/other/catalogue.js'
 import { TAGS as PERCUSSION } from './families/percussion/catalogue.js'
 import { TAGS as STRINGS } from './families/strings/catalogue.js'
 import { TAGS as WINDS } from './families/winds/catalogue.js'
@@ -45,4 +45,4 @@ export const ICON_VARIANTS = {
 }
 
 /** By part, or by slug for the element's own: the name of a row of sizes in « Propriétés » (#1537). */
-export const PROPERTY_PARTS = { ...DRUM_PARTS }
+export const PROPERTY_PARTS = { ...DRUM_PARTS, ...OTHER_PARTS }

@@ -870,6 +870,88 @@ describe("a riser's line (#1490)", () => {
   })
 })
 
+describe("a riser's height in its line (#1540)", () => {
+  const HEIGHT = {
+    name: 'height',
+    part: null,
+    kind: 'number',
+    default: 40,
+    unit: 'cm',
+    min: 20,
+    max: 100,
+    step: 20
+  }
+  const HIGH_RISER_ICONS = {
+    riser: {
+      slug: 'riser',
+      label: 'Praticable',
+      is_resizable: true,
+      size_ranges: RISER_SIZES,
+      document_labels: { fr: 'Praticable', en: 'Riser' },
+      properties: [HEIGHT]
+    }
+  }
+  const riser = (props) => ({
+    ...element('r', 'riser', 0.5, 0.2, 'Praticable'),
+    width: 2.5,
+    depth: 1.5,
+    ...(props ? { props } : {})
+  })
+  const lineName = (placed, language = 'fr') =>
+    suggestionsFor(placed, HIGH_RISER_ICONS, STAGE, language)[0].name
+  const plotWith = (name, language = 'fr') => ({
+    rows: { backline: [{ element_id: 'r', suggestion: 'riser', name }] },
+    stage: STAGE,
+    iconsBySlug: HIGH_RISER_ICONS,
+    language
+  })
+
+  it('names a height other than 40 cm after its size', () => {
+    assert.equal(lineName(riser({ height: 60 })), 'Praticable 2,5 × 1,5 m, hauteur 60 cm')
+    assert.equal(lineName(riser({ height: 60 }), 'en'), 'Riser 2.5 × 1.5 m, 60 cm high')
+  })
+
+  it('keeps the line every riser had at 40 cm, sent or not, so the lines in riders still follow it', () => {
+    assert.equal(lineName(riser()), 'Praticable 2,5 × 1,5 m')
+    assert.equal(lineName(riser({ height: 40 })), 'Praticable 2,5 × 1,5 m')
+    assert.equal(lineName(riser({}), 'en'), 'Riser 2.5 × 1.5 m')
+  })
+
+  it('follows a height while the line is named as suggested, back to 40 cm included', () => {
+    const rows = plotWith('Praticable 2,5 × 1,5 m')
+
+    assert.deepEqual(renamedLines(riser({ height: 60 }), { props: undefined }, rows), [
+      { row: rows.rows.backline[0], name: 'Praticable 2,5 × 1,5 m, hauteur 60 cm' }
+    ])
+    const high = plotWith('Riser 2.5 × 1.5 m, 60 cm high', 'en')
+    assert.deepEqual(renamedLines(riser({ height: 80 }), { props: { height: 60 } }, high), [
+      { row: high.rows.backline[0], name: 'Riser 2.5 × 1.5 m, 80 cm high' }
+    ])
+    const lowered = plotWith('Praticable 2,5 × 1,5 m, hauteur 60 cm')
+    assert.deepEqual(renamedLines(riser(), { props: { height: 60 } }, lowered), [
+      { row: lowered.rows.backline[0], name: 'Praticable 2,5 × 1,5 m' }
+    ])
+  })
+
+  it('follows a resize with its height in the line', () => {
+    const rows = plotWith('Praticable 2,5 × 1,5 m, hauteur 60 cm')
+    const resized = { ...riser({ height: 60 }), width: 3 }
+
+    assert.deepEqual(renamedLines(resized, { width: 2.5 }, rows), [
+      { row: rows.rows.backline[0], name: 'Praticable 3 × 1,5 m, hauteur 60 cm' }
+    ])
+  })
+
+  it('leaves a name the band typed alone', () => {
+    for (const name of ['Estrade batterie', 'Praticable 2,5 × 1,5 m, 60 cm']) {
+      assert.deepEqual(
+        renamedLines(riser({ height: 60 }), { props: undefined }, plotWith(name)),
+        []
+      )
+    }
+  })
+})
+
 describe("a kick drum's lines when its variant changes (#1528)", () => {
   const kick = (variant, props) => ({ ...element('kick', 'kick_drum', 0.5, 0.3), variant, props })
   const line = (suggestion, name) => ({ element_id: 'kick', suggestion, name })
