@@ -40,12 +40,17 @@ const PAGE = `<!doctype html>
   window.stagePlotArtwork = { renderPictures, MODELS }
 </script>`
 
+// A JSON module is refused unless served as JSON: the drums read their property schema (#1537).
+const CONTENT_TYPES = { '.js': 'text/javascript', '.json': 'application/json' }
+
 async function serve(route) {
   const path = normalize(decodeURIComponent(new URL(route.request().url()).pathname)).slice(1)
   if (path === '') return route.fulfill({ contentType: 'text/html', body: PAGE })
   if (!SERVED.some((prefix) => path.startsWith(prefix))) return route.fulfill({ status: 404 })
-  const contentType = extname(path) === '.js' ? 'text/javascript' : 'application/octet-stream'
-  return route.fulfill({ contentType, body: await readFile(join(ROOT, path)) })
+  return route.fulfill({
+    contentType: CONTENT_TYPES[extname(path)] ?? 'application/octet-stream',
+    body: await readFile(join(ROOT, path))
+  })
 }
 
 /** Writes only what changed, so an unchanged model keeps its file untouched. */

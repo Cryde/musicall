@@ -6,6 +6,14 @@ import { i18n } from '../i18n/index.js'
  * Kept apart from stagePlotPatch.js so the patch list section does not load the suggestions.
  */
 
+/**
+ * A catalogue entry's name in the rider's language (#1498), the page's: what a new element is labelled,
+ * and a kit's group (#1538).
+ */
+export function catalogueName(icon, language) {
+  return icon?.document_labels?.[language] ?? icon?.label ?? ''
+}
+
 /** The element as the band reads it: its label, else its catalogue name, else its slug. */
 export function elementName(element, iconsBySlug = {}) {
   return element.label?.trim() || iconsBySlug[element.icon]?.label || element.icon

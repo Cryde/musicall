@@ -58,6 +58,16 @@ const KICK_TOMS = {
   ]
 }
 
+/** A ride's mic, unchecked: the kits' own, and a stand's when its cymbal is a ride (#1538). */
+const RIDE_MIC = input('ride', 'RIDE', 'SM81', {
+  stand: 'Petit pied perche',
+  phantom: true,
+  checked: false
+})
+
+/** A stand's rows by its cymbal's type, beside its own: a ride brings its mic. */
+const BY_CYMBAL_TYPE = { type: { ride: [RIDE_MIC] } }
+
 /** A kick's rows for its pedal and its toms: the inputs first, then the lines of backline. */
 function kickItems({ pedal, toms }) {
   const tomRows = KICK_TOMS[toms]
@@ -84,11 +94,7 @@ export const SUGGESTIONS = {
       input('tom-1', 'TOM 1', 'e604', { stand: 'Pince' }),
       input('tom-2', 'TOM 2', 'e604', { stand: 'Pince' }),
       input('floor-tom', 'FLOOR TOM', 'e604', { stand: 'Pince' }),
-      input('ride', 'RIDE', 'SM81', {
-        stand: 'Petit pied perche',
-        phantom: true,
-        checked: false
-      }),
+      RIDE_MIC,
       input('oh', 'OH', 'KM 184', { stand: 'Grand pied perche', phantom: true, stereo: true }),
       backline('kick', { fr: 'Grosse caisse 22" et sa pédale', en: '22" kick drum and pedal' }),
       backline('snare', { fr: 'Caisse claire 14" et son pied', en: '14" snare drum and stand' }),
@@ -141,11 +147,7 @@ export const SUGGESTIONS = {
       input('tom-2', 'TOM 2', 'e604', { stand: 'Pince' }),
       input('floor-tom-1', 'FLOOR TOM 1', 'e604', { stand: 'Pince' }),
       input('floor-tom-2', 'FLOOR TOM 2', 'e604', { stand: 'Pince' }),
-      input('ride', 'RIDE', 'SM81', {
-        stand: 'Petit pied perche',
-        phantom: true,
-        checked: false
-      }),
+      RIDE_MIC,
       input('oh', 'OH', 'KM 184', { stand: 'Grand pied perche', phantom: true, stereo: true }),
       backline(
         'kicks',
@@ -250,12 +252,20 @@ export const SUGGESTIONS = {
   cymbal_straight: {
     group: 'drums',
     role: 'kit-part',
-    items: [backline('cymbals', { fr: 'Pied de cymbale droit', en: 'Straight cymbal stand' })]
+    items: [backline('cymbals', { fr: 'Pied de cymbale droit', en: 'Straight cymbal stand' })],
+    byProperty: BY_CYMBAL_TYPE
   },
   cymbal_boom: {
     group: 'drums',
     role: 'kit-part',
-    items: [backline('cymbals', { fr: 'Pied de cymbale perche', en: 'Boom cymbal stand' })]
+    items: [backline('cymbals', { fr: 'Pied de cymbale perche', en: 'Boom cymbal stand' })],
+    byProperty: BY_CYMBAL_TYPE
+  },
+  // One side of a kit's stereo OH: OH L or OH R beside another overhead of its group.
+  overhead_mic: {
+    group: 'drums',
+    role: 'kit-part',
+    items: [input('oh', 'OH', 'KM 184', { stand: 'Grand pied perche', phantom: true })]
   },
   drum_rug: {
     group: 'drums',
@@ -282,3 +292,22 @@ export const SUGGESTIONS = {
     items: [backline('pedal', { fr: 'Double pédale de grosse caisse', en: 'Double kick pedal' })]
   }
 }
+
+/**
+ * The drums' inputs in a kit's order (#1538), as the rows of one group come: kick, snare, hi-hat, rack
+ * toms, floor toms, ride, overheads. Several of one series in a group are told apart, a pair `sides`
+ * by side as the audience sees it, else numbered as the drummer counts them, from their left.
+ */
+export const KIT_SERIES = [
+  { name: 'KICK IN', keys: ['kick-in'], sides: true },
+  { name: 'KICK OUT', keys: ['kick-out'], sides: true },
+  { name: 'KICK', keys: ['kick', 'kick-l', 'kick-r'], sides: true },
+  { name: 'SNARE TOP', keys: ['snare-top'] },
+  { name: 'SNARE BOTTOM', keys: ['snare-bottom'] },
+  { name: 'SNARE', keys: ['snare'] },
+  { name: 'HI-HAT', keys: ['hi-hat'] },
+  { name: 'TOM', keys: ['tom-1', 'tom-2', 'tom'] },
+  { name: 'FLOOR TOM', keys: ['floor-tom', 'floor-tom-1', 'floor-tom-2'] },
+  { name: 'RIDE', keys: ['ride'] },
+  { name: 'OH', keys: ['oh'], sides: true }
+]

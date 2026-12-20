@@ -5,6 +5,7 @@ import { FAMILY_TAGS, ICON_TAGS } from './catalogue.js'
 import { BUILDERS } from './registry.js'
 
 const CATALOGUE = new URL('./catalogue.js', import.meta.url)
+const ARTWORK_PAGE = new URL('./artwork/pictures.js', import.meta.url)
 
 /** Every module `file` imports, itself included, following relative imports and naming bare ones. */
 async function importGraph(file, seen = new Set()) {
@@ -54,5 +55,19 @@ describe('stage plot catalogue', () => {
       []
     )
     assert.ok(graph.some((module) => module.endsWith('/families/winds/catalogue.js')))
+  })
+
+  // `npm run stage-plot-artwork` serves three.js and this folder only: one import out of it, and
+  // the page never loads.
+  it('draws its models from three.js and its own folder only, as the artwork page serves them', async () => {
+    const folder = new URL('./', import.meta.url).href
+    const graph = [...(await importGraph(ARTWORK_PAGE))]
+
+    assert.deepEqual(
+      graph.filter(
+        (module) => module !== 'three' && !module.startsWith('three/') && !module.startsWith(folder)
+      ),
+      []
+    )
   })
 })

@@ -1001,6 +1001,83 @@ describe("a drum's lines name its sizes (#1537)", () => {
   })
 })
 
+describe("a kit's pieces, told apart within their group (#1538)", () => {
+  const piece = (id, icon, x, extra = {}) => ({ ...element(id, icon, x, 0.3), ...extra })
+  const inputsOf = (placed, elements = []) =>
+    suggestionsFor(placed, DRUM_ICONS, STAGE, 'fr', elements)
+      .filter((suggestion) => suggestion.list === 'inputs')
+      .map((suggestion) => [suggestion.key, suggestion.name, suggestion.checked])
+
+  it("proposes a stand its ride's mic, unchecked, by its cymbal's type", () => {
+    assert.deepEqual(inputsOf(piece('c', 'cymbal_straight', 0.5)), [])
+    assert.deepEqual(inputsOf(piece('c', 'cymbal_straight', 0.5, { props: { type: 'ride' } })), [
+      ['ride', 'RIDE', false]
+    ])
+  })
+
+  it('names a pair by side as the audience sees it, within one group only', () => {
+    const left = piece('l', 'overhead_mic', 0.4, { group: 'g' })
+    const right = piece('r', 'overhead_mic', 0.6, { group: 'g' })
+    const apart = piece('a', 'overhead_mic', 0.2)
+    const elements = [right, left, apart]
+
+    assert.deepEqual(inputsOf(left, elements), [['oh', 'OH L', true]])
+    assert.deepEqual(inputsOf(right, elements), [['oh', 'OH R', true]])
+    assert.deepEqual(inputsOf(apart, elements), [['oh', 'OH', true]])
+  })
+
+  it("leaves a kit drawn as one model out of its group's naming", () => {
+    const kit = piece('d', 'drum_kit', 0.5, { group: 'g' })
+    const overhead = piece('o', 'overhead_mic', 0.6, { group: 'g' })
+    const elements = [kit, overhead]
+
+    assert.deepEqual(inputsOf(kit, elements).slice(-2), [
+      ['ride', 'RIDE', false],
+      ['oh', 'OH', true]
+    ])
+    assert.deepEqual(inputsOf(overhead, elements), [['oh', 'OH', true]])
+  })
+
+  // The audience's right is the drummer's left.
+  it("numbers a group's toms from the drummer's left, a kick's in their order", () => {
+    const kick = piece('k', 'kick_drum', 0.5, { variant: 'two_toms', group: 'g' })
+    const tom = piece('t', 'tom_stand', 0.6, { group: 'g' })
+
+    assert.deepEqual(inputsOf(kick, [kick, tom]).slice(2), [
+      ['tom-1', 'TOM 2', true],
+      ['tom-2', 'TOM 3', true]
+    ])
+    assert.deepEqual(inputsOf(tom, [kick, tom]), [['tom', 'TOM 1', true]])
+  })
+
+  it("proposes a group's inputs in the kit's order, whatever order its pieces were placed in", () => {
+    const elements = [
+      piece('r', 'overhead_mic', 0.6, { group: 'g' }),
+      piece('l', 'overhead_mic', 0.4, { group: 'g' }),
+      piece('f', 'floor_tom', 0.4, { group: 'g' }),
+      piece('s', 'snare_drum', 0.55, { group: 'g' }),
+      piece('k', 'kick_drum', 0.5, { group: 'g' })
+    ]
+    const plot = plotOf(elements)
+
+    assert.deepEqual(
+      suggestedRows(placedEntries(elements, plot), plot).inputs.map((row) => [
+        row.channel,
+        row.name,
+        row.element_id
+      ]),
+      [
+        [1, 'KICK IN', 'k'],
+        [2, 'KICK OUT', 'k'],
+        [3, 'SNARE TOP', 's'],
+        [4, 'FLOOR TOM', 'f'],
+        [5, 'OH L', 'l'],
+        [6, 'OH R', 'r']
+      ]
+    )
+  })
+})
+
 describe("a drum's lines when a property changes (#1537)", () => {
   const plotWith = (backline, language = 'fr') => ({
     rows: { backline },

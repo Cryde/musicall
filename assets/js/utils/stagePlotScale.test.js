@@ -3,10 +3,12 @@ import { describe, it } from 'node:test'
 import {
   cosSin,
   footprintOf,
+  inchesIn,
   newElementSize,
   pdfPlotWidth,
   percentOfStageWidth,
   percentStyle,
+  rotated,
   rotatedHalfExtent,
   sizeFormat,
   sizeWithin,
@@ -106,6 +108,12 @@ describe('sizeFormat', () => {
     assert.equal(sizeFormat('en').format(2.54), '2.5')
     assert.equal(sizeFormat('fr').format(22), '22')
   })
+
+  it('writes inches with the decimal of the language', () => {
+    assert.equal(inchesIn('fr')(5.5), '5,5"')
+    assert.equal(inchesIn('en')(5.5), '5.5"')
+    assert.equal(inchesIn('fr')(22), '22"')
+  })
 })
 
 describe('storedSize', () => {
@@ -202,6 +210,15 @@ describe('cosSin', () => {
     assert.ok(Math.abs(quarter.cos) < 1e-9)
     assert.equal(quarter.sin, 1)
     assert.deepEqual(cosSin(undefined), { cos: 1, sin: 0 })
+  })
+})
+
+describe('rotated', () => {
+  it('turns a vector clockwise on the Plan, y growing toward the audience', () => {
+    const quarter = rotated({ x: 1, y: 0 }, 90)
+
+    assert.ok(Math.abs(quarter.x) < 1e-9 && Math.abs(quarter.y - 1) < 1e-9)
+    assert.deepEqual(rotated({ x: 0.3, y: -0.2 }, 0), { x: 0.3, y: -0.2 })
   })
 })
 

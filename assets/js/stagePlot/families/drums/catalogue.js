@@ -47,6 +47,10 @@ export const TAGS = {
     fr: 'cymbale ride crash pied perche perchette boom pied de cymbale',
     en: 'cymbal ride crash boom stand cymbal stand'
   },
+  overhead_mic: {
+    fr: 'micro overhead oh overheads micros au-dessus de la batterie statique condensateur grand pied perche km184 km 184',
+    en: 'overhead mic oh overheads drum overheads condenser pencil mic small diaphragm tall boom stand km184 km 184'
+  },
   drum_rug: {
     fr: 'tapis de batterie moquette carpette antiderapant',
     en: 'drum rug carpet mat non-slip'

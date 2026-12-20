@@ -22,23 +22,23 @@
       "depth": 1.4
     },
     "kick_drum": {
-      "width": 0.684,
+      "width": 0.683,
       "depth": 0.874
     },
     "kick_drum.one_tom": {
-      "width": 0.684,
+      "width": 0.683,
       "depth": 0.874
     },
     "kick_drum.two_toms": {
-      "width": 0.694,
+      "width": 0.695,
       "depth": 0.874
     },
     "kick_drum.double_pedal": {
-      "width": 0.802,
+      "width": 0.801,
       "depth": 0.874
     },
     "kick_drum.double_pedal_one_tom": {
-      "width": 0.802,
+      "width": 0.801,
       "depth": 0.874
     },
     "kick_drum.double_pedal_two_toms": {
@@ -63,11 +63,15 @@
     },
     "cymbal_straight": {
       "width": 0.544,
-      "depth": 0.539
+      "depth": 0.538
     },
     "cymbal_boom": {
       "width": 0.566,
       "depth": 0.926
+    },
+    "overhead_mic": {
+      "width": 0.569,
+      "depth": 1.061
     },
     "drum_rug": {
       "width": 2,

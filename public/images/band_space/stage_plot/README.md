@@ -39,18 +39,18 @@ warns when it finds another.
 ## Formats, and their weight
 
 The pictures are committed, so the script warns when they pass 5 MiB (5,242,880 bytes) together,
-the manifest included. 139 models (134 icons and 5 kick drum variants) weigh 4,201,011 bytes
-(4.01 MiB): 1,041,869 bytes (0.99 MiB) under the budget, room for about 34 more models at today's
-average of 30,223 bytes (#1528).
+the manifest included. 140 models (135 icons and 5 kick drum variants) weigh 4,234,707 bytes
+(4.04 MiB): 1,008,173 bytes (0.96 MiB) under the budget, room for about 33 more models at today's
+average of 30,248 bytes (#1538).
 
 | Set | Format | Bytes |
 |---|---|---|
-| `plan/light` | lossless WebP, by cwebp | 2,490,536 |
-| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,191,234 |
-| `plan/ink` | lossless WebP, by cwebp | 307,352 |
-| `thumb` | lossy WebP, 168 pixels square | 201,888 |
-| `manifest.json` | JSON, counted in the budget too | 10,001 |
-| Total | | 4,201,011 |
+| `plan/light` | lossless WebP, by cwebp | 2,510,452 |
+| `plan/dark` | lossy WebP, 0.4 of the light fill's density | 1,202,982 |
+| `plan/ink` | lossless WebP, by cwebp | 308,678 |
+| `thumb` | lossy WebP, 168 pixels square | 202,522 |
+| `manifest.json` | JSON, counted in the budget too | 10,073 |
+| Total | | 4,234,707 |
 
 - **The light fill and the ink mask are lossless**, because the PDF reads them with GD, which tints
   the ink and puts a resizable element's slices together: every pixel has to come back as it was drawn. GD reads

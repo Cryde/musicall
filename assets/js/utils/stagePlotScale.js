@@ -66,6 +66,13 @@ export function sizeFormat(language) {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 1 })
 }
 
+/** « 5,5" » in French, 5.5" in English: a drum's size in inches (#1537). */
+export function inchesIn(locale) {
+  const number = sizeFormat(locale)
+
+  return (value) => `${number.format(value)}"`
+}
+
 /** A side of a resizable element as the server accepts it, within the range the catalogue gives it. */
 export function sizeWithin(value, { min, max }) {
   return steppedSize(value, min, max)
@@ -76,6 +83,13 @@ export function cosSin(degrees) {
   const radians = ((degrees ?? 0) * Math.PI) / 180
 
   return { cos: Math.cos(radians), sin: Math.sin(radians) }
+}
+
+/** `vector` turned clockwise by `degrees`, as an element turns on the Plan. */
+export function rotated({ x, y }, degrees) {
+  const { cos, sin } = cosSin(degrees)
+
+  return { x: x * cos - y * sin, y: x * sin + y * cos }
 }
 
 const RISER = 'riser'

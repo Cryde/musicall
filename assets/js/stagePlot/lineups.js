@@ -5,6 +5,7 @@ import { inRiderLanguage } from '../utils/riderLanguage.js'
  * content. Positions are fractions of the stage, like a stored plot's, laid out for the default 8 m
  * width. A label is written in each rider language, or null for the catalogue's name. The order is
  * the order placed: a bass before its amp keeps the shared DI, and the rows of one group follow it.
+ * A kit is placed as its tile places it, its pieces grouped around its point (#1538).
  */
 
 const at = (icon, x, y, label = null, rotation = 0) => ({ icon, x, y, rotation, label })
