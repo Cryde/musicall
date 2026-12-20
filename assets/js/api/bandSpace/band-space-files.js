@@ -77,6 +77,15 @@ export default {
       .catch(handleApiError)
   },
 
+  /** One version of a file, streamed with byte ranges, so a sound plays and seeks from it (#1549). */
+  versionDownloadUrl(bandSpaceId, fileId, versionNumber) {
+    return Routing.generate('api_band_space_files_version_download', {
+      bandSpaceId,
+      id: fileId,
+      versionNumber
+    })
+  },
+
   updateFile(bandSpaceId, fileId, data) {
     return axios
       .patch(Routing.generate('api_band_space_files_patch', { bandSpaceId, id: fileId }), data, {

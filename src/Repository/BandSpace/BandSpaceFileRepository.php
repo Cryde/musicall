@@ -474,17 +474,60 @@ class BandSpaceFileRepository extends ServiceEntityRepository
             return [];
         }
 
-        $rows = $this->createQueryBuilder('bsf')
+        $rows = $this->liveFilesAmong($ids, $bandSpaceId)
             ->select('bsf.id AS id')
-            ->where('bsf.id IN (:ids)')
-            ->andWhere('IDENTITY(bsf.bandSpace) = :bandSpaceId')
-            ->andWhere('bsf.archiveDatetime IS NULL')
-            ->setParameter('ids', $ids)
-            ->setParameter('bandSpaceId', $bandSpaceId)
             ->getQuery()
             ->getScalarResult();
 
         return array_values(array_map(static fn (array $row): string => (string) $row['id'], $rows));
+    }
+
+    /**
+     * The current version of each of these files that is not in the bin, for the chat's file cards
+     * (#1549): the download endpoints answer 404 for a file in the bin. One query whatever their number.
+     *
+     * @param list<string> $ids
+     *
+     * @return array<string, array{mime_type: string, size: int|null, version_number: int}> lower-cased file id => its current version
+     */
+    public function findLiveCurrentVersions(array $ids, string $bandSpaceId): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = $this->liveFilesAmong($ids, $bandSpaceId)
+            ->select('bsf.id AS id', 'version.mimeType AS mimeType', 'version.size AS size', 'version.versionNumber AS versionNumber')
+            ->join('bsf.currentVersion', 'version')
+            ->getQuery()
+            ->getArrayResult();
+
+        $versions = [];
+        foreach ($rows as $row) {
+            $versions[mb_strtolower((string) $row['id'])] = [
+                'mime_type' => (string) $row['mimeType'],
+                'size' => $row['size'] !== null ? (int) $row['size'] : null,
+                'version_number' => (int) $row['versionNumber'],
+            ];
+        }
+
+        return $versions;
+    }
+
+    /**
+     * The files of this space among these ids that are not in the bin, the one definition of a live file
+     * the lookups by id share.
+     *
+     * @param string[] $ids
+     */
+    private function liveFilesAmong(array $ids, string $bandSpaceId): QueryBuilder
+    {
+        return $this->createQueryBuilder('bsf')
+            ->where('bsf.id IN (:ids)')
+            ->andWhere('IDENTITY(bsf.bandSpace) = :bandSpaceId')
+            ->andWhere('bsf.archiveDatetime IS NULL')
+            ->setParameter('ids', $ids)
+            ->setParameter('bandSpaceId', $bandSpaceId);
     }
 
     /**
@@ -534,13 +577,8 @@ class BandSpaceFileRepository extends ServiceEntityRepository
      */
     public function findIdsStillOpenable(BandSpace $bandSpace, array $ids): array
     {
-        return $this->createQueryBuilder('bsf')
+        return $this->liveFilesAmong($ids, (string) $bandSpace->id)
             ->select('bsf.id')
-            ->where('bsf.bandSpace = :bandSpace')
-            ->andWhere('bsf.id IN (:ids)')
-            ->andWhere('bsf.archiveDatetime IS NULL')
-            ->setParameter('bandSpace', $bandSpace)
-            ->setParameter('ids', $ids)
             ->getQuery()
             ->getSingleColumnResult();
     }

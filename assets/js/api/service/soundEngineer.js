@@ -12,8 +12,8 @@ export default {
   },
 
   /**
-   * One sound of « Avant, après », as a blob: no byte ranges, so Safari only plays it from memory. Asked by its
-   * `audio_id`, so a replaced sound is never played from the browser's cache.
+   * One sound of « Avant, après », as a blob. Asked by its `audio_id`, so a replaced sound is never played from the
+   * browser's cache.
    */
   fetchAudio(serviceId, side, audioId) {
     return axios

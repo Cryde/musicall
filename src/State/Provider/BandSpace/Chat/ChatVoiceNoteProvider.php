@@ -14,8 +14,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
- * No byte ranges, which Safari wants before it plays an `<audio>` straight from a URL: the player
- * fetches the whole note into a blob instead, a couple of megabytes at most.
+ * The player fetches the whole note into a blob, a couple of megabytes at most.
  *
  * @implements ProviderInterface<object>
  */

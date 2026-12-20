@@ -41,6 +41,7 @@ class BandSpaceFileDownloadTest extends ApiTestCase
             (string) $this->client->getResponse()->headers->get('Content-Disposition'),
         );
         $this->assertSame('nosniff', $this->client->getResponse()->headers->get('X-Content-Type-Options'));
+        $this->assertSame('bytes', $this->client->getResponse()->headers->get('Accept-Ranges'));
         $this->assertSame(self::V2_CONTENT, $this->getStreamedBody());
     }
 
@@ -157,6 +158,62 @@ class BandSpaceFileDownloadTest extends ApiTestCase
             (string) $this->client->getResponse()->headers->get('Content-Disposition'),
         );
         $this->assertSame(self::V1_CONTENT, $this->getStreamedBody());
+    }
+
+    public function test_a_range_of_the_current_version_streams_only_those_bytes(): void
+    {
+        // An `<audio>` seeks with a range, and Safari plays nothing without one (#1549).
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file] = $this->setupFileWithTwoVersions(currentVersionNumber: 1);
+
+        $this->client->loginUser($user);
+        $this->client->request(
+            'GET',
+            '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/download',
+            server: ['HTTP_RANGE' => 'bytes=7-'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PARTIAL_CONTENT);
+        $response = $this->client->getResponse();
+        $this->assertSame('bytes 7-29/30', $response->headers->get('Content-Range'));
+        $this->assertSame('23', $response->headers->get('Content-Length'));
+        $this->assertSame('bytes', $response->headers->get('Accept-Ranges'));
+        $this->assertSame('MusicAll Files module!' . "\n", $this->getStreamedBody());
+    }
+
+    public function test_a_range_of_a_version_streams_only_those_bytes(): void
+    {
+        // The chat's audio card plays this URL, pinned to the version it was shown with (#1549).
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file] = $this->setupFileWithTwoVersions(currentVersionNumber: 2);
+
+        $this->client->loginUser($user);
+        $this->client->request(
+            'GET',
+            '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/versions/1/download',
+            server: ['HTTP_RANGE' => 'bytes=0-4'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PARTIAL_CONTENT);
+        $this->assertSame('bytes 0-4/30', $this->client->getResponse()->headers->get('Content-Range'));
+        $this->assertSame('Hello', $this->getStreamedBody());
+    }
+
+    public function test_a_range_past_the_end_answers_416(): void
+    {
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file] = $this->setupFileWithTwoVersions(currentVersionNumber: 1);
+
+        $this->client->loginUser($user);
+        $this->client->request(
+            'GET',
+            '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/download',
+            server: ['HTTP_RANGE' => 'bytes=30-'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
+        $this->assertSame('bytes */30', $this->client->getResponse()->headers->get('Content-Range'));
+        $this->assertSame('', $this->getStreamedBody());
     }
 
     /**

@@ -84,3 +84,24 @@ export function voiceNoteEnvelopePath(peaks, width, height) {
 function round(value) {
   return Math.round(value * 10) / 10
 }
+
+/**
+ * Beside a chat player's bar: the length until it plays, then how far it has played, followed by the length once known
+ * when `withTotal`, as a file card shows it (#1549). Empty while nothing is known.
+ *
+ * @param {{ currentSeconds: number, totalSeconds: number, isPlaying: boolean }} player
+ * @param {{ withTotal?: boolean }} [options]
+ */
+export function playerTimeLabel(
+  { currentSeconds, totalSeconds, isPlaying },
+  { withTotal = false } = {}
+) {
+  if (!isPlaying && currentSeconds === 0) {
+    return totalSeconds > 0 ? formatVoiceNoteDuration(totalSeconds) : ''
+  }
+  const elapsed = formatVoiceNoteDuration(currentSeconds)
+
+  return withTotal && totalSeconds > 0
+    ? `${elapsed} / ${formatVoiceNoteDuration(totalSeconds)}`
+    : elapsed
+}

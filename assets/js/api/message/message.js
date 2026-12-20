@@ -52,7 +52,7 @@ export default {
     return Routing.generate('api_message_thread_images_get', { threadId, id: fileId })
   },
 
-  /** The whole note as a blob, as in the band chat: the stream serves no byte ranges. */
+  /** The whole note as a blob, as in the band chat. */
   getVoiceNote(threadId, fileId) {
     return axios
       .get(Routing.generate('api_message_thread_voice_notes_get', { threadId, id: fileId }), {
