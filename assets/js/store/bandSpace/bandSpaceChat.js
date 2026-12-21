@@ -1,14 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, readonly, ref } from 'vue'
 import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
+import bandSpaceTasksApi from '../../api/bandSpace/band-space-tasks.js'
 import { i18n } from '../../i18n/index.js'
-import {
-  createAgendaAnswerLedger,
-  holdsAgendaCard,
-  withAgendaAnswer
-} from '../../utils/chatAgendaCard.js'
+import { withAgendaAnswer } from '../../utils/chatAgendaCard.js'
+import { createCardChangeLedger, holdsCard } from '../../utils/chatCardChanges.js'
 import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import { replyQuoteFromMessage, withQuotesRefreshed } from '../../utils/chatReply.js'
+import { taskAttachmentFor, withTaskStatus } from '../../utils/chatTaskCard.js'
 import { createTypingNotifier, createTypistTracker } from '../../utils/chatTyping.js'
 import {
   isHeld,
@@ -116,20 +115,20 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   // land on top of the space the member has already moved to.
   let loadToken = 0
 
-  // Answers given from an agenda card (#1547), put back on any read that left before they landed.
-  const agendaAnswers = createAgendaAnswerLedger()
+  // What was changed from a card (#1547, #1550), put back on any read that left before it landed.
+  const cardChanges = createCardChangeLedger()
 
-  /** Every read of messages goes through these two, so none can bring back a tally already answered. */
+  /** Every read of messages goes through these two, so none can bring back a card already changed. */
   async function readMessages(bandSpaceId, query) {
-    const mark = agendaAnswers.mark()
+    const mark = cardChanges.mark()
     const response = await bandSpaceChatApi.getMessages(bandSpaceId, query)
-    return { ...response, member: agendaAnswers.apply(response.member || [], mark) }
+    return { ...response, member: cardChanges.apply(response.member || [], mark) }
   }
 
   async function readWindow(bandSpaceId, anchor) {
-    const mark = agendaAnswers.mark()
+    const mark = cardChanges.mark()
     const page = await bandSpaceChatApi.getMessageWindow(bandSpaceId, anchor)
-    return { ...page, messages: agendaAnswers.apply(page.messages ?? [], mark) }
+    return { ...page, messages: cardChanges.apply(page.messages ?? [], mark) }
   }
 
   /**
@@ -525,7 +524,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     pendingTaskMessageId.value = messageId
     try {
       const task = await bandSpaceChatApi.createTaskFromMessage(bandSpaceId, messageId)
-      const card = { type: 'task', target_id: task.id, label: task.title, is_available: true }
+      const card = taskAttachmentFor(task)
       messages.value = messages.value.map((message) =>
         message.id === messageId
           ? { ...message, attachments: [...(message.attachments ?? []), card] }
@@ -664,12 +663,13 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   /**
-   * The agenda moved (#1547): every card on screen may show a stale tally, time or state, so the
-   * messages carrying one are re-read the way a changed message is. Already coalesced by the caller.
+   * The agenda (#1547) or the tasks (#1550) moved: every card of that kind on screen may be stale, so
+   * the messages carrying one are re-read the way a changed message is. Already coalesced by the
+   * caller.
    */
-  function refreshAgendaCards() {
+  function refreshCards(kind) {
     for (const message of messages.value) {
-      if (holdsAgendaCard(message)) changedMessageIds.add(message.id)
+      if (holdsCard(message, kind)) changedMessageIds.add(message.id)
     }
     if (changedMessageIds.size > 0) {
       messageChangeRefresh.cancel()
@@ -677,10 +677,26 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     }
   }
 
-  /** An answer from a card shows at once on every card of that date. */
+  /** A change made from a card shows at once on every card of the same thing. */
+  function applyCardChange(key, change) {
+    cardChanges.record(key, change)
+    messages.value = change(messages.value)
+  }
+
   function applyAgendaAnswer({ entryId, occurrenceDate, availability }) {
-    agendaAnswers.record(entryId, occurrenceDate, availability)
-    messages.value = withAgendaAnswer(messages.value, entryId, occurrenceDate, availability)
+    applyCardChange(`agenda:${entryId}@${occurrenceDate}`, (list) =>
+      withAgendaAnswer(list, entryId, occurrenceDate, availability)
+    )
+  }
+
+  /**
+   * A status picked on a task card (#1550), through the board's own write path with no positions: the
+   * task goes to the end of its new column, as the board's « Déplacer vers » does, and keeps every
+   * other field. Errors are rethrown for the card to word.
+   */
+  async function changeTaskStatus(bandSpaceId, taskId, status) {
+    await bandSpaceTasksApi.moveTask(bandSpaceId, taskId, status, [])
+    applyCardChange(`task:${taskId}`, (list) => withTaskStatus(list, taskId, status))
   }
 
   /**
@@ -819,7 +835,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     messageChangeRefresh.cancel()
     changedMessageIds.clear()
     pinnedBarIsStale = false
-    agendaAnswers.clear()
+    cardChanges.clear()
     // Bumped so nothing already in flight lands in a pane the member has left, a silent refresh
     // included. BandChatPanel clears on unmount, which is the one moment a response has nowhere to go.
     loadToken += 1
@@ -888,8 +904,9 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     handleIncomingMessage,
     handleChatRead,
     handleMessageChanged,
-    refreshAgendaCards,
+    refreshCards,
     applyAgendaAnswer,
+    changeTaskStatus,
     handleTyping,
     handlePresence,
     beatPresence,

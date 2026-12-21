@@ -142,6 +142,14 @@
       "position": "Position in {name}",
       "version": "v{number}",
       "failed": "Cannot play it. Open the file to download it."
+    },
+    "task": {
+      "open": "Open {title} in the tasks",
+      "change_status": "{status}, change the status of {title}",
+      "archived": "Archived",
+      "overdue": "Overdue",
+      "assigned_to": "Assigned to {names}",
+      "status_failed": "Could not change the status"
     }
   },
   "message_list": {

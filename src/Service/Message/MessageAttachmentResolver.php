@@ -8,6 +8,7 @@ use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Service\Builder\BandSpace\ChatAgendaCardBuilder;
+use App\Service\Builder\BandSpace\ChatTaskCardBuilder;
 use DateTimeImmutable;
 use Symfony\Component\Uid\Uuid;
 
@@ -22,6 +23,7 @@ use Symfony\Component\Uid\Uuid;
  * cost (#730).
  *
  * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
+ * @phpstan-import-type TaskCard from ChatTaskCardBuilder
  *
  * @phpstan-type FileCard array{mime_type: string, size: int|null, version_number: int}
  */
@@ -31,6 +33,7 @@ readonly class MessageAttachmentResolver
         private MessageAttachmentRepository $messageAttachmentRepository,
         private ChatAgendaCardBuilder $agendaCardBuilder,
         private BandSpaceFileRepository $bandSpaceFileRepository,
+        private ChatTaskCardBuilder $taskCardBuilder,
     ) {
     }
 
@@ -53,11 +56,12 @@ readonly class MessageAttachmentResolver
      *
      * An agenda card the reader can see also carries `agenda`, its date and availability (#1547), when
      * it names a date; see ChatAgendaCardBuilder for its fixed cost. A file card the reader can see
-     * carries `file`, its current version (#1549), unless the file is in the bin: one more query.
+     * carries `file`, its current version (#1549), unless the file is in the bin: one more query. A task
+     * card the reader can see carries `task` (#1550): one more query, see ChatTaskCardBuilder.
      *
      * @param string[] $messageIds
      *
-     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard, file?: FileCard}>>
+     * @return array<string, list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard, file?: FileCard, task?: TaskCard}>>
      */
     public function resolveForMessages(array $messageIds, string $bandSpaceId, BandSpaceMembership $viewer): array
     {
@@ -76,7 +80,8 @@ readonly class MessageAttachmentResolver
         $titlesByType = $this->titlesByType($idsByType, $bandSpaceId, $viewer);
         $existingByType = $this->untitledTargetsThatExist($idsByType, $titlesByType, $bandSpaceId);
         $agendaCards = $this->agendaCardsFor($rowsByMessage, $titlesByType, $viewer);
-        $fileCards = $this->fileCardsFor($titlesByType, $bandSpaceId);
+        $fileCards = $this->bandSpaceFileRepository->findLiveCurrentVersions($this->visibleIdsOf(BandSpaceSearchResultType::File, $titlesByType), $bandSpaceId);
+        $taskCards = $this->taskCardBuilder->build($this->visibleIdsOf(BandSpaceSearchResultType::Task, $titlesByType), $viewer->bandSpace);
 
         $cardsByMessage = [];
         foreach ($rowsByMessage as $messageId => $rows) {
@@ -97,6 +102,9 @@ readonly class MessageAttachmentResolver
                 }
                 if ($row['type'] === BandSpaceSearchResultType::File && isset($fileCards[$targetId])) {
                     $card['file'] = $fileCards[$targetId];
+                }
+                if ($row['type'] === BandSpaceSearchResultType::Task && isset($taskCards[$targetId])) {
+                    $card['task'] = $taskCards[$targetId];
                 }
                 $cardsByMessage[$messageId][] = $card;
             }
@@ -131,17 +139,16 @@ readonly class MessageAttachmentResolver
     }
 
     /**
-     * Only for the files whose title came back, like agendaCardsFor().
+     * The targets of one kind whose title came back, the only ones a card shows details of (#1048): a
+     * deleted target or one hidden from this reader stays a plain chip.
      *
      * @param array<string, array<string, string>> $titlesByType
      *
-     * @return array<string, FileCard> lower-cased file id => card
+     * @return list<string> lower-cased ids
      */
-    private function fileCardsFor(array $titlesByType, string $bandSpaceId): array
+    private function visibleIdsOf(BandSpaceSearchResultType $type, array $titlesByType): array
     {
-        $visibleIds = array_map('strval', array_keys($titlesByType[BandSpaceSearchResultType::File->value] ?? []));
-
-        return $this->bandSpaceFileRepository->findLiveCurrentVersions($visibleIds, $bandSpaceId);
+        return array_map('strval', array_keys($titlesByType[$type->value] ?? []));
     }
 
     /**

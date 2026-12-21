@@ -4,8 +4,6 @@ import {
   agendaCardView,
   agendaDayLabel,
   agendaDraftAttachment,
-  createAgendaAnswerLedger,
-  holdsAgendaCard,
   withAgendaAnswer
 } from './chatAgendaCard.js'
 
@@ -206,18 +204,6 @@ describeInTimeZone('Europe/Paris', () => {
   })
 })
 
-describe('holdsAgendaCard', () => {
-  it('tells a message carrying an agenda card from one that does not', () => {
-    assert.equal(holdsAgendaCard({ attachments: [card()] }), true)
-    assert.equal(
-      holdsAgendaCard({ attachments: [{ type: 'agenda', target_id: ENTRY, is_available: false }] }),
-      false
-    )
-    assert.equal(holdsAgendaCard({ attachments: [] }), false)
-    assert.equal(holdsAgendaCard({}), false)
-  })
-})
-
 const ANSWER = { my_answer: 'no', totals: { yes: 1, no: 2, absent: 0, pending: 1 } }
 
 describe('withAgendaAnswer', () => {
@@ -250,36 +236,5 @@ describe('agendaDraftAttachment', () => {
       type: 'agenda',
       title: 'Répète'
     })
-  })
-})
-
-describe('createAgendaAnswerLedger', () => {
-  const stale = [{ id: 'm1', attachments: [card()] }]
-
-  it('puts an answer back on a read that left before it landed', () => {
-    const ledger = createAgendaAnswerLedger()
-    const mark = ledger.mark()
-    ledger.record(ENTRY, '2030-07-16', ANSWER)
-
-    assert.equal(ledger.apply(stale, mark)[0].attachments[0].agenda.my_answer, 'no')
-  })
-
-  it('trusts a read that left after the answer', () => {
-    const ledger = createAgendaAnswerLedger()
-    ledger.record(ENTRY, '2030-07-16', ANSWER)
-    const mark = ledger.mark()
-
-    assert.equal(ledger.apply(stale, mark), stale)
-  })
-
-  it('forgets its answers once cleared, without reusing a mark', () => {
-    const ledger = createAgendaAnswerLedger()
-    const mark = ledger.mark()
-    ledger.record(ENTRY, '2030-07-16', ANSWER)
-    ledger.clear()
-    ledger.record(ENTRY, '2030-07-23', ANSWER)
-
-    assert.equal(ledger.apply(stale, mark)[0].attachments[0].agenda.my_answer, 'yes')
-    assert.ok(ledger.mark() > mark)
   })
 })

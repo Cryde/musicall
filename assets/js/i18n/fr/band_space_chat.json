@@ -142,6 +142,14 @@
       "position": "Position dans {name}",
       "version": "v{number}",
       "failed": "Lecture impossible. Ouvre le fichier pour le télécharger."
+    },
+    "task": {
+      "open": "Ouvrir {title} dans les tâches",
+      "change_status": "{status}, changer le statut de {title}",
+      "archived": "Archivée",
+      "overdue": "En retard",
+      "assigned_to": "Assignée à {names}",
+      "status_failed": "Impossible de changer le statut"
     }
   },
   "message_list": {

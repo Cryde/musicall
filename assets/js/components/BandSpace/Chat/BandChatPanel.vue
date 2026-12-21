@@ -178,12 +178,15 @@ useChatPresence({
   leave: (id) => chatStore.leavePresence(id)
 })
 
-// The agenda cards on screen follow the agenda (#1547): a moved date, a new answer, a removed date.
-useBandSpaceLiveRefresh({
-  bandSpaceId,
-  modules: ['agenda'],
-  refresh: () => chatStore.refreshAgendaCards()
-})
+// The cards on screen follow their module: an agenda date and its answers (#1547), a task's status,
+// due date and assignees (#1550). One listener per module, so a board move re-reads the task cards only.
+for (const kind of ['agenda', 'task']) {
+  useBandSpaceLiveRefresh({
+    bandSpaceId,
+    modules: [kind],
+    refresh: () => chatStore.refreshCards(kind)
+  })
+}
 
 const onlineMembers = computed(() =>
   settingsStore.members.filter((member) => chatStore.onlineUserIds.includes(member.user_id))

@@ -5,6 +5,7 @@ import { availabilitySummary, isOccurrencePast } from './agendaAvailability.js'
 import { toAgendaDate } from './agendaDate.js'
 import { agendaItemLink, agendaItemTimeLabel } from './agendaItem.js'
 import { attachmentIdentifier } from './chatAttachmentIdentifier.js'
+import { withCardsChanged } from './chatCardChanges.js'
 import { formatDateWithWeekday, formatDayWithWeekday } from './date.js'
 
 /**
@@ -104,11 +105,6 @@ export function agendaCardView(attachment, bandSpaceId, now = new Date()) {
   }
 }
 
-/** Whether a message carries an agenda card, which is what an agenda change has to re-read. */
-export function holdsAgendaCard(message) {
-  return (message.attachments ?? []).some((attachment) => attachment.agenda)
-}
-
 function answeredCard(attachment, entryId, occurrenceDate, availability) {
   if (
     !attachment.agenda ||
@@ -124,55 +120,9 @@ function answeredCard(attachment, entryId, occurrenceDate, availability) {
   }
 }
 
-/**
- * The messages with every card of one date showing what an answer returned. A message without that
- * card keeps its identity, so the list does not redraw it.
- */
+/** The messages with every card of one date showing what an answer returned. */
 export function withAgendaAnswer(messages, entryId, occurrenceDate, availability) {
-  return messages.map((message) => {
-    if (!holdsAgendaCard(message)) return message
-    const attachments = message.attachments.map((attachment) =>
-      answeredCard(attachment, entryId, occurrenceDate, availability)
-    )
-    return attachments.some((attachment, index) => attachment !== message.attachments[index])
-      ? { ...message, attachments }
-      : message
-  })
-}
-
-/**
- * The answers given from the chat, so a read that left before one of them landed does not put the
- * old tally back: `mark()` before the read, `apply(messages, mark)` on what it brought.
- */
-export function createAgendaAnswerLedger() {
-  let clock = 0
-  let answers = []
-
-  return {
-    mark() {
-      return clock
-    },
-    record(entryId, occurrenceDate, availability) {
-      clock += 1
-      answers = [
-        ...answers.filter(
-          (answer) => answer.entryId !== entryId || answer.occurrenceDate !== occurrenceDate
-        ),
-        { entryId, occurrenceDate, availability, at: clock }
-      ]
-    },
-    apply(messages, mark) {
-      return answers
-        .filter((answer) => answer.at > mark)
-        .reduce(
-          (current, answer) =>
-            withAgendaAnswer(current, answer.entryId, answer.occurrenceDate, answer.availability),
-          messages
-        )
-    },
-    // The clock keeps running, so a read marked before the clear cannot claim a later answer.
-    clear() {
-      answers = []
-    }
-  }
+  return withCardsChanged(messages, (attachment) =>
+    answeredCard(attachment, entryId, occurrenceDate, availability)
+  )
 }

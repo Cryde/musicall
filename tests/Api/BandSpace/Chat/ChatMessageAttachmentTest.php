@@ -213,7 +213,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
                 $this->expectedCard('file', (string) $file->id, 'contrat.pdf'),
                 $this->expectedCard('finance', (string) $finance->id, 'Location du local'),
                 $this->expectedCard('note', (string) $note->id, 'Idées de reprises'),
-                $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli'),
+                $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli'),
             ],
         ]);
 
@@ -293,7 +293,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
                     $this->expectedCard('note', (string) $note->id, 'Idées de reprises'),
                     $this->expectedCard('setlist', (string) $setlist->id, 'Set du 14 juillet'),
                     $this->expectedCard('song', (string) $song->id, 'Ma dernière chanson'),
-                    $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli'),
+                    $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli'),
                 ],
                     'tout est là'),
             ],
@@ -556,7 +556,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'editable_content' => '',
             'reactions' => [],
             'attachments' => [
-                $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli'),
+                $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli'),
             ],
         ]);
     }
@@ -604,7 +604,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'editable_content' => '',
             'reactions' => [],
             'attachments' => [
-                $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli'),
+                $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli'),
             ],
         ]);
     }
@@ -797,7 +797,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
                     'et la setlist'),
                 $this->expectedMessage($older, $space, $member, 'la tâche et le morceau', '2026-09-10T20:00:00+00:00', [
                     $this->expectedCard('song', (string) $song->id, 'Ma dernière chanson'),
-                    $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli'),
+                    $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli'),
                 ],
                     'la tâche et le morceau'),
             ],
@@ -883,7 +883,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'totalItems' => 1,
             'member' => [
                 $this->expectedMessage($message, $space, $member, 'regarde ça', '2026-09-10T20:00:00+00:00', [
-                    $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli du local'),
+                    $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli du local'),
                 ],
                     'regarde ça'),
             ],
@@ -920,7 +920,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
         $this->assertNotNull($pinned->pinnedDatetime);
         $this->assertJsonEquals(['@context' => '/api/contexts/ChatMessage'] + array_merge(
             $this->expectedMessage($message, $space, $member, 'regarde ça', '2026-09-10T20:00:00+00:00', [
-                $this->expectedCard('task', (string) $task->id, 'Réparer l\'ampli du local'),
+                $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli du local'),
             ], 'regarde ça'),
             [
                 'is_pinned' => true,
@@ -1084,12 +1084,12 @@ class ChatMessageAttachmentTest extends ApiTestCase
 
         $profile = $this->client->getProfile();
         $this->assertNotFalse($profile, 'The profiler must be enabled to count the queries.');
-        // Measured at 14 for this page of ten, the attachment rows, the read positions (#977) and one
-        // query per kind of target included. A measurement rather than a sum: the breakdown this
-        // comment used to carry had drifted. The margin is for a change to the firewall, not for a
-        // per-attachment query, which would put this past sixty.
+        // Measured at 15 for this page of ten, the attachment rows, the read positions (#977), one
+        // query per kind of target and the task cards' details (#1550) included. A measurement rather
+        // than a sum: the breakdown this comment used to carry had drifted. The margin is for a change
+        // to the firewall, not for a per-attachment query, which would put this past sixty.
         $this->assertLessThanOrEqual(
-            15,
+            16,
             $profile->getCollector('db')->getQueryCount(),
             'Resolving attachments must cost one query per kind of target, whatever the number of messages',
         );
@@ -1215,6 +1215,19 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'target_id' => $targetId,
             'label' => $label,
             'is_available' => true,
+        ];
+    }
+
+    /**
+     * A task carries its status (#1550): the factory's, open, undated and unassigned.
+     *
+     * @return array<string, mixed>
+     */
+    private function expectedTaskCard(string $targetId, string $label): array
+    {
+        return [
+            ...$this->expectedCard('task', $targetId, $label),
+            'task' => ['status' => 'todo', 'due_date' => null, 'assignees' => [], 'is_archived' => false, 'can_change_status' => true],
         ];
     }
 
