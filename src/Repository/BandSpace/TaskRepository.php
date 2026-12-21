@@ -394,6 +394,40 @@ class TaskRepository extends ServiceEntityRepository
     }
 
     /**
+     * What a task card in the chat shows of these tasks (#1550), archived ones included: one row per
+     * assignee, or one with no assignee. Scalars, since hydrating a User costs four selects (#730); by
+     * username, so a card's first avatars are the same on every read.
+     *
+     * @param string[] $ids
+     *
+     * @return array<int, array{id: string, status: TaskStatus, dueDate: DateTimeImmutable|null, archiveDatetime: DateTimeImmutable|null, assigneeId: string|null, assigneeUsername: string|null, assigneeDeletionDatetime: DateTimeImmutable|null, assigneePictureName: string|null}>
+     */
+    public function findChatCardRows(array $ids, string $bandSpaceId): array
+    {
+        return $this->createQueryBuilder('t')
+            ->select(
+                't.id AS id',
+                't.status AS status',
+                't.dueDate AS dueDate',
+                't.archiveDatetime AS archiveDatetime',
+                'assignee.id AS assigneeId',
+                'assignee.username AS assigneeUsername',
+                'assignee.deletionDatetime AS assigneeDeletionDatetime',
+                'picture.imageName AS assigneePictureName',
+            )
+            ->leftJoin('t.assignees', 'assignee')
+            ->leftJoin('assignee.profilePicture', 'picture')
+            ->where('IDENTITY(t.bandSpace) = :bandSpaceId')
+            ->andWhere('t.id IN (:ids)')
+            ->orderBy('assignee.username', 'ASC')
+            ->addOrderBy('assignee.id', 'ASC')
+            ->setParameter('bandSpaceId', $bandSpaceId)
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getArrayResult();
+    }
+
+    /**
      * Which of these tasks an activity line may still link to (#1354): any that exists, archived included, as the board opens those.
      *
      * @param string[] $ids

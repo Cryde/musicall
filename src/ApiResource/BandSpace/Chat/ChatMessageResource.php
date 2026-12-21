@@ -132,7 +132,11 @@ class ChatMessageResource
      * file plays from `/band_spaces/{bandSpaceId}/files/{id}/versions/{version_number}/download`,
      * which serves byte ranges.
      *
-     * @var list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: array{occurrence_date: string, starts_at: string, ends_at: string|null, is_all_day: bool, location: string|null, status: string, asks_availability: bool, can_answer: bool, my_answer: string|null, totals: array{yes: int, no: int, absent: int, pending: int}|null}, file?: array{mime_type: string, size: int|null, version_number: int}}>
+     * A task card the reader can see carries `task` (#1550). `due_date` is a date only `Y-m-d`;
+     * `can_change_status` is false for an archived task and in a space pending deletion. The status
+     * changes through `POST /band_spaces/{bandSpaceId}/tasks/move` with empty `positions`.
+     *
+     * @var list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: array{occurrence_date: string, starts_at: string, ends_at: string|null, is_all_day: bool, location: string|null, status: string, asks_availability: bool, can_answer: bool, my_answer: string|null, totals: array{yes: int, no: int, absent: int, pending: int}|null}, file?: array{mime_type: string, size: int|null, version_number: int}, task?: array{status: string, due_date: string|null, assignees: list<array{user_id: string, display_name: string, profile_picture_url: string|null}>, is_archived: bool, can_change_status: bool}}>
      */
     public array $attachments = [];
 

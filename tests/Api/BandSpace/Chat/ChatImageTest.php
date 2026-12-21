@@ -155,7 +155,13 @@ class ChatImageTest extends ApiTestCase
             'is_available' => true,
         ]);
         $expected['attachments'] = [
-            ['type' => 'task', 'target_id' => (string) $task->id, 'label' => 'Imprimer la setlist', 'is_available' => true],
+            [
+                'type' => 'task',
+                'target_id' => (string) $task->id,
+                'label' => 'Imprimer la setlist',
+                'is_available' => true,
+                'task' => ['status' => 'todo', 'due_date' => null, 'assignees' => [], 'is_archived' => false, 'can_change_status' => true],
+            ],
         ];
         $this->assertJsonEquals($expected);
     }
