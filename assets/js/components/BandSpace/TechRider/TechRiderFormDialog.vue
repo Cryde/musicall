@@ -25,22 +25,26 @@
         </small>
       </div>
 
-      <!-- A duplicate keeps its source's language: the band translates the copy. -->
-      <div v-if="!isDuplicate">
+      <div>
         <span id="techRiderLanguageLabel" class="block text-sm font-medium mb-1">
           {{ t('band_space_tech_rider.form_dialog.language_label') }}
         </span>
         <SelectButton
-          v-model="language"
+          :model-value="language"
           :options="languageOptions"
           option-label="label"
           option-value="value"
           :allow-empty="false"
           aria-labelledby="techRiderLanguageLabel"
-          aria-describedby="techRiderLanguageHelp"
+          :aria-describedby="languageHelp ? 'techRiderLanguageHelp' : undefined"
+          @update:model-value="handleLanguageChange"
         />
-        <small id="techRiderLanguageHelp" class="block mt-1 text-surface-600 dark:text-surface-300">
-          {{ t('band_space_tech_rider.form_dialog.language_help') }}
+        <small
+          v-if="languageHelp"
+          id="techRiderLanguageHelp"
+          class="block mt-1 text-surface-600 dark:text-surface-300"
+        >
+          {{ languageHelp }}
         </small>
       </div>
 
@@ -68,6 +72,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBandTechRidersStore } from '../../../store/bandSpace/bandSpaceTechRiders.js'
 import { languageLabel } from '../../../utils/announceLanguages.js'
+import { copyNameIn } from '../../../utils/riderCopyName.js'
 import {
   asRiderLanguage,
   DEFAULT_RIDER_LANGUAGE,
@@ -80,7 +85,7 @@ const props = defineProps({
   mode: { type: String, default: 'create' },
   riderId: { type: String, default: null },
   initialName: { type: String, default: '' },
-  /** The rider's language, which edit starts from (#1498). */
+  /** The rider's language, which edit and duplicate start from (#1498, #1521). */
   initialLanguage: { type: String, default: DEFAULT_RIDER_LANGUAGE }
 })
 
@@ -122,15 +127,37 @@ const SUCCESS_SUMMARY_KEYS = {
 const isEdit = computed(() => props.mode === 'edit')
 const isDuplicate = computed(() => props.mode === 'duplicate')
 
+const languageHelp = computed(() => {
+  if (!isDuplicate.value) return t('band_space_tech_rider.form_dialog.language_help')
+
+  return language.value === props.initialLanguage
+    ? null
+    : t('band_space_tech_rider.form_dialog.translation_help')
+})
+
+/**
+ * What the field starts with. The copy's suffix is proposed here rather than left to the server
+ * default, so the band sees it and can replace it with the year they actually mean.
+ */
+function proposedName(copyLanguage) {
+  if (isDuplicate.value) return copyNameIn(copyLanguage, props.initialName)
+
+  return isEdit.value ? props.initialName : ''
+}
+
 watch(visible, (isOpen) => {
   if (!isOpen) return
-  // Edit starts from the current name; duplicate starts from the caller's suggestion, which is
-  // the source name so the band edits a year rather than retyping the lot.
-  name.value = isEdit.value || isDuplicate.value ? props.initialName : ''
   // A new rider starts in the member's own language, which is most likely the one they write in.
-  language.value = isEdit.value ? props.initialLanguage : asRiderLanguage(locale.value)
+  language.value = props.mode === 'create' ? asRiderLanguage(locale.value) : props.initialLanguage
+  name.value = proposedName(language.value)
   violation.value = null
 })
+
+/** « (copie) » follows the copy's language until the band types a name of their own. */
+function handleLanguageChange(next) {
+  if (name.value === proposedName(language.value)) name.value = proposedName(next)
+  language.value = next
+}
 
 function resetForm() {
   name.value = ''
@@ -152,7 +179,12 @@ async function handleSubmit() {
           language: language.value
         })
       : isDuplicate.value
-        ? await techRidersStore.duplicateTechRider(props.bandSpaceId, props.riderId, trimmed)
+        ? await techRidersStore.duplicateTechRider(
+            props.bandSpaceId,
+            props.riderId,
+            trimmed,
+            language.value
+          )
         : await techRidersStore.createTechRider(props.bandSpaceId, trimmed, language.value)
     toast.add({
       severity: 'success',

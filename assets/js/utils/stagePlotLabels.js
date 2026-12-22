@@ -1,12 +1,22 @@
 import {
+  DEFAULT_ASPECT_RATIO,
   LABEL_CHARACTER_EM,
   LABEL_LINE_HEIGHT,
   LABEL_SIDES,
-  OPPOSITE_SIDES
+  OPPOSITE_SIDES,
+  PDF_FRONT_BAR_MM,
+  PDF_LABEL_FONT_SIZE_MM,
+  PDF_LABEL_GAP_MM
 } from '../constants/stagePlot.js'
 import { modelOf } from '../stagePlot/variants.js'
 import { idsLabelledByGroup, labelledGroups } from './stagePlotElementGroups.js'
-import { footprintOf, rotatedHalfExtent, stageDepthOf, stageWidthOf } from './stagePlotScale.js'
+import {
+  footprintOf,
+  pdfPlotWidth,
+  rotatedHalfExtent,
+  stageDepthOf,
+  stageWidthOf
+} from './stagePlotScale.js'
 
 /**
  * Where each label of a stage plot goes, so that no two cover each other, by the rule of the proof
@@ -298,4 +308,28 @@ export function labelSides(elements, iconsBySlug, stage, options) {
   const { labels, groupLabels } = textSides(elements, iconsBySlug, stage, options)
 
   return { labels, groupLabels }
+}
+
+/**
+ * A plot as it is stored, each label's side decided at the PDF's size so it holds on paper. Added on
+ * the way out, not kept in the editor: it follows from the rest of the plot, so it never needs a save
+ * of its own.
+ */
+export function withLabelSides(plot, iconsBySlug) {
+  const { labels, groupLabels } = labelSides(plot.elements, iconsBySlug, plot.stage, {
+    width: pdfPlotWidth(plot.stage?.aspect_ratio ?? DEFAULT_ASPECT_RATIO),
+    fontSize: PDF_LABEL_FONT_SIZE_MM,
+    gap: PDF_LABEL_GAP_MM,
+    frontBar: PDF_FRONT_BAR_MM,
+    groups: plot.groups ?? []
+  })
+  const withSide = (entry, side) => (side ? { ...entry, label_side: side } : entry)
+
+  return {
+    ...plot,
+    elements: plot.elements.map((element) => withSide(element, labels[element.id])),
+    ...(plot.groups
+      ? { groups: plot.groups.map((group) => withSide(group, groupLabels[group.id])) }
+      : {})
+  }
 }

@@ -342,9 +342,6 @@ import {
   DEFAULT_STAGE_WIDTH,
   MAX_ELEMENTS,
   MAX_GROUPS,
-  PDF_FRONT_BAR_MM,
-  PDF_LABEL_FONT_SIZE_MM,
-  PDF_LABEL_GAP_MM,
   STAGE_PLOT_SCHEMA_VERSION
 } from '../../../constants/stagePlot.js'
 import { intlLocale } from '../../../i18n/formatLocale.js'
@@ -377,7 +374,7 @@ import {
   withoutLoneGroups
 } from '../../../utils/stagePlotElementGroups.js'
 import { escapeStep } from '../../../utils/stagePlotEscape.js'
-import { labelSides } from '../../../utils/stagePlotLabels.js'
+import { withLabelSides } from '../../../utils/stagePlotLabels.js'
 import {
   catalogueName,
   describeElement,
@@ -400,12 +397,7 @@ import {
   rowMatcher,
   rowSectionItems
 } from '../../../utils/stagePlotRowSections.js'
-import {
-  newElementSize,
-  pdfPlotWidth,
-  stageWidthOf,
-  storedSize
-} from '../../../utils/stagePlotScale.js'
+import { newElementSize, stageWidthOf, storedSize } from '../../../utils/stagePlotScale.js'
 import {
   inPlotOrder,
   isMemberAlone,
@@ -870,29 +862,6 @@ function plotDocument(plotElements, plotLegend, plotStage, plotGroups = []) {
       icon: entry.icon,
       label: entry.label?.trim() ? entry.label.trim() : null
     }))
-  }
-}
-
-/**
- * Each label's side, decided at the PDF's size so it holds on paper. Added on the way out, not kept
- * in the snapshot: it follows from the rest of the plot, so it never needs a save of its own.
- */
-function withLabelSides(plot) {
-  const { labels, groupLabels } = labelSides(plot.elements, iconsBySlug.value, plot.stage, {
-    width: pdfPlotWidth(plot.stage.aspect_ratio),
-    fontSize: PDF_LABEL_FONT_SIZE_MM,
-    gap: PDF_LABEL_GAP_MM,
-    frontBar: PDF_FRONT_BAR_MM,
-    groups: plot.groups ?? []
-  })
-  const withSide = (entry, side) => (side ? { ...entry, label_side: side } : entry)
-
-  return {
-    ...plot,
-    elements: plot.elements.map((element) => withSide(element, labels[element.id])),
-    ...(plot.groups
-      ? { groups: plot.groups.map((group) => withSide(group, groupLabels[group.id])) }
-      : {})
   }
 }
 
@@ -1464,7 +1433,7 @@ const { markSaved, shouldReseed } = useSnapshotAutosave({
       props.bandSpaceId,
       props.riderId,
       props.itemId,
-      withLabelSides(plot)
+      withLabelSides(plot, iconsBySlug.value)
     )
   },
   // The server's own message, so a rule the editor does not mirror still reaches the user.

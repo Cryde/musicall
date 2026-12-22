@@ -93,6 +93,7 @@
     "name_required": "Indique un nom",
     "language_label": "Langue du document",
     "language_help": "Le PDF et les lignes du plan de scène seront écrits dans cette langue. Ce que tu écris ne sera pas traduit.",
+    "translation_help": "Ce que l'application a écrit sera traduit. Ce que ton groupe a écrit est copié tel quel : à toi de le traduire.",
     "create": "Créer",
     "created": "Tech rider créé",
     "updated": "Tech rider modifié",

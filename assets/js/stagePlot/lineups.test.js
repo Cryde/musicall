@@ -11,24 +11,18 @@ import fr from '../i18n/fr/band_space_tech_rider.json' with { type: 'json' }
 import { RIDER_LANGUAGES } from '../utils/riderLanguage.js'
 import { boxesOverlap } from '../utils/stagePlotLabels.js'
 import { selectionBox } from '../utils/stagePlotMeasurements.js'
-import { placedEntries, ROW_LISTS, suggestedRows } from '../utils/stagePlotPatch.js'
 import { pdfPlotWidth, stageDepthOf } from '../utils/stagePlotScale.js'
-import { tilePlacement } from './kits.js'
 import { LINEUPS, lineupPlacements } from './lineups.js'
 import { BUILDERS } from './registry.js'
 import { ICONS } from './testCatalogue.js'
+import { placedLineup, STAGE, tileOf } from './testLineup.js'
 
-const STAGE = { width: DEFAULT_STAGE_WIDTH, aspect_ratio: DEFAULT_ASPECT_RATIO }
 // The front of the stage the printed « Public » bar covers.
 const STAGE_FRONT =
   stageDepthOf(STAGE) -
   (PDF_FRONT_BAR_MM * DEFAULT_STAGE_WIDTH) / pdfPlotWidth(DEFAULT_ASPECT_RATIO)
 
 const lineupNamed = (key) => LINEUPS.find((lineup) => lineup.key === key)
-
-/** What a line-up's element places, as the editor places it: a kit tile its pieces (#1538). */
-const tileOf = ({ icon, x, y, rotation, label }, language) =>
-  tilePlacement(icon, { x, y }, { rotation, label }, { stage: STAGE, iconsBySlug: ICONS, language })
 
 /**
  * The box each element of a line-up covers on the default stage, in metres, `top` at the back: a kit's
@@ -52,32 +46,8 @@ const messageAt = (catalogue, key) =>
     .slice(1)
     .reduce((messages, part) => messages?.[part], catalogue)
 
-/**
- * The line-up placed on an empty plot as the editor does, its kit as grouped pieces with the inputs
- * it ticks, with the rows of a patch list already typed.
- */
-function placing(key, language, rows = {}) {
-  const tickedInputs = new Map()
-  const elements = lineupPlacements(lineupNamed(key), language).flatMap((placement, index) => {
-    const tile = tileOf(placement, language)
-
-    return tile.elements.map(({ ticked, ...element }, part) => {
-      const id = `e${index}.${part}`
-      if (ticked) tickedInputs.set(id, ticked)
-
-      return { ...element, id, ...(tile.group === null ? {} : { group: `g${index}` }) }
-    })
-  })
-  const plot = {
-    elements,
-    stage: STAGE,
-    rows: { inputs: [], outputs: [], backline: [], ...rows },
-    iconsBySlug: ICONS,
-    language
-  }
-
-  return suggestedRows(placedEntries(elements, plot, ROW_LISTS, tickedInputs), plot)
-}
+/** The rows of a line-up placed beside those of a patch list already typed. */
+const placing = (key, language, rows) => placedLineup(lineupNamed(key), language, { rows }).rows
 
 const channelsAndNames = (rows) => rows.map((row) => [row.channel, row.name])
 

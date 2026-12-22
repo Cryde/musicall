@@ -1,7 +1,7 @@
 import { i18n } from '../i18n/index.js'
 
 /**
- * Mirrors `App\Procedure\BandSpace\TechRiderDuplicateProcedure`, whose constants these are.
+ * Mirrors `App\Procedure\BandSpace\TechRiderDuplicateProcedure` and `TechRiderLanguage::copySuffix()`.
  *
  * Duplicated because the duplicate dialog proposes a name in its field rather than letting the
  * server apply its default, so the client has to do the same arithmetic or offer a name the server
@@ -10,7 +10,8 @@ import { i18n } from '../i18n/index.js'
  */
 export const MAX_NAME_LENGTH = 255
 
-export const COPY_SUFFIX = ' (copie)'
+/** What the default name of a copy ends with, in the language the copy is written in (#1521). */
+export const COPY_SUFFIXES = Object.freeze({ fr: ' (copie)', en: ' (copy)' })
 
 /**
  * The section types a rider can hold, as the add-section picker offers them and the outline shows
