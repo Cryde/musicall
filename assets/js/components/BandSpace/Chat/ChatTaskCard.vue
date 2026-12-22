@@ -1,16 +1,14 @@
 <template>
-  <!-- Solid in every bubble, the reader's own included, like the agenda card, so the red « En retard »
-       keeps its contrast on the dark bubble. -->
   <article
     class="w-80 max-w-full overflow-hidden rounded-xl border border-surface-200 bg-surface-0 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0"
   >
     <RouterLink
       :to="route"
-      class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline! hover:bg-surface-50 dark:hover:bg-surface-800"
+      class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline hover:bg-surface-50 dark:hover:bg-surface-800"
       :aria-label="t('band_space_chat.message_attachments.task.open', { title: attachment.label })"
     >
       <TaskStatusMark :status="task.status" />
-      <span class="min-w-0 flex-1 truncate font-semibold">{{ attachment.label }}</span>
+      <span class="line-clamp-2 min-w-0 flex-1 font-semibold">{{ attachment.label }}</span>
       <i class="pi pi-chevron-right shrink-0 text-xs text-surface-400" aria-hidden="true" />
     </RouterLink>
 
@@ -26,7 +24,7 @@
       <button
         v-else-if="task.can_change_status"
         type="button"
-        :class="[PILL_CLASS, statusClass, 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait']"
+        :class="[PILL_CLASS, statusClass, 'max-sm:h-9 max-sm:px-3.5 max-sm:text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait']"
         :disabled="isSaving"
         :aria-label="
           t('band_space_chat.message_attachments.task.change_status', {

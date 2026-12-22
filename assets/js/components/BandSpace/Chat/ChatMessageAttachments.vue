@@ -1,6 +1,9 @@
 <template>
-  <ul class="mt-2 first:mt-0 flex list-none flex-col gap-1 p-0 m-0">
-    <li v-for="card in cards" :key="card.key">
+  <ul
+    class="m-0 flex max-w-full list-none flex-col gap-1 p-0"
+    :class="alignEnd ? 'items-end' : 'items-start'"
+  >
+    <li v-for="card in cards" :key="card.key" class="max-w-full">
       <ChatAgendaCard
         v-if="card.agendaAttachment"
         :attachment="card.agendaAttachment"
@@ -21,13 +24,13 @@
         :attachment="card.fileAttachment"
         :band-space-id="bandSpaceId"
         :route="card.route"
-        :class="isMine ? MINE_CARD_CLASS : THEIR_CARD_CLASS"
       />
 
       <RouterLink
         v-else-if="card.route"
         :to="card.route"
-        :class="['no-underline!', CARD_CLASS, isMine ? MINE_CARD_CLASS : THEIR_CARD_CLASS]"
+        class="no-underline"
+        :class="CHIP_CLASS"
       >
         <i :class="['pi', card.icon, 'text-xs', 'shrink-0']" aria-hidden="true" />
         <span class="truncate">{{ card.label }}</span>
@@ -37,7 +40,8 @@
            attached, which is what keeps the message saying what it pointed at. -->
       <span
         v-else
-        :class="[CARD_CLASS, isMine ? MINE_CARD_CLASS : THEIR_CARD_CLASS, 'opacity-70']"
+        class="opacity-70"
+        :class="CHIP_CLASS"
       >
         <i :class="['pi', card.icon, 'text-xs', 'shrink-0']" aria-hidden="true" />
         <span class="truncate">{{ card.label }}</span>
@@ -56,10 +60,8 @@ import ChatAgendaCard from './ChatAgendaCard.vue'
 import ChatFileCard from './ChatFileCard.vue'
 import ChatTaskCard from './ChatTaskCard.vue'
 
-const CARD_CLASS = 'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm max-w-full'
-const THEIR_CARD_CLASS =
-  'border-surface-300 dark:border-surface-600 bg-surface-0 dark:bg-surface-800 text-surface-800 dark:text-surface-100'
-const MINE_CARD_CLASS = 'border-white/40 bg-white/15 text-white'
+const CHIP_CLASS =
+  'flex max-w-full items-center gap-2 rounded-xl border border-surface-200 bg-surface-0 px-3 py-2 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0'
 const FALLBACK_ICON = 'pi-link'
 
 const { t } = useI18n()
@@ -68,8 +70,8 @@ const props = defineProps({
   /** The `attachments` of one ChatMessage, straight from the API. */
   attachments: { type: Array, required: true },
   bandSpaceId: { type: String, required: true },
-  /** The sender's own bubble is dark, so a card inside it needs the light palette. */
-  isMine: { type: Boolean, default: false }
+  /** Own messages sit on the right, so their cards do too. Same prop as ChatMessageReactions. */
+  alignEnd: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['answered'])

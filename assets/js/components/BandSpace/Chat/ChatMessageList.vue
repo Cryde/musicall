@@ -115,7 +115,7 @@
                   v-if="message.attachments?.length"
                   :attachments="message.attachments"
                   :band-space-id="bandSpaceId"
-                  :is-mine="isMine(message)"
+                  :align-end="isMine(message)"
                   @answered="chatStore.applyAgendaAnswer"
                 />
               </template>

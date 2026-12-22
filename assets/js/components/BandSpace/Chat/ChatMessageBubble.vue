@@ -22,31 +22,40 @@
         >
           {{ t('band_space_chat.message_list.deleted') }}
         </div>
-        <!-- With the actions in a sheet, a long press or a context menu opens it, and the press is
-             not also a text selection or the image preview's click. -->
+        <!-- The bubble, then its cards under it on the same side (#1555): a card has a frame of its own,
+             and inside the bubble it was a box in a box. With the actions in a sheet, a long press or a
+             context menu on either opens it, and the press is not also a text selection or the image
+             preview's click. -->
         <div
           v-else
-          ref="bubble"
-          class="inline-block min-w-0 max-w-full rounded-2xl px-4 py-2 text-sm break-words text-left"
+          ref="pressable"
+          class="flex min-w-0 max-w-full flex-col gap-1 text-left text-sm break-words"
           :class="[
-            isMine
-              ? 'bg-primary-700 text-white [&_a]:text-white [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-white [&_.chat-mention]:underline [&_.chat-mention]:decoration-white/40'
-              : 'bg-surface-100 dark:bg-surface-700 text-surface-900 dark:text-surface-0 [&_a]:text-primary-500 [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-primary-700 dark:[&_.chat-mention]:text-primary-300',
-            cornerClasses,
+            isMine ? 'items-end' : 'items-start',
             { 'select-none [-webkit-touch-callout:none]': actionsInSheet }
           ]"
         >
-          <ChatReplyQuote
-            v-if="message.reply_to"
-            :quote="message.reply_to"
-            :is-mine="isMine"
-            @open="emit('open-reply')"
-          />
-          <ChatMessageImage v-if="message.image && imageSrc" :image="message.image" :src="imageSrc" />
-          <ChatMessageVoiceNote v-if="message.voice_note && loadVoiceNote" :voice-note="message.voice_note" :fetch-blob="loadVoiceNote" />
-          <!-- An attachment-only message has no text (#971), and an empty line here would pad the
-               bubble above its cards. -->
-          <div v-if="message.content" v-html="autoLink(message.content)" />
+          <div
+            v-if="!isCardOnlyMessage(message)"
+            class="min-w-0 max-w-full rounded-2xl px-4 py-2"
+            :class="[
+              isMine
+                ? 'bg-primary-700 text-white [&_a]:text-white [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-white [&_.chat-mention]:underline [&_.chat-mention]:decoration-white/40'
+                : 'bg-surface-100 dark:bg-surface-700 text-surface-900 dark:text-surface-0 [&_a]:text-primary-500 [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-primary-700 dark:[&_.chat-mention]:text-primary-300',
+              cornerClasses
+            ]"
+          >
+            <ChatReplyQuote
+              v-if="message.reply_to"
+              :quote="message.reply_to"
+              :is-mine="isMine"
+              @open="emit('open-reply')"
+            />
+            <ChatMessageImage v-if="message.image && imageSrc" :image="message.image" :src="imageSrc" />
+            <ChatMessageVoiceNote v-if="message.voice_note && loadVoiceNote" :voice-note="message.voice_note" :fetch-blob="loadVoiceNote" />
+            <!-- A message can carry no text (#971), and an empty line here would pad the bubble. -->
+            <div v-if="message.content" v-html="autoLink(message.content)" />
+          </div>
           <slot name="attachments" />
         </div>
         <div
@@ -186,6 +195,7 @@ import { useI18n } from 'vue-i18n'
 import { useLongPress } from '../../../composables/useLongPress.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { autoLink } from '../../../utils/autoLink.js'
+import { isCardOnlyMessage } from '../../../utils/cardOnlyMessage.js'
 import MusicLinkPreview from '../../Message/MusicLinkPreview.vue'
 import ChatMessageImage from './ChatMessageImage.vue'
 import ChatMessageReactions from './ChatMessageReactions.vue'
@@ -239,7 +249,7 @@ const emit = defineEmits([
 
 const { t } = useI18n()
 
-useLongPress(useTemplateRef('bubble'), () => {
+useLongPress(useTemplateRef('pressable'), () => {
   if (!props.actionsInSheet || props.message.is_deleted) return false
   emit('open-actions')
   return true

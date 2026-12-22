@@ -1,12 +1,10 @@
 <template>
-  <!-- Solid in every bubble, the reader's own included, so the green and red answers keep their
-       contrast on the dark bubble. -->
   <article
     class="w-80 max-w-full overflow-hidden rounded-xl border border-surface-200 bg-surface-0 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0"
   >
     <RouterLink
       :to="view.link"
-      class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline! hover:bg-surface-50 dark:hover:bg-surface-800"
+      class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline hover:bg-surface-50 dark:hover:bg-surface-800"
       :aria-label="t('band_space_chat.message_attachments.agenda.open', { title: attachment.label })"
     >
       <span
@@ -26,7 +24,7 @@
 
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="flex min-w-0 items-center gap-2">
-          <span class="truncate font-semibold" :class="{ 'line-through': view.isCancelled }">
+          <span class="line-clamp-2 min-w-0 font-semibold" :class="{ 'line-through': view.isCancelled }">
             {{ attachment.label }}
           </span>
           <span
