@@ -310,7 +310,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * What a renderer shows instead of the `deleted_<uuid>` handle DeleteAccountProcedure leaves behind, in
-     * French. A reader gets it in their locale through DisplayNameTranslator; this stays for stored text.
+     * French because an entity cannot reach the translator. A localised label comes from DisplayNameTranslator.
      */
     public const string DELETED_DISPLAY_NAME = 'Utilisateur supprimé';
 

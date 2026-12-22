@@ -4,10 +4,11 @@ namespace App\Service\BandSpace;
 
 use App\ApiResource\BandSpace\Task\TaskCreate;
 use App\Entity\Message\Message;
-use App\Entity\User;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Service\Message\MessagePlainTextExtractor;
+use App\Translation\DisplayNameTranslator;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * What a chat message is worth as a task, before anything is written (#979).
@@ -17,6 +18,9 @@ use App\Service\Message\MessagePlainTextExtractor;
  * markup in it, and `editable_content`, which is the stored shape, only ever reaches the message's
  * author while anybody may turn a message into a task. The plain text therefore has to be worked out
  * here, on the entity.
+ *
+ * What the app writes around it is in the language of the request, so of the member creating the task (#1567).
+ * It is stored, and the band's from then on: never translated again.
  */
 readonly class ChatMessageTaskSeed
 {
@@ -30,28 +34,24 @@ readonly class ChatMessageTaskSeed
     /** Says the title is an excerpt rather than the whole of what was said. */
     private const string ELLIPSIS = '…';
 
-    /** A message made only of markup sanitizes down to nothing, and a task still needs a name. */
-    private const string EMPTY_TITLE_FALLBACK = 'Message de la discussion';
-
-    /** The task is stored, worded in French like the description below, so the names in it are too. */
-    private const string STORED_TEXT_LOCALE = 'fr';
-
     public function __construct(
         private MessagePlainTextExtractor $plainTextExtractor,
         private ChatMentionRenderer $chatMentionRenderer,
         private MessageMentionRepository $messageMentionRepository,
         private MessageAttachmentRepository $messageAttachmentRepository,
+        private DisplayNameTranslator $displayNames,
+        private TranslatorInterface $translator,
     ) {
     }
 
     public function fromMessage(Message $message): TaskCreate
     {
         $messageId = (string) $message->id;
+        $deletedName = $this->displayNames->deletedUser();
         // Resolved so a task reads « @batteur ramène le câble » rather than « @[3f2a...] ».
         $content = $this->chatMentionRenderer->renderPlain(
             $message->content,
-            $this->messageMentionRepository->findUsernamesByMessageIds([$messageId], User::DELETED_DISPLAY_NAME)[$messageId] ?? [],
-            self::STORED_TEXT_LOCALE,
+            $this->messageMentionRepository->findUsernamesByMessageIds([$messageId], $deletedName)[$messageId] ?? [],
         );
 
         // A message can carry only cards since #971, and then its cards are all it says. Read before
@@ -67,7 +67,7 @@ readonly class ChatMessageTaskSeed
         $input->title = $this->toTitle($oneLine !== '' ? $oneLine : ($labels[0] ?? ''));
         $input->description = $this->toDescription(
             $fullText !== '' ? $fullText : $this->toAttachmentList($labels),
-            $message->author,
+            $message->author->isDeleted() ? $deletedName : $message->author->username,
         );
 
         return $input;
@@ -85,7 +85,9 @@ readonly class ChatMessageTaskSeed
             return '';
         }
 
-        $heading = count($labels) === 1 ? 'Pièce jointe :' : 'Pièces jointes :';
+        $heading = count($labels) === 1
+            ? $this->translator->trans('band_space.chat.task_attachments_one')
+            : $this->translator->trans('band_space.chat.task_attachments_many');
 
         return $heading . "\n" . implode("\n", array_map(static fn (string $label): string => '- ' . $label, $labels));
     }
@@ -97,8 +99,9 @@ readonly class ChatMessageTaskSeed
      */
     private function toTitle(string $oneLine): string
     {
+        // A message made only of markup sanitizes down to nothing, and a task still needs a name.
         if ($oneLine === '') {
-            return self::EMPTY_TITLE_FALLBACK;
+            return $this->translator->trans('band_space.chat.task_title_fallback');
         }
 
         if (mb_strlen($oneLine) <= self::MAX_TITLE_LENGTH) {
@@ -119,12 +122,8 @@ readonly class ChatMessageTaskSeed
      * The author is named here because they are usually not the member clicking: « ramène le câble »
      * is an instruction whose owner matters, and the title has no room for it.
      */
-    private function toDescription(string $fullText, User $author): string
+    private function toDescription(string $fullText, string $authorName): string
     {
-        return sprintf(
-            "Message de %s dans la discussion du groupe :\n\n%s",
-            $author->isDeleted() ? User::DELETED_DISPLAY_NAME : $author->username,
-            $fullText,
-        );
+        return $this->translator->trans('band_space.chat.task_message_from', ['name' => $authorName]) . "\n\n" . $fullText;
     }
 }

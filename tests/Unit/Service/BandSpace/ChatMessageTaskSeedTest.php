@@ -12,6 +12,8 @@ use App\Service\BandSpace\ChatMentionRenderer;
 use App\Service\BandSpace\ChatMessageTaskSeed;
 use App\Service\Message\MessagePlainTextExtractor;
 use App\Tests\Double\CatalogueTranslator;
+use App\Translation\DisplayNameTranslator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -59,11 +61,23 @@ class ChatMessageTaskSeedTest extends TestCase
         self::assertSame('voir ' . str_repeat('x', ChatMessageTaskSeed::MAX_TITLE_LENGTH - 5) . '…', $input->title);
     }
 
-    public function test_a_message_that_sanitizes_down_to_nothing_still_names_the_task(): void
-    {
-        $input = $this->seed(extracted: '')->fromMessage($this->message('<b></b>'));
+    #[DataProvider('messagesWithNothingToSay')]
+    public function test_a_message_that_sanitizes_down_to_nothing_still_names_the_task(
+        string $locale,
+        string $expectedTitle,
+        string $expectedDescription,
+    ): void {
+        $input = $this->seed(extracted: '', locale: $locale)->fromMessage($this->message('<b></b>'));
 
-        self::assertSame('Message de la discussion', $input->title);
+        self::assertSame($expectedTitle, $input->title);
+        self::assertSame($expectedDescription, $input->description);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function messagesWithNothingToSay(): iterable
+    {
+        yield 'fr' => ['fr', 'Message de la discussion', "Message de batteur dans la discussion du groupe :\n\n"];
+        yield 'en' => ['en', 'Message from the chat', "Message from batteur in the band chat:\n\n"];
     }
 
     public function test_the_description_keeps_the_whole_message_and_names_its_author(): void
@@ -78,17 +92,54 @@ class ChatMessageTaskSeedTest extends TestCase
         );
     }
 
-    public function test_a_deleted_author_is_not_named(): void
+    public function test_an_english_task_keeps_the_members_words_as_they_are(): void
     {
-        $message = $this->message('ramener le câble', 'chanteuse');
+        $content = "Faut penser à :\nle câble XLR\nles piles";
+
+        $input = $this->seed(locale: 'en')->fromMessage($this->message($content, 'chanteuse'));
+
+        self::assertSame('Faut penser à : le câble XLR les piles', $input->title);
+        self::assertSame("Message from chanteuse in the band chat:\n\n" . $content, $input->description);
+    }
+
+    #[DataProvider('namesThatMeanSomethingToAFormatter')]
+    public function test_an_author_is_named_exactly_as_they_are_called(string $locale, string $username, string $expected): void
+    {
+        $input = $this->seed(locale: $locale)->fromMessage($this->message('ok', $username));
+
+        self::assertSame($expected, $input->description);
+    }
+
+    /**
+     * The sentence is an ICU message, where an apostrophe quotes, a brace opens an argument and a number is
+     * grouped by thousands, and the description is plain text, so nothing is escaped either.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function namesThatMeanSomethingToAFormatter(): iterable
+    {
+        foreach (["l'ampli d'or", "'{name}'", '{name', '<b>AC&DC</b>', '%name%', '1234567'] as $username) {
+            yield 'fr ' . $username => ['fr', $username, 'Message de ' . $username . " dans la discussion du groupe :\n\nok"];
+            yield 'en ' . $username => ['en', $username, 'Message from ' . $username . " in the band chat:\n\nok"];
+        }
+    }
+
+    #[DataProvider('deletedAuthors')]
+    public function test_a_deleted_author_is_not_named(string $locale, string $expected): void
+    {
+        $message = $this->message('ramener le câble', 'deleted_3f2a');
         $message->author->deletionDatetime = new \DateTimeImmutable('2026-01-01');
 
-        $input = $this->seed()->fromMessage($message);
+        $input = $this->seed(locale: $locale)->fromMessage($message);
 
-        self::assertStringStartsWith(
-            'Message de ' . User::DELETED_DISPLAY_NAME . ' dans la discussion du groupe :',
-            (string) $input->description,
-        );
+        self::assertSame($expected, $input->description);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function deletedAuthors(): iterable
+    {
+        yield 'fr' => ['fr', "Message de Utilisateur supprimé dans la discussion du groupe :\n\nramener le câble"];
+        yield 'en' => ['en', "Message from Deleted user in the band chat:\n\nramener le câble"];
     }
 
     public function test_the_task_carries_the_defaults_of_a_board_created_one(): void
@@ -118,19 +169,31 @@ class ChatMessageTaskSeedTest extends TestCase
         self::assertSame('@batteur ramène le câble', $input->title);
     }
 
-    public function test_the_names_written_into_the_task_stay_in_french(): void
+    #[DataProvider('mentionsOfNobodyLeft')]
+    public function test_a_closed_account_and_a_lost_mention_are_named_in_the_language_of_the_task(
+        string $locale,
+        string $expectedTitle,
+    ): void {
+        // The repository prints the name it is given for a closed account, as the real one does.
+        $mentionRepository = $this->createStub(MessageMentionRepository::class);
+        $mentionRepository->method('findUsernamesByMessageIds')->willReturnCallback(
+            static fn (array $messageIds, string $deletedName): array => [
+                $messageIds[0] => ['3f2a0000-0000-4000-8000-000000000001' => $deletedName],
+            ],
+        );
+
+        $input = $this->seed(mentionRepository: $mentionRepository, locale: $locale)->fromMessage($this->message(
+            '@[3f2a0000-0000-4000-8000-000000000001] et @[3f2a0000-0000-4000-8000-000000000002] ramènent le câble',
+        ));
+
+        self::assertSame($expectedTitle, $input->title);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function mentionsOfNobodyLeft(): iterable
     {
-        // The task is stored, worded in French, so a closed account and a lost mention are too,
-        // whatever the locale of the member turning the message into a task.
-        $mentionRepository = $this->createMock(MessageMentionRepository::class);
-        $mentionRepository->expects(self::once())->method('findUsernamesByMessageIds')
-            ->with(['aaaa0000-0000-4000-8000-000000000001'], User::DELETED_DISPLAY_NAME)
-            ->willReturn([]);
-
-        $input = $this->seed(mentionRepository: $mentionRepository)
-            ->fromMessage($this->message('@[3f2a0000-0000-4000-8000-000000000001] ramène le câble'));
-
-        self::assertSame('@inconnu ramène le câble', $input->title);
+        yield 'fr' => ['fr', '@Utilisateur supprimé et @inconnu ramènent le câble'];
+        yield 'en' => ['en', '@Deleted user et @unknown ramènent le câble'];
     }
 
     public function test_a_message_of_cards_only_is_named_by_its_first_card(): void
@@ -176,6 +239,7 @@ class ChatMessageTaskSeedTest extends TestCase
         ?string $extracted = null,
         ?MessageMentionRepository $mentionRepository = null,
         array $attachmentLabels = [],
+        string $locale = 'fr',
     ): ChatMessageTaskSeed {
         $extractor = $this->createStub(MessagePlainTextExtractor::class);
         // The identity, unless the case under test is "the sanitizer left nothing".
@@ -199,12 +263,15 @@ class ChatMessageTaskSeedTest extends TestCase
             ),
         ]);
 
+        $translator = CatalogueTranslator::in($locale);
+
         return new ChatMessageTaskSeed(
             $extractor,
-            // English on purpose: the task is stored in French whoever creates it.
-            new ChatMentionRenderer(CatalogueTranslator::in('en')),
+            new ChatMentionRenderer($translator),
             $mentionRepository ?? $this->createStub(MessageMentionRepository::class),
             $attachmentRepository,
+            new DisplayNameTranslator($translator),
+            $translator,
         );
     }
 
