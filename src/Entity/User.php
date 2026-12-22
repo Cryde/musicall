@@ -51,6 +51,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     const ITEM = 'USER_ITEM';
 
+    /** How long a password reset link works, which its email says too. */
+    public const int PASSWORD_RESET_LIFETIME_MINUTES = 15;
+
     #[ORM\Id]
     #[ORM\Column(type: Types::GUID, unique: true)]
     #[ORM\GeneratedValue(strategy: "CUSTOM")]

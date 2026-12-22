@@ -11,7 +11,6 @@ use App\Service\Mail\Brevo\Message\MessageReceivedEmail;
 use App\Service\Mail\Brevo\User\EmailVerificationCodeEmail;
 use App\Service\Mail\Brevo\User\EmailVerificationReminderEmail;
 use App\Service\Mail\Brevo\User\InactivityReminderEmail;
-use App\Service\Mail\Brevo\User\ResetPasswordEmail;
 use App\Service\Mail\Brevo\User\UsernameChangedEmail;
 use App\Service\Mail\Brevo\User\WelcomeEmail;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,11 +55,6 @@ class BrevoTemplateLocaleTest extends TestCase
             static fn (MailerInterface $mailer, string $locale) => new InactivityReminderEmail($mailer)
                 ->send('to@example.com', 'jane', '2026-08-01', $locale),
             '8', '20',
-        ];
-        yield 'reset password' => [
-            static fn (MailerInterface $mailer, string $locale) => new ResetPasswordEmail($mailer)
-                ->send('to@example.com', 'jane', 'https://www.musicall.com/lost-password/abc', $locale),
-            '2', '17',
         ];
         yield 'band space invitation, new user' => [
             static fn (MailerInterface $mailer, string $locale) => new BandSpaceInvitationNewUserEmail($mailer)

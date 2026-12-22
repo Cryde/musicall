@@ -1,0 +1,101 @@
+{#
+    The layout of every email, taken from the ones Brevo's editor generated. The nested tables, the inline
+    styles, the bgcolor and height attributes and the mso rules are what Outlook and the other clients need:
+    they ignore most of the CSS a browser reads, so none of it can move to a class.
+
+    An email extends it and fills `preview`, `heading`, `intro` and `outro`. `button` and `footer` hold table rows: an
+    email with a button includes `_button.html.twig` in the first and `_button_fallback.html.twig` in the second.
+#}
+{% trans_default_domain 'emails' %}
+{% set font = 'font-family:arial,helvetica,sans-serif;word-break:break-word' %}
+{% set text_style = 'color:#3b3f44;' ~ font ~ ';font-size:16px;line-height:1.5;text-align:left' %}
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:o="urn:schemas-microsoft-com:office:office" lang="{{ app.locale }}">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+    <meta name="format-detection" content="telephone=no"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>{{ email.subject }}</title>
+    <style type="text/css">
+        #outlook a { padding: 0; }
+        .ExternalClass { width: 100%; }
+        .ExternalClass, .ExternalClass p, .ExternalClass span, .ExternalClass font, .ExternalClass td, .ExternalClass div { line-height: 100%; }
+        table td { border-collapse: collapse; mso-line-height-rule: exactly; }
+        body { width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; margin: 0; padding: 0; }
+        img { outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
+        table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        th { font-weight: normal; text-align: left; }
+        p, h2 { margin: 0; }
+        a, a:link { color: #696969; text-decoration: underline; }
+        a[x-apple-data-detectors] { color: inherit !important; text-decoration: inherit !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+    </style>
+    {# A known workaround: without this rule first, GMX loses the media queries. #}
+    <style type="text/css">@media (max-width: 600px) { .gmx-killpill { content: ' \03D1'; } }</style>
+    <style type="text/css">
+        @media (max-width: 600px) {
+            .gmx-killpill { content: ' \03D1'; }
+            body { -webkit-text-size-adjust: none; }
+            .container { margin: 0 auto !important; width: 320px !important; }
+            .column-content { padding-left: 0 !important; padding-right: 0 !important; }
+            .section-heading { padding-left: 15px !important; padding-right: 15px !important; }
+            .button { width: 100% !important; }
+            .button-content { padding: 0 !important; }
+            .button-link { padding: 12px 5px !important; }
+        }
+    </style>
+    <!--[if mso]><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+</head>
+<body bgcolor="#ffffff" text="#3b3f44" link="#696969" style="background-color:#ffffff">
+{# The line an inbox shows after the subject. The blanks keep the start of the email from following it there. #}
+<table cellspacing="0" cellpadding="0" border="0" role="presentation" style="mso-hide:all;display:none"><tr><td>{% block preview %}{% endblock %}{% for _ in 1..150 %}&zwnj; &nbsp; &shy;{% endfor %}</td></tr></table>
+<table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" style="background-color:#ffffff;width:100%"><tr><td>
+<table cellspacing="0" cellpadding="0" border="0" role="presentation" width="600" align="center" class="container" style="table-layout:fixed;width:600px"><tr><td valign="top" style="background-color:#ffffff">
+
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" align="center" style="table-layout:fixed;width:100%"><tr><td style="padding-top:10px;padding-bottom:10px">
+    <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation"><tr><th width="100%" valign="top" style="font-weight:normal">
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" style="table-layout:fixed;width:100%"><tr><td valign="top" class="column-content" style="padding-right:15px;padding-left:15px">
+        <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation">
+            <tr><td align="center" style="font-size:0;line-height:0;padding-top:15px;padding-bottom:15px">
+                <img src="https://img.mailinblue.com/6984196/images/content_library/original/659aaa611db1583178621e6a.jpeg" width="570" border="0" alt="MusicAll" style="display:block;width:100%"/>
+            </td></tr>
+        </table>
+    </td></tr></table>
+    </th></tr></table>
+    </td></tr></table>
+
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" align="center" style="table-layout:fixed;width:100%"><tr><td class="section-heading" style="padding-top:11px;padding-bottom:11px">
+    <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation"><tr><th width="100%" valign="top" style="font-weight:normal">
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" style="table-layout:fixed;width:100%"><tr><td valign="top" class="column-content" style="padding-right:15px;padding-left:15px">
+        <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation">
+            <tr><td align="left" style="{{ text_style }};padding-top:15px">
+                <h2 style="margin:0;color:#1f2d3d;{{ font }};font-size:32px">{% block heading %}{% endblock %}</h2>
+            </td></tr>
+        </table>
+    </td></tr></table>
+    </th></tr></table>
+    </td></tr></table>
+
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" align="center" style="table-layout:fixed;width:100%"><tr><td style="padding-top:20px;padding-bottom:20px">
+    <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation"><tr><th width="100%" valign="top" style="font-weight:normal">
+    <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" style="table-layout:fixed;width:100%"><tr><td valign="top" class="column-content" style="padding-right:10px;padding-left:10px">
+        <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation">
+            <tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
+                {% block intro %}{% endblock %}
+            </td></tr>
+            {% block button %}{% endblock %}
+            <tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
+                {% block outro %}{% endblock %}
+                <p style="margin:0"><br/></p>
+                <p style="margin:0"><em>{{ 'layout.signature'|trans }}</em></p>
+            </td></tr>
+            {% block footer %}{% endblock %}
+        </table>
+    </td></tr></table>
+    </th></tr></table>
+    </td></tr></table>
+
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>

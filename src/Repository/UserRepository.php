@@ -54,7 +54,7 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
 
     public function findByTokenAndLimitDatetime(
         string $token,
-        \DateTime $limitDatetime = new \DateTime('15 minutes ago')
+        \DateTime $limitDatetime = new \DateTime(User::PASSWORD_RESET_LIFETIME_MINUTES . ' minutes ago')
     ): ?User
     {
         return $this->createQueryBuilder('user')

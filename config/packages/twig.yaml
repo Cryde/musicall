@@ -1,5 +1,7 @@
 twig:
     file_name_pattern: '*.twig'
+    mailer:
+        html_to_text_converter: App\Service\Mail\EmailTextConverter
     globals:
         # The origin canonical and hreflang links name: the site's own, never a request's Host header.
         site_origin: '%env(DEFAULT_URI)%'

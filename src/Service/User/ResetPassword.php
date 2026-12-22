@@ -4,7 +4,7 @@ namespace App\Service\User;
 
 use App\Http\ReturnUrl;
 use App\Repository\UserRepository;
-use App\Service\Mail\Brevo\User\ResetPasswordEmail;
+use App\Service\Mail\User\ResetPasswordEmail;
 use Doctrine\ORM\NonUniqueResultException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
