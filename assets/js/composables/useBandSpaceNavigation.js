@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BAND_SPACE_ROUTES, LAST_BAND_SPACE_KEY } from '../constants/bandSpace.js'
 import { useBandSpaceStore } from '../store/bandSpace/bandSpace.js'
+import { pickBandSpace } from '../utils/memberHome.js'
 
 export function useBandSpaceNavigation() {
   const bandSpaceStore = useBandSpaceStore()
@@ -37,17 +38,12 @@ export function useBandSpaceNavigation() {
     return router.push({ name: routeName, params: { id: spaceId } })
   }
 
+  /** Where /band leads: nowhere without a space, so its welcome page shows (#1563). */
   function handleRedirect() {
-    if (!bandSpaceStore.hasSpaces) {
-      bandSpaceStore.openCreateModal()
-      return
+    const space = pickBandSpace(bandSpaceStore.spaces, getLastSpaceId())
+    if (space) {
+      router.replace({ name: BAND_SPACE_ROUTES.DASHBOARD, params: { id: space.id } })
     }
-
-    const lastSpaceId = getLastSpaceId()
-    const lastSpace = lastSpaceId ? bandSpaceStore.getById(lastSpaceId) : null
-    const targetSpace = lastSpace || bandSpaceStore.spaces[0]
-
-    router.replace({ name: BAND_SPACE_ROUTES.DASHBOARD, params: { id: targetSpace.id } })
   }
 
   return {

@@ -113,7 +113,11 @@
     "submit": "Créer",
     "name_required": "Saisis un nom",
     "created_summary": "Band Space créé",
-    "created_detail": "\"{name}\" a été créé avec succès"
+    "created_detail": "\"{name}\" a été créé avec succès",
+    "invite_title": "Inviter le groupe",
+    "invite_intro": "{name} est prêt. Invite les autres membres, un par un ou séparés par une virgule. Tu pourras aussi le faire plus tard, dans les paramètres.",
+    "invite_later": "Plus tard",
+    "invite_done": "Terminer"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -214,6 +218,7 @@
   "no_space": {
     "title": "Bienvenue dans les Band Spaces",
     "intro": "Un Band Space est l'espace de travail partagé de ton groupe : agenda, tâches, notes, fichiers et suivi financier au même endroit, accessible à tous les membres invités.",
+    "demo": "Voir la démo",
     "invitation_title": "Tu as reçu une invitation ?",
     "invitation_hint": "Vérifie ta boîte mail et clique sur le lien d'invitation pour rejoindre un Band Space existant."
   },
@@ -340,6 +345,8 @@
     "only_admin": "Tu dois promouvoir un autre membre administrateur avant de quitter.",
     "leave": "Quitter",
     "invite_sent": "Invitation envoyée à {target}",
+    "invite_refused": "{target} : {reason}",
+    "invite_limit_reached": "Trop d'invitations envoyées en peu de temps. Réessaie dans une heure.",
     "unknown_user": "un utilisateur",
     "cancel_invitation_message": "Annuler l'invitation envoyée à {target} ?",
     "cancel_invitation_header": "Confirmer l'annulation",

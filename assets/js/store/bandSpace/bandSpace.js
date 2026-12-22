@@ -75,11 +75,9 @@ export const useBandSpaceStore = defineStore('bandSpaces', () => {
     return spacesMap.value.get(id) || null
   }
 
-  /** `name` prefills the dialog; without one, a dialog already open keeps the name it was opened with. */
-  function openCreateModal(name) {
-    if (name !== undefined) {
-      createModalName.value = name
-    }
+  /** `name` prefills the dialog. */
+  function openCreateModal(name = '') {
+    createModalName.value = name
     isCreateModalOpen.value = true
   }
 

@@ -113,7 +113,11 @@
     "submit": "Create",
     "name_required": "Please enter a name",
     "created_summary": "Band Space created",
-    "created_detail": "\"{name}\" has been created"
+    "created_detail": "\"{name}\" has been created",
+    "invite_title": "Invite the band",
+    "invite_intro": "{name} is ready. Invite the other members, one at a time or separated by a comma. You can also do it later, in the settings.",
+    "invite_later": "Later",
+    "invite_done": "Done"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -214,6 +218,7 @@
   "no_space": {
     "title": "Welcome to Band Spaces",
     "intro": "A Band Space is your band's shared workspace: calendar, tasks, notes, files and finances in one place, open to every invited member.",
+    "demo": "See the demo",
     "invitation_title": "Received an invitation?",
     "invitation_hint": "Check your inbox and click the invitation link to join an existing Band Space."
   },
@@ -340,6 +345,8 @@
     "only_admin": "You must make another member an admin before you leave.",
     "leave": "Leave",
     "invite_sent": "Invitation sent to {target}",
+    "invite_refused": "{target}: {reason}",
+    "invite_limit_reached": "Too many invitations sent in a short time. Try again in an hour.",
     "unknown_user": "a user",
     "cancel_invitation_message": "Cancel the invitation sent to {target}?",
     "cancel_invitation_header": "Confirm cancellation",

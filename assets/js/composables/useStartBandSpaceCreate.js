@@ -2,6 +2,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useBandSpaceStore } from '../store/bandSpace/bandSpace.js'
 import { useUserSecurityStore } from '../store/user/security.js'
 import { bandSpaceCreateAction } from '../utils/bandSpaceCreateAction.js'
+import { followsLinkInPlace } from '../utils/linkClick.js'
 import { routeReturningTo } from '../utils/unauthenticatedRedirect.js'
 import { usePendingAction } from './usePendingAction.js'
 
@@ -30,5 +31,20 @@ export function useStartBandSpaceCreate() {
 
     bandSpaceStore.openCreateModal(name.trim())
     router.push({ name: 'app_band_index' })
+  }
+}
+
+/**
+ * The same from a link to the band layout, as its click handler: the link navigates, this opens the dialog it
+ * leads to. Not for a link opened in another tab, nor for a visitor, whom the link takes to the presentation.
+ */
+export function useBandSpaceCreateLink() {
+  const bandSpaceStore = useBandSpaceStore()
+  const userSecurityStore = useUserSecurityStore()
+
+  return function openCreateDialogOnFollow(event) {
+    if (userSecurityStore.isAuthenticated && followsLinkInPlace(event)) {
+      bandSpaceStore.openCreateModal()
+    }
   }
 }
