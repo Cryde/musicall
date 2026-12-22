@@ -10,6 +10,7 @@ use App\Entity\BandSpace\FinanceCategory;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceFinanceActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
+use App\Enum\BandSpace\FinanceDefaultCategory;
 use App\Repository\BandSpace\FinanceCategoryRepository;
 use App\Repository\BandSpace\FinanceEntryRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
@@ -17,23 +18,13 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\FinanceCategoryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @implements ProcessorInterface<FinanceBootstrapRequest, FinanceCategoryResource[]>
  */
 readonly class FinanceBootstrapProcessor implements ProcessorInterface
 {
-    private const array DEFAULT_POLES = [
-        'Studio / Enregistrement',
-        'Mix & Mastering',
-        'Clips',
-        'Communication & Promo',
-        'Live & Concerts',
-        'Matériel',
-        'Identité visuelle',
-        'Distribution & Admin',
-    ];
-
     public function __construct(
         private EntityManagerInterface $entityManager,
         private BandSpaceMemberChecker $memberChecker,
@@ -42,6 +33,7 @@ readonly class FinanceBootstrapProcessor implements ProcessorInterface
         private FinanceCategoryBuilder $financeCategoryBuilder,
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
         private Security $security,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -66,10 +58,10 @@ readonly class FinanceBootstrapProcessor implements ProcessorInterface
         }
 
         $categories = [];
-        foreach (self::DEFAULT_POLES as $position => $name) {
+        foreach (FinanceDefaultCategory::cases() as $position => $default) {
             $category = new FinanceCategory();
             $category->bandSpace = $bandSpace;
-            $category->name = $name;
+            $category->name = $default->trans($this->translator);
             $category->position = $position;
 
             $this->entityManager->persist($category);
