@@ -150,8 +150,7 @@
     "avatars_aria_label": "Quelques professeurs",
     "view_profile": "Voir le profil de {username}",
     "title": "Trouve ton prof de musique",
-    "soon": "Bientôt",
-    "intro": "Les premiers professeurs nous ont déjà rejoints. La recherche par instrument et par ville arrive.",
+    "intro": "Les premiers professeurs nous ont déjà rejoints. Cherche le tien par instrument et par ville.",
     "see_all": "Voir les profs",
     "i_am_teacher": "Je suis prof"
   },
@@ -189,8 +188,8 @@
     },
     "teacher": {
       "title": "Professeurs",
-      "soon": "Bientôt",
-      "intro": "La recherche de professeurs par instrument et par ville arrive bientôt.",
+      "intro": "Cherche un prof par instrument et par ville.",
+      "find_teacher": "Trouver un prof",
       "view_profile": "Voir mon profil prof",
       "create_profile": "Créer mon profil prof"
     },

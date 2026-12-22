@@ -29,14 +29,9 @@
         </li>
       </ul>
       <div class="flex flex-col gap-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="home-teachers-title" class="m-0 text-xl font-semibold text-surface-900 dark:text-surface-0">
-            {{ t('home.teachers.title') }}
-          </h2>
-          <span class="rounded-full bg-primary-100 dark:bg-primary-400/15 px-2.5 py-0.5 text-xs font-medium text-primary-800 dark:text-primary-300">
-            {{ t('home.teachers.soon') }}
-          </span>
-        </div>
+        <h2 id="home-teachers-title" class="m-0 text-xl font-semibold text-surface-900 dark:text-surface-0">
+          {{ t('home.teachers.title') }}
+        </h2>
         <p class="m-0 text-surface-700 dark:text-surface-300">
           {{ t('home.teachers.intro') }}
         </p>
@@ -56,7 +51,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getAvatarStyle } from '../../utils/avatar.js'
 
-/** The teachers, ahead of their search (#1074): who is already here, and a way in for a teacher. */
+/** The teachers (#1074): who is already here, their search, and a way in for a teacher. */
 const props = defineProps({
   teachers: { type: Array, default: () => [] }
 })
