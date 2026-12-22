@@ -1,5 +1,5 @@
 <template>
-  <div class="flex w-64 max-w-full items-center gap-3">
+  <div class="flex max-w-full items-center gap-3">
     <button
       type="button"
       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25 disabled:opacity-60"

@@ -1,6 +1,6 @@
 <template>
-  <div class="flex w-72 max-w-full flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-sm">
-    <RouterLink :to="route" class="flex min-w-0 items-center gap-2.5 text-inherit no-underline!">
+  <div class="flex w-80 max-w-full flex-col gap-1.5 rounded-xl border border-surface-200 bg-surface-0 px-3 py-2.5 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0">
+    <RouterLink :to="route" class="flex min-w-0 items-center gap-2.5 text-inherit no-underline">
       <i :class="[fileIconClass(file.mime_type, attachment.label), 'shrink-0']" aria-hidden="true" />
       <span class="flex min-w-0 flex-col">
         <span class="truncate font-medium">{{ attachment.label }}</span>

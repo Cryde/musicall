@@ -7,7 +7,7 @@
     <i class="pi pi-microphone text-xs" aria-hidden="true" />
     {{ t('band_space_chat.voice_note.deleted') }}
   </span>
-  <ChatAudioPlayer v-else class="mb-2 last:mb-0" :player="player" :labels="labels">
+  <ChatAudioPlayer v-else class="mb-2 w-64 last:mb-0" :player="player" :labels="labels">
     <!-- The envelope fills as the note plays (#974). -->
     <template #default="{ progress }">
       <svg
