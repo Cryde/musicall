@@ -1,0 +1,219 @@
+{
+  "rider": {
+    "language": "fr",
+    "items": [
+      {
+        "id": "@plot",
+        "type": "stage_plot",
+        "title": "Plan de scène",
+        "content": {
+          "version": 1,
+          "stage": {
+            "aspect_ratio": 1.4,
+            "width": 8
+          },
+          "elements": [
+            {
+              "id": "kick",
+              "icon": "kick_drum",
+              "x": 0.5,
+              "y": 0.3,
+              "rotation": 0,
+              "label": "Grosse caisse",
+              "colour": null,
+              "group": "kit"
+            },
+            {
+              "id": "snare",
+              "icon": "snare_drum",
+              "x": 0.55,
+              "y": 0.25,
+              "rotation": 0,
+              "label": "La caisse claire de Léa",
+              "colour": "red",
+              "group": "kit"
+            },
+            {
+              "id": "backing",
+              "icon": "vocal_mic",
+              "x": 0.4,
+              "y": 0.6,
+              "rotation": 0,
+              "label": "Chœurs",
+              "colour": null,
+              "label_side": "below"
+            },
+            {
+              "id": "lead",
+              "icon": "vocal_mic",
+              "x": 0.5,
+              "y": 0.6,
+              "rotation": 0,
+              "label": "Chant de Léa et Tom",
+              "colour": null,
+              "label_side": "below"
+            },
+            {
+              "id": "wedge",
+              "icon": "wedge_monitor",
+              "x": 0.5,
+              "y": 0.85,
+              "rotation": 0,
+              "label": "Retour 1",
+              "colour": null
+            }
+          ],
+          "groups": [
+            {
+              "id": "kit",
+              "label": "Batterie"
+            }
+          ],
+          "legend": [
+            {
+              "icon": "vocal_mic",
+              "label": "Prise 16A"
+            },
+            {
+              "icon": "snare_drum",
+              "label": "Caisse claire sur pied"
+            }
+          ]
+        }
+      },
+      {
+        "id": "@patch",
+        "type": "patch_list",
+        "title": "Patch list",
+        "content": null,
+        "patch_list": {
+          "inputs": [
+            {
+              "id": "@kick-in",
+              "name": "KICK IN",
+              "microphone": "Beta 91A",
+              "stand": "Aucun",
+              "monitor_type": null,
+              "element_id": "kick",
+              "suggestion": "kick-in"
+            },
+            {
+              "id": "@banjo",
+              "name": "Banjo de Tom",
+              "microphone": "DI active",
+              "stand": "Pied du groupe",
+              "monitor_type": null,
+              "element_id": null,
+              "suggestion": null
+            }
+          ],
+          "outputs": [
+            {
+              "id": "@monitor",
+              "name": "RETOUR 1",
+              "microphone": null,
+              "stand": null,
+              "monitor_type": "In-ear HF stéréo",
+              "element_id": "wedge",
+              "suggestion": "monitor"
+            }
+          ]
+        }
+      },
+      {
+        "id": "@backline",
+        "type": "backline",
+        "title": "Backline et instruments",
+        "content": null,
+        "backline": {
+          "rows": [
+            {
+              "id": "@kick",
+              "name": "Grosse caisse 22\" et sa pédale",
+              "element_id": "kick",
+              "suggestion": "kick"
+            },
+            {
+              "id": "@other-kick",
+              "name": "Grosse caisse 20\"",
+              "element_id": null,
+              "suggestion": null
+            }
+          ]
+        }
+      },
+      {
+        "id": "@dressing-room",
+        "type": "text",
+        "title": "Loges et horaires",
+        "content": null
+      },
+      {
+        "id": "@free-text",
+        "type": "text",
+        "title": "Texte libre",
+        "content": null
+      }
+    ]
+  },
+  "translations": {
+    "stage_plots": [
+      {
+        "item_id": "@plot",
+        "elements": [
+          {
+            "id": "kick",
+            "label": "Kick drum"
+          },
+          {
+            "id": "backing",
+            "label": "Backing vocal"
+          },
+          {
+            "id": "lead",
+            "label_side": "above"
+          },
+          {
+            "id": "wedge",
+            "label": "Mon 1",
+            "label_side": "below"
+          }
+        ],
+        "groups": [
+          {
+            "id": "kit",
+            "label": "Drum kit",
+            "label_side": "below"
+          }
+        ],
+        "legend": [
+          {
+            "index": 1,
+            "label": "Snare on stand"
+          }
+        ]
+      }
+    ],
+    "patch_rows": [
+      {
+        "id": "@kick-in",
+        "stand": "None"
+      },
+      {
+        "id": "@banjo",
+        "microphone": "Active DI"
+      },
+      {
+        "id": "@monitor",
+        "name": "MON 1",
+        "monitor_type": "Wireless in-ear, stereo"
+      }
+    ],
+    "backline_rows": [
+      {
+        "id": "@kick",
+        "name": "22\" kick drum and pedal"
+      }
+    ]
+  }
+}

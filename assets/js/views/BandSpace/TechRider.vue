@@ -203,7 +203,7 @@
       :band-space-id="bandSpaceId"
       :mode="formDialogMode"
       :rider-id="formDialogMode === 'create' ? null : selectedRiderId"
-      :initial-name="dialogInitialName"
+      :initial-name="rider?.name"
       :initial-language="riderLanguage"
       @saved="handleSaved"
     />
@@ -231,7 +231,6 @@ import TechRiderSelector from '../../components/BandSpace/TechRider/TechRiderSel
 import { useBandLayoutFocus } from '../../composables/useBandLayoutFocus.js'
 import { useBandSpaceLiveRefresh } from '../../composables/useBandSpaceLiveRefresh.js'
 import { LAST_TECH_RIDER_KEY, TECH_RIDER_PREVIEW_KEY } from '../../constants/bandSpace.js'
-import { COPY_SUFFIX, MAX_NAME_LENGTH } from '../../constants/techRider.js'
 import { intlLocale, noValue } from '../../i18n/formatLocale.js'
 import { useBandTechRidersStore } from '../../store/bandSpace/bandSpaceTechRiders.js'
 import { languageName } from '../../utils/announceLanguages.js'
@@ -377,25 +376,6 @@ const riderMenuItems = computed(() => [
 ])
 const formDialogOpen = ref(false)
 const formDialogMode = ref('create')
-
-/**
- * What the dialog's field starts with. The duplicate suffix is proposed here rather than left to
- * the server default, so the band sees it and can replace it with the year they actually mean.
- *
- * Capped with the same arithmetic the server uses, because the dialog always submits the field as
- * an explicit name and never falls through to that default. Without the cap, duplicating a rider
- * whose name is already near the limit would pre-fill something over it and 422 on submit, which
- * is the one-click path breaking for exactly the people with the most descriptive names. The
- * source is trimmed rather than the result, so the suffix survives: it is what tells a reader
- * which of two identically named riders is the new one.
- */
-const dialogInitialName = computed(() => {
-  const current = rider.value?.name ?? ''
-  if (formDialogMode.value === 'edit') return current
-  if (formDialogMode.value !== 'duplicate' || current === '') return ''
-
-  return current.slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX
-})
 
 /** localStorage key is per space: each band remembers its own rider. */
 function rememberedKey() {

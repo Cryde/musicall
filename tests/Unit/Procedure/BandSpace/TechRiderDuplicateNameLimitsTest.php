@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Procedure\BandSpace;
 
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\Procedure\BandSpace\TechRiderDuplicateProcedure;
 use PHPUnit\Framework\TestCase;
 
@@ -26,12 +27,17 @@ class TechRiderDuplicateNameLimitsTest extends TestCase
         $this->assertSame(TechRiderDuplicateProcedure::MAX_NAME_LENGTH, (int) $matches[1]);
     }
 
-    public function test_the_client_copy_suffix_matches_the_procedure(): void
+    public function test_the_client_copy_suffixes_match_each_language(): void
     {
-        preg_match("/export const COPY_SUFFIX = '([^']+)'/", $this->read(), $matches);
-        self::assertNotEmpty($matches, sprintf('No COPY_SUFFIX export found in %s.', self::CONSTANTS_PATH));
+        preg_match('/export const COPY_SUFFIXES = Object\.freeze\(\{([^}]+)}\)/', $this->read(), $export);
+        self::assertNotEmpty($export, sprintf('No COPY_SUFFIXES export found in %s.', self::CONSTANTS_PATH));
+        preg_match_all("/(\w+): '([^']+)'/", $export[1], $matches);
 
-        $this->assertSame(TechRiderDuplicateProcedure::NAME_SUFFIX, $matches[1]);
+        $suffixes = [];
+        foreach (TechRiderLanguage::cases() as $language) {
+            $suffixes[$language->value] = $language->copySuffix();
+        }
+        $this->assertSame($suffixes, array_combine($matches[1], $matches[2]));
     }
 
     private function read(): string

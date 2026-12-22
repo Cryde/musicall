@@ -320,6 +320,19 @@ export function renamedLines(element, previous, plot) {
   })
 }
 
+/**
+ * The names the plot may have given an element's row, in the plot's language, always in the same order:
+ * among its group, then alone, as a kit's input placed before its group was, each now then before the
+ * names said sizes. None for a row the element does not suggest.
+ */
+export function givenNames(element, { list, key }, plot) {
+  return [plot.elements, []].flatMap((elements) =>
+    suggestionsFor(element, plot.iconsBySlug, plot.stage, languageOf(plot), elements)
+      .filter((suggestion) => suggestion.list === list && suggestion.key === key)
+      .flatMap(({ name, former }) => [name, former ?? name])
+  )
+}
+
 /** A row's place in its element's suggestions, `list:key`. */
 const suggestionKey = ({ list, key }) => `${list}:${key}`
 
@@ -337,10 +350,6 @@ export function versionRows(element, previous, plot) {
       suggestionKey
     )
   )
-  // A kit's input keeps the name it had alone when it was placed before its group was.
-  const alone = suggestionsFor(before, plot.iconsBySlug, plot.stage, language)
-  const namesOf = (suggestion) =>
-    [suggestion, alone[suggestion.index]].flatMap(({ name, former }) => [name, former ?? name])
 
   const added = placedEntries([element], plot).filter(
     ({ suggestion }) =>
@@ -352,7 +361,9 @@ export function versionRows(element, previous, plot) {
       const row = linkedRow(plot.rows[was.list] ?? [], element.id, was.key)
 
       return (
-        !newKeys.has(suggestionKey(was)) && row !== null && isPlotName(row.name ?? '', namesOf(was))
+        !newKeys.has(suggestionKey(was)) &&
+        row !== null &&
+        isPlotName(row.name ?? '', givenNames(before, was, plot))
       )
     })
     .map(({ list, key }) => ({ list, key }))
@@ -620,8 +631,15 @@ function compareOrder(a, b) {
   return 0
 }
 
-/** « BACK VOX 2 »: `name` told apart from the rows already bearing it, which isPlotName() reads back. */
+/** « BACK VOX 2 »: `name` told apart from the rows already bearing it, which isNumbered() reads back. */
 const numberedName = (name, n) => `${name} ${n}`
+
+/** Whether `name` is `given` as uniqueName() numbers it. */
+export function isNumbered(name, given) {
+  const numbered = numberedName(given, '')
+
+  return name.startsWith(numbered) && /^\d+$/.test(name.slice(numbered.length))
+}
 
 /** Two « BACK VOX » become « BACK VOX » and « BACK VOX 2 », so the console's scribble strips tell them apart. */
 function uniqueName(name, rows) {
@@ -638,13 +656,7 @@ function uniqueName(name, rows) {
  * band's own « TOM 3 » beside a plot's « TOM » reads as the plot's too.
  */
 function isPlotName(name, names) {
-  return names.some((given) => {
-    const numbered = numberedName(given, '')
-
-    return (
-      name === given || (name.startsWith(numbered) && /^\d+$/.test(name.slice(numbered.length)))
-    )
-  })
+  return names.some((given) => name === given || isNumbered(name, given))
 }
 
 /**

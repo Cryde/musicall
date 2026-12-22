@@ -62,14 +62,14 @@ export default {
   },
 
   /**
-   * Optional name: a rider is named for a year or a tour, so "Rider 2026 (copie)" is rarely what
-   * the band wanted. Omitting it takes that default.
+   * `copy` holds the `name` and the `language`, and in another language than the source's the
+   * `translations` riderTranslations() worked out (#1521).
    */
-  duplicateTechRider(bandSpaceId, riderId, name = null) {
+  duplicateTechRider(bandSpaceId, riderId, copy) {
     return axios
       .post(
         Routing.generate('api_band_space_tech_riders_duplicate', { bandSpaceId, id: riderId }),
-        name === null ? {} : { name },
+        copy,
         { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
       )
       .then((resp) => resp.data)

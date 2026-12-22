@@ -5,6 +5,8 @@ namespace App\ApiResource\BandSpace\TechRider;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\ApiResource\BandSpace\TechRider\Translation\RiderTranslations;
+use App\Enum\BandSpace\TechRiderLanguage;
 use App\State\Processor\BandSpace\TechRider\TechRiderDuplicateProcessor;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -34,13 +36,21 @@ use Symfony\Component\Validator\Constraints as Assert;
 class TechRiderDuplicate
 {
     /**
-     * Absent falls back to the source name plus a suffix. Blank is refused rather than falling back,
-     * because sending an empty name is a client asking for something impossible, not a client
-     * declining to choose.
+     * Absent falls back to the source name plus a suffix in the copy's language. Blank is refused
+     * rather than falling back, because sending an empty name is a client asking for something
+     * impossible, not a client declining to choose.
      *
      * Normalised with trim, because NotBlank does not consider a run of spaces blank on its own.
      */
     #[Assert\NotBlank(allowNull: true, normalizer: 'trim', message: 'common.name.required')]
     #[Assert\Length(max: 255, maxMessage: 'common.name.too_long')]
     public ?string $name = null;
+
+    /** Left out, or the source's, the copy is as its source. Another one translates what the app wrote in it (#1521). */
+    #[Assert\Choice(callback: [TechRiderLanguage::class, 'values'], message: 'band_space.tech_rider.language_unknown')]
+    public ?string $language = null;
+
+    /** Only read when `language` is not the source's. Left out, only the titles and the default name are translated. */
+    #[Assert\Valid]
+    public ?RiderTranslations $translations = null;
 }

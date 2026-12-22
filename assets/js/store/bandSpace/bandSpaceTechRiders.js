@@ -142,11 +142,29 @@ export const useBandTechRidersStore = defineStore('bandTechRiders', () => {
   }
 
   /**
-   * The copy is always live, even from an archived source, so it joins the live list regardless of
-   * which list the original was in.
+   * What the app wrote in `rider`, in another language (#1521). The rules of the stage plot come with
+   * it, so they are only loaded here.
    */
-  async function duplicateTechRider(bandSpaceId, riderId, name = null) {
-    const created = await bandSpaceTechRidersApi.duplicateTechRider(bandSpaceId, riderId, name)
+  async function translationsOf(rider, language) {
+    const [{ riderTranslations }] = await Promise.all([
+      import('../../utils/riderTranslation.js'),
+      loadStagePlotIcons()
+    ])
+
+    return riderTranslations(rider, stagePlotIconsBySlug.value, language)
+  }
+
+  /**
+   * The copy is always live, even from an archived source, so it joins the live list regardless of
+   * which list the original was in. The source is read again rather than taken from the open rider:
+   * another member may have switched its language, or saved rows whose ids the server no longer knows.
+   */
+  async function duplicateTechRider(bandSpaceId, riderId, name, language) {
+    const source = await bandSpaceTechRidersApi.getTechRider(bandSpaceId, riderId)
+    const copy = { name, language }
+    if (source.language !== language) copy.translations = await translationsOf(source, language)
+
+    const created = await bandSpaceTechRidersApi.duplicateTechRider(bandSpaceId, riderId, copy)
     liveRiders.value = [created, ...liveRiders.value]
 
     return created

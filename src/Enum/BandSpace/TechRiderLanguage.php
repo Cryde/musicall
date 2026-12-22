@@ -28,4 +28,13 @@ enum TechRiderLanguage: string
             self::English => 'j F Y',
         };
     }
+
+    /** What the default name of a copy ends with. COPY_SUFFIXES in techRider.js, pinned by TechRiderDuplicateNameLimitsTest. */
+    public function copySuffix(): string
+    {
+        return match ($this) {
+            self::French => ' (copie)',
+            self::English => ' (copy)',
+        };
+    }
 }

@@ -34,7 +34,7 @@ export function patchOptionsIn(options, language) {
   return options.map((option) => option[language])
 }
 
-/** `value`, the French of an entry of `options`, in `language`. A value off the list stays. */
-export function patchOptionIn(options, value, language) {
-  return options.find((option) => option.fr === value)?.[language] ?? value
+/** `value`, an entry of `options` as written in `from`, in `language`. A value off the list stays. */
+export function patchOptionIn(options, value, language, from = 'fr') {
+  return options.find((option) => option[from] === value)?.[language] ?? value
 }

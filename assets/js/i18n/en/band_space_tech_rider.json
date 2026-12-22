@@ -93,6 +93,7 @@
     "name_required": "Please enter a name",
     "language_label": "Document language",
     "language_help": "The PDF and the stage plot lines will be written in this language. What you write will not be translated.",
+    "translation_help": "What the app wrote will be translated. What your band wrote is copied as is, for you to translate.",
     "create": "Create",
     "created": "Tech rider created",
     "updated": "Tech rider updated",
