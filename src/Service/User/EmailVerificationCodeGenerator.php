@@ -14,7 +14,8 @@ use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 readonly class EmailVerificationCodeGenerator
 {
     private const int CODE_LENGTH = 6;
-    private const int EXPIRY_MINUTES = 15;
+    /** How long a code works, which its emails say too. */
+    public const int EXPIRY_MINUTES = 15;
     private const int COOLDOWN_SECONDS = 60;
 
     public function __construct(

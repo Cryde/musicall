@@ -6,7 +6,7 @@ namespace App\Command\User;
 
 use App\Enum\User\UserEmailType;
 use App\Repository\UserRepository;
-use App\Service\Mail\Brevo\User\EmailVerificationReminderEmail;
+use App\Service\Mail\User\EmailVerificationReminderEmail;
 use App\Service\User\EmailVerificationCodeGenerator;
 use App\Service\User\UserEmailLogService;
 use DateTimeImmutable;

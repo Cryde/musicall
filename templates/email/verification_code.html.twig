@@ -1,0 +1,21 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'verification_code.preview'|trans({minutes: lifetime_minutes}) }}{% endblock %}
+
+{% block heading %}{{ 'verification_code.heading'|trans({username: username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'verification_code.introduction'|trans }}</p>
+{% endblock %}
+
+{% block content %}{{ include('email/_code.html.twig', {code: code}) }}{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'layout.code_expiry'|trans_html(strong_tag, {minutes: lifetime_minutes}) }}</p>
+    <p style="margin:0">{{ 'verification_code.instruction'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'verification_code.not_requested'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'verification_code.closing'|trans }}</p>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'verification_reminder.preview'|trans }}{% endblock %}
+
+{% block heading %}{{ 'verification_reminder.heading'|trans({username: username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'verification_reminder.introduction'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'verification_reminder.instruction'|trans }}</p>
+{% endblock %}
+
+{% block content %}
+    {{ include('email/_code.html.twig', {code: code}) }}
+    {{ include('email/_button.html.twig', {url: verification_url, label: 'verification_reminder.button'|trans}) }}
+{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'layout.code_expiry'|trans_html(strong_tag, {minutes: lifetime_minutes}) }}</p>
+    <p style="margin:0">{{ 'verification_reminder.new_code'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'verification_reminder.benefits'|trans }}</p>
+    <p style="margin:0">{{ 'verification_reminder.benefit_profile'|trans }}</p>
+    <p style="margin:0">{{ 'verification_reminder.benefit_announces'|trans }}</p>
+    <p style="margin:0">{{ 'verification_reminder.benefit_discovery'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'verification_reminder.closing'|trans }}</p>
+{% endblock %}
+
+{% block footer %}{{ include('email/_button_fallback.html.twig', {url: verification_url}) }}{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'username_changed.preview'|trans({old_username: old_username, new_username: new_username}) }}{% endblock %}
+
+{% block heading %}{{ 'layout.greeting'|trans({username: new_username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'username_changed.announcement'|trans_html(strong_tag, {old_username: old_username, new_username: new_username, changed_at: changed_at}) }}</p>
+{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'username_changed.not_requested'|trans_html({link: {tag: 'a', attr: {href: 'mailto:contact@musicall.com'}}}) }}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'username_changed.closing'|trans }}</p>
+{% endblock %}

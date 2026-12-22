@@ -127,10 +127,10 @@ class TranslationCatalogueTest extends TestCase
     }
 
     /**
-     * A plural or a select cannot read back as written, but a syntax error in it still throws.
+     * A plural, a select or a date cannot read back as written, but a syntax error in it still throws.
      */
     #[DataProvider('icuCatalogues')]
-    public function test_every_plural_or_select_icu_message_formats(string $file, string $locale): void
+    public function test_every_other_icu_message_formats(string $file, string $locale): void
     {
         $formatter = new IntlFormatter();
         $empty = [];
@@ -564,7 +564,7 @@ class TranslationCatalogueTest extends TestCase
 
     private static function hasComplexArgument(string $message): bool
     {
-        return preg_match('/\{\s*\w+\s*,\s*(?:plural|select|selectordinal|number)\b/', $message) === 1;
+        return preg_match('/\{\s*\w+\s*,\s*(?:plural|select|selectordinal|number|date|time)\b/', $message) === 1;
     }
 
     /**

@@ -6,7 +6,7 @@ namespace App\Tests\Api\Message;
 
 use App\Entity\Message\Message;
 use App\Entity\Message\MessageThreadMeta;
-use App\Service\Mail\Brevo\Message\MessageReceivedEmail;
+use App\Service\Mail\Message\MessageReceivedEmail;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;

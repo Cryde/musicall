@@ -1,0 +1,28 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'welcome.preview'|trans }}{% endblock %}
+
+{% block heading %}{{ 'welcome.heading'|trans({username: username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'welcome.introduction'|trans }}</p>
+    <p style="margin:0"><br/></p>
+    <h3 style="margin:0">{{ 'welcome.steps'|trans }}</h3>
+    <p style="margin:0">{{ 'welcome.step_profile'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'welcome.step_announces'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'welcome.step_discovery'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'welcome.step_courses'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'welcome.step_find_teacher'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'welcome.step_teach'|trans_html(strong_tag) }}</p>
+{% endblock %}
+
+{% block content %}
+    {{ include('email/_button.html.twig', {url: site_url('/'), label: 'welcome.button'|trans}) }}
+    {{ include('email/_button.html.twig', {url: site_url('/rechercher-un-professeur'), label: 'welcome.button_find_teacher'|trans, outlined: true}) }}
+    {{ include('email/_button.html.twig', {url: site_origin ~ '/user/services', label: 'welcome.button_teach'|trans, outlined: true}) }}
+{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'welcome.closing'|trans }}</p>
+{% endblock %}

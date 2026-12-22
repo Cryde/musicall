@@ -1,0 +1,14 @@
+{% extends 'email/_band_space_invitation.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'band_space_invitation_new_user.preview'|trans }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'band_space_invitation_new_user.greeting'|trans }}</p>
+    <p style="margin:0">{{ 'band_space_invitation_new_user.announcement'|trans_html(strong_tag, {inviter_username: inviter_username, band_space_name: band_space_name}) }}</p>
+    <p style="margin:0">{{ 'band_space_invitation_new_user.instruction'|trans }}</p>
+{% endblock %}
+
+{% block content %}{{ include('email/_button.html.twig', {url: invitation_url, label: 'band_space_invitation_new_user.button'|trans, width: 336}) }}{% endblock %}
+
+{% block unknown_inviter %}{{ 'band_space_invitation_new_user.unknown_inviter'|trans }}{% endblock %}

@@ -1,0 +1,14 @@
+{# What the two invitations share. Each one adds its `preview`, its `intro`, its `content` and its `unknown_inviter`. #}
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block heading %}{{ 'band_space_invitation.heading'|trans }}{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'band_space_invitation.expiry'|trans_html(strong_tag, {days: lifetime_days}) }}</p>
+    <p style="margin:0">{% block unknown_inviter %}{% endblock %}</p>
+    <p style="margin:0"><br/></p>
+    <p style="margin:0">{{ 'band_space_invitation.closing'|trans }}</p>
+{% endblock %}
+
+{% block footer %}{{ include('email/_button_fallback.html.twig', {url: invitation_url}) }}{% endblock %}

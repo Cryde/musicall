@@ -17,12 +17,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 class Contact
 {
     #[Assert\NotBlank]
-    #[Assert\Length(min: 2, minMessage: 'contact.name.too_short')]
+    #[Assert\Length(min: 2, max: 255, minMessage: 'contact.name.too_short', maxMessage: 'contact.name.too_long')]
     public string $name;
     #[Assert\NotBlank]
     #[Assert\Email(message: 'contact.email.invalid')]
+    #[Assert\Length(max: 255, maxMessage: 'contact.email.too_long')]
     public string $email;
     #[Assert\NotBlank]
-    #[Assert\Length(min: 10, minMessage: 'contact.message.too_short')]
+    #[Assert\Length(min: 10, max: 20_000, minMessage: 'contact.message.too_short', maxMessage: 'contact.message.too_long')]
     public string $message;
 }

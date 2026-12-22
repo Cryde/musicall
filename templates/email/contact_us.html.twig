@@ -1,0 +1,13 @@
+{# To the team, so in French only: its words are here rather than in the catalogue. #}
+{% extends 'email/base.html.twig' %}
+
+{% block preview %}De {{ name }}{% endblock %}
+
+{% block heading %}Contact reçu depuis MusicAll{% endblock %}
+
+{% block intro %}
+    <p style="margin:0"><strong>Nom :</strong> {{ name }}</p>
+    <p style="margin:0"><strong>Email :</strong> {{ sender_email }}</p>
+    <p style="margin:0"><strong>Message :</strong></p>
+    <p style="margin:0">{{ message|nl2br }}</p>
+{% endblock %}

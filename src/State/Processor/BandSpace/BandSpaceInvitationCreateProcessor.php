@@ -17,8 +17,8 @@ use App\Repository\UserRepository;
 use App\Security\BandSpace\BandSpaceAdminChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\BandSpaceInvitationBuilder;
-use App\Service\Mail\Brevo\BandSpace\BandSpaceInvitationExistingUserEmail;
-use App\Service\Mail\Brevo\BandSpace\BandSpaceInvitationNewUserEmail;
+use App\Service\Mail\BandSpace\BandSpaceInvitationExistingUserEmail;
+use App\Service\Mail\BandSpace\BandSpaceInvitationNewUserEmail;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -117,6 +117,7 @@ readonly class BandSpaceInvitationCreateProcessor implements ProcessorInterface
             $this->existingUserEmail->send(
                 $email,
                 $existingUser->username,
+                $currentUser->username,
                 $bandSpace->name,
                 $baseUrl . 'band/invitation/' . $invitation->token,
                 $existingUser->locale,
@@ -124,6 +125,7 @@ readonly class BandSpaceInvitationCreateProcessor implements ProcessorInterface
         } else {
             $this->newUserEmail->send(
                 $email,
+                $currentUser->username,
                 $bandSpace->name,
                 $baseUrl . 'register?invitation_token=' . $invitation->token,
                 // No account to read a locale from: the one this request resolved (RequestLocaleListener).

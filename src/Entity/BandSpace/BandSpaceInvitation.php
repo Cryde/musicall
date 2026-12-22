@@ -15,6 +15,9 @@ use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
 #[ORM\Table(name: 'band_space_invitation')]
 class BandSpaceInvitation
 {
+    /** How long an invitation can be accepted, which its email says too. */
+    public const int LIFETIME_DAYS = 7;
+
     #[ORM\Id]
     #[ORM\Column(type: Types::GUID, unique: true)]
     #[ORM\GeneratedValue(strategy: "CUSTOM")]
@@ -58,7 +61,7 @@ class BandSpaceInvitation
     public function __construct()
     {
         $this->creationDatetime = new DateTime();
-        $this->expirationDatetime = (new DateTime())->modify('+7 days');
+        $this->expirationDatetime = new DateTime(sprintf('+%d days', self::LIFETIME_DAYS));
     }
 
     /**

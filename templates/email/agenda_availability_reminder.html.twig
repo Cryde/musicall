@@ -1,0 +1,31 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ entry_title }}, {{ occurrence_label }}{% endblock %}
+
+{% block heading %}{{ 'agenda_availability_reminder.heading'|trans }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'layout.greeting'|trans({username: username}) }}</p>
+    <p style="margin:0">{{ 'agenda_availability_reminder.announcement'|trans_html(strong_tag, {actor_username: actor_username, band_space_name: band_space_name}) }}</p>
+{% endblock %}
+
+{% block content %}
+    <tr><td align="left" style="{{ text_style }};background-color:#f1f4f8;border-radius:12px;color:#1f2d3d;padding:12px 16px">
+        <strong>{{ entry_title }}</strong><br/>
+        {{ occurrence_label }}
+    </td></tr>
+    <tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
+        <p style="margin:0">{{ 'agenda_availability_reminder.instruction'|trans }}</p>
+    </td></tr>
+    {{ include('email/_button.html.twig', {url: agenda_url, label: 'agenda_availability_reminder.button'|trans}) }}
+{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'agenda_availability_reminder.closing'|trans }}</p>
+{% endblock %}
+
+{% block footer %}
+    {{ include('email/_button_fallback.html.twig', {url: agenda_url}) }}
+    {{ include('email/_opt_out.html.twig', {setting: 'notification_setting.band_agenda_reminder'|trans}) }}
+{% endblock %}

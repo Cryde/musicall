@@ -6,7 +6,7 @@ namespace App\EventSubscriber;
 
 use App\Event\MessageSentEvent;
 use App\Repository\Message\MessageThreadMetaRepository;
-use App\Service\Mail\Brevo\Message\MessageReceivedEmail;
+use App\Service\Mail\Message\MessageReceivedEmail;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;

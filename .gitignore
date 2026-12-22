@@ -17,12 +17,14 @@
 ###< symfony/phpunit-bridge ###
 hosts.yml
 
-# Runtime uploads, per feature directory. The exception is band_space/, which holds artwork that
-# ships with the application rather than anything a user uploaded: the stage plot icons live under
-# public/ on purpose, so their URLs are not fingerprinted by Vite, and they have to be versioned
-# or a fresh clone renders a picker full of broken images.
+# Runtime uploads, per feature directory. The exceptions are band_space/ and email/, which hold artwork
+# that ships with the application rather than anything a user uploaded: the stage plot icons and the banners
+# of the emails live under public/ on purpose, so their URLs are not fingerprinted by Vite, and they have
+# to be versioned or a fresh clone renders a picker full of broken images. An email already in an inbox
+# keeps asking for its banner: never move or rename a file of email/.
 /public/images/*
 !/public/images/band_space/
+!/public/images/email/
 /public/band_space_files/
 /public/message_files/
 

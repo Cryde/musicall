@@ -6,7 +6,7 @@ namespace App\Command\User;
 
 use App\Enum\User\UserEmailType;
 use App\Repository\UserRepository;
-use App\Service\Mail\Brevo\User\InactivityReminderEmail;
+use App\Service\Mail\User\InactivityReminderEmail;
 use App\Service\User\UserEmailLogService;
 use App\Service\User\UserNotificationPreferenceChecker;
 use DateTimeImmutable;
@@ -92,14 +92,12 @@ class SendInactivityReminderCommand extends Command
                 continue;
             }
 
-            $lastSeenDate = $user->lastSeenDatetime()?->format('d/m/Y') ?? 'N/A';
-
             if ($dryRun) {
                 $output->writeln(sprintf(
                     '  [DRY-RUN] Would send to: %s (%s) - last seen: %s',
                     $user->username,
                     $user->email,
-                    $lastSeenDate
+                    $user->lastSeenDatetime()?->format('d/m/Y') ?? 'N/A',
                 ));
                 $sentCount++;
                 continue;
@@ -109,7 +107,6 @@ class SendInactivityReminderCommand extends Command
                 $this->inactivityReminderEmail->send(
                     $user->email,
                     $user->username,
-                    $lastSeenDate,
                     $user->locale,
                 );
                 $this->userEmailLogService->log($user, UserEmailType::INACTIVITY_REMINDER);

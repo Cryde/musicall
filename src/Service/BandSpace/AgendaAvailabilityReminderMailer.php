@@ -7,7 +7,7 @@ namespace App\Service\BandSpace;
 use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\User;
-use App\Service\Mail\Brevo\BandSpace\AgendaAvailabilityReminderEmail;
+use App\Service\Mail\BandSpace\AgendaAvailabilityReminderEmail;
 use App\Service\User\UserNotificationPreferenceChecker;
 use DateTimeImmutable;
 use Psr\Log\LoggerInterface;
