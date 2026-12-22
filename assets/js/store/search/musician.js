@@ -7,6 +7,9 @@ export const useMusicianSearchStore = defineStore('musicianSearch', () => {
   const filters = ref(null)
   const currentPage = ref(1)
   const lastBatchSize = ref(0)
+  // What the list on screen was searched with, set together with it: the page's filters may already
+  // have moved on to a search still on its way.
+  const searched = ref({ type: null, instrument: null, location: null })
   // The filters search as they change, so two answers can cross: only the latest one shows, and the
   // caller learns whether its own did.
   let latestRequest = 0
@@ -43,6 +46,7 @@ export const useMusicianSearchStore = defineStore('musicianSearch', () => {
       announces.value = [...announces.value, ...data.member]
     } else {
       announces.value = data.member
+      searched.value = { type, instrument, location }
     }
     lastBatchSize.value = data.member.length
     currentPage.value = page
@@ -76,6 +80,7 @@ export const useMusicianSearchStore = defineStore('musicianSearch', () => {
     announces: readonly(announces),
     filters: readonly(filters),
     currentPage: readonly(currentPage),
-    lastBatchSize: readonly(lastBatchSize)
+    lastBatchSize: readonly(lastBatchSize),
+    searched: readonly(searched)
   }
 })

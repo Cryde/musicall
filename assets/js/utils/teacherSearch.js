@@ -97,7 +97,8 @@ export function teacherFiltersFromUrlQuery(query, instruments) {
 // starting with one aspirate it (« de harpe », « de hautbois »).
 const ELIDED = /^[aeiouyàâäéèêëîïôöùûü]/i
 
-function afterDe(word, locale) {
+/** « de basse », « d'orgue » in French; the word alone in another language. */
+export function afterDe(word, locale) {
   if (!locale.startsWith('fr')) return word
   return ELIDED.test(word) ? `d'${word}` : `de ${word}`
 }

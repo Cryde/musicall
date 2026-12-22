@@ -332,6 +332,21 @@
                 <template #sought><strong class="text-surface-900 dark:text-surface-0">{{ guidedSought }}</strong></template>
             </i18n-t>
         </p>
+        <!-- Every ad is far from the city: said before the list, with the ad to post instead (#1562). -->
+        <section
+            v-else-if="isNobodyNearby"
+            :class="['flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:mt-6 p-5 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 transition-opacity', isRefreshing && 'opacity-60']"
+            aria-labelledby="nobody-nearby-title"
+        >
+            <h2 id="nobody-nearby-title" class="m-0 text-lg font-semibold text-surface-900 dark:text-surface-0">{{ nobodyNearbyText }}</h2>
+            <Button
+                :label="t('search.musician.create_announce_with_criteria')"
+                icon="pi pi-megaphone"
+                severity="success"
+                class="shrink-0 max-md:w-full"
+                @click="handleOpenAnnounceModalFromSearch"
+            />
+        </section>
         <div v-else-if="hasActiveFilters" class="flex flex-wrap items-center justify-end gap-4 md:mt-6">
             <Button
                 :label="t('search.musician.create_announce_from_search')"
@@ -349,21 +364,24 @@
             :aria-busy="isRefreshing"
             @click.capture="autoRun.settleNow()"
         >
-            <MusicianAnnounceBlockItem
-                v-for="announce in musicianSearchStore.announces"
-                :key="announce.id"
-                :announce-id="announce.id"
-                :type="announce.type"
-                :user="announce.user"
-                :styles="announce.styles"
-                :location_name="announce.location_name"
-                :distance="announce.distance"
-                :note="announce.note"
-                :instrument="announce.instrument.name"
-                :languages="announce.languages"
-                :highlighted-styles="isGuided ? selectedStyles.map((style) => style.name) : []"
-                from="search"
-            />
+            <template v-for="(announces, group) in announcesByDistance" :key="group">
+                <h2 v-if="group === 'far' && announces.length > 0" class="col-span-full m-0 max-md:mt-2 text-lg font-semibold text-surface-900 dark:text-surface-0">{{ t('search.musician.further_away') }}</h2>
+                <MusicianAnnounceBlockItem
+                    v-for="announce in announces"
+                    :key="announce.id"
+                    :announce-id="announce.id"
+                    :type="announce.type"
+                    :user="announce.user"
+                    :styles="announce.styles"
+                    :location_name="announce.location_name"
+                    :distance="announce.distance"
+                    :note="announce.note"
+                    :instrument="announce.instrument.name"
+                    :languages="announce.languages"
+                    :highlighted-styles="isGuided ? selectedStyles.map((style) => style.name) : []"
+                    from="search"
+                />
+            </template>
             <GuidedSignupCard v-if="showGuidedSignup" :headline="guidedSignupHeadline" />
         </div>
 
@@ -441,11 +459,13 @@ import {
 } from '../../composables/useAnnounceDraft.js'
 import { useContactDraftResumer } from '../../composables/useContactDraft.js'
 import { useUrlFilters } from '../../composables/useUrlFilters.js'
+import { TYPES_ANNOUNCE_MUSICIAN } from '../../constants/types.js'
 import { lastNavigationRestoredScroll } from '../../router/scrollPosition.js'
 import { useInstrumentStore } from '../../store/attribute/instrument.js'
 import { useStyleStore } from '../../store/attribute/style.js'
 import { useMusicianSearchStore } from '../../store/search/musician.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
+import { splitByDistance } from '../../utils/announceDistance.js'
 import { isAnnounceLanguage, languageName, languageOptions } from '../../utils/announceLanguages.js'
 import {
   DEFAULT_RADIUS,
@@ -453,6 +473,7 @@ import {
   signupHeadline,
   soughtLabel
 } from '../../utils/guidedSearch.js'
+import { nobodyNearbyTitle } from '../../utils/nobodyNearby.js'
 import { profileCity } from '../../utils/profileLocation.js'
 import { needsReveal } from '../../utils/revealTarget.js'
 import { createSearchAutoRun } from '../../utils/searchAutoRun.js'
@@ -737,6 +758,27 @@ const showLoadMoreButton = computed(() => {
     return musicianSearchStore.lastBatchSize >= 12
   }
   return musicianSearchStore.lastBatchSize >= 4
+})
+
+// --- Near and far (#1562) --------------------------------------------------------------------------
+
+// The guided mode bounds the distance itself, so its list stays in one piece.
+const announcesByDistance = computed(() =>
+  isGuided.value
+    ? { near: musicianSearchStore.announces, far: [] }
+    : splitByDistance(musicianSearchStore.announces)
+)
+const isNobodyNearby = computed(
+  () => announcesByDistance.value.near.length === 0 && announcesByDistance.value.far.length > 0
+)
+// From what the list was searched with, not from the filters, which may have changed since.
+const nobodyNearbyText = computed(() => {
+  const { type, instrument, location } = musicianSearchStore.searched
+  return nobodyNearbyTitle({
+    lookingForBand: type === TYPES_ANNOUNCE_MUSICIAN,
+    instrument: instrumentStore.instruments.find(({ id }) => id === instrument),
+    city: location
+  })
 })
 
 // --- Guided mode (#1084) ---------------------------------------------------------------------------

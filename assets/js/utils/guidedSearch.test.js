@@ -41,6 +41,24 @@ describe('pluralMusicianName', () => {
   it('leaves a word already plural as it is', () => {
     assert.equal(pluralMusicianName('Choeurs'), 'choeurs')
   })
+
+  it('keeps the capitals of « DJ »', () => {
+    assert.equal(pluralMusicianName('DJ'), 'DJs')
+  })
+
+  describe('in English', () => {
+    afterEach(() => {
+      i18n.global.locale.value = 'fr'
+    })
+
+    it('puts the last word in the plural', () => {
+      i18n.global.locale.value = 'en'
+
+      assert.equal(pluralMusicianName('Banjo player'), 'banjo players')
+      assert.equal(pluralMusicianName('Double bassist'), 'double bassists')
+      assert.equal(pluralMusicianName('Drummer'), 'drummers')
+    })
+  })
 })
 
 describe('texts', () => {
