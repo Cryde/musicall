@@ -1,0 +1,12 @@
+# The emails we write ourselves (#1557), ICU syntax. Rendered in the recipient's locale, never the request's.
+layout.button_fallback: "Si le bouton ne fonctionne pas, copie ce lien dans ton navigateur :"
+layout.signature: "L'équipe MusicAll"
+reset_password.button: "Réinitialiser mon mot de passe"
+reset_password.closing: "À bientôt ! 🎵"
+reset_password.expiry: "⏱️ Ce lien expire dans <strong>{minutes} minutes</strong>."
+reset_password.greeting: "Hey {username},"
+reset_password.heading: "Mot de passe oublié ? 🔐"
+reset_password.instruction: "Pas de panique ! Clique sur le bouton ci-dessous pour choisir un nouveau mot de passe."
+reset_password.not_requested: "Tu n'as pas fait cette demande ? Ignore simplement cet email, ton compte est en sécurité."
+reset_password.preview: "Lien valable {minutes} minutes"
+reset_password.subject: "Réinitialise ton mot de passe"

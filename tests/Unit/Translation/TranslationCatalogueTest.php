@@ -9,14 +9,15 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Best effort checks on the backend catalogues, the PHP twin of assets/js/i18n/fr.test.js. Keys are
- * found by pattern in src/, comments left out, so a key built at runtime is invisible here: keep every
- * key a literal. English is checked against French from the files, not through the translator.
+ * found by pattern in src/ and templates/, comments left out, so a key built at runtime is invisible here:
+ * keep every key a literal. English is checked against French from the files, not through the translator.
  */
 class TranslationCatalogueTest extends TestCase
 {
     private const string PROJECT_DIR = __DIR__ . '/../../..';
     private const string MESSAGES = 'messages+intl-icu.fr.yaml';
     private const string VALIDATORS = 'validators.fr.yaml';
+    private const string EMAILS = 'emails+intl-icu.fr.yaml';
     private const string REFERENCE = 'reference+intl-icu.fr.yaml';
     private const string KEY = '[a-z0-9_]+(?:\.[a-z0-9_]+)+';
 
@@ -69,7 +70,7 @@ class TranslationCatalogueTest extends TestCase
     private static ?array $sources = null;
 
     /**
-     * One key per line, sorted: every area adds keys to these two files at once, and sorted single lines
+     * One key per line, sorted: every area adds keys to these files at once, and sorted single lines
      * merge. A domain owned by one feature (push) may group its keys as it likes.
      */
     #[DataProvider('sharedCatalogues')]
@@ -149,22 +150,22 @@ class TranslationCatalogueTest extends TestCase
     }
 
     #[DataProvider('catalogues')]
-    public function test_every_key_is_used_in_src(string $file): void
+    public function test_every_key_is_used(string $file): void
     {
         preg_match_all('/[\'"](' . self::KEY . ')[\'"]/', implode("\n", self::sources()), $matches);
         $literals = array_flip($matches[1]);
 
         $unused = array_keys(array_diff_key(self::load($file), $literals));
 
-        self::assertSame([], $unused, $file . ' holds keys that nothing in src/ uses');
+        self::assertSame([], $unused, $file . ' holds keys that nothing in src/ or templates/ uses');
     }
 
     /**
      * Every literal in a namespace the catalogues use is a key, and it is in the catalogue of whatever
      * reads it: `validators` for the validator, `messages` for an exception, and the domain a file names
-     * (`'push'`) for the other keys of that file.
+     * (`'push'`, or a template's `trans_default_domain 'emails'`) for the other keys of that file.
      */
-    public function test_every_key_in_src_is_in_the_catalogue_that_reads_it(): void
+    public function test_every_key_is_in_the_catalogue_that_reads_it(): void
     {
         $catalogues = [];
         foreach (self::catalogueFiles() as $file) {
@@ -302,8 +303,9 @@ class TranslationCatalogueTest extends TestCase
      */
     public static function sharedCatalogues(): iterable
     {
-        foreach ([self::MESSAGES, self::VALIDATORS, self::englishOf(self::MESSAGES), self::englishOf(self::VALIDATORS)] as $file) {
+        foreach ([self::MESSAGES, self::VALIDATORS, self::EMAILS] as $file) {
             yield $file => [$file];
+            yield self::englishOf($file) => [self::englishOf($file)];
         }
     }
 
@@ -341,10 +343,11 @@ class TranslationCatalogueTest extends TestCase
     }
 
     /**
-     * Each key literal in src/ (repositories aside) with the catalogues that may hold it. An exception
-     * or a constraint reads it from its own catalogue, wherever the key is written or wherever the
+     * Each key literal in src/ (repositories aside) and templates/ with the catalogues that may hold it. An
+     * exception or a constraint reads it from its own catalogue, wherever the key is written or wherever the
      * constant holding it is used. Any other key is read from the domain its file names, if any
-     * (`private const string DOMAIN = 'push'`), else from the catalogue its path implies.
+     * (`DOMAIN = 'push'`, `trans_default_domain 'emails'`, or the argument after the parameters of a
+     * `trans()`), else from the catalogue its path implies.
      *
      * @return list<array{string, string, list<string>}> path, key, catalogue files
      */
@@ -365,7 +368,7 @@ class TranslationCatalogueTest extends TestCase
         foreach ($sources as $path => $code) {
             $namedDomains = array_values(array_filter(
                 $otherDomains,
-                static fn (string $domain): bool => preg_match('/[\'"]' . preg_quote($domain, '/') . '[\'"]/', $code) === 1,
+                static fn (string $domain): bool => preg_match('/(?:DOMAIN = |trans_default_domain |\], )[\'"]' . preg_quote($domain, '/') . '[\'"]/', $code) === 1,
                 ARRAY_FILTER_USE_KEY,
             ));
             preg_match_all($literal, $code, $matches, PREG_OFFSET_CAPTURE);
@@ -590,8 +593,8 @@ class TranslationCatalogueTest extends TestCase
     }
 
     /**
-     * Every PHP file of src/, by path from the project root, with its comments removed so a key quoted
-     * in a docblock neither counts as used nor as handed to anything.
+     * Every PHP file of src/ and every Twig template, by path from the project root, with its comments
+     * removed so a key quoted in one neither counts as used nor as handed to anything.
      *
      * @return array<string, string>
      */
@@ -615,6 +618,11 @@ class TranslationCatalogueTest extends TestCase
                 }
             }
             $sources[substr($file->getPathname(), strlen($root))] = $code;
+        }
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . 'templates')) as $file) {
+            if ($file->isFile() && $file->getExtension() === 'twig') {
+                $sources[substr($file->getPathname(), strlen($root))] = (string) preg_replace('/\{#.*?#\}/s', '', (string) file_get_contents($file->getPathname()));
+            }
         }
         ksort($sources);
 

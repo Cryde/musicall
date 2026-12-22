@@ -1,0 +1,12 @@
+# The emails we write ourselves (#1557), ICU syntax. Same keys as emails+intl-icu.fr.yaml.
+layout.button_fallback: "If the button doesn't work, copy this link into your browser:"
+layout.signature: "The MusicAll team"
+reset_password.button: "Reset my password"
+reset_password.closing: "See you soon! 🎵"
+reset_password.expiry: "⏱️ This link expires in <strong>{minutes} minutes</strong>."
+reset_password.greeting: "Hey {username},"
+reset_password.heading: "Forgot your password? 🔐"
+reset_password.instruction: "No worries! Click the button below to choose a new password."
+reset_password.not_requested: "Didn't ask for this? Just ignore this email, your account is safe."
+reset_password.preview: "Link valid for {minutes} minutes"
+reset_password.subject: "Reset your password"
