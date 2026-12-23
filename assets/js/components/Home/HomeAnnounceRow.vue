@@ -15,7 +15,7 @@
         <span class="line-clamp-2 text-[15px] leading-snug font-semibold text-surface-900 dark:text-surface-0">
           {{ announceHeadline(announce) }}
         </span>
-        <span class="truncate text-[13px] text-surface-600 dark:text-surface-300">{{ meta }}</span>
+        <HomeAnnouncePlace :text="meta" :distance="announce.distance" class="text-[13px] text-surface-600 dark:text-surface-300" />
       </span>
     </component>
     <Button
@@ -45,9 +45,11 @@ import {
   canContactAnnounceAuthor
 } from '../../utils/homeSearch.js'
 import HomeAnnounceAvatar from './HomeAnnounceAvatar.vue'
+import HomeAnnouncePlace from './HomeAnnouncePlace.vue'
 
 /**
- * An announce as one line of the homepage list on a phone: what is sought, then who, where and when.
+ * An announce as one line of the homepage list on a phone: what is sought, then who, where and when,
+ * or how far when it was searched around a city, as the search gives no date.
  * The card's styles, note and report stay on the search page, one tap away through « Tout voir ».
  */
 const props = defineProps({

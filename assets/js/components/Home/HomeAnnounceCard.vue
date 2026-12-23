@@ -58,7 +58,7 @@
     >
       <span class="flex items-center gap-1.5 text-sm text-surface-600 dark:text-surface-300 min-w-0">
         <i class="pi pi-map-marker text-xs" aria-hidden="true" />
-        <span class="truncate">{{ announce.location_name }}</span>
+        <HomeAnnouncePlace :text="announce.location_name" :distance="announce.distance" />
       </span>
       <div class="flex shrink-0 items-center gap-1">
         <Button
@@ -104,6 +104,7 @@ import AnnounceNoteButton from '../Announce/AnnounceNoteButton.vue'
 import ReportButton from '../Report/ReportButton.vue'
 import UserName from '../User/UserName.vue'
 import HomeAnnounceAvatar from './HomeAnnounceAvatar.vue'
+import HomeAnnouncePlace from './HomeAnnouncePlace.vue'
 
 /** One musician announce as the homepage shows it (#1074); `compact` is the hero's preview. */
 const props = defineProps({

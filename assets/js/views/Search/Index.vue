@@ -465,7 +465,7 @@ import { useInstrumentStore } from '../../store/attribute/instrument.js'
 import { useStyleStore } from '../../store/attribute/style.js'
 import { useMusicianSearchStore } from '../../store/search/musician.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
-import { splitByDistance } from '../../utils/announceDistance.js'
+import { areAllFar, splitByDistance } from '../../utils/announceDistance.js'
 import { isAnnounceLanguage, languageName, languageOptions } from '../../utils/announceLanguages.js'
 import {
   DEFAULT_RADIUS,
@@ -768,9 +768,7 @@ const announcesByDistance = computed(() =>
     ? { near: musicianSearchStore.announces, far: [] }
     : splitByDistance(musicianSearchStore.announces)
 )
-const isNobodyNearby = computed(
-  () => announcesByDistance.value.near.length === 0 && announcesByDistance.value.far.length > 0
-)
+const isNobodyNearby = computed(() => !isGuided.value && areAllFar(musicianSearchStore.announces))
 // From what the list was searched with, not from the filters, which may have changed since.
 const nobodyNearbyText = computed(() => {
   const { type, instrument, location } = musicianSearchStore.searched

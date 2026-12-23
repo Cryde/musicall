@@ -157,6 +157,7 @@ import { useIsBelowMd } from '../../composables/useIsPhone.js'
 import { displayName } from '../../helper/user/displayName.js'
 import { separator } from '../../i18n/formatLocale.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
+import { announceDistanceLabel } from '../../utils/announceDistance.js'
 import { languageListLabel } from '../../utils/announceLanguages.js'
 import { getAvatarStyle } from '../../utils/avatar.js'
 import { MAX_VISIBLE_STYLES } from '../../utils/styles.js'
@@ -228,11 +229,7 @@ const profileRoute = computed(() => {
   return route
 })
 
-const formattedDistance = computed(() => {
-  if (!props.distance) return ''
-  const dist = Number(props.distance)
-  return dist < 10 ? `${dist.toFixed(1)} km` : `${Math.round(dist)} km`
-})
+const formattedDistance = computed(() => announceDistanceLabel(props.distance))
 
 // A visitor writes too (#1306): « Envoyer » asks them to sign in, and the search page gives the message back.
 function handleContact() {

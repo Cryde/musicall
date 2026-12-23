@@ -56,6 +56,10 @@
       </template>
     </i18n-t>
 
+    <p v-if="isNobodyNearby" class="m-0 font-semibold text-surface-900 dark:text-surface-0">
+      {{ noAnnounceNearbyText(city.name) }}
+    </p>
+
     <!-- A phone gets lines rather than cards, as on the visitor's homepage. -->
     <HomePhoneList
       v-if="isPhone"
@@ -97,8 +101,14 @@ import musicianProfileApi from '../../../api/user/musicianProfile.js'
 import profileApi from '../../../api/user/profile.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
+import { areAllFar } from '../../../utils/announceDistance.js'
 import { LOOKING_FOR_BAND, musicianSearchRoute } from '../../../utils/homeSearch.js'
-import { announceCriteriaFor, searchResultAsAnnounce } from '../../../utils/memberHome.js'
+import {
+  announceCriteriaFor,
+  announcesToShow,
+  memberAnnouncesTitle
+} from '../../../utils/memberHome.js'
+import { noAnnounceNearbyText } from '../../../utils/nobodyNearby.js'
 import { profileCity } from '../../../utils/profileLocation.js'
 import AnnounceCardSkeleton from '../../Skeleton/AnnounceCardSkeleton.vue'
 import HomeAnnounceCard from '../HomeAnnounceCard.vue'
@@ -135,13 +145,15 @@ const criteria = ref(null)
 const city = ref(null)
 const isChangingCity = ref(false)
 const announces = ref([])
+const isNobodyNearby = computed(() => areAllFar(announces.value))
 
-const title = computed(() => {
-  if (criteria.value) return t('home.member.announces.title_for_you')
-  return city.value
-    ? t('home.member.announces.title_near')
-    : t('home.member.announces.title_latest')
-})
+const title = computed(() =>
+  memberAnnouncesTitle({
+    criteria: criteria.value,
+    city: city.value,
+    isNobodyNearby: isNobodyNearby.value
+  })
+)
 
 const phoneCount = computed(() => Math.min(props.limit, PHONE_ANNOUNCES))
 const phoneAnnounces = computed(() => announces.value.slice(0, phoneCount.value))
@@ -167,27 +179,30 @@ const allAnnouncesRoute = computed(() => {
   }
 })
 
-onMounted(async () => {
-  try {
+onMounted(() =>
+  show(async () => {
     const [musicianProfile, profile] = await Promise.all([loadMusicianProfile(), loadProfile()])
     criteria.value = announceCriteriaFor(musicianProfile)
     city.value = profileCity(profile)
-    announces.value = criteria.value || city.value ? await loadMatching() : await loadLatest()
-  } catch {
-    announces.value = []
-  } finally {
-    isLoading.value = false
-  }
-})
+    return criteria.value || city.value ? loadMatching() : loadLatest()
+  })
+)
 
-async function handleCitySaved(savedCity) {
+function handleCitySaved(savedCity) {
   city.value = savedCity
   isChangingCity.value = false
+  return show(loadMatching)
+}
+
+// Never two at once: the city can only be saved once the list is there. What was far from the
+// previous city is dropped first, as it says nothing about the new one.
+async function show(load) {
   isLoading.value = true
+  announces.value = []
   try {
-    announces.value = await loadMatching()
+    announces.value = await load()
   } catch {
-    announces.value = []
+    // The block reads as empty.
   } finally {
     isLoading.value = false
   }
@@ -224,7 +239,7 @@ async function loadMatching() {
     landing: true,
     page: 1
   })
-  return data.member.slice(0, props.limit).map(searchResultAsAnnounce)
+  return announcesToShow(data.member, props.limit)
 }
 
 async function loadLatest() {

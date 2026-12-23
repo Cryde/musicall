@@ -223,6 +223,7 @@
       "title_for_you": "Annonces pour toi",
       "title_near": "Annonces près de chez toi",
       "title_latest": "Dernières annonces",
+      "none_nearby": "Pas encore d'annonce à moins de {km} km {city}",
       "criteria_aria_label": "Groupes cherchant : {instrument}. Modifier mon profil musicien",
       "criteria": "Groupes cherchant : {instrument} · Modifier",
       "city_aria_label": "Autour de {city}. Changer de ville",

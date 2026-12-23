@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { FAR_DISTANCE_KM, splitByDistance } from './announceDistance.js'
+import {
+  announceDistanceLabel,
+  areAllFar,
+  FAR_DISTANCE_KM,
+  splitByDistance
+} from './announceDistance.js'
 
 const ad = (id, distance) => ({ id, distance })
 
@@ -51,5 +56,32 @@ describe('splitByDistance', () => {
 
   it('has two empty groups for an empty list', () => {
     assert.deepEqual(splitByDistance([]), { near: [], far: [] })
+  })
+})
+
+describe('areAllFar', () => {
+  it('is true only when there are ads and none is near', () => {
+    assert.equal(areAllFar([ad('a', 101), ad('b', 700)]), true)
+    assert.equal(areAllFar([ad('a', 100), ad('b', 700)]), false)
+    assert.equal(areAllFar([]), false)
+  })
+
+  it('is false for ads without a distance, searched without a city', () => {
+    assert.equal(areAllFar([{ id: 'a' }, ad('b', null)]), false)
+  })
+})
+
+describe('announceDistanceLabel', () => {
+  it('keeps a decimal under 10 km, and rounds past it', () => {
+    assert.equal(announceDistanceLabel(4.23), '4.2 km')
+    assert.equal(announceDistanceLabel(10), '10 km')
+    assert.equal(announceDistanceLabel(711.6), '712 km')
+    assert.equal(announceDistanceLabel('42.5'), '43 km')
+  })
+
+  it('says nothing without a distance, or at the very same point', () => {
+    assert.equal(announceDistanceLabel(undefined), '')
+    assert.equal(announceDistanceLabel(null), '')
+    assert.equal(announceDistanceLabel(0), '')
   })
 })
