@@ -173,6 +173,11 @@
       "dismiss": "Don't show again"
     }
   },
+  "alone": {
+    "title": "Invite the band",
+    "text": "It's just you here for now.",
+    "how": "Invite the other members, one at a time or separated by a comma."
+  },
   "home": {
     "members": "{count} member | {count} members",
     "other_bands": "{count} other band | {count} other bands",
@@ -348,6 +353,7 @@
     "invite_refused": "{target}: {reason}",
     "invite_limit_reached": "Too many invitations sent in a short time. Try again in an hour.",
     "unknown_user": "a user",
+    "pending_names": "Pending invitation: {names} | Pending invitations: {names}",
     "cancel_invitation_message": "Cancel the invitation sent to {target}?",
     "cancel_invitation_header": "Confirm cancellation",
     "no": "No",

@@ -2,6 +2,7 @@
   <div class="flex flex-col gap-4">
     <BandHomeHeader :member-count="members.data?.length ?? 0" />
     <HowToVideoLink name="band_space_overview" placement="band_home" class="self-start -ml-2.5" />
+    <slot />
 
     <BandHomeNextDate
       :band-space-id="bandSpaceId"
@@ -34,10 +35,8 @@ import bandSpaceFilesApi from '../../../api/bandSpace/band-space-files.js'
 import bandSpaceFinanceApi from '../../../api/bandSpace/band-space-finance.js'
 import bandSpaceNotesApi from '../../../api/bandSpace/band-space-notes.js'
 import bandSpaceSetlistsApi from '../../../api/bandSpace/band-space-setlists.js'
-import bandSpaceSettingsApi from '../../../api/bandSpace/band-space-settings.js'
 import bandSpaceTasksApi from '../../../api/bandSpace/band-space-tasks.js'
 import bandSpaceTechRidersApi from '../../../api/bandSpace/band-space-tech-riders.js'
-import { useBandSpaceNavigation } from '../../../composables/useBandSpaceNavigation.js'
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { BAND_SPACE_ROUTES, RIDER_TESTER_ONLY } from '../../../constants/bandSpace.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
@@ -65,17 +64,19 @@ import MobileAppWidget from './MobileAppWidget.vue'
 /**
  * The dashboard below `lg`, where the sidebar is hidden: the Android app's band home (screen 01 of
  * Cryde/musicall-app). The band, its next date and its chat, then one tile per module saying what is
- * going on in it. Each tile reads its own sources, so a request that fails costs that tile only.
+ * going on in it. Each tile reads its own sources, so a request that fails costs that tile only. The
+ * slot is for what comes first, under the band's name.
  */
 const props = defineProps({
-  bandSpaceId: { type: String, required: true }
+  bandSpaceId: { type: String, required: true },
+  /** The dashboard's own reads, from `useBandSpaceResource`; `invitations` holds none for a plain member. */
+  members: { type: Object, required: true },
+  invitations: { type: Object, required: true }
 })
 
 const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
-const { currentSpace } = useBandSpaceNavigation()
 
-const isAdmin = computed(() => currentSpace.value?.role === 'admin')
 // As the sidebar: a module merged but not yet announced shows to testers only.
 const showsRiders = computed(() => !RIDER_TESTER_ONLY || userSecurityStore.isTester)
 
@@ -158,17 +159,6 @@ const notes = useBandSpaceResource({
   bandSpaceId: spaceId,
   modules: ['notes'],
   load: (id) => bandSpaceNotesApi.getNotes(id)
-})
-const members = useBandSpaceResource({
-  bandSpaceId: spaceId,
-  modules: ['settings'],
-  load: (id) => bandSpaceSettingsApi.getMembers(id)
-})
-const invitations = useBandSpaceResource({
-  bandSpaceId: spaceId,
-  modules: ['settings'],
-  load: (id) => bandSpaceSettingsApi.getInvitations(id),
-  enabled: isAdmin
 })
 
 const upcoming = computed(() => (agenda.data ? upcomingDates(agenda.data.items, now.value) : []))
@@ -263,8 +253,8 @@ const tiles = computed(() =>
       BAND_SPACE_ROUTES.PARAMETERS,
       'pi-users',
       t('band_space.settings.section.members'),
-      [members, invitations],
-      () => memberStatus(members.data ?? [], isAdmin.value ? invitations.data : null),
+      [props.members, props.invitations],
+      () => memberStatus(props.members.data ?? [], props.invitations.data),
       { section: 'members' }
     )
   ].filter(Boolean)

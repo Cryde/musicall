@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { readonly, ref } from 'vue'
 import bandSpaceSettingsApi from '../../api/bandSpace/band-space-settings.js'
+import { withInvitation } from '../../utils/bandSpaceInvitation.js'
 import { useBandSpaceStore } from './bandSpace.js'
 
 export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => {
@@ -57,9 +58,8 @@ export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => 
     }
   }
 
-  // A live refetch may already list it.
   function addInvitation(invitation) {
-    invitations.value = [invitation, ...invitations.value.filter((i) => i.id !== invitation.id)]
+    invitations.value = withInvitation(invitations.value, invitation)
   }
 
   async function cancelInvitation(bandSpaceId, invitationId) {

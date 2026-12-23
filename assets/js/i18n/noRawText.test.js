@@ -31,6 +31,7 @@ const MIGRATED_PATHS = [
   'components/BandSpace/Dashboard/',
   'components/BandSpace/Files/',
   'components/BandSpace/Finance/',
+  'components/BandSpace/InviteMembersDialog.vue',
   'components/BandSpace/InviteMembersForm.vue',
   'components/BandSpace/Notes/',
   'components/BandSpace/Presentation/',

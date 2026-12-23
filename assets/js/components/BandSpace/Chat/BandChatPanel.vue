@@ -37,17 +37,29 @@
       <Button :label="t('band_space_chat.view.retry')" icon="pi pi-refresh" severity="secondary" @click="load" />
     </div>
 
-    <div v-else-if="chatStore.isLoading" class="flex-1 flex items-center justify-center p-8">
+    <div v-else-if="chatStore.isLoading || isEmptyTextUnknown" class="flex-1 flex items-center justify-center p-8">
       <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
     </div>
 
     <div
-      v-else-if="chatStore.messages.length === 0"
+      v-else-if="isChatEmpty"
       class="flex flex-col items-center justify-center flex-1 text-center p-8"
     >
       <i class="pi pi-comments text-4xl text-surface-400 dark:text-surface-500" aria-hidden="true" />
       <p class="mt-3 font-medium">{{ t('band_space_chat.view.empty_title') }}</p>
-      <p class="mt-1 text-surface-600 dark:text-surface-300">
+      <template v-if="isInviteOffered">
+        <p class="mt-1 text-surface-600 [overflow-wrap:anywhere] dark:text-surface-300">
+          {{ t('band_space.alone.text') }}
+          {{ pendingInvitations.length > 0 ? pendingInvitationsSentence(pendingInvitations) : t('band_space_chat.view.empty_alone') }}
+        </p>
+        <Button
+          :label="pendingInvitations.length > 0 ? t('band_space_chat.view.invite_other') : t('band_space.alone.title')"
+          icon="pi pi-user-plus"
+          class="mt-4"
+          @click="isInviteDialogOpen = true"
+        />
+      </template>
+      <p v-else class="mt-1 text-surface-600 dark:text-surface-300">
         {{ t('band_space_chat.view.empty_text') }}
       </p>
     </div>
@@ -84,6 +96,14 @@
         @cancel="cancelReply"
       />
     </ChatComposer>
+
+    <!-- Out of the empty chat, so someone joining or writing does not close it on an address being typed. -->
+    <InviteMembersDialog
+      v-model:visible="isInviteDialogOpen"
+      v-model:sending="isInviting"
+      :band-space-id="bandSpaceId"
+      @invited="addInvitation"
+    />
   </div>
 </template>
 
@@ -91,14 +111,17 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
+import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
+import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.js'
 import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
+import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
@@ -132,8 +155,9 @@ const settingsStore = useBandSpaceSettingsStore()
 const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
 
-// Synchronously, before the first render, so another band's conversation never flashes here.
+// Synchronously, before the first render, so another band's conversation or roster never flashes here.
 chatStore.clear()
+settingsStore.clear()
 // « Envoyer dans la discussion » from an agenda date (#1548): its card waits in the composer for a line.
 const offeredAttachment = takeChatAttachment(bandSpaceId)
 
@@ -187,6 +211,33 @@ for (const kind of ['agenda', 'task']) {
     refresh: () => chatStore.refreshCards(kind)
   })
 }
+
+const isInviteDialogOpen = ref(false)
+// Each invitation sent signals this panel too: one refetch once they are all out.
+const isInviting = ref(false)
+
+// Somebody joining or leaving: the `@` list, and whether the member is alone here.
+useBandSpaceLiveRefresh({
+  bandSpaceId,
+  modules: ['settings'],
+  refresh: () => settingsStore.loadMembers(bandSpaceId, { quiet: true }).catch(() => {}),
+  isBusy: isInviting
+})
+
+const isChatEmpty = computed(
+  () => !chatStore.loadError && !chatStore.isLoading && chatStore.messages.length === 0
+)
+
+const { isInviteOffered, isLoadingInvite, pendingInvitations, addInvitation } = useEmptyChatInvite({
+  bandSpaceId,
+  isChatEmpty,
+  members: () => settingsStore.members,
+  isBusy: isInviting
+})
+// Waits to know what the empty chat says, so one text does not replace another.
+const isEmptyTextUnknown = computed(
+  () => isChatEmpty.value && (settingsStore.isLoadingMembers || isLoadingInvite.value)
+)
 
 const onlineMembers = computed(() =>
   settingsStore.members.filter((member) => chatStore.onlineUserIds.includes(member.user_id))

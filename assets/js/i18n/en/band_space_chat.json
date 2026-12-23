@@ -181,6 +181,8 @@
     "online": "Online",
     "retry": "Try again",
     "empty_title": "No messages",
-    "empty_text": "Write the band's first message, it will stay here for everyone."
+    "empty_text": "Write the band's first message, it will stay here for everyone.",
+    "empty_alone": "Invite the other members to chat with them.",
+    "invite_other": "Invite someone else"
   }
 }

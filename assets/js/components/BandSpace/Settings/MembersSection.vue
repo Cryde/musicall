@@ -291,6 +291,7 @@ import { intlLocale } from '../../../i18n/formatLocale.js'
 import { useBandSpaceStore } from '../../../store/bandSpace/bandSpace.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
+import { invitationTarget } from '../../../utils/bandSpaceInvitation.js'
 import { userHandle } from '../../../utils/userHandle.js'
 import BottomSheet from '../../Global/BottomSheet.vue'
 import SheetAction from '../../Global/SheetAction.vue'
@@ -382,15 +383,6 @@ function formatDate(dateStr) {
     month: 'short',
     year: 'numeric'
   })
-}
-
-// An invitation made by username carries no email (#1119): it is named by that username instead.
-function invitationTarget(invitation) {
-  if (invitation.email) return invitation.email
-  // The account behind an invitation by username can be gone, leaving neither
-  return invitation.invited_username
-    ? `@${invitation.invited_username}`
-    : t('band_space.members.unknown_user')
 }
 
 function handleCancelInvitation(invitation) {
