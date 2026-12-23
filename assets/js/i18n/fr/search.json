@@ -47,6 +47,8 @@
     "create_announce_with_criteria": "Créer une annonce avec ces critères",
     "announce_visibility": "Ton annonce sera visible par tous les musiciens de la communauté",
     "create_announce_from_search": "Créer une annonce depuis cette recherche",
+    "nobody_nearby": "Pas encore {sought} à moins de {km} km {city}",
+    "further_away": "Plus loin",
     "see_more_results": "Voir plus de résultats",
     "see_more": "Voir plus",
     "error_too_many_searches": "Trop de recherches effectuées. Réessaie dans quelques minutes.",

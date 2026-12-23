@@ -47,6 +47,8 @@
     "create_announce_with_criteria": "Create an ad with these criteria",
     "announce_visibility": "Your ad will be visible to every musician in the community",
     "create_announce_from_search": "Create an ad from this search",
+    "nobody_nearby": "No {sought} within {km} km of {city} yet",
+    "further_away": "Further away",
     "see_more_results": "See more results",
     "see_more": "See more",
     "error_too_many_searches": "Too many searches. Please try again in a few minutes.",

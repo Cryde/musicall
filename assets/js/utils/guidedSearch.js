@@ -3,7 +3,7 @@
  * search. Its rules live here so they are tested without a browser.
  */
 
-import { separator } from '../i18n/formatLocale.js'
+import { forActiveLocale, separator } from '../i18n/formatLocale.js'
 import { i18n } from '../i18n/index.js'
 
 export const GUIDED_MODE = 'guided'
@@ -53,20 +53,27 @@ export function quickPicks(items, slugs) {
   return slugs.map((slug) => items.find((item) => item.slug === slug)).filter(Boolean)
 }
 
+// The word of a player's name that takes the plural: « joueurs de djembé », but "banjo players".
+const PLURAL_WORD_INDEX = { fr: 0, en: -1 }
+
+const pluralWord = (word) => (/[sxz]$/i.test(word) ? word : `${word}s`)
+// « DJ » keeps its capitals.
+const lowerCaseWord = (word) => (word === word.toUpperCase() ? word : word.toLocaleLowerCase())
+
 /**
- * « Batteur / Batteuse » as « batteurs / batteuses »: the first word of each form takes the plural,
- * so « Joueur / Joueuse de Djembé » reads « joueurs / joueuses de djembé ».
+ * « Batteur / Batteuse » as « batteurs / batteuses »: each form takes the plural, so « Joueur /
+ * Joueuse de Djembé » reads « joueurs / joueuses de djembé ».
  */
 export function pluralMusicianName(name) {
   return name
     .split(' / ')
     .map((form) => {
-      const [first, ...rest] = form.split(' ')
-      const plural = /[sxz]$/i.test(first) ? first : `${first}s`
-      return [plural, ...rest].join(' ')
+      const words = form.split(' ').map(lowerCaseWord)
+      const pluralIndex = forActiveLocale(PLURAL_WORD_INDEX)
+      words.splice(pluralIndex, 1, pluralWord(words.at(pluralIndex)))
+      return words.join(' ')
     })
     .join(' / ')
-    .toLocaleLowerCase()
 }
 
 const QUESTION_KEYS = {
