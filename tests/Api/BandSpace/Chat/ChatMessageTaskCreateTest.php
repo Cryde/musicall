@@ -266,6 +266,316 @@ class ChatMessageTaskCreateTest extends ApiTestCase
         ]);
     }
 
+    public function test_a_single_card_is_announced_in_the_singular(): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $author, '');
+        MessageAttachmentFactory::new([
+            'message' => $message,
+            'targetType' => BandSpaceSearchResultType::File,
+            'label' => 'contrat.pdf',
+        ])->create();
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'contrat.pdf',
+            'description' => "Message de chanteuse dans la discussion du groupe :\n\nPièce jointe :\n- contrat.pdf",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
+    public function test_the_task_is_written_in_english_on_the_english_site(): void
+    {
+        // The language of the page, ahead of the account's (French here). The member's own words stay theirs.
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $author, 'Faut penser à ramener le câble XLR');
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message), server: ['HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'Faut penser à ramener le câble XLR',
+            'description' => "Message from chanteuse in the band chat:\n\nFaut penser à ramener le câble XLR",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
+    public function test_a_single_card_is_announced_in_english(): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $author, '');
+        MessageAttachmentFactory::new([
+            'message' => $message,
+            'targetType' => BandSpaceSearchResultType::File,
+            'label' => 'contrat.pdf',
+        ])->create();
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message), server: ['HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'contrat.pdf',
+            'description' => "Message from chanteuse in the band chat:\n\nAttachment:\n- contrat.pdf",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
+    public function test_several_cards_are_announced_in_english(): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $author, '');
+        MessageAttachmentFactory::new([
+            'message' => $message,
+            'targetType' => BandSpaceSearchResultType::Task,
+            'label' => 'Réparer l\'ampli',
+        ])->create();
+        MessageAttachmentFactory::new([
+            'message' => $message,
+            'targetType' => BandSpaceSearchResultType::File,
+            'label' => 'contrat.pdf',
+        ])->create();
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message), server: ['HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'contrat.pdf',
+            'description' => "Message from chanteuse in the band chat:\n\nAttachments:\n- contrat.pdf\n- Réparer l'ampli",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
+    public function test_an_english_account_gets_an_english_task_without_the_header(): void
+    {
+        // What the mobile app sends: no X-Locale, so the account decides.
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com', 'locale' => 'en']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $author, 'Faut penser à ramener le câble XLR');
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'Faut penser à ramener le câble XLR',
+            'description' => "Message from chanteuse in the band chat:\n\nFaut penser à ramener le câble XLR",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
+    public function test_closed_accounts_are_named_in_the_language_of_the_task(): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com', 'deletionDatetime' => new \DateTimeImmutable('2026-09-12 10:00:00')]);
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $bassist = UserFactory::new()->asBaseUser()->create([
+            'username' => 'bassiste',
+            'email' => 'bassiste@test.com',
+            'deletionDatetime' => new \DateTimeImmutable('2026-09-12 10:00:00'),
+        ]);
+        $message = $this->message($this->channelOf($space), $author, '@[' . $bassist->id . '] ramène le câble');
+        MessageMentionFactory::new(['message' => $message, 'mentionedUser' => $bassist])->create();
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message), server: ['HTTP_X_LOCALE' => 'en']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $task = $tasks[0];
+
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => (string) $task->id,
+            'band_space_id' => (string) $space->id,
+            'title' => '@Deleted user ramène le câble',
+            'description' => "Message from Deleted user in the band chat:\n\n@Deleted user ramène le câble",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
     public function test_a_long_message_is_cut_into_the_title_and_kept_whole_in_the_description(): void
     {
         $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
