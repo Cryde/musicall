@@ -150,8 +150,7 @@
     "avatars_aria_label": "Some of our teachers",
     "view_profile": "View {username}'s profile",
     "title": "Find your music teacher",
-    "soon": "Coming soon",
-    "intro": "Our first teachers have already joined us. Search by instrument and city is on its way.",
+    "intro": "Our first teachers have already joined us. Search for yours by instrument and city.",
     "see_all": "See the teachers",
     "i_am_teacher": "I'm a teacher"
   },
@@ -189,8 +188,8 @@
     },
     "teacher": {
       "title": "Teachers",
-      "soon": "Coming soon",
-      "intro": "Search for teachers by instrument and city is coming soon.",
+      "intro": "Search for a teacher by instrument and city.",
+      "find_teacher": "Find a teacher",
       "view_profile": "View my teacher profile",
       "create_profile": "Create my teacher profile"
     },
