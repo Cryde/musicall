@@ -190,7 +190,7 @@ const navs = computed(() => [
   { label: t('menu.courses'), to: 'app_course' },
   { label: t('menu.forum'), to: 'app_forum_index' },
   // Same entry either way, but a visitor without an account is sold the module rather than sent to
-  // a login form. A member goes straight in, and app_band_index handles having no space yet.
+  // a login form. A member goes straight in, and app_band_index shows its welcome page without a space.
   //
   // While the auth check is still in flight isAuthenticated is false for everyone, including a
   // returning member, so waiting on it keeps them from being sent to the pitch for their own module.

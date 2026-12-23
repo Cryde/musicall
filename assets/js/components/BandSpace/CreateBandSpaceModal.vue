@@ -2,12 +2,33 @@
   <Dialog
     v-model:visible="isVisible"
     modal
-    :header="t('band_space.selector.create')"
+    :header="createdSpace ? t('band_space.create_modal.invite_title') : t('band_space.selector.create')"
     :style="{ width: '25rem' }"
-    :closable="!bandSpaceStore.isCreating"
-    :closeOnEscape="!bandSpaceStore.isCreating"
+    :closable="!isBusy"
+    :closeOnEscape="!isBusy"
   >
-    <form @submit.prevent="handleSubmit">
+    <div v-if="createdSpace" class="flex flex-col gap-4">
+      <p class="m-0 text-surface-600 dark:text-surface-300 [overflow-wrap:anywhere]">
+        {{ t('band_space.create_modal.invite_intro', { name: createdSpace.name }) }}
+      </p>
+      <InviteMembersForm
+        ref="inviteForm"
+        v-model:sending="isInviting"
+        :band-space-id="createdSpace.id"
+        keep-sent
+        @invited="hasInvited = true"
+      />
+      <div class="flex justify-end mt-4">
+        <Button
+          type="button"
+          :label="hasInvited ? t('band_space.create_modal.invite_done') : t('band_space.create_modal.invite_later')"
+          :severity="hasInvited ? undefined : 'secondary'"
+          :disabled="isInviting"
+          @click="close"
+        />
+      </div>
+    </div>
+    <form v-else @submit.prevent="handleSubmit">
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
           <label for="bandSpaceName" class="font-medium">{{ t('band_space.create_modal.name_label') }}</label>
@@ -26,7 +47,7 @@
             type="button"
             :label="t('band_space.common.cancel')"
             severity="secondary"
-            @click="handleClose"
+            @click="close"
             :disabled="bandSpaceStore.isCreating"
           />
           <Button
@@ -46,11 +67,16 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBandSpaceStore } from '../../store/bandSpace/bandSpace.js'
+import InviteMembersForm from './InviteMembersForm.vue'
 
-const emit = defineEmits(['created'])
+/**
+ * Two steps in one dialog (#1563): the name creates the space, since an invitation needs one to exist, then the
+ * member invites the band. `finished` comes once, with the new space, however the second step is left.
+ */
+const emit = defineEmits(['finished'])
 
 const bandSpaceStore = useBandSpaceStore()
 const toast = useToast()
@@ -59,31 +85,45 @@ const { t } = useI18n()
 const name = ref('')
 const error = ref('')
 
+// The space just created, which puts the dialog on its second step.
+const createdSpace = ref(null)
+const inviteForm = useTemplateRef('inviteForm')
+const isInviting = ref(false)
+const hasInvited = ref(false)
+const isBusy = computed(() => bandSpaceStore.isCreating || isInviting.value)
+
 const isVisible = computed({
   get: () => bandSpaceStore.isCreateModalOpen,
   set: (value) => {
     if (!value) {
-      bandSpaceStore.closeCreateModal()
+      close()
     }
   }
 })
 
-// Immediate because /band-space opens the modal before navigating, so it can already be open when
-// the band layout mounts this component. The name too: a create resumed after sign-in can prefill a
-// dialog the band layout has just opened empty.
+// Immediate because the pages outside the band layout open the dialog before navigating, so it can already be
+// open when the layout mounts this component. The name too: a create resumed after sign-in can prefill a dialog
+// the member has already opened.
 watch(
   () => [isVisible.value, bandSpaceStore.createModalName],
   ([visible]) => {
     if (visible) {
       name.value = bandSpaceStore.createModalName
       error.value = ''
+      createdSpace.value = null
+      hasInvited.value = false
     }
   },
   { immediate: true }
 )
 
-function handleClose() {
+// The step is reset on opening, not here, so the dialog does not show the first one again as it fades out.
+function close() {
+  if (!isVisible.value) return
   bandSpaceStore.closeCreateModal()
+  if (createdSpace.value) {
+    emit('finished', createdSpace.value)
+  }
 }
 
 async function handleSubmit() {
@@ -96,14 +136,15 @@ async function handleSubmit() {
 
   try {
     const newSpace = await bandSpaceStore.createBandSpace(name.value.trim())
-    bandSpaceStore.closeCreateModal()
     toast.add({
       severity: 'success',
       summary: t('band_space.create_modal.created_summary'),
       detail: t('band_space.create_modal.created_detail', { name: newSpace.name }),
       life: 3000
     })
-    emit('created', newSpace)
+    createdSpace.value = newSpace
+    await nextTick()
+    inviteForm.value?.focus()
   } catch (e) {
     // Use field-specific error if available, otherwise use aggregated message
     const fieldError = e.violationsByField?.name?.[0]?.message

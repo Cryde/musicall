@@ -8,8 +8,8 @@ export const BAND_SPACE_CREATE_ACTION = 'band_space.create'
 
 /**
  * The pending action of a visitor creating a space from `route`. It resumes where they come back to: the band
- * layout, whose dialog reopens on its own, or a deep link the page was handed, where it is only offered, since
- * the member came back for that page.
+ * layout, where it reopens the dialog at once, or a deep link the page was handed, where it is only offered,
+ * since the member came back for that page.
  *
  * @param {string} name what the visitor typed, possibly nothing
  * @param {{query?: Record<string, unknown>}} route the page the visitor started on

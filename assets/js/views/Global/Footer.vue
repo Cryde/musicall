@@ -71,6 +71,7 @@
             :key="link.label"
             :to="link.to"
             :class="link.isAction ? actionLinkClass : linkClass"
+            @click="link.onClick"
           >
             {{ link.label }}
           </RouterLink>
@@ -120,6 +121,7 @@ import { useRouter } from 'vue-router'
 import MobileAppBadges from '../../components/MobileApp/MobileAppBadges.vue'
 import { useKeepAnnounceDraft } from '../../composables/useAnnounceDraft.js'
 import { useIsPhone } from '../../composables/useIsPhone.js'
+import { useBandSpaceCreateLink } from '../../composables/useStartBandSpaceCreate.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { offersMobileApp } from '../../utils/mobileApp.js'
 
@@ -135,6 +137,7 @@ const socialButtonClass =
 
 const { t } = useI18n()
 const isPhone = useIsPhone()
+const openCreateDialogOnFollow = useBandSpaceCreateLink()
 
 // The link groups unfolded on a phone, by position: each folds on its own.
 const openColumns = ref(new Set())
@@ -197,8 +200,13 @@ const columns = computed(() => [
       { label: t('footer.band_space.chat'), to: bandSpaceModule('chat') },
       { label: t('footer.band_space.setlists'), to: bandSpaceModule('setlists') },
       { label: t('footer.band_space.finances'), to: bandSpaceModule('finances') },
-      // app_band_index sends a visitor to the presentation and a member to their space.
-      { label: t('footer.band_space.create'), to: { name: 'app_band_index' }, isAction: true }
+      // A member gets the create dialog there; app_band_index sends a visitor to the presentation.
+      {
+        label: t('footer.band_space.create'),
+        to: { name: 'app_band_index' },
+        isAction: true,
+        onClick: openCreateDialogOnFollow
+      }
     ]
   },
   {

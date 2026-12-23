@@ -5,24 +5,11 @@
       <h3 class="text-base font-semibold text-surface-800 dark:text-surface-100 mb-4">
         {{ t('band_space.members.invite_title') }}
       </h3>
-      <form @submit.prevent="handleInvite" class="flex gap-2 md:gap-3">
-        <InputText
-          v-model="inviteIdentifier"
-          :placeholder="t('band_space.members.invite_placeholder')"
-          :aria-label="t('band_space.members.invite_placeholder')"
-          class="min-w-0 flex-1 max-md:!text-[0.9375rem]"
-          :disabled="settingsStore.isInviting"
-        />
-        <Button
-          type="submit"
-          :label="t('band_space.members.invite')"
-          icon="pi pi-send"
-          :loading="settingsStore.isInviting"
-          :disabled="!inviteIdentifier.trim()"
-        />
-      </form>
-      <small v-if="inviteError" class="text-red-500 mt-2 block">{{ inviteError }}</small>
-      <small v-if="inviteSuccess" class="text-green-600 mt-2 block">{{ inviteSuccess }}</small>
+      <InviteMembersForm
+        v-model:sending="isInviting"
+        :band-space-id="bandSpaceId"
+        @invited="settingsStore.addInvitation"
+      />
     </div>
 
     <!-- Pending invitations -->
@@ -289,7 +276,6 @@
 
 <script setup>
 import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
 import ProgressSpinner from 'primevue/progressspinner'
 import Tag from 'primevue/tag'
 import { useConfirm } from 'primevue/useconfirm'
@@ -308,6 +294,7 @@ import { useUserSecurityStore } from '../../../store/user/security.js'
 import { userHandle } from '../../../utils/userHandle.js'
 import BottomSheet from '../../Global/BottomSheet.vue'
 import SheetAction from '../../Global/SheetAction.vue'
+import InviteMembersForm from '../InviteMembersForm.vue'
 import MemberAvatar from './MemberAvatar.vue'
 import MemberProfileDialog from './MemberProfileDialog.vue'
 
@@ -328,9 +315,7 @@ const { isAdmin } = useBandSpaceNavigation()
 settingsStore.clear()
 
 const bandSpaceId = route.params.id
-const inviteIdentifier = ref('')
-const inviteError = ref('')
-const inviteSuccess = ref('')
+const isInviting = ref(false)
 
 const isMe = (member) => member.username === userSecurityStore.user?.username
 
@@ -397,18 +382,6 @@ function formatDate(dateStr) {
     month: 'short',
     year: 'numeric'
   })
-}
-
-async function handleInvite() {
-  inviteError.value = ''
-  inviteSuccess.value = ''
-  try {
-    await settingsStore.invite(bandSpaceId, inviteIdentifier.value.trim())
-    inviteSuccess.value = t('band_space.members.invite_sent', { target: inviteIdentifier.value })
-    inviteIdentifier.value = ''
-  } catch (e) {
-    inviteError.value = e.message
-  }
 }
 
 // An invitation made by username carries no email (#1119): it is named by that username instead.
@@ -521,7 +494,9 @@ useBandSpaceLiveRefresh({
   refresh: () => {
     settingsStore.loadMembers(bandSpaceId, { quiet: true }).catch(() => {})
     if (isAdmin.value) settingsStore.loadInvitations(bandSpaceId, { quiet: true }).catch(() => {})
-  }
+  },
+  // Each invitation sent signals this screen too: one refetch once they are all out.
+  isBusy: isInviting
 })
 
 onMounted(async () => {

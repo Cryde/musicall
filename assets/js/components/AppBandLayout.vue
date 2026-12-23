@@ -229,7 +229,11 @@ function checkMembership() {
   isOutsider.value = Boolean(route.params.id) && !currentSpace.value
 }
 
-onUnmounted(() => window.removeEventListener('keydown', handleSearchShortcut))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleSearchShortcut)
+  // Left with the browser's Back button: the next visit to /band must not find the create dialog open.
+  bandSpaceStore.closeCreateModal()
+})
 
 async function loadSpaces() {
   isLoading.value = true

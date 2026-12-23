@@ -28,6 +28,14 @@
             size="large"
             @click="bandSpaceStore.openCreateModal()"
           />
+          <Button
+            as="router-link"
+            :to="{ name: 'app_band_space_presentation' }"
+            :label="t('band_space.no_space.demo')"
+            severity="secondary"
+            size="large"
+            outlined
+          />
           <HowToVideoLink name="band_space_overview" placement="no_space" />
         </div>
 

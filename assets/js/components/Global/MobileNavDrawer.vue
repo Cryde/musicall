@@ -21,7 +21,7 @@
         <span class="h-4 w-32 rounded bg-surface-200 dark:bg-surface-700 animate-pulse" />
       </li>
       <li v-else-if="!bandSpaceStore.hasSpaces">
-        <MobileMenuItem :to="{ name: 'app_band_index' }" :icon="noSpaceEntry.icon">
+        <MobileMenuItem :to="{ name: 'app_band_index' }" :icon="noSpaceEntry.icon" @click="noSpaceEntry.onClick">
           {{ noSpaceEntry.label }}
           <template #end>
             <i :class="CHEVRON" aria-hidden="true" />
@@ -68,6 +68,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { CAN_CHOOSE_LOCALE } from '../../composables/useLocaleChoice.js'
 import { useServiceSearchLinks } from '../../composables/useServiceSearchLinks.js'
+import { useBandSpaceCreateLink } from '../../composables/useStartBandSpaceCreate.js'
 import { useUserMenu } from '../../composables/useUserMenu.js'
 import { useBandSpaceStore } from '../../store/bandSpace/bandSpace.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
@@ -92,6 +93,7 @@ const route = useRoute()
 const userSecurityStore = useUserSecurityStore()
 const bandSpaceStore = useBandSpaceStore()
 const { logout } = useUserMenu()
+const openCreateDialogOnFollow = useBandSpaceCreateLink()
 
 const isMember = computed(() => userSecurityStore.isAuthenticated)
 // Neither one while the session check is out, so a returning member is not offered to log in.
@@ -150,11 +152,15 @@ const isLoadingBandSpaces = computed(
 )
 
 // Without the list, a failed fetch must not claim the member has no band: the plain entry still lands
-// right, since app_band_index opens their space or offers to create one.
+// right, since app_band_index opens their space or its welcome page.
 const noSpaceEntry = computed(() =>
   bandSpacesStatus.value === 'failed'
     ? { label: t('menu.band_space'), icon: 'pi pi-users' }
-    : { label: t('menu.create_band_space'), icon: 'pi pi-plus' }
+    : {
+        label: t('menu.create_band_space'),
+        icon: 'pi pi-plus',
+        onClick: openCreateDialogOnFollow
+      }
 )
 
 async function handleShow() {

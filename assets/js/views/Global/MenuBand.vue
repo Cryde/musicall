@@ -88,7 +88,7 @@
     v-model:visible="isMenuOpen"
     @after-hide="returnFocus"
   />
-  <CreateBandSpaceModal @created="handleBandSpaceCreated" />
+  <CreateBandSpaceModal @finished="openDashboard" />
 </template>
 
 <script setup>
@@ -118,7 +118,7 @@ const { currentSpace, navigateToSpace } = useBandSpaceNavigation()
 const menuButton = useTemplateRef('menuButton')
 const { isCompactNav, isMenuOpen, returnFocus } = useCompactMenu(menuButton)
 
-function handleBandSpaceCreated(newSpace) {
+function openDashboard(newSpace) {
   navigateToSpace(newSpace.id, BAND_SPACE_ROUTES.DASHBOARD)
 }
 </script>

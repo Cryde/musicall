@@ -8,7 +8,6 @@ export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => 
   const invitations = ref([])
   const isLoadingMembers = ref(false)
   const isLoadingInvitations = ref(false)
-  const isInviting = ref(false)
   const isUpdatingRole = ref(false)
   const isUpdatingProfile = ref(false)
   const isKicking = ref(false)
@@ -58,15 +57,9 @@ export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => 
     }
   }
 
-  async function invite(bandSpaceId, identifier) {
-    isInviting.value = true
-    try {
-      const invitation = await bandSpaceSettingsApi.createInvitation(bandSpaceId, identifier)
-      invitations.value = [invitation, ...invitations.value]
-      return invitation
-    } finally {
-      isInviting.value = false
-    }
+  // A live refetch may already list it.
+  function addInvitation(invitation) {
+    invitations.value = [invitation, ...invitations.value.filter((i) => i.id !== invitation.id)]
   }
 
   async function cancelInvitation(bandSpaceId, invitationId) {
@@ -176,7 +169,6 @@ export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => 
     invitations: readonly(invitations),
     isLoadingMembers: readonly(isLoadingMembers),
     isLoadingInvitations: readonly(isLoadingInvitations),
-    isInviting: readonly(isInviting),
     isUpdatingRole: readonly(isUpdatingRole),
     isUpdatingProfile: readonly(isUpdatingProfile),
     isKicking: readonly(isKicking),
@@ -186,7 +178,7 @@ export const useBandSpaceSettingsStore = defineStore('bandSpaceSettings', () => 
     isRestoring: readonly(isRestoring),
     loadMembers,
     loadInvitations,
-    invite,
+    addInvitation,
     cancelInvitation,
     updateRole,
     updateMemberProfile,
