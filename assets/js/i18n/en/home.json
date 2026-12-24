@@ -223,6 +223,7 @@
       "title_for_you": "Ads for you",
       "title_near": "Ads near you",
       "title_latest": "Latest ads",
+      "none_nearby": "No ads within {km} km of {city} yet",
       "criteria_aria_label": "Bands seeking: {instrument}. Edit my musician profile",
       "criteria": "Bands seeking: {instrument} - Edit",
       "city_aria_label": "Around {city}. Change city",

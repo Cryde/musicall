@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   announceCriteriaFor,
+  announcesToShow,
   lastChangedSetlist,
   MEMBER_LAYOUT_BAND,
   MEMBER_LAYOUT_SEARCH,
+  memberAnnouncesTitle,
   memberLayoutFor,
   openTasks,
   pickBandSpace,
@@ -112,6 +114,7 @@ describe('announces for a member', () => {
         instrument: { name: 'Batteur' },
         styles: [{ name: 'Rock' }],
         location_name: 'Mons',
+        distance: 12.4,
         user
       }),
       {
@@ -121,8 +124,85 @@ describe('announces for a member', () => {
         styles: [{ name: 'Rock' }],
         location_name: 'Mons',
         author: user,
-        creation_datetime: null
+        creation_datetime: null,
+        distance: 12.4
       }
+    )
+  })
+})
+
+describe('announcesToShow', () => {
+  const result = (id, distance) => ({
+    id,
+    type: 1,
+    instrument: { name: 'Batteur' },
+    styles: [],
+    location_name: 'Mons',
+    user: { id: 'u' },
+    distance
+  })
+  const shownIds = (results) => announcesToShow(results, 3).map(({ id }) => id)
+
+  it('fills the block with the nearest when all are near', () => {
+    assert.deepEqual(
+      shownIds([result('a', 2), result('b', 30), result('c', 60), result('d', 90)]),
+      ['a', 'b', 'c']
+    )
+  })
+
+  it('shows the nearest of the far ones when all are far', () => {
+    assert.deepEqual(
+      shownIds([result('a', 640), result('b', 700), result('c', 712), result('d', 800)]),
+      ['a', 'b', 'c']
+    )
+  })
+
+  it('leaves the far ones out as soon as one is near, even when the block is not full', () => {
+    assert.deepEqual(shownIds([result('a', 100), result('b', 100.1), result('c', 700)]), ['a'])
+  })
+
+  it('shows the first ones without a city', () => {
+    assert.deepEqual(shownIds([result('a'), result('b'), result('c'), result('d')]), [
+      'a',
+      'b',
+      'c'
+    ])
+  })
+
+  it('shows nothing of an empty search', () => {
+    assert.deepEqual(shownIds([]), [])
+  })
+})
+
+describe('memberAnnouncesTitle', () => {
+  const criteria = { type: 1, instrumentId: 'drums', instrumentName: 'Batterie' }
+  const city = { name: 'Göteborg', latitude: 57.7, longitude: 11.97 }
+
+  it('says the ads are near only when they are', () => {
+    assert.equal(
+      memberAnnouncesTitle({ criteria: null, city, isNobodyNearby: false }),
+      'Annonces près de chez toi'
+    )
+    assert.equal(
+      memberAnnouncesTitle({ criteria: null, city, isNobodyNearby: true }),
+      'Annonces pour toi'
+    )
+  })
+
+  it('is the same near or far for a member with an instrument', () => {
+    for (const isNobodyNearby of [false, true]) {
+      assert.equal(memberAnnouncesTitle({ criteria, city, isNobodyNearby }), 'Annonces pour toi')
+    }
+    assert.equal(
+      memberAnnouncesTitle({ criteria, city: null, isNobodyNearby: false }),
+      'Annonces pour toi'
+    )
+  })
+
+  it('names the latest ads without a city or an instrument', () => {
+    assert.equal(
+      memberAnnouncesTitle({ criteria: null, city: null, isNobodyNearby: false }),
+      'Dernières annonces'
     )
   })
 })

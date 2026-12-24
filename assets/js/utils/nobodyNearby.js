@@ -24,3 +24,11 @@ export function nobodyNearbyTitle({ lookingForBand, instrument, city }) {
     city: cityOf(city, locale)
   })
 }
+
+/** The same on the member home (#1568): « Pas encore d'annonce à moins de 100 km de Göteborg ». */
+export function noAnnounceNearbyText(city) {
+  return i18n.global.t('home.member.announces.none_nearby', {
+    km: FAR_DISTANCE_KM,
+    city: cityOf(city, intlLocale())
+  })
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import en from '../i18n/en/index.js'
 import { i18n } from '../i18n/index.js'
-import { nobodyNearbyTitle } from './nobodyNearby.js'
+import { noAnnounceNearbyText, nobodyNearbyTitle } from './nobodyNearby.js'
 
 function titleFor(musicianName, city) {
   return nobodyNearbyTitle({
@@ -67,6 +67,14 @@ describe('nobodyNearbyTitle in French', () => {
       'Pas encore de musiciens à moins de 100 km de Göteborg'
     )
   })
+
+  it('names ads on the member home', () => {
+    assert.equal(
+      noAnnounceNearbyText('Göteborg'),
+      "Pas encore d'annonce à moins de 100 km de Göteborg"
+    )
+    assert.equal(noAnnounceNearbyText('Örebro'), "Pas encore d'annonce à moins de 100 km d'Örebro")
+  })
 })
 
 describe('nobodyNearbyTitle in English', () => {
@@ -117,5 +125,9 @@ describe('nobodyNearbyTitle in English', () => {
       nobodyNearbyTitle({ lookingForBand: false, instrument: undefined, city: 'Gothenburg' }),
       'No musicians within 100 km of Gothenburg yet'
     )
+  })
+
+  it('names ads on the member home', () => {
+    assert.equal(noAnnounceNearbyText('Gothenburg'), 'No ads within 100 km of Gothenburg yet')
   })
 })

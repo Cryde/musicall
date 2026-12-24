@@ -1,5 +1,7 @@
 import { TYPES_ANNOUNCE_MUSICIAN } from '../constants/types.js'
 import { intlLocale } from '../i18n/formatLocale.js'
+import { i18n } from '../i18n/index.js'
+import { splitByDistance } from './announceDistance.js'
 
 /**
  * The logged in home's rules (#1078), apart from its components so they are tested without a browser.
@@ -61,8 +63,27 @@ export function searchResultAsAnnounce(result) {
     styles: result.styles,
     location_name: result.location_name,
     author: result.user,
-    creation_datetime: null
+    creation_datetime: null,
+    distance: result.distance ?? null
   }
+}
+
+/**
+ * What the block shows of a search, nearest first (#1568): the near ads alone, even when they do not
+ * fill it, or the far ones when there is no other.
+ */
+export function announcesToShow(results, limit) {
+  const { near, far } = splitByDistance(results)
+
+  return (near.length > 0 ? near : far).slice(0, limit).map(searchResultAsAnnounce)
+}
+
+/** The block's title, which only says « près de chez toi » of ads that are. */
+export function memberAnnouncesTitle({ criteria, city, isNobodyNearby }) {
+  if (criteria || isNobodyNearby) return i18n.global.t('home.member.announces.title_for_you')
+  return city
+    ? i18n.global.t('home.member.announces.title_near')
+    : i18n.global.t('home.member.announces.title_latest')
 }
 
 /**
