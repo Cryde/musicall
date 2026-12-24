@@ -83,4 +83,21 @@ class ForumSearchTest extends ApiTestCase
 
         $this->assertResponseIsSuccessful();
     }
+
+    public function test_search_refuses_a_page_too_large(): void
+    {
+        $this->client->request('GET', '/api/forums/search?term=guitare&page=9223372036854775807');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/400',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Page parameter is too large.',
+            'status' => 400,
+            'type' => '/errors/400',
+            'description' => 'Page parameter is too large.',
+        ]);
+    }
 }

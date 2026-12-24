@@ -13,6 +13,7 @@ use App\ApiResource\Publication\PublicationListItem\Author;
 use App\ApiResource\Publication\PublicationListItem\SubCategory;
 use App\State\Provider\Publication\PublicationCollectionProvider;
 use DateTimeInterface;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'Publication',
@@ -31,6 +32,7 @@ use DateTimeInterface;
                     property: 'sub_category.slug',
                     description: 'Filter by sub-category slug',
                     required: false,
+                    constraints: [new Assert\Type('string')],
                 ),
                 'sub_category.type' => new QueryParameter(
                     key: 'sub_category.type',
@@ -38,6 +40,7 @@ use DateTimeInterface;
                     property: 'sub_category.type',
                     description: 'Filter by sub-category type',
                     required: false,
+                    constraints: [new Assert\Type('string')],
                 ),
                 'order[publication_datetime]' => new QueryParameter(
                     key: 'order[publication_datetime]',
@@ -52,6 +55,7 @@ use DateTimeInterface;
                     property: 'tag.slug',
                     description: 'Filter publications carrying this tag slug',
                     required: false,
+                    constraints: [new Assert\Type('string')],
                 ),
                 'author.username' => new QueryParameter(
                     key: 'author.username',
@@ -59,6 +63,7 @@ use DateTimeInterface;
                     property: 'author.username',
                     description: 'Filter the publications of one member, for their teacher page',
                     required: false,
+                    constraints: [new Assert\Type('string')],
                 ),
                 'page' => new QueryParameter(
                     key: 'page',

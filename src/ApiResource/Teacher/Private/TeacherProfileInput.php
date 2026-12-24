@@ -59,6 +59,7 @@ class TeacherProfileInput
     ])]
     public ?array $ageGroups = null;
 
+    #[Assert\Length(max: 255, maxMessage: 'profile.teacher.course_title_too_long')]
     public ?string $courseTitle = null;
 
     public ?bool $offersTrial = null;

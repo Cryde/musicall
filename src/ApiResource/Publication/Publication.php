@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiResource\Publication\Publication\Author;
 use App\ApiResource\Publication\Publication\Category;
 use App\ApiResource\Publication\Publication\Cover;
@@ -16,6 +17,7 @@ use App\ApiResource\Publication\Publication\Translation;
 use App\ApiResource\Publication\Publication\Type;
 use App\State\Provider\Publication\PublicationProvider;
 use App\State\Provider\Publication\PublicationSearchProvider;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     operations: [
@@ -31,12 +33,18 @@ use App\State\Provider\Publication\PublicationSearchProvider;
             openapi: new Operation(
                 tags: ['Publications'],
                 description: 'Every language, whatever the request locale: the admin delete page searches all publications.',
-                parameters: [new Parameter(name: 'term', in: 'query', description: "The query string you want to search", required: true, allowEmptyValue: false, example: "My search title")]
             ),
             paginationEnabled: false,
             priority: 1,
             name: 'api_publication_search',
-            provider: PublicationSearchProvider::class
+            provider: PublicationSearchProvider::class,
+            parameters: [
+                'term' => new QueryParameter(
+                    key: 'term',
+                    openApi: new Parameter(name: 'term', in: 'query', description: "The query string you want to search", required: true, allowEmptyValue: false, example: "My search title"),
+                    constraints: [new Assert\Type('string')],
+                ),
+            ],
         ),
     ],
     normalizationContext: ['skip_null_values' => false],

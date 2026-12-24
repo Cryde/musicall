@@ -31,6 +31,11 @@ class NotDeletedThreadRecipientValidator extends ConstraintValidator
             throw new UnexpectedValueException($value, MessageCreation::class);
         }
 
+        // No thread is NotNull's violation to report, not this one.
+        if (!isset($value->thread)) {
+            return;
+        }
+
         /** @var User|null $currentUser */
         $currentUser = $this->security->getUser();
         if ($currentUser === null) {

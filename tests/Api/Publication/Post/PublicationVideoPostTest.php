@@ -10,6 +10,7 @@ use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Length;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -122,6 +123,41 @@ description: Cette valeur ne doit pas être vide.',
             'description' => 'url: L\'url de cette vidéo n\'est pas supportée',
             'type'              => '/validation_errors/music_all_f03dc5f4-8ba0-11ee-b9d1-0242ac120002',
             '@context' => '/api/contexts/ConstraintViolation',
+        ]);
+    }
+
+    /** With an url refused as well, so that nothing is ever asked to YouTube. */
+    public function test_a_title_longer_than_its_column(): void
+    {
+        $user1 = UserFactory::new()->asBaseUser()->create();
+
+        $this->client->loginUser($user1);
+        $this->client->jsonRequest('POST', '/api/publications/video/add',
+            [
+                'url' => 'https://musicall.com',
+                'title' => str_repeat('é', 256),
+                'description' => 'this is a description',
+            ],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/0=music_all_f03dc5f4-8ba0-11ee-b9d1-0242ac120002;1=' . Length::TOO_LONG_ERROR,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'url',
+                    'message' => 'L\'url de cette vidéo n\'est pas supportée',
+                    'code' => 'music_all_f03dc5f4-8ba0-11ee-b9d1-0242ac120002',
+                ],
+                ['propertyPath' => 'title', 'message' => 'Le titre ne peut pas dépasser 255 caractères', 'code' => Length::TOO_LONG_ERROR],
+            ],
+            'detail' => "url: L'url de cette vidéo n'est pas supportée\ntitle: Le titre ne peut pas dépasser 255 caractères",
+            'description' => "url: L'url de cette vidéo n'est pas supportée\ntitle: Le titre ne peut pas dépasser 255 caractères",
+            'type' => '/validation_errors/0=music_all_f03dc5f4-8ba0-11ee-b9d1-0242ac120002;1=' . Length::TOO_LONG_ERROR,
+            'title' => 'An error occurred',
         ]);
     }
 

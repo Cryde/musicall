@@ -167,6 +167,33 @@ class MessageUserPostTest extends ApiTestCase
         ]);
     }
 
+    public function test_post_message_without_a_recipient(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->jsonRequest('POST', '/api/messages/user', [
+            'content' => 'Bonjour',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'recipient',
+                    'message' => 'Cette valeur ne doit pas être vide.',
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+            ],
+            'detail' => 'recipient: Cette valeur ne doit pas être vide.',
+            'description' => 'recipient: Cette valeur ne doit pas être vide.',
+            'type' => '/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            'title' => 'An error occurred',
+        ]);
+    }
+
     public function test_cannot_message_deleted_user(): void
     {
         $user1 = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com']);

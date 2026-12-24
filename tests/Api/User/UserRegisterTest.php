@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Enum\BandSpace\Role;
 use App\Repository\User\EmailVerificationCodeRepository;
 use App\Repository\UserRepository;
+use App\Service\Mail\Brevo\User\EmailVerificationCodeEmail;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -18,8 +19,12 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Component\Validator\Constraints\Email;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\Regex;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -393,6 +398,188 @@ password: Le mot de passe doit au moins contenir 8 caractères',
             ]
         ]);
         $this->assertEmailCount(0);
+    }
+
+    public function test_register_with_nothing_names_every_missing_field(): void
+    {
+        $this->client->jsonRequest('POST', '/api/users/register', [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/0=c1051bb4-d103-4f74-8988-acbcafc7fdc3;1=9ff3fdc4-b214-49db-8718-39c315e33d45;2=c1051bb4-d103-4f74-8988-acbcafc7fdc3;3=c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            '@type' => 'ConstraintViolation',
+            'title' => 'An error occurred',
+            'detail' => "username: Saisis un nom d'utilisateur\nusername: Le nom d'utilisateur doit au moins contenir 3 caractères\nemail: Saisis un email\npassword: Saisis un mot de passe",
+            'status' => 422,
+            'type' => '/validation_errors/0=c1051bb4-d103-4f74-8988-acbcafc7fdc3;1=9ff3fdc4-b214-49db-8718-39c315e33d45;2=c1051bb4-d103-4f74-8988-acbcafc7fdc3;3=c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            'description' => "username: Saisis un nom d'utilisateur\nusername: Le nom d'utilisateur doit au moins contenir 3 caractères\nemail: Saisis un email\npassword: Saisis un mot de passe",
+            'violations' => [
+                [
+                    'propertyPath' => 'username',
+                    'message' => "Saisis un nom d'utilisateur",
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+                [
+                    'propertyPath' => 'username',
+                    'message' => "Le nom d'utilisateur doit au moins contenir 3 caractères",
+                    'code' => '9ff3fdc4-b214-49db-8718-39c315e33d45',
+                ],
+                [
+                    'propertyPath' => 'email',
+                    'message' => 'Saisis un email',
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+                [
+                    'propertyPath' => 'password',
+                    'message' => 'Saisis un mot de passe',
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+            ],
+        ]);
+        $this->assertEmailCount(0);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedAddresses(): iterable
+    {
+        yield 'two dots in a row' => ['jean..dupont@gmail.com'];
+        yield 'a dot before the @' => ['jean.dupont.@gmail.com'];
+        yield 'a dot first' => ['.jean@gmail.com'];
+        yield 'an accent before the @' => ['jérémy@exemple.fr'];
+        yield 'an accent in the domain' => ['jean@möller.de'];
+    }
+
+    /** An address the mailer cannot send to is refused, and so is an accented one, as before. */
+    #[DataProvider('refusedAddresses')]
+    public function test_register_refuses_an_address_nothing_can_be_sent_to(string $email): void
+    {
+        $this->register([], ['email' => $email]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Email::INVALID_FORMAT_ERROR,
+            '@type' => 'ConstraintViolation',
+            'title' => 'An error occurred',
+            'detail' => 'email: Email invalide',
+            'status' => 422,
+            'type' => '/validation_errors/' . Email::INVALID_FORMAT_ERROR,
+            'description' => 'email: Email invalide',
+            'violations' => [
+                ['propertyPath' => 'email', 'message' => 'Email invalide', 'code' => Email::INVALID_FORMAT_ERROR],
+            ],
+        ]);
+        $this->assertEmailCount(0);
+        $this->assertCount(0, static::getContainer()->get(UserRepository::class)->findAll());
+    }
+
+    public function test_register_accepts_an_address_as_long_as_its_column(): void
+    {
+        $email = str_repeat('a', 60) . '@' . str_repeat('b', 63) . '.' . str_repeat('c', 51) . '.com';
+        $this->assertSame(180, strlen($email));
+
+        $this->register([], ['email' => $email]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertSame($email, static::getContainer()->get(UserRepository::class)->findOneBy(['username' => 'super_username'])?->email);
+    }
+
+    public function test_register_refuses_an_address_longer_than_its_column(): void
+    {
+        $email = str_repeat('a', 60) . '@' . str_repeat('b', 63) . '.' . str_repeat('c', 52) . '.com';
+        $this->assertSame(181, strlen($email));
+
+        $this->register([], ['email' => $email]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Length::TOO_LONG_ERROR,
+            '@type' => 'ConstraintViolation',
+            'title' => 'An error occurred',
+            'detail' => 'email: L\'email ne peut pas dépasser 180 caractères',
+            'status' => 422,
+            'type' => '/validation_errors/' . Length::TOO_LONG_ERROR,
+            'description' => 'email: L\'email ne peut pas dépasser 180 caractères',
+            'violations' => [
+                ['propertyPath' => 'email', 'message' => 'L\'email ne peut pas dépasser 180 caractères', 'code' => Length::TOO_LONG_ERROR],
+            ],
+        ]);
+        $this->assertEmailCount(0);
+        $this->assertCount(0, static::getContainer()->get(UserRepository::class)->findAll());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reservedUsernames(): iterable
+    {
+        yield 'as it is written' => ['MusicAll'];
+        yield 'in another case' => ['musicall'];
+    }
+
+    #[DataProvider('reservedUsernames')]
+    public function test_register_refuses_a_reserved_username(string $username): void
+    {
+        $this->register([], ['username' => $username]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
+            '@type' => 'ConstraintViolation',
+            'title' => 'An error occurred',
+            'detail' => 'username: Ce nom d\'utilisateur est réservé',
+            'status' => 422,
+            'type' => '/validation_errors/music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
+            'description' => 'username: Ce nom d\'utilisateur est réservé',
+            'violations' => [
+                [
+                    'propertyPath' => 'username',
+                    'message' => 'Ce nom d\'utilisateur est réservé',
+                    'code' => 'music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
+                ],
+            ],
+        ]);
+        $this->assertCount(0, static::getContainer()->get(UserRepository::class)->findAll());
+    }
+
+    public function test_register_refuses_a_username_with_a_line_break_at_the_end(): void
+    {
+        $this->register([], ['username' => "super_username\n"]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Regex::REGEX_FAILED_ERROR,
+            '@type' => 'ConstraintViolation',
+            'title' => 'An error occurred',
+            'detail' => 'username: Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+            'status' => 422,
+            'type' => '/validation_errors/' . Regex::REGEX_FAILED_ERROR,
+            'description' => 'username: Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+            'violations' => [
+                [
+                    'propertyPath' => 'username',
+                    'message' => 'Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+                    'code' => Regex::REGEX_FAILED_ERROR,
+                ],
+            ],
+        ]);
+        $this->assertCount(0, static::getContainer()->get(UserRepository::class)->findAll());
+    }
+
+    public function test_a_code_email_that_fails_to_leave_does_not_fail_the_sign_up(): void
+    {
+        $failingEmail = $this->createMock(EmailVerificationCodeEmail::class);
+        $failingEmail->expects($this->once())->method('send')->willThrowException(new TransportException('The mailer refused the call'));
+        self::getContainer()->set(EmailVerificationCodeEmail::class, $failingEmail);
+
+        $this->register([]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertSame('super_email@mail.com', static::getContainer()->get(UserRepository::class)->findOneBy(['username' => 'super_username'])?->email);
     }
 
     /**

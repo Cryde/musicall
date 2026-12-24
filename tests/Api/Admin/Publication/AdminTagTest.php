@@ -16,6 +16,7 @@ use App\Repository\PublicationRepository;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -136,6 +137,102 @@ class AdminTagTest extends ApiTestCase
             'publication_count' => 0,
         ]);
         $this->assertCount(1, $tagRepo->findAll());
+    }
+
+    public function test_create_a_tag_made_of_digits(): void
+    {
+        $admin = UserFactory::new()->asAdminUser()->create();
+        TagFactory::createOne(['label' => '2024 en tournée', 'slug' => '2024-en-tournee']);
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest('POST', '/api/admin/tags',
+            ['label' => '2024'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $tagRepo = static::getContainer()->get(TagRepository::class);
+        $created = $tagRepo->findOneBySlug('2024');
+        $this->assertInstanceOf(Tag::class, $created);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AdminTag',
+            '@id' => '/api/admin/tags/' . $created->id,
+            '@type' => 'AdminTag',
+            'id' => $created->id,
+            'label' => '2024',
+            'slug' => '2024',
+            'creation_datetime' => $created->creationDatetime->format(\DateTimeInterface::ATOM),
+            'publication_count' => 0,
+        ]);
+        $this->assertCount(2, $tagRepo->findAll());
+    }
+
+    public function test_create_an_existing_tag_made_of_digits_is_idempotent(): void
+    {
+        $admin = UserFactory::new()->asAdminUser()->create();
+        $existing = TagFactory::createOne([
+            'label' => '808',
+            'slug' => '808',
+            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00'),
+        ]);
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest('POST', '/api/admin/tags',
+            ['label' => '808'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AdminTag',
+            '@id' => '/api/admin/tags/' . $existing->id,
+            '@type' => 'AdminTag',
+            'id' => $existing->id,
+            'label' => '808',
+            'slug' => '808',
+            'creation_datetime' => '2026-01-01T00:00:00+00:00',
+            'publication_count' => 0,
+        ]);
+        $this->assertCount(1, static::getContainer()->get(TagRepository::class)->findAll());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function labelsWithoutLetterNorDigit(): iterable
+    {
+        yield 'punctuation' => ['???'];
+        yield 'emoji' => ['🎸'];
+        yield 'spaces' => ['   '];
+    }
+
+    #[DataProvider('labelsWithoutLetterNorDigit')]
+    public function test_create_with_no_letter_nor_digit_returns_422(string $label): void
+    {
+        $admin = UserFactory::new()->asAdminUser()->create();
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest('POST', '/api/admin/tags',
+            ['label' => $label],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/music_all_f08e3cb2-e82b-492f-94fa-827a7d7dd197',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'label',
+                    'message' => 'Le tag doit contenir au moins une lettre ou un chiffre',
+                    'code' => 'music_all_f08e3cb2-e82b-492f-94fa-827a7d7dd197',
+                ],
+            ],
+            'detail' => 'label: Le tag doit contenir au moins une lettre ou un chiffre',
+            'type' => '/validation_errors/music_all_f08e3cb2-e82b-492f-94fa-827a7d7dd197',
+            'title' => 'An error occurred',
+            'description' => 'label: Le tag doit contenir au moins une lettre ou un chiffre',
+        ]);
+        $this->assertCount(0, static::getContainer()->get(TagRepository::class)->findAll());
     }
 
     public function test_create_existing_tag_is_idempotent(): void

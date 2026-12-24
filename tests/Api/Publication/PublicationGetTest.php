@@ -13,6 +13,7 @@ use App\Tests\Factory\Publication\PublicationCoverFactory;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -264,5 +265,124 @@ class PublicationGetTest extends ApiTestCase
             'type'              => '/errors/404',
             '@context' => '/api/contexts/Error',
         ]);
+    }
+
+    #[DataProvider('notOnline')]
+    public function test_an_article_never_published_is_not_found_by_its_slug_for_its_author(int $status): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create();
+        PublicationFactory::createOne([
+            'author' => $author, 'slug' => 'mon-article-', 'status' => $status, 'publicationDatetime' => null, 'thread' => null,
+        ]);
+
+        $this->client->loginUser($author);
+        $this->client->request('GET', '/api/publications/mon-article-');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Publication inexistante',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Publication inexistante',
+        ]);
+    }
+
+    public function test_an_author_still_opens_by_its_slug_an_article_taken_offline(): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create();
+        $sub = PublicationSubCategoryFactory::new()->asChronique()->create();
+        $thread = CommentThreadFactory::createOne();
+        $publication = PublicationFactory::createOne([
+            'author' => $author,
+            'title' => 'Mon article',
+            'slug' => 'mon-article',
+            'shortDescription' => 'Une description',
+            'content' => 'Un contenu',
+            'type' => Publication::TYPE_TEXT,
+            'status' => Publication::STATUS_DRAFT,
+            'publicationDatetime' => new \DateTime('2022-01-02T02:03:04+00:00'),
+            'subCategory' => $sub,
+            'cover' => PublicationCoverFactory::createOne(['imageName' => 'test.jpg']),
+            'thread' => $thread,
+        ]);
+
+        $this->client->loginUser($author);
+        $this->client->request('GET', '/api/publications/mon-article');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Publication',
+            '@id' => '/api/publications/mon-article',
+            '@type' => 'Publication',
+            'id' => $publication->id,
+            'title' => 'Mon article',
+            'author' => [
+                '@type' => 'Author',
+                'username' => 'base_admin',
+                'display_name' => 'base_admin',
+                'deletion_datetime' => null,
+            ],
+            'slug' => 'mon-article',
+            'content' => 'Un contenu',
+            'publication_datetime' => '2022-01-02T02:03:04+00:00',
+            'category' => [
+                '@type' => 'Category',
+                'id' => $sub->id,
+                'title' => 'Chroniques',
+                'slug' => 'chroniques',
+                'is_course' => false,
+            ],
+            'description' => 'Une description',
+            'cover' => [
+                '@type' => 'Cover',
+                'cover_url' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/test.jpg',
+            ],
+            'thread' => ['@type' => 'Thread', 'id' => $thread->id],
+            'type' => ['@type' => 'Type', 'id' => 1, 'label' => 'text'],
+            'language' => 'fr',
+            'upvotes' => 0,
+            'downvotes' => 0,
+            'user_vote' => null,
+            'view_count' => 0,
+            'reading_time' => 1,
+            'tags' => [],
+            'translations' => [],
+        ]);
+    }
+
+    #[DataProvider('notOnline')]
+    public function test_an_unpublished_article_of_someone_else_is_refused(int $status): void
+    {
+        PublicationFactory::createOne([
+            'author' => UserFactory::new()->asAdminUser()->create(), 'slug' => 'son-article-', 'status' => $status, 'publicationDatetime' => null, 'thread' => null,
+        ]);
+
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', '/api/publications/son-article-');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/403',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "Tu n'as pas accès à cette publication",
+            'status' => 403,
+            'type' => '/errors/403',
+            'description' => "Tu n'as pas accès à cette publication",
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function notOnline(): iterable
+    {
+        yield 'draft' => [Publication::STATUS_DRAFT];
+        yield 'pending' => [Publication::STATUS_PENDING];
     }
 }

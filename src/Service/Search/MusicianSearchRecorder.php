@@ -59,17 +59,16 @@ readonly class MusicianSearchRecorder
         if ($landing || $search->language !== null) {
             return;
         }
-        $hasLocation = $search->latitude !== null && $search->longitude !== null;
-        $asksForSomething = $search->type !== null || $search->instrument instanceof Instrument || $search->styles !== [] || $hasLocation;
+        $asksForSomething = $search->type !== null || $search->instrument instanceof Instrument || $search->styles !== [] || $search->hasPoint();
         if ($search->page !== 1 || !$asksForSomething) {
             return;
         }
 
-        $this->record(MusicianSearchKind::Filters, function (MusicianSearchLog $log) use ($search, $hasLocation, $locationName, $firstPageResultCount): void {
+        $this->record(MusicianSearchKind::Filters, function (MusicianSearchLog $log) use ($search, $locationName, $firstPageResultCount): void {
             $log->type = $search->type;
             $log->instrument = $search->instrument;
             $log->styleIds = array_values(array_map(static fn ($style): string => (string) $style->id, $search->styles));
-            if ($hasLocation) {
+            if ($search->hasPoint()) {
                 $log->latitude = $search->latitude;
                 $log->longitude = $search->longitude;
                 $log->locationName = $locationName !== null && trim($locationName) !== '' ? trim($locationName) : null;

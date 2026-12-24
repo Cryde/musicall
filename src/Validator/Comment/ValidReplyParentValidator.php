@@ -33,7 +33,8 @@ class ValidReplyParentValidator extends ConstraintValidator
             throw new UnexpectedValueException($value, CommentCreation::class);
         }
 
-        if ($value->parentId === null) {
+        // A comment sent without its thread is refused by the NotNull of that field.
+        if ($value->parentId === null || !isset($value->thread)) {
             return;
         }
 

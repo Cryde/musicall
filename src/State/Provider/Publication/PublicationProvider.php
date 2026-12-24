@@ -45,6 +45,10 @@ readonly class PublicationProvider implements ProviderInterface
             if (!$user || $publication->author->id !== $user->id) {
                 throw new AccessDeniedHttpException('publication.access_denied');
             }
+            // Never published: its author reads it at /user/publications/{id}/preview.
+            if ($publication->thread === null || $publication->publicationDatetime === null) {
+                throw new PublicationNotFoundException('publication.not_found');
+            }
         }
 
         if ($publication->status === Publication::STATUS_ONLINE) {

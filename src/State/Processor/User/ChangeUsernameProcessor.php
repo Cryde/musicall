@@ -44,8 +44,7 @@ readonly class ChangeUsernameProcessor implements ProcessorInterface
             throw new UnprocessableEntityHttpException('user.change_username.same_as_current');
         }
 
-        $existingUser = $this->userRepository->findOneBy(['username' => $newUsername]);
-        if ($existingUser !== null) {
+        if ($this->userRepository->isUsernameOfAnotherUser($newUsername, $user)) {
             throw new UnprocessableEntityHttpException('user.change_username.already_taken');
         }
 

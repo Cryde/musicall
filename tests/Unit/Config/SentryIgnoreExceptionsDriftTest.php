@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Config;
 
+use ApiPlatform\Metadata\Exception\InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Exception\ExceptionInterface as SerializerException;
 use Symfony\Component\Yaml\Yaml;
@@ -15,10 +16,10 @@ use Symfony\Component\Yaml\Yaml;
 class SentryIgnoreExceptionsDriftTest extends TestCase
 {
     /**
-     * Mapped to a 4xx and still reported on purpose: a broken output normalizer throws it too, and
-     * that one is a bug.
+     * Mapped to a 4xx and still reported on purpose: a broken output normalizer throws the first too, an
+     * IRI that cannot be built the second, and those are bugs.
      */
-    private const array STILL_REPORTED = [SerializerException::class];
+    private const array STILL_REPORTED = [SerializerException::class, InvalidArgumentException::class];
 
     public function test_every_class_mapped_to_a_4xx_is_ignored_by_sentry(): void
     {

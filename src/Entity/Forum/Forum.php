@@ -2,7 +2,6 @@
 
 namespace App\Entity\Forum;
 
-use App\Contracts\SluggableEntityInterface;
 use App\Repository\Forum\ForumRepository;
 use DateTime;
 use DateTimeInterface;
@@ -11,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
 
 #[ORM\Entity(repositoryClass: ForumRepository::class)]
-class Forum implements SluggableEntityInterface
+class Forum
 {
     #[ORM\Id]
     #[ORM\Column(type: Types::GUID, unique: true)]

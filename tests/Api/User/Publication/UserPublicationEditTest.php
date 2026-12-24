@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Api\User\Publication;
 
 use App\Entity\Publication;
+use App\Repository\Publication\TagRepository;
 use App\Repository\PublicationRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
+use App\Tests\Factory\Publication\TagFactory;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Length;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -253,6 +256,41 @@ class UserPublicationEditTest extends ApiTestCase
         $this->assertSame('en', $reloaded->language);
     }
 
+    public function test_patch_refuses_a_title_longer_than_its_column(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $publication = PublicationFactory::new()->create([
+            'author' => $user,
+            'subCategory' => PublicationSubCategoryFactory::new()->asNews(),
+            'title' => 'Titre de départ',
+            'status' => Publication::STATUS_DRAFT,
+            'type' => Publication::TYPE_TEXT,
+        ]);
+
+        $this->client->loginUser($user);
+        $this->client->request('PATCH', '/api/user/publications/' . $publication->id, [], [], [
+            'CONTENT_TYPE' => 'application/merge-patch+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ], json_encode(['title' => str_repeat('é', 256)]));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Length::TOO_LONG_ERROR,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => 'title', 'message' => 'Le titre ne peut pas dépasser 255 caractères', 'code' => Length::TOO_LONG_ERROR],
+            ],
+            'detail' => 'title: Le titre ne peut pas dépasser 255 caractères',
+            'description' => 'title: Le titre ne peut pas dépasser 255 caractères',
+            'type' => '/validation_errors/' . Length::TOO_LONG_ERROR,
+            'title' => 'An error occurred',
+        ]);
+        $reloaded = self::getContainer()->get(PublicationRepository::class)->find($publication->id);
+        $this->assertSame('Titre de départ', $reloaded->title);
+    }
+
     public function test_patch_refuses_a_language_that_is_not_enabled(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
@@ -377,6 +415,55 @@ class UserPublicationEditTest extends ApiTestCase
         ]);
         $reloaded = self::getContainer()->get(PublicationRepository::class)->find($translation->id);
         $this->assertSame('fr', $reloaded->language);
+    }
+
+    /** A label with no letter nor digit is left out, as it always was. */
+    public function test_patch_saves_a_tag_made_of_digits_like_any_other(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $category = PublicationSubCategoryFactory::new()->asNews()->create();
+        $publication = PublicationFactory::new()->create([
+            'author' => $user,
+            'subCategory' => $category,
+            'title' => 'Mon article',
+            'slug' => 'mon-article',
+            'shortDescription' => 'Une description',
+            'content' => 'Le contenu',
+            'status' => Publication::STATUS_DRAFT,
+            'type' => Publication::TYPE_TEXT,
+        ]);
+        TagFactory::createOne(['label' => 'Metal', 'slug' => 'metal']);
+        TagFactory::createOne(['label' => '808', 'slug' => '808']);
+        TagFactory::createOne(['label' => '2024 en tournée', 'slug' => '2024-en-tournee']);
+
+        $this->client->loginUser($user);
+        $this->client->request('PATCH', '/api/user/publications/' . $publication->id, [], [], [
+            'CONTENT_TYPE' => 'application/merge-patch+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ], json_encode(['tags' => ['2024', 'metal', '808', '???']]));
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/UserPublicationEdit',
+            '@id' => '/api/user/publications/' . $publication->id,
+            '@type' => 'UserPublicationEdit',
+            'id' => $publication->id,
+            'title' => 'Mon article',
+            'slug' => 'mon-article',
+            'short_description' => 'Une description',
+            'content' => 'Le contenu',
+            'status_id' => Publication::STATUS_DRAFT,
+            'category' => [
+                '@type' => 'UserPublicationCategory',
+                'id' => $category->id,
+                'title' => 'News',
+                'slug' => 'news',
+            ],
+            'tags' => ['2024', 'Metal', '808'],
+            'language' => 'fr',
+            'translation_languages' => [],
+        ]);
+        $this->assertCount(4, self::getContainer()->get(TagRepository::class)->findAll());
     }
 
     public function test_patch_partial_update(): void

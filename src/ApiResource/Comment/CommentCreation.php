@@ -22,7 +22,7 @@ class CommentCreation
 {
     #[Assert\NotNull]
     public CommentThread $thread;
-    #[Assert\NotBlank(message: 'comment.content_required')]
+    #[Assert\NotBlank(message: 'comment.content_required', normalizer: 'trim')]
     public string $content;
 
     /**

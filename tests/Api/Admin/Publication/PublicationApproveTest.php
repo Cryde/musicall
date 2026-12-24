@@ -72,6 +72,28 @@ class PublicationApproveTest extends ApiTestCase
         $this->assertNotNull($refreshedPublication->publicationDatetime);
     }
 
+    public function test_an_approved_publication_always_has_a_slug(): void
+    {
+        $admin = UserFactory::new()->asAdminUser()->create();
+        $category = PublicationSubCategoryFactory::new()->asChronique()->create();
+        $publicationId = PublicationFactory::new()->create([
+            'author' => $admin,
+            'subCategory' => $category,
+            'status' => Publication::STATUS_PENDING,
+            'title' => '???',
+            'slug' => 'brouillon-',
+        ])->id;
+
+        $this->client->loginUser($admin);
+        $this->client->request('POST', '/api/admin/publications/' . $publicationId . '/approve', [], [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+        ], '{}');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        static::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->assertSame('article', static::getContainer()->get(PublicationRepository::class)->find($publicationId)->slug);
+    }
+
     public function test_approve_publication_with_no_admin(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();

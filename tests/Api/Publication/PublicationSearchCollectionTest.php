@@ -15,6 +15,7 @@ use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
 use DAMA\DoctrineTestBundle\Doctrine\DBAL\StaticDriver;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 // Serial: StaticDriver::setKeepStaticConnections() is process global, a paratest worker would carry it into later classes.
@@ -214,6 +215,30 @@ class PublicationSearchCollectionTest extends ApiTestCase
                 '@id'   => '/api/publications/search?term=find%20me',
                 '@type' => 'PartialCollectionView',
             ],
+        ]);
+    }
+
+    public function test_a_term_sent_as_a_list_is_refused(): void
+    {
+        $this->client->request('GET', '/api/publications/search?term[]=guitare');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/ba785a8c-82cb-4283-967c-3cf342181b40',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'term',
+                    'message' => 'Cette valeur doit être de type string.',
+                    'code' => 'ba785a8c-82cb-4283-967c-3cf342181b40',
+                ],
+            ],
+            'detail' => 'term: Cette valeur doit être de type string.',
+            'description' => 'term: Cette valeur doit être de type string.',
+            'type' => '/validation_errors/ba785a8c-82cb-4283-967c-3cf342181b40',
+            'title' => 'An error occurred',
         ]);
     }
 }

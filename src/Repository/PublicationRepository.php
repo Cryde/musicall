@@ -9,7 +9,6 @@ use App\Service\Profile\Wall\WallCursor;
 use App\Service\Profile\Wall\WallItemKind;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\NonUniqueResultException;
-use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -145,11 +144,9 @@ class PublicationRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return float|int|mixed|string
-     * @throws NoResultException
      * @throws NonUniqueResultException
      */
-    public function findOldCourseByOldId(int $oldId): mixed
+    public function findOldCourseByOldId(int $oldId): ?Publication
     {
         return $this->createQueryBuilder('publication')
             ->join('publication.subCategory', 'sub_category')
@@ -158,7 +155,7 @@ class PublicationRepository extends ServiceEntityRepository
             ->setParameter('id', $oldId)
             ->setParameter('type', PublicationSubCategory::TYPE_COURSE)
             ->getQuery()
-            ->getSingleResult();
+            ->getOneOrNullResult();
     }
 
     /**

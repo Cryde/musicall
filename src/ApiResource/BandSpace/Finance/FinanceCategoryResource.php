@@ -14,6 +14,7 @@ use App\State\Processor\BandSpace\FinanceCategoryDeleteProcessor;
 use App\State\Processor\BandSpace\FinanceCategoryUpdateProcessor;
 use App\State\Provider\BandSpace\FinanceCategoryCollectionProvider;
 use App\State\Provider\BandSpace\FinanceCategoryItemProvider;
+use App\Validator\BandSpace\ListPosition;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
@@ -82,7 +83,7 @@ class FinanceCategoryResource
 
     public ?string $parentId = null;
 
-    #[Assert\PositiveOrZero(message: 'common.position.positive_or_zero')]
+    #[ListPosition]
     public int $position;
 
     public bool $hasChildren = false;

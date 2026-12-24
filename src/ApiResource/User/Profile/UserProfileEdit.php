@@ -11,6 +11,8 @@ use ApiPlatform\OpenApi\Model\Operation;
 use App\Service\User\DisplayNameRules;
 use App\State\Processor\User\Profile\UserProfileEditProcessor;
 use App\State\Provider\User\Profile\UserProfileEditProvider;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use App\Validator\User\DisplayName;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -53,10 +55,10 @@ class UserProfileEdit
     #[Assert\Length(max: 255, maxMessage: 'profile.location.too_long')]
     public ?string $location = null;
 
-    #[Assert\Range(notInRangeMessage: 'profile.latitude.out_of_range', min: -90, max: 90)]
+    #[Latitude]
     public ?float $latitude = null;
 
-    #[Assert\Range(notInRangeMessage: 'profile.longitude.out_of_range', min: -180, max: 180)]
+    #[Longitude]
     public ?float $longitude = null;
 
     public bool $isPublic = true;

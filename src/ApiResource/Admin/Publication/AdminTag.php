@@ -16,6 +16,7 @@ use App\State\Processor\Admin\Publication\AdminTagDeleteProcessor;
 use App\State\Provider\Admin\Publication\AdminTagCollectionProvider;
 use App\State\Provider\Admin\Publication\AdminTagItemProvider;
 use App\State\Provider\Admin\Publication\AdminTagItemReadProvider;
+use App\Validator\Publication\SluggableTagLabel;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -63,6 +64,7 @@ class AdminTag
 
     #[Assert\NotBlank(message: 'Le label ne peut pas être vide')]
     #[Assert\Length(min: 1, max: 100, maxMessage: 'Le label est trop long (max {{ limit }} caractères)')]
+    #[SluggableTagLabel]
     public string $label;
 
     public string $slug;

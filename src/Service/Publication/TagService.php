@@ -11,6 +11,9 @@ use Symfony\Component\String\Slugger\SluggerInterface;
 
 readonly class TagService
 {
+    /** The length of Tag::$slug. A label fits its own column, but « œ » takes two characters in a slug. */
+    private const int MAX_SLUG_LENGTH = 120;
+
     public function __construct(
         private TagRepository          $tagRepository,
         private EntityManagerInterface $entityManager,
@@ -33,7 +36,7 @@ readonly class TagService
     {
         $bySlug = [];
         foreach ($labels as $label) {
-            $slug = $this->slugger->slug($label)->lower()->toString();
+            $slug = rtrim(substr($this->slugger->slug($label)->lower()->toString(), 0, self::MAX_SLUG_LENGTH), '-');
             if ($slug === '' || isset($bySlug[$slug])) {
                 continue;
             }
@@ -44,20 +47,22 @@ readonly class TagService
             return [];
         }
 
-        $existing = $this->tagRepository->findBySlugs(array_keys($bySlug));
+        // PHP turns an array key made of digits ("2024") into an integer
+        $slugs = array_map(strval(...), array_keys($bySlug));
+        $existing = $this->tagRepository->findBySlugs($slugs);
         $existingBySlug = [];
         foreach ($existing as $tag) {
             $existingBySlug[$tag->slug] = $tag;
         }
 
         $tags = [];
-        foreach ($bySlug as $slug => $label) {
+        foreach ($slugs as $slug) {
             if (isset($existingBySlug[$slug])) {
                 $tags[] = $existingBySlug[$slug];
                 continue;
             }
             $tag = new Tag();
-            $tag->label = $label;
+            $tag->label = $bySlug[$slug];
             $tag->slug = $slug;
             $this->entityManager->persist($tag);
             $tags[] = $tag;

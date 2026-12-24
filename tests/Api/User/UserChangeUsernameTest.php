@@ -12,7 +12,9 @@ use App\Tests\Factory\User\UserFactory;
 use App\Tests\JwtPayload;
 use App\Tests\SessionCookies;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Regex;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -94,6 +96,35 @@ class UserChangeUsernameTest extends ApiTestCase
         $this->assertSame('new_name', JwtPayload::of($body['token'])['username']);
     }
 
+    public function test_a_member_can_change_only_the_case_of_their_username(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'old_name', 'email' => 'old.name@example.com']);
+        $this->seedRefreshToken('phone-token', $user);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => 'Old_Name'], self::SERVER_PARAMS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertSame('Old_Name', $this->findRefreshToken('phone-token')?->getUsername());
+        $this->assertSame('Old_Name', static::getContainer()->get(UserRepository::class)->find($user->id)->username);
+    }
+
+    /** An account created before the sign-up refused such addresses: no email can be sent to it. */
+    public function test_an_email_that_fails_to_leave_does_not_fail_the_rename(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'old_name', 'email' => 'jean..dupont@gmail.com']);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => 'new_name'], self::SERVER_PARAMS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertEmailCount(0);
+        $this->getEntityManager()->clear();
+        $this->assertSame('new_name', static::getContainer()->get(UserRepository::class)->find($user->id)->username);
+    }
+
     public function test_change_username_not_logged(): void
     {
         $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => 'new_username'], self::SERVER_PARAMS);
@@ -105,13 +136,21 @@ class UserChangeUsernameTest extends ApiTestCase
         ]);
     }
 
-    public function test_change_username_already_taken(): void
+    /** @return iterable<string, array{string}> */
+    public static function takenUsernames(): iterable
+    {
+        yield 'as it is written' => ['taken_username'];
+        yield 'in another case' => ['Taken_Username'];
+    }
+
+    #[DataProvider('takenUsernames')]
+    public function test_change_username_already_taken(string $newUsername): void
     {
         UserFactory::new()->create(['username' => 'taken_username']);
         $user = UserFactory::new()->asBaseUser()->create();
 
         $this->client->loginUser($user);
-        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => 'taken_username'], self::SERVER_PARAMS);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => $newUsername], self::SERVER_PARAMS);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertJsonEquals([
@@ -222,6 +261,68 @@ class UserChangeUsernameTest extends ApiTestCase
                     'propertyPath' => 'new_username',
                     'message' => 'Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
                     'code' => 'de1e3db3-5ed4-4941-aae4-59f3667cc3a3',
+                ],
+            ],
+        ]);
+    }
+
+    public function test_change_username_with_a_line_break_at_the_end(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => "new_username\n"], self::SERVER_PARAMS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@type' => 'ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Regex::REGEX_FAILED_ERROR,
+            'title' => 'An error occurred',
+            'detail' => 'new_username: Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+            'status' => 422,
+            'type' => '/validation_errors/' . Regex::REGEX_FAILED_ERROR,
+            'description' => 'new_username: Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+            'violations' => [
+                [
+                    'propertyPath' => 'new_username',
+                    'message' => 'Nom d\'utilisateur invalide : seuls les lettres, chiffres, points et underscores sont autorisés.',
+                    'code' => Regex::REGEX_FAILED_ERROR,
+                ],
+            ],
+        ]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reservedUsernames(): iterable
+    {
+        yield 'as it is written' => ['MusicAll'];
+        yield 'in another case' => ['musicall'];
+    }
+
+    #[DataProvider('reservedUsernames')]
+    public function test_change_username_to_a_reserved_name(string $newUsername): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => $newUsername], self::SERVER_PARAMS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@type' => 'ConstraintViolation',
+            '@id' => '/api/validation_errors/music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
+            'title' => 'An error occurred',
+            'detail' => 'new_username: Ce nom d\'utilisateur est réservé',
+            'status' => 422,
+            'type' => '/validation_errors/music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
+            'description' => 'new_username: Ce nom d\'utilisateur est réservé',
+            'violations' => [
+                [
+                    'propertyPath' => 'new_username',
+                    'message' => 'Ce nom d\'utilisateur est réservé',
+                    'code' => 'music_all_2172c2bd-5a9d-4f22-a559-c124290980a6',
                 ],
             ],
         ]);

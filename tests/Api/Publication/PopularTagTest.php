@@ -13,6 +13,7 @@ use App\Tests\Factory\Publication\TagFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
+use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
 class PopularTagTest extends ApiTestCase
@@ -118,6 +119,38 @@ class PopularTagTest extends ApiTestCase
                 '@id'   => '/api/tags/popular?count=2',
                 '@type' => 'PartialCollectionView',
             ],
+        ]);
+    }
+
+    public function test_get_popular_tags_counts_online_publications_only(): void
+    {
+        $sub = PublicationSubCategoryFactory::new()->asChronique()->create();
+        $author = UserFactory::new()->asAdminUser()->create();
+
+        $metal = TagFactory::new(['label' => 'Metal', 'slug' => 'metal'])->create();
+        $jazz = TagFactory::new(['label' => 'Jazz', 'slug' => 'jazz'])->create();
+        $blues = TagFactory::new(['label' => 'Blues', 'slug' => 'blues'])->create();
+        $publications = [
+            ['slug' => 'en-ligne', 'status' => Publication::STATUS_ONLINE, 'tags' => new ArrayCollection([$jazz, $metal])],
+            ['slug' => 'en-ligne-aussi', 'status' => Publication::STATUS_ONLINE, 'tags' => new ArrayCollection([$metal])],
+            ['slug' => 'brouillon-', 'status' => Publication::STATUS_DRAFT, 'tags' => new ArrayCollection([$jazz, $blues])],
+            ['slug' => 'en-attente-', 'status' => Publication::STATUS_PENDING, 'tags' => new ArrayCollection([$jazz, $blues])],
+        ];
+        foreach ($publications as $publication) {
+            PublicationFactory::new($publication)->create(['author' => $author, 'subCategory' => $sub, 'type' => Publication::TYPE_TEXT]);
+        }
+
+        $this->client->request('GET', '/api/tags/popular');
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context'   => '/api/contexts/PopularTag',
+            '@id'        => '/api/tags/popular',
+            '@type'      => 'Collection',
+            'member'     => [
+                ['@id' => '/api/popular_tags/metal', '@type' => 'PopularTag', 'slug' => 'metal', 'label' => 'Metal', 'publication_count' => 2],
+                ['@id' => '/api/popular_tags/jazz',  '@type' => 'PopularTag', 'slug' => 'jazz',  'label' => 'Jazz',  'publication_count' => 1],
+            ],
+            'totalItems' => 2,
         ]);
     }
 

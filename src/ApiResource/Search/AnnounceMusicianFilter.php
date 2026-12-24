@@ -7,6 +7,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\OpenApi\Model\Operation;
 use App\State\Provider\Search\AnnounceMusicianFilterProvider;
 use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 #[Get(
     uriTemplate: 'musicians/filters',
@@ -20,6 +21,7 @@ use Symfony\Component\Validator\Constraints\Length;
             description: 'The textual search that will be converted as filters',
             required: true,
             constraints: [
+                new NotNull(message: 'search.term_required'),
                 new Length(
                     min: 10,
                     max: 200,

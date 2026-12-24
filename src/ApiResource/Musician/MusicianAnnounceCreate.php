@@ -8,6 +8,8 @@ use App\Entity\Attribute\Instrument;
 use App\Entity\Attribute\Style;
 use App\Entity\Musician\MusicianAnnounce as MusicianAnnounceEntity;
 use App\State\Processor\Musician\MusicianAnnouncePostProcessor;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[Post(
@@ -32,12 +34,21 @@ class MusicianAnnounceCreate
     public array $styles = [];
 
     #[Assert\NotBlank]
+    #[Assert\Length(max: 255, maxMessage: 'announce.location.too_long')]
     public string $locationName;
 
-    #[Assert\NotBlank]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(),
+        new Assert\Length(max: 255, maxMessage: 'geocoding.longitude.invalid'),
+        new Longitude(),
+    ])]
     public string $longitude;
 
-    #[Assert\NotBlank]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(),
+        new Assert\Length(max: 255, maxMessage: 'geocoding.latitude.invalid'),
+        new Latitude(),
+    ])]
     public string $latitude;
 
     public ?string $note = null;

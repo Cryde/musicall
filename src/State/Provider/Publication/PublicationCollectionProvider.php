@@ -49,7 +49,7 @@ readonly class PublicationCollectionProvider implements ProviderInterface
             $subCategoryType,
             $orderDirection,
             $tagSlug,
-            is_string($authorUsername) ? $authorUsername : null,
+            $authorUsername,
         );
         $qb->setFirstResult($offset)
            ->setMaxResults($itemsPerPage);

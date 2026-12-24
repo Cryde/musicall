@@ -36,6 +36,8 @@ api_platform:
     # through the API it already calls, which keeps one serialization contract instead of two.
     mercure: false
     exception_to_status:
+        # API Platform: a page or a page size out of range
+        ApiPlatform\Metadata\Exception\InvalidArgumentException: 400
         # Symfony
         Symfony\Component\RateLimiter\Exception\RateLimitExceededException: 429
         Symfony\Component\Serializer\Exception\ExceptionInterface: 400
@@ -43,6 +45,7 @@ api_platform:
         # answers first, 401 when anonymous and 403 when signed in. Refusals throw AccessDeniedHttpException (#1026).
         Symfony\Component\Security\Core\Exception\AccessDeniedException: 401
         # Doctrine specific
+        # No UniqueConstraintViolationException: only a 5xx has its detail hidden, so a 4xx would send the raw SQL.
         Doctrine\ORM\OptimisticLockException: 409
         # APP:
         # Publication

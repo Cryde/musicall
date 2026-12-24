@@ -29,6 +29,11 @@ class NotSelfRecipientValidator extends ConstraintValidator
             throw new UnexpectedValueException($value, MessageUser::class);
         }
 
+        // No recipient is NotBlank's violation to report, not this one.
+        if (!isset($value->recipient)) {
+            return;
+        }
+
         /** @var User|null $currentUser */
         $currentUser = $this->security->getUser();
         if ($currentUser === null) {

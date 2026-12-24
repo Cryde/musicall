@@ -382,6 +382,23 @@ class OAuthUserServiceTest extends KernelTestCase
         $this->assertSame(1, $this->getSocialAccountRepository()->count());
     }
 
+    /** The name is not typed by the member, so a reserved one is numbered like a taken one, not refused. */
+    public function test_find_or_create_user_never_takes_a_reserved_username(): void
+    {
+        $this->mockProfilePictureImporter();
+        $userData = new OAuthUserData(
+            id: 'google-id-reserved',
+            email: 'reserved@example.com',
+            username: 'MusicAll',
+            pictureUrl: null,
+            emailVerified: true,
+        );
+
+        $result = $this->getOAuthUserService()->findOrCreateUser($userData, SocialAccount::PROVIDER_GOOGLE);
+
+        $this->assertSame('musicall1', $result->user->username);
+    }
+
     public function test_find_or_create_user_imports_profile_picture(): void
     {
         $mock = $this->createMock(ProfilePictureImporter::class);

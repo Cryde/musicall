@@ -47,9 +47,10 @@ readonly class ForumSearchProvider implements ProviderInterface
 
         $page = $this->pagination->getPage($context);
         $limit = $this->pagination->getLimit($operation, $context);
+        $offset = $this->pagination->getOffset($operation, $context);
 
         // The forums of the page's locale, like the index the search box sits on.
-        $result = $this->forumTopicRepository->searchPaginated($term, $this->localeSwitcher->getLocale(), $page, $limit);
+        $result = $this->forumTopicRepository->searchPaginated($term, $this->localeSwitcher->getLocale(), $offset, $limit);
         /** @var array<int, array<string, mixed>> $rows */
         $rows = $result['rows'];
         $total = $result['total'];

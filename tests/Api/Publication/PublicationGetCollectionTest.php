@@ -12,6 +12,8 @@ use App\Tests\Factory\Metric\ViewCacheFactory;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -560,6 +562,59 @@ class PublicationGetCollectionTest extends ApiTestCase
                 '@type' => 'PartialCollectionView',
             ],
             'search' => $this->expectedSearch(),
+        ]);
+    }
+
+    #[DataProvider('filtersWithOneValue')]
+    public function test_a_filter_sent_as_a_list_is_refused(string $filter): void
+    {
+        $this->client->request('GET', '/api/publications?' . $filter . '[]=2');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/ba785a8c-82cb-4283-967c-3cf342181b40',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => $filter,
+                    'message' => 'Cette valeur doit être de type string.',
+                    'code' => 'ba785a8c-82cb-4283-967c-3cf342181b40',
+                ],
+            ],
+            'detail' => $filter . ': Cette valeur doit être de type string.',
+            'description' => $filter . ': Cette valeur doit être de type string.',
+            'type' => '/validation_errors/ba785a8c-82cb-4283-967c-3cf342181b40',
+            'title' => 'An error occurred',
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function filtersWithOneValue(): iterable
+    {
+        yield 'sub-category' => ['sub_category.slug'];
+        yield 'type of sub-category' => ['sub_category.type'];
+        yield 'tag' => ['tag.slug'];
+        yield 'author' => ['author.username'];
+    }
+
+    public function test_a_page_too_large_is_refused(): void
+    {
+        $this->client->request('GET', '/api/publications?page=9223372036854775807');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/400',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Page parameter is too large.',
+            'status' => 400,
+            'type' => '/errors/400',
+            'description' => 'Page parameter is too large.',
         ]);
     }
 

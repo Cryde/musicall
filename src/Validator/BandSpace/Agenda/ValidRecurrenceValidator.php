@@ -52,10 +52,10 @@ class ValidRecurrenceValidator extends ConstraintValidator
             // own violation and only has to be left alone here: ordering and the horizon cap are
             // questions about a date, and this is not one.
             $until = CalendarDay::parse($untilRaw);
+            // Null as well for a year ValidEntryRange refuses.
+            $eventDate = CalendarDay::parse($eventDatetime?->format('Y-m-d'));
 
-            if ($until instanceof DateTimeImmutable && $eventDatetime instanceof DateTimeImmutable) {
-                $eventDate = new DateTimeImmutable($eventDatetime->format('Y-m-d'));
-
+            if ($until instanceof DateTimeImmutable && $eventDate instanceof DateTimeImmutable) {
                 if ($until < $eventDate) {
                     $this->context->buildViolation($constraint->untilBeforeEventMessage)
                         ->atPath('recurrenceUntilDate')
@@ -89,9 +89,10 @@ class ValidRecurrenceValidator extends ConstraintValidator
         }
     }
 
+    /** Null for a property that was not sent and has no default as well: reading it would throw. */
     private function readProperty(object $value, string $name): mixed
     {
-        return property_exists($value, $name) ? $value->{$name} : null;
+        return $value->{$name} ?? null;
     }
 
     private function parseEventDatetime(mixed $raw): ?DateTimeImmutable

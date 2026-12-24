@@ -24,6 +24,11 @@ class NotDeletedRecipientValidator extends ConstraintValidator
             throw new UnexpectedValueException($value, MessageUser::class);
         }
 
+        // No recipient is NotBlank's violation to report, not this one.
+        if (!isset($value->recipient)) {
+            return;
+        }
+
         if ($value->recipient->isDeleted()) {
             $this->context->buildViolation($constraint->message)
                 ->setCode(self::ERROR_CODE_DELETED_RECIPIENT)

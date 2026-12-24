@@ -14,6 +14,7 @@ use App\State\Processor\BandSpace\File\BandSpaceFolderDeleteProcessor;
 use App\State\Processor\BandSpace\File\BandSpaceFolderUpdateProcessor;
 use App\State\Provider\BandSpace\File\BandSpaceFolderCollectionProvider;
 use App\State\Provider\BandSpace\File\BandSpaceFolderItemProvider;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'BandSpaceFolder',
@@ -75,6 +76,8 @@ class BandSpaceFolderResource
     #[ApiProperty(identifier: true)]
     public string $bandSpaceId;
 
+    // Trimmed before it is stored, hence the normalizer
+    #[Assert\Length(max: 255, normalizer: 'trim', maxMessage: 'common.name.too_long')]
     public string $name;
     public ?string $parentId = null;
     public int $depth = 0;

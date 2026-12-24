@@ -12,6 +12,7 @@ use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Length;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -338,6 +339,39 @@ class UserPublicationTranslationCreateTest extends ApiTestCase
             'type' => '/validation_errors/music_all_a16a08ba-d862-4666-a61c-3aa93707c199',
             'title' => 'An error occurred',
             'description' => 'language: Cette langue n\'est pas disponible',
+        ]);
+        $this->assertSame(1, self::getContainer()->get(PublicationRepository::class)->count([]));
+    }
+
+    public function test_refuses_a_title_longer_than_its_column(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $original = PublicationFactory::new()->create([
+            'author' => $user,
+            'status' => Publication::STATUS_ONLINE,
+            'type' => Publication::TYPE_TEXT,
+            'language' => 'fr',
+        ]);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/user/publications/' . $original->id . '/translations', [
+            'title' => str_repeat('a', 256),
+            'language' => 'en',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Length::TOO_LONG_ERROR,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => 'title', 'message' => 'Le titre ne peut pas dépasser 255 caractères', 'code' => Length::TOO_LONG_ERROR],
+            ],
+            'detail' => 'title: Le titre ne peut pas dépasser 255 caractères',
+            'description' => 'title: Le titre ne peut pas dépasser 255 caractères',
+            'type' => '/validation_errors/' . Length::TOO_LONG_ERROR,
+            'title' => 'An error occurred',
         ]);
         $this->assertSame(1, self::getContainer()->get(PublicationRepository::class)->count([]));
     }

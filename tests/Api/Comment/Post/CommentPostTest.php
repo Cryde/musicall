@@ -199,6 +199,36 @@ with multiline",
         ]);
     }
 
+    public function test_post_reply_without_a_thread_names_the_missing_thread(): void
+    {
+        $parent = CommentFactory::createOne(['thread' => CommentThreadFactory::createOne()]);
+
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->jsonRequest('POST', '/api/comments', [
+            'content' => 'Une réponse',
+            'parent_id' => $parent->id,
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'thread',
+                    'message' => 'Cette valeur ne doit pas être nulle.',
+                    'code' => 'ad32d13f-c3d4-423b-909a-857b961eb720',
+                ],
+            ],
+            'detail' => 'thread: Cette valeur ne doit pas être nulle.',
+            'description' => 'thread: Cette valeur ne doit pas être nulle.',
+            'type' => '/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            'title' => 'An error occurred',
+        ]);
+    }
+
     public function test_not_logged(): void
     {
         $commentThread = CommentThreadFactory::new()->create();
@@ -207,6 +237,37 @@ with multiline",
             'content' => 'content',
         ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
         $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    public function test_post_refuses_a_comment_made_of_spaces(): void
+    {
+        $commentThread = CommentThreadFactory::createOne();
+
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->jsonRequest('POST', '/api/comments', [
+            'thread'  => '/api/comment_threads/' . $commentThread->id,
+            'content' => " \n\t ",
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'content',
+                    'message' => 'Le commentaire est vide',
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+            ],
+            'detail' => 'content: Le commentaire est vide',
+            'description' => 'content: Le commentaire est vide',
+            'type' => '/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            'title' => 'An error occurred',
+        ]);
+        $this->assertSame([], static::getContainer()->get(CommentRepository::class)->findAll());
     }
 
     public function test_with_invalid_value(): void

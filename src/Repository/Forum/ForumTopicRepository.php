@@ -114,10 +114,9 @@ class ForumTopicRepository extends ServiceEntityRepository
      *
      * @return array{total: int, rows: array<int, array<string, mixed>>}
      */
-    public function searchPaginated(string $term, string $locale, int $page, int $limit): array
+    public function searchPaginated(string $term, string $locale, int $offset, int $limit): array
     {
         $conn = $this->getEntityManager()->getConnection();
-        $offset = ($page - 1) * $limit;
 
         $forumJoinSql = '
             INNER JOIN forum f             ON f.id = ft.forum_id

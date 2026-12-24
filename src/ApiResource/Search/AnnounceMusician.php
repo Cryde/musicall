@@ -14,6 +14,8 @@ use App\Entity\Attribute\Style as StyleEntity;
 use App\Entity\Musician\MusicianAnnounce;
 use App\State\ParameterProvider\UuidLinkParameterProvider;
 use App\State\Provider\Search\MusicianSearchProvider;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[GetCollection(
@@ -62,11 +64,13 @@ use Symfony\Component\Validator\Constraints as Assert;
             key: 'latitude',
             schema: ['type' => 'number', 'format' => 'float'],
             description: 'The latitude coordinate for location-based search',
+            constraints: [new Latitude()],
         ),
         'longitude' => new QueryParameter(
             key: 'longitude',
             schema: ['type' => 'number', 'format' => 'float'],
             description: 'The longitude coordinate for location-based search',
+            constraints: [new Longitude()],
         ),
         // Only around the coordinates, when both are given (#1084).
         'radius' => new QueryParameter(
@@ -94,11 +98,17 @@ use Symfony\Component\Validator\Constraints as Assert;
             key: 'page',
             schema: ['type' => 'integer', 'minimum' => 1, 'default' => 1],
             description: 'Page number for pagination',
+            constraints: [new Assert\Sequentially([
+                new Assert\Regex(pattern: '/^\d+\z/', message: 'search.page.invalid'),
+                new Assert\Range(min: 1, max: self::MAX_PAGE, notInRangeMessage: 'search.page.invalid'),
+            ])],
         ),
     ],
 )]
 class AnnounceMusician
 {
+    private const int MAX_PAGE = 1000;
+
     public string $id;
     public ?string $locationName = null;
     public ?string $note = null;
