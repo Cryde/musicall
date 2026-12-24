@@ -12,6 +12,8 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\DeviceTokenFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Validator\Constraints\Choice;
@@ -59,6 +61,37 @@ class DeviceTokenPostTest extends ApiTestCase
         $stored = $this->findToken(self::TOKEN);
         $this->assertSame($user->id, $stored->user->id);
         $this->assertSame(1, $this->countTokens());
+    }
+
+    /** @return iterable<string, array{?string}> */
+    public static function whenItsSessionsWereEnded(): iterable
+    {
+        yield 'never' => [null];
+        yield 'before this sign-in' => ['10 minutes ago'];
+    }
+
+    #[DataProvider('whenItsSessionsWereEnded')]
+    public function test_a_phone_signed_in_registers(?string $sessionsEnded): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create([
+            'sessionsEndedDatetime' => $sessionsEnded === null ? null : new \DateTimeImmutable($sessionsEnded),
+        ]);
+        $accessToken = self::getContainer()->get(JWTTokenManagerInterface::class)->createFromPayload($user, ['iat' => strtotime('5 minutes ago')]);
+
+        $this->client->jsonRequest('POST', '/api/user/device-tokens', [
+            'token' => self::TOKEN,
+            'platform' => 'android',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $accessToken]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/DeviceToken',
+            '@id' => '/api/user/device-tokens/' . self::TOKEN,
+            '@type' => 'DeviceToken',
+            'token' => self::TOKEN,
+            'platform' => 'android',
+        ]);
+        $this->assertSame($user->id, $this->findToken(self::TOKEN)->user->id);
     }
 
     public function test_registers_an_ios_token(): void

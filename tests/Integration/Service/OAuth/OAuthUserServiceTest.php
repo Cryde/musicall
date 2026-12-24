@@ -15,8 +15,11 @@ use App\Service\OAuth\OAuthUserData;
 use App\Service\OAuth\OAuthUserService;
 use App\Service\OAuth\ProfilePictureImporter;
 use App\Service\User\RegistrationCampaign;
+use App\Tests\Factory\User\RefreshTokenFactory;
 use App\Tests\Factory\User\SocialAccountFactory;
 use App\Tests\Factory\User\UserFactory;
+use App\Tests\OpenSessions;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -185,6 +188,43 @@ class OAuthUserServiceTest extends KernelTestCase
         );
         $this->assertNotNull($socialAccount);
         $this->assertSame($result->user->id, $socialAccount->user->id);
+    }
+
+    /** The sessions a previous owner of the username may have left are not the new account's (#1578). */
+    public function test_a_new_account_starts_with_no_session(): void
+    {
+        $this->mockProfilePictureImporter();
+        RefreshTokenFactory::createSequence([
+            ['refreshToken' => 'previous-owner', 'username' => 'newuser', 'family' => 'previous-family'],
+            ['refreshToken' => 'previous-owner-old-phone', 'username' => 'newuser'],
+            ['refreshToken' => 'someone-else', 'username' => 'someone_else', 'family' => 'other-family'],
+        ]);
+
+        $result = $this->getOAuthUserService()->findOrCreateUser(
+            new OAuthUserData(id: 'google-id-new', email: 'newuser@example.com', username: 'New User', pictureUrl: null, emailVerified: true),
+            SocialAccount::PROVIDER_GOOGLE,
+        );
+
+        $this->assertSame([true, 'newuser'], [$result->isNew, $result->user->username]);
+        $this->assertSame(['someone-else'], OpenSessions::all()['refresh_tokens']);
+    }
+
+    /** An account without its link could not be signed in to, having no password, while its email is taken (#1578). */
+    public function test_a_new_account_is_only_saved_with_its_social_link(): void
+    {
+        $this->mockProfilePictureImporter();
+        $providerIdTooLongForItsColumn = str_repeat('1', 256);
+
+        try {
+            $this->getOAuthUserService()->findOrCreateUser(
+                new OAuthUserData(id: $providerIdTooLongForItsColumn, email: 'newuser@example.com', username: 'New User', pictureUrl: null, emailVerified: true),
+                SocialAccount::PROVIDER_GOOGLE,
+            );
+            $this->fail('The social link was expected to be refused');
+        } catch (DriverException) {
+            $this->assertSame(0, $this->getUserRepository()->count());
+            $this->assertSame(0, $this->getSocialAccountRepository()->count());
+        }
     }
 
     /** The web callbacks: a browser sends no client header, so the account is a web one. */

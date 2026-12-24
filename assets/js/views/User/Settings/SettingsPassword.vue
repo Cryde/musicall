@@ -135,6 +135,8 @@ async function handleSubmit() {
       errors.value.oldPassword = e.violationsByField.oldPassword.map((v) => v.message).join('. ')
     } else if (e.violationsByField?.newPassword) {
       errors.value.newPassword = e.violationsByField.newPassword.map((v) => v.message).join('. ')
+    } else if (e.status === 429) {
+      errorMessage.value = t('profile.settings.password.too_many_tries')
     } else {
       errorMessage.value = e.message || t('profile.settings.password.error')
     }

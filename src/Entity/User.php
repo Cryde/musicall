@@ -127,6 +127,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
     public ?DateTimeInterface $resetRequestDatetime = null;
 
+    /** When its sessions were last ended, all of them or all but one (#1578). */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $sessionsEndedDatetime = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?\DateTimeImmutable $usernameChangedDatetime = null;
 

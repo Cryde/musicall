@@ -7,7 +7,9 @@ namespace App\Validator\User;
 use App\ApiResource\User\DeleteAccount;
 use App\Entity\User;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -21,6 +23,8 @@ class DeleteAccountPasswordValidValidator extends ConstraintValidator
     public function __construct(
         private readonly Security $security,
         private readonly UserPasswordHasherInterface $passwordHasher,
+        #[Target('current_password_check')]
+        private readonly RateLimiterFactoryInterface $currentPasswordCheckLimiter,
     ) {
     }
 
@@ -52,6 +56,9 @@ class DeleteAccountPasswordValidValidator extends ConstraintValidator
 
             return;
         }
+
+        // Every try counts, on the same budget as the password change (#1578).
+        $this->currentPasswordCheckLimiter->create($user->id)->consume()->ensureAccepted();
 
         if (!$this->passwordHasher->isPasswordValid($user, $value->password)) {
             $this->context->buildViolation($constraint->messageInvalid)

@@ -8,8 +8,10 @@ use App\Entity\RefreshToken;
 use App\Repository\UserRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Factory\User\RefreshTokenFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Tests\JwtPayload;
+use App\Tests\OpenSessions;
 use App\Tests\SessionCookies;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -70,6 +72,26 @@ class UserChangeUsernameTest extends ApiTestCase
             'jwt_hp' => ['expires' => 'now + token_ttl', 'path' => '/', 'domain' => null, 'secure' => true, 'httpOnly' => false, 'sameSite' => 'strict', 'partitioned' => false],
             'jwt_s' => ['expires' => 'session', 'path' => '/', 'domain' => null, 'secure' => true, 'httpOnly' => true, 'sameSite' => 'strict', 'partitioned' => false],
         ], SessionCookies::describe($this->client->getResponse()->headers->getCookies(), self::getContainer()));
+    }
+
+    /** A username given up by its previous owner is taken without the sessions it may have left (#1578). */
+    public function test_a_session_of_the_previous_owner_of_the_name_does_not_survive_the_rename(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'old_name', 'email' => 'old.name@example.com']);
+        RefreshTokenFactory::createSequence([
+            ['refreshToken' => 'laptop', 'username' => 'old_name', 'family' => 'laptop-family'],
+            ['refreshToken' => 'previous-owner', 'username' => 'new_name', 'family' => 'previous-family'],
+            ['refreshToken' => 'previous-owner-old-phone', 'username' => 'new_name'],
+            ['refreshToken' => 'someone-else', 'username' => 'someone_else', 'family' => 'other-family'],
+        ]);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/change_username', ['newUsername' => 'new_name'], self::SERVER_PARAMS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertSame(['laptop', 'someone-else'], OpenSessions::all()['refresh_tokens']);
+        $this->assertSame('new_name', $this->findRefreshToken('laptop')?->getUsername());
     }
 
     /** A device that sends no cookie, the app, still refreshes after a rename made elsewhere. */

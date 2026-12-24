@@ -6,8 +6,7 @@ use App\Entity\Moderation\ModerationAction;
 use App\Entity\Report\Report;
 use App\Entity\User;
 use App\Enum\Moderation\ModerationActionType;
-use App\Repository\RefreshTokenRepository;
-use App\Repository\User\DeviceTokenRepository;
+use App\Service\User\AccountSessions;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Suspending an account and lifting it, each recorded (#1116). */
@@ -15,8 +14,7 @@ readonly class AccountSuspensionProcedure
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private RefreshTokenRepository $refreshTokenRepository,
-        private DeviceTokenRepository $deviceTokenRepository,
+        private AccountSessions $accountSessions,
     ) {
     }
 
@@ -28,8 +26,7 @@ readonly class AccountSuspensionProcedure
             $account->suspensionReason = $reason;
             // Sessions end now; the JWT already issued is refused by SuspensionChecker. A Mercure
             // subscriber cookie taken before keeps working until it expires, an hour at most: accepted.
-            $this->refreshTokenRepository->deleteForUsername($account->username);
-            $this->deviceTokenRepository->deleteForUser($account);
+            $this->accountSessions->endAll($account);
 
             $this->record(ModerationActionType::AccountSuspended, $moderator, $account, $reason, $report);
         });

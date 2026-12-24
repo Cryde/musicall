@@ -11,12 +11,11 @@ use App\Repository\Profile\ProfilePostCommentLikeRepository;
 use App\Repository\Profile\ProfilePostLikeRepository;
 use App\Repository\Profile\ProfilePostRepository;
 use App\Repository\Service\ServiceRepository;
-use App\Repository\User\DeviceTokenRepository;
 use App\Repository\User\Relation\UserBlockRepository;
 use App\Repository\User\UserDailyActivityRepository;
 use App\Service\OAuth\Apple\AppleTokenRevoker;
 use App\Service\Procedure\BandSpace\WithdrawUserFromBandSpacesProcedure;
-use Doctrine\DBAL\Connection;
+use App\Service\User\AccountSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -24,10 +23,9 @@ readonly class DeleteAccountProcedure
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private Connection $connection,
+        private AccountSessions $accountSessions,
         private WithdrawUserFromBandSpacesProcedure $withdrawUserFromBandSpacesProcedure,
         private EventDispatcherInterface $eventDispatcher,
-        private DeviceTokenRepository $deviceTokenRepository,
         private UserBlockRepository $userBlockRepository,
         private MessageFileRepository $messageFileRepository,
         private AppleTokenRevoker $appleTokenRevoker,
@@ -45,10 +43,10 @@ readonly class DeleteAccountProcedure
         $appleRefreshTokens = $this->appleTokenRevoker->refreshTokensOf($user);
 
         // One transaction, because not every step below waits for the flush: the band space
-        // withdrawal deletes future planned finance entries with a bulk DQL query and the refresh
-        // tokens go out through the connection, so both reach the database straight away. Without
-        // this, a flush that failed would leave a member's finance rows deleted for good while the
-        // account they belong to is still standing.
+        // withdrawal deletes future planned finance entries with a bulk DQL query and the sessions
+        // end the same way, so both reach the database straight away. Without this, a flush that
+        // failed would leave a member's finance rows deleted for good while the account they belong
+        // to is still standing.
         $promotions = $this->entityManager->wrapInTransaction(
             fn(): array => $this->anonymize($user),
         );
@@ -67,7 +65,9 @@ readonly class DeleteAccountProcedure
      */
     private function anonymize(User $user): array
     {
-        $oldUsername = $user->username;
+        // Before the username changes: the refresh tokens are only tied to the account by it.
+        $this->accountSessions->endAll($user);
+
         $uuid = $user->id;
 
         // Anonymize user data
@@ -75,8 +75,6 @@ readonly class DeleteAccountProcedure
         $user->email = 'deleted_' . $uuid . '@deleted.local';
         $user->password = null;
         $user->roles = [];
-        $user->token = null;
-        $user->resetRequestDatetime = null;
         $user->confirmationDatetime = null;
         $user->lastLoginDatetime = null;
         $user->lastPlatform = null;
@@ -133,14 +131,6 @@ readonly class DeleteAccountProcedure
         // closes and the notification it triggers carry the anonymized handle, not the old username.
         $promotions = $this->withdrawUserFromBandSpacesProcedure->process($user);
 
-        // Delete refresh tokens (stored by username string, not FK)
-        $this->connection->executeStatement(
-            'DELETE FROM refresh_tokens WHERE username = :oldUsername',
-            ['oldUsername' => $oldUsername]
-        );
-
-        // Stop pushing to the phones of an account that no longer exists
-        $this->deviceTokenRepository->deleteForUser($user);
         $this->userBlockRepository->deleteForUser($user);
         // Kept by day and platform for statistics (#1370): an anonymized account keeps none of it.
         $this->userDailyActivityRepository->deleteForUser($user);

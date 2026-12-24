@@ -7,6 +7,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\User\ResetPassword;
 use App\Exception\User\ResetPasswordInvalidTokenException;
 use App\Repository\UserRepository;
+use App\Service\User\AccountSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -19,6 +20,7 @@ readonly class ResetPasswordProcessor implements ProcessorInterface
         private UserRepository              $userRepository,
         private UserPasswordHasherInterface $userPasswordHasher,
         private EntityManagerInterface      $entityManager,
+        private AccountSessions             $accountSessions,
     ) {
     }
 
@@ -31,8 +33,7 @@ readonly class ResetPasswordProcessor implements ProcessorInterface
             throw new ResetPasswordInvalidTokenException('user.reset_password.token_invalid');
         }
         $user->password = $this->userPasswordHasher->hashPassword($user, $data->password);
-        $user->token = null;
-        $user->resetRequestDatetime = null;
-        $this->entityManager->flush();
+        // One transaction, so the new password and the end of the sessions opened with the old one go together (#1578).
+        $this->entityManager->wrapInTransaction(fn() => $this->accountSessions->endAll($user));
     }
 }
