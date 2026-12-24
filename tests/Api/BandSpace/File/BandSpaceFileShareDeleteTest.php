@@ -127,4 +127,41 @@ class BandSpaceFileShareDeleteTest extends ApiTestCase
             'description' => 'Lien de partage introuvable',
         ]);
     }
+
+    /** Its links open nothing in the meantime, so a cancelled deletion gives them back as they were. */
+    public function test_a_link_cannot_be_revoked_while_its_space_is_pending_deletion(): void
+    {
+        $admin = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create(['deletionScheduledDatetime' => new \DateTimeImmutable('+30 days')]);
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
+        $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
+        $share = BandSpaceFileShareFactory::new([
+            'bandSpaceFile' => $file,
+            'createdBy' => $admin,
+            'tokenHash' => hash('sha256', 'token-pending-deletion'),
+            'expiryDatetime' => new \DateTimeImmutable('+1 day'),
+        ])->create();
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest(
+            'DELETE',
+            '/api/band_spaces/' . $bandSpace->id . '/shares/' . $share->id,
+            [],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Cet espace est en attente de suppression, les modifications sont désactivées',
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => 'Cet espace est en attente de suppression, les modifications sont désactivées',
+        ]);
+        \Zenstruck\Foundry\Persistence\refresh($share);
+        $this->assertFalse($share->isRevoked());
+    }
 }

@@ -55,4 +55,14 @@ class BandSpaceFileShare
     {
         $this->creationDatetime = new DateTime();
     }
+
+    public function isRevoked(): bool
+    {
+        return $this->revocationDatetime instanceof DateTimeImmutable;
+    }
+
+    public function isExpired(DateTimeImmutable $now): bool
+    {
+        return $this->expiryDatetime instanceof DateTimeImmutable && $this->expiryDatetime <= $now;
+    }
 }

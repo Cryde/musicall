@@ -4,17 +4,20 @@ namespace App\Tests\Api\BandSpace\File;
 
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
+use App\Enum\BandSpace\Role;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
+use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileShareFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -67,7 +70,48 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
         $accessed = array_values(array_filter($activities, fn (\App\Entity\BandSpace\BandSpaceActivity $a): bool => $a->type === 'public_accessed'));
         $this->assertCount(1, $accessed);
         $this->assertNull($accessed[0]->actor);
-        $this->assertSame($shareId, $accessed[0]->payload['share_id']);
+        $this->assertSame(['share_id' => $shareId], $accessed[0]->payload);
+    }
+
+    public function test_feed_lists_a_download_with_nothing_but_its_share(): void
+    {
+        ['bandSpace' => $bandSpace, 'token' => $token, 'shareId' => $shareId, 'fileId' => $fileId, 'owner' => $owner] = $this->setupShare();
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+        $this->assertResponseIsSuccessful();
+
+        $activity = self::getContainer()->get(BandSpaceActivityRepository::class)->findOneBy(['resourceId' => $fileId]);
+        $this->assertNotNull($activity);
+
+        // A Bearer, because loginUser() only signs in the first request of a test.
+        $jwt = self::getContainer()->get(JWTTokenManagerInterface::class)->create($owner);
+        $this->client->jsonRequest('GET', '/api/band_spaces/' . $bandSpace->id . '/activities', [], [
+            'HTTP_ACCEPT' => 'application/ld+json',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt,
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceActivity',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/activities',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/band_spaces/' . $bandSpace->id . '/activities/' . $activity->id,
+                    '@type' => 'BandSpaceActivity',
+                    'id' => $activity->id,
+                    'band_space_id' => $bandSpace->id,
+                    'module' => 'file',
+                    'resource_id' => $fileId,
+                    'resource_available' => true,
+                    'type' => 'public_accessed',
+                    'payload' => ['share_id' => $shareId],
+                    'actor' => null,
+                    'creation_datetime' => $activity->creationDatetime->format(\DateTimeInterface::ATOM),
+                ],
+            ],
+        ]);
     }
 
     public function test_unknown_token_returns_404(): void
@@ -125,6 +169,117 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
         ]);
     }
 
+    public function test_file_in_the_trash_returns_404(): void
+    {
+        ['token' => $token] = $this->setupShare(inTrash: true);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
+    }
+
+    public function test_file_without_version_returns_404(): void
+    {
+        ['token' => $token] = $this->setupShare(hasVersion: false);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Aucune version disponible pour ce fichier',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Aucune version disponible pour ce fichier',
+        ]);
+    }
+
+    public function test_space_pending_deletion_returns_404_until_it_is_restored(): void
+    {
+        $this->client->disableReboot();
+        ['bandSpace' => $bandSpace, 'token' => $token, 'owner' => $owner] = $this->setupShare(pendingDeletion: true);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
+
+        // A Bearer, because loginUser() only signs in the first request of a test.
+        $jwt = self::getContainer()->get(JWTTokenManagerInterface::class)->create($owner);
+        $this->client->jsonRequest('POST', '/api/band_spaces/' . $bandSpace->id . '/restore', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt,
+        ]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(self::FILE_CONTENT, $this->client->getInternalResponse()->getContent());
+    }
+
+    public function test_space_pending_deletion_returns_404_before_asking_for_the_password(): void
+    {
+        ['token' => $token] = $this->setupShare(passwordPlain: 'p@ss', pendingDeletion: true);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
+    }
+
+    public function test_requests_are_limited_per_address(): void
+    {
+        ['token' => $token] = $this->setupShare();
+        self::getContainer()->get('limiter.band_space_file_share_access')->create('127.0.0.1')->consume(60);
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/429',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Rate Limit Exceeded',
+            'status' => 429,
+            'type' => '/errors/429',
+            'description' => 'Rate Limit Exceeded',
+        ]);
+    }
+
     public function test_password_required_returns_401_when_missing(): void
     {
         ['token' => $token] = $this->setupShare(passwordPlain: 'p@ss');
@@ -132,6 +287,16 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
         $this->client->request('GET', '/api/shares/' . $token . '/download');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/401',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Mot de passe requis',
+            'status' => 401,
+            'type' => '/errors/401',
+            'description' => 'Mot de passe requis',
+        ]);
     }
 
     public function test_password_correct_succeeds(): void
@@ -152,23 +317,40 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
         $this->client->request('GET', '/api/shares/' . $token . '/download', [], [], ['HTTP_X_SHARE_PASSWORD' => 'wrong']);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/401',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Mot de passe incorrect',
+            'status' => 401,
+            'type' => '/errors/401',
+            'description' => 'Mot de passe incorrect',
+        ]);
     }
 
     /**
-     * @return array{bandSpace: \App\Entity\BandSpace\BandSpace, file: \App\Entity\BandSpace\BandSpaceFile, token: string, shareId: string, fileId: string}
+     * @return array{bandSpace: \App\Entity\BandSpace\BandSpace, file: \App\Entity\BandSpace\BandSpaceFile, token: string, shareId: string, fileId: string, owner: User}
      */
     private function setupShare(
         bool $revoke = false,
         ?\DateTimeImmutable $expiry = null,
         ?string $passwordPlain = null,
+        bool $inTrash = false,
+        bool $hasVersion = true,
+        bool $pendingDeletion = false,
     ): array {
         $owner = UserFactory::new()->asBaseUser()->create();
-        $bandSpace = BandSpaceFactory::new()->create();
+        $bandSpace = BandSpaceFactory::new()->create([
+            'deletionScheduledDatetime' => $pendingDeletion ? new \DateTimeImmutable('+30 days') : null,
+        ]);
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $owner, 'role' => Role::Admin])->create();
 
         $file = BandSpaceFileFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $owner,
             'originalName' => 'doc.txt',
+            'archiveDatetime' => $inTrash ? new \DateTimeImmutable('-1 hour') : null,
         ])->create();
 
         $storagePath = 'share-test-' . bin2hex(random_bytes(4)) . '.txt';
@@ -181,13 +363,12 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
             'storagePath' => $storagePath,
         ])->create();
 
-        $file->currentVersion = $version;
+        $file->currentVersion = $hasVersion ? $version : null;
 
         $token = bin2hex(random_bytes(16));
         $attributes = [
             'bandSpaceFile' => $file,
             'createdBy' => $owner,
-            'tokenHash' => hash('sha256', $token),
             'expiryDatetime' => $expiry ?? new \DateTimeImmutable('+1 day'),
         ];
         if ($revoke) {
@@ -197,7 +378,7 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
             $hasher = self::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(User::class);
             $attributes['passwordHash'] = $hasher->hash($passwordPlain);
         }
-        $share = BandSpaceFileShareFactory::new($attributes)->create();
+        $share = BandSpaceFileShareFactory::createOneWithToken($token, $attributes);
 
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
@@ -211,6 +392,7 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
             'token' => $token,
             'shareId' => $share->id,
             'fileId' => $file->id,
+            'owner' => $owner,
         ];
     }
 }

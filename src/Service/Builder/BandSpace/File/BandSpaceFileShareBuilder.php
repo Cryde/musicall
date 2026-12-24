@@ -27,8 +27,7 @@ readonly class BandSpaceFileShareBuilder
         $dto->accessCount = $entity->accessCount;
         $dto->lastAccessDatetime = $entity->lastAccessDatetime;
         $dto->hasPassword = $entity->passwordHash !== null;
-        $dto->isActive = !$entity->revocationDatetime instanceof \DateTimeImmutable
-            && (!$entity->expiryDatetime instanceof \DateTimeImmutable || $entity->expiryDatetime > $now);
+        $dto->isActive = !$entity->isRevoked() && !$entity->isExpired($now);
         $dto->creationDatetime = $entity->creationDatetime;
 
         $dto->createdBy = [
