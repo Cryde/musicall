@@ -52,6 +52,33 @@ class MessagePushTest extends ApiTestCase
         ], $this->queuedPushes());
     }
 
+    /** A phone prints the body as text, so nothing in it is escaped (#1580). */
+    public function test_a_push_shows_every_character_that_was_typed(): void
+    {
+        $sender = UserFactory::new()->asBaseUser()->create(['username' => 'alice_drums', 'email' => 'alice@example.com']);
+        $recipient = UserFactory::new()->asBaseUser()->create(['username' => 'bob_bass', 'email' => 'bob@example.com']);
+
+        $this->client->loginUser($sender);
+        $this->client->jsonRequest('POST', '/api/messages/user', [
+            'recipient' => '/api/users/' . $recipient->id,
+            'content' => "Appelle Jean <jean@example.com>\nsi 2 < 3, écris \"&lt;\"",
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $message = self::getContainer()->get(MessageRepository::class)->findOneBy(['author' => $sender]);
+        $this->assertNotNull($message);
+        $this->assertEquals([
+            new SendPushNotification(
+                (string) $recipient->id,
+                'alice_drums',
+                'Appelle Jean <jean@example.com> si 2 < 3, écris "&lt;"',
+                ['type' => 'message', 'route' => '/messages/' . $message->thread->id],
+                PushCategory::MessageReceived,
+                'thread_' . $message->thread->id,
+            ),
+        ], $this->queuedPushes());
+    }
+
     /**
      * The author gets nothing, a member who left gets nothing, and a member the message mentions gets
      * the mention push instead of the chat one.

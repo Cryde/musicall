@@ -65,6 +65,56 @@ class UserPublicationPreviewTest extends ApiTestCase
         $this->assertSame('testauthor', $response['author']['username']);
     }
 
+    /** The preview reads as the article will once online (#1580). */
+    public function test_preview_shows_the_videos_and_the_formatting(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'testauthor']);
+        $category = PublicationSubCategoryFactory::new()->asNews()->create();
+        $publication = PublicationFactory::new()->create([
+            'author' => $user,
+            'subCategory' => $category,
+            'title' => 'Test Draft Publication',
+            'slug' => 'test-draft-publication',
+            'shortDescription' => 'Short desc',
+            'content' => '<h3 style="text-align: right">Un titre</h3>'
+                . '<p style="text-align: left">Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                . "<pre><code>ligne 1\nligne 2</code></pre>"
+                . '<div data-youtube-video=""><iframe width="640" height="480" allowfullscreen="true" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY"></iframe></div>',
+            'status' => Publication::STATUS_DRAFT,
+            'type' => Publication::TYPE_TEXT,
+        ]);
+
+        $this->client->loginUser($user);
+        $this->client->request('GET', '/api/user/publications/' . $publication->id . '/preview');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/UserPublicationPreview',
+            '@id' => '/api/user/publications/' . $publication->id . '/preview',
+            '@type' => 'UserPublicationPreview',
+            'id' => $publication->id,
+            'title' => 'Test Draft Publication',
+            'slug' => 'test-draft-publication',
+            'short_description' => 'Short desc',
+            'content' => '<h3 style="text-align: right">Un titre</h3>'
+                . '<p style="text-align: left">Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                . "<pre><code>ligne 1\nligne 2</code></pre>"
+                . '<div data-youtube-video><iframe allowfullscreen="true" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY"></iframe></div>',
+            'status_id' => Publication::STATUS_DRAFT,
+            'category' => [
+                '@type' => 'UserPublicationCategory',
+                'id' => $category->id,
+                'title' => 'News',
+                'slug' => $category->slug,
+            ],
+            'author' => [
+                '@type' => 'UserPublicationPreviewAuthor',
+                'username' => 'testauthor',
+                'display_name' => 'testauthor',
+            ],
+        ]);
+    }
+
     public function test_preview_pending_success(): void
     {
         $user = UserFactory::new()->asBaseUser()->create(['username' => 'pendingauthor']);

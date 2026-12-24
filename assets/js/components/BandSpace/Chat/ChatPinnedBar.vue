@@ -26,8 +26,8 @@
              holds links of its own and a button may not contain them (#1039). -->
         <!-- biome-ignore lint/a11y/useKeyWithClickEvents: the « Aller au message » button is the keyboard path -->
         <div class="min-w-0 flex-1 cursor-pointer" @click="handleExcerptClick($event, message)">
-          <!-- `truncate` keeps the excerpt to one line, and the sanitizer's `<br>` is neutralised so a
-               multi line message cannot push the bar open. -->
+          <!-- `truncate` keeps the excerpt to one line, and the `<br>` of its line breaks are neutralised
+               so a multi line message cannot push the bar open. -->
           <!-- An attachment-only message has no text to excerpt (#971). -->
           <p
             v-if="message.content === ''"

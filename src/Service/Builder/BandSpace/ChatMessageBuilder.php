@@ -17,8 +17,6 @@ use App\Service\Builder\Message\ReplyQuoteBuilder;
 use App\Service\Builder\User\UserProfilePictureUrlBuilder;
 use App\Service\Message\MessageAttachmentResolver;
 use App\Translation\DisplayNameTranslator;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 /**
  * @phpstan-import-type AnsweredMessage from ReplyQuoteBuilder
@@ -29,8 +27,6 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 readonly class ChatMessageBuilder
 {
     public function __construct(
-        #[Target('app.onlybr_sanitizer')]
-        private HtmlSanitizerInterface $sanitizer,
         private UserProfilePictureUrlBuilder $profilePictureUrlBuilder,
         private MessageMentionRepository $messageMentionRepository,
         private ChatMentionRenderer $chatMentionRenderer,
@@ -371,15 +367,9 @@ readonly class ChatMessageBuilder
         $dto->authorIsDeleted = $authorIsDeleted;
         $dto->authorDisplayName = $this->memberNames->nameById($bandSpaceId, $authorId, $authorUsername, $authorIsDeleted);
         $dto->authorProfilePictureUrl = $authorProfilePictureUrl;
-        // Sanitized at read time, exactly like the direct message thread: what the sender typed stays
+        // Escaped at read time, exactly like the direct message thread: what the sender typed stays
         // stored, so changing how a message renders stays possible (#956 was closed on that point).
-        // Mentions go in after the sanitizer, never before: by then everything the sender typed is
-        // escaped, so the span the renderer adds is the only markup in there and the username inside
-        // it is the only thing that still needs escaping. See ChatMentionRenderer.
-        $dto->content = $this->chatMentionRenderer->render(
-            $this->sanitizer->sanitize(nl2br($content)),
-            $usernamesById,
-        );
+        $dto->content = $this->chatMentionRenderer->render($content, $usernamesById);
         $dto->creationDatetime = $creationDatetime;
         // Named like the author and the readers, by what the band calls them (#1115). A former member
         // keeps their band name, since their membership row survives.

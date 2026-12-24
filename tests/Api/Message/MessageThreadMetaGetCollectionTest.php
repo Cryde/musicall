@@ -127,8 +127,8 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
                                 'display_name' => 'base_user_1',
                                 'id'       => $user1->id,
                             ],
-                            'content'           => 'basic_content with  in it',
-                            'content_preview'   => 'basic_content with in it',
+                            'content'           => 'basic_content with &lt;b&gt;html&lt;/b&gt; in it',
+                            'content_preview'   => 'basic_content with <b>html</b> in it',
                         ],
                         'can_send_media' => true,
                     ],
@@ -581,7 +581,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
                                 'username' => 'base_user_2',
                                 'display_name' => 'base_user_2',
                             ],
-                            'content' => 'regarde &#64;[' . $user->id . ']',
+                            'content' => 'regarde @[' . $user->id . ']',
                             'content_preview' => 'regarde @[' . $user->id . ']',
                         ],
                         'can_send_media' => true,
@@ -649,7 +649,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
         ]);
     }
 
-    public function test_the_preview_of_the_last_message_carries_no_markup(): void
+    public function test_the_preview_of_the_last_message_is_the_text_that_was_typed(): void
     {
         // The reported bug: the inbox printed the field the thread renders with v-html, so a message
         // written across three lines read "Bonjour Amy,<br /> <br /> J&#039;ai vu ..." in the list.
@@ -726,12 +726,10 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
                                 'display_name' => 'writer',
                             ],
                             // What the thread renders with v-html.
-                            'content' => "Bonjour Harry,<br />\n<br />\nJ&#039;ai vu  retour, on commence &lt; 20h",
-                            // What the inbox prints. One line, the apostrophe is an apostrophe, and the
-                            // tag the sender typed is gone rather than shown at them. The `<` of
-                            // "< 20h" stays, because that is a character in their sentence and it is
-                            // what the thread puts on screen too: this field is text, not inert HTML.
-                            'content_preview' => "Bonjour Harry, J'ai vu retour, on commence < 20h",
+                            'content' => "Bonjour Harry,<br />\n<br />\nJ&#039;ai vu &lt;b&gt;ton&lt;/b&gt; retour, on commence &lt; 20h",
+                            // What the inbox prints: the same characters on one line. This field is
+                            // text and not HTML, so nothing in it is escaped (#1580).
+                            'content_preview' => "Bonjour Harry, J'ai vu <b>ton</b> retour, on commence < 20h",
                         ],
                         'can_send_media' => true,
                     ],

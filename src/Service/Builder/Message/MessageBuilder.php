@@ -15,11 +15,10 @@ use App\Repository\Message\MessageContactOriginRepository;
 use App\Repository\Message\MessageFileRepository;
 use App\Repository\Message\MessageReactionRepository;
 use App\Service\BandSpace\ChatMentionRenderer;
+use App\Service\Html\TextToHtml;
 use App\Service\Message\MessagePreviewText;
 use App\Service\Message\ThreadSeenPosition;
 use App\Translation\DisplayNameTranslator;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -28,8 +27,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 readonly class MessageBuilder
 {
     public function __construct(
-        #[Target('app.onlybr_sanitizer')]
-        private HtmlSanitizerInterface $contentSanitizer,
         private MessagePreviewText $previewText,
         private ChatMentionRenderer $chatMentionRenderer,
         private ContactOriginBuilder $contactOriginBuilder,
@@ -140,11 +137,7 @@ readonly class MessageBuilder
         $dto->thread = $this->buildShallowThread($entity->thread->id);
         // Asked of the tombstone too, not only of the emptied column: an edit racing the delete could
         // write text back, and a deleted message must not serve it.
-        $dto->content = $entity->isDeleted() ? '' : $this->renderMentions(
-            $entity,
-            $this->contentSanitizer->sanitize(nl2br($entity->content)),
-            $mentionUsernamesById,
-        );
+        $dto->content = $entity->isDeleted() ? '' : $this->toHtml($entity, $mentionUsernamesById);
         $dto->contentPreview = $this->toPreview($entity, $mentionUsernamesById);
         // A tombstone keeps nothing of what was sent, the card it was sent from included.
         $dto->contactOrigin = $contactOrigin instanceof MessageContactOrigin && !$entity->isDeleted()
@@ -207,22 +200,17 @@ readonly class MessageBuilder
     }
 
     /**
-     * Mentions go in after the sanitizer, never before, exactly as ChatMessageBuilder does it: by then
-     * everything the sender typed is escaped, so the span is the only markup in the result.
-     *
-     * Only for a channel, and asked of the thread rather than of the map being empty: a member typing
-     * a literal `@[...]` into a direct message means those characters, and answering them with a name
-     * or with « inconnu » would be inventing content they did not write.
+     * Mentions only for a channel, and asked of the thread rather than of the map being empty: a member
+     * typing a literal `@[...]` into a direct message means those characters, and answering them with a
+     * name or with « inconnu » would be inventing content they did not write.
      *
      * @param array<string, string> $mentionUsernamesById
      */
-    private function renderMentions(Message $entity, string $content, array $mentionUsernamesById): string
+    private function toHtml(Message $entity, array $mentionUsernamesById): string
     {
-        if (!$entity->thread->bandSpace instanceof BandSpace) {
-            return $content;
-        }
-
-        return $this->chatMentionRenderer->render($content, $mentionUsernamesById);
+        return $entity->thread->bandSpace instanceof BandSpace
+            ? $this->chatMentionRenderer->render($entity->content, $mentionUsernamesById)
+            : TextToHtml::convert($entity->content);
     }
 
     /**

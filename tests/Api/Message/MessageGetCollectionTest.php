@@ -260,7 +260,72 @@ class MessageGetCollectionTest extends ApiTestCase
         ]);
     }
 
-    public function test_xss_payload_is_sanitized_in_message_content(): void
+    public function test_a_message_shows_every_character_that_was_typed(): void
+    {
+        $user1 = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com']);
+        $user2 = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_2', 'email' => 'base_user2@email.com']);
+
+        $thread = MessageThreadFactory::new()->create();
+        MessageParticipantFactory::new(['thread' => $thread, 'participant' => $user1])->create();
+        MessageParticipantFactory::new(['thread' => $thread, 'participant' => $user2])->create();
+        $message = MessageFactory::new([
+            'author' => $user2,
+            'thread' => $thread,
+            'content' => "Contacte Jean <jean@example.com> si 2 < 3,\nécris \"&lt;\" et c'est bon",
+        ])->create();
+        $thread->lastMessage = $message;
+        \Zenstruck\Foundry\Persistence\save($thread);
+
+        $this->client->loginUser($user1);
+        $this->client->request('GET', '/api/messages/' . $thread->id);
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Message',
+            '@id' => '/api/messages/' . $thread->id,
+            '@type' => 'Collection',
+            'member' => [
+                [
+                    '@id' => '/api/messages/' . $message->id,
+                    '@type' => 'Message',
+                    'id' => (string) $message->id,
+                    'creation_datetime' => $message->creationDatetime->format(\DateTimeInterface::ATOM),
+                    'author' => [
+                        '@id' => '/api/users/' . $user2->id,
+                        '@type' => 'User',
+                        'id' => $user2->id,
+                        'username' => 'base_user_2',
+                        'display_name' => 'base_user_2',
+                    ],
+                    'content' => "Contacte Jean &lt;jean@example.com&gt; si 2 &lt; 3,<br />\nécris &quot;&amp;lt;&quot; et c&#039;est bon",
+                    'is_seen' => false,
+                    'is_deleted' => false,
+                    'reactions' => [],
+                ],
+            ],
+            'totalItems' => 1,
+            'search' => [
+                '@type' => 'IriTemplate',
+                'template' => '/api/messages/' . $thread->id . '{?order[creation_datetime],order[id]}',
+                'variableRepresentation' => 'BasicRepresentation',
+                'mapping' => [
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[creation_datetime]',
+                        'property' => 'creation_datetime',
+                        'required' => false,
+                    ],
+                    [
+                        '@type' => 'IriTemplateMapping',
+                        'variable' => 'order[id]',
+                        'property' => 'id',
+                        'required' => false,
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_markup_in_a_message_is_text(): void
     {
         $user1 = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com']);
         $user2 = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_2', 'email' => 'base_user2@email.com']);
@@ -296,7 +361,7 @@ class MessageGetCollectionTest extends ApiTestCase
                         'username' => 'base_user_2',
                         'display_name' => 'base_user_2',
                     ],
-                    'content' => '',
+                    'content' => '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&lt;a href=&quot;javascript:alert(1)&quot;&gt;click&lt;/a&gt;&lt;script&gt;alert(1)&lt;/script&gt;',
                     'is_seen' => false,
                     'is_deleted' => false,
                     'reactions' => [],

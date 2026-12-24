@@ -6,18 +6,15 @@ use App\ApiResource\BandSpace\Task\TaskCreate;
 use App\Entity\Message\Message;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
-use App\Service\Message\MessagePlainTextExtractor;
+use App\Service\Message\MessagePreviewText;
 use App\Translation\DisplayNameTranslator;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * What a chat message is worth as a task, before anything is written (#979).
  *
- * Built from the **stored** text, never from what the API sends the client: `content` there is
- * sanitized and has its mentions already turned into spans, so a title seeded from it would have
- * markup in it, and `editable_content`, which is the stored shape, only ever reaches the message's
- * author while anybody may turn a message into a task. The plain text therefore has to be worked out
- * here, on the entity.
+ * Built from the stored text, never from what the API sends the client: `content` there is HTML, and
+ * `editable_content` only reaches the message's author, while anybody may turn a message into a task.
  *
  * What the app writes around it is in the language of the request, so of the member creating the task (#1567).
  * It is stored, and the band's from then on: never translated again.
@@ -35,7 +32,6 @@ readonly class ChatMessageTaskSeed
     private const string ELLIPSIS = '…';
 
     public function __construct(
-        private MessagePlainTextExtractor $plainTextExtractor,
         private ChatMentionRenderer $chatMentionRenderer,
         private MessageMentionRepository $messageMentionRepository,
         private MessageAttachmentRepository $messageAttachmentRepository,
@@ -60,8 +56,9 @@ readonly class ChatMessageTaskSeed
             static fn (array $attachment): string => $attachment['label'],
             $this->messageAttachmentRepository->findByMessageIds([$messageId])[$messageId] ?? [],
         );
-        $oneLine = $this->plainTextExtractor->extractOneLine($content);
-        $fullText = $this->plainTextExtractor->extract($content);
+        $oneLine = MessagePreviewText::collapse($content);
+        // Line breaks kept: a message written as a list is still a list once it is a description.
+        $fullText = trim($content);
 
         $input = new TaskCreate();
         $input->title = $this->toTitle($oneLine !== '' ? $oneLine : ($labels[0] ?? ''));
@@ -99,7 +96,7 @@ readonly class ChatMessageTaskSeed
      */
     private function toTitle(string $oneLine): string
     {
-        // A message made only of markup sanitizes down to nothing, and a task still needs a name.
+        // A photo or a voice note sent alone says nothing in words, and a task still needs a name.
         if ($oneLine === '') {
             return $this->translator->trans('band_space.chat.task_title_fallback');
         }

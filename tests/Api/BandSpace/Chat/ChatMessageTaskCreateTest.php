@@ -629,6 +629,49 @@ class ChatMessageTaskCreateTest extends ApiTestCase
         ]);
     }
 
+    /** A task is plain text, so what was typed goes into it as it is (#1580). */
+    public function test_a_task_keeps_every_character_that_was_typed(): void
+    {
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $message = $this->message($this->channelOf($space), $member, "Contacter Jean <jean@example.com>\nsi 2 < 3, écrire \"&lt;\"");
+
+        $this->client->loginUser($member);
+        $this->client->request('POST', $this->url($space, $message));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $tasks = $this->tasksOf($space);
+        $this->assertCount(1, $tasks);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $space->id . '/tasks/' . $tasks[0]->id,
+            '@type' => 'Task',
+            'id' => (string) $tasks[0]->id,
+            'band_space_id' => (string) $space->id,
+            'title' => 'Contacter Jean <jean@example.com> si 2 < 3, écrire "&lt;"',
+            'description' => "Message de batteur dans la discussion du groupe :\n\nContacter Jean <jean@example.com>\nsi 2 < 3, écrire \"&lt;\"",
+            'text_version' => 1,
+            'status' => 'todo',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => (string) $member->id,
+            'created_by_username' => 'batteur',
+            'created_by_display_name' => 'batteur',
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => null,
+            'position' => 0,
+            'creation_datetime' => $tasks[0]->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => (string) $message->id,
+        ]);
+    }
+
     public function test_a_message_naming_somebody_reads_as_their_name(): void
     {
         $author = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);

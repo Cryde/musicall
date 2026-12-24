@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Sanitizer;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
@@ -35,6 +36,37 @@ class PublicationSanitizerTest extends KernelTestCase
     {
         $html = '<p><strong>Bold</strong> and <em>italic</em></p>';
         $this->assertSame('<p><strong>Bold</strong> and <em>italic</em></p>', $this->sanitizer->sanitize($html));
+    }
+
+    public function test_allows_underline_strike_and_inline_code(): void
+    {
+        $html = '<p><u>Underlined</u>, <s>struck</s> and <code>code</code></p>';
+        $this->assertSame($html, $this->sanitizer->sanitize($html));
+    }
+
+    public function test_allows_a_code_block_with_its_line_breaks(): void
+    {
+        $html = "<pre><code class=\"language-php\">if (\$a) {\n    b();\n}</code></pre>";
+        // No reader sees the language, so it does not go through.
+        $this->assertSame("<pre><code>if (\$a) {\n    b();\n}</code></pre>", $this->sanitizer->sanitize($html));
+    }
+
+    public function test_keeps_the_end_of_a_long_article(): void
+    {
+        $html = str_repeat('<p>' . str_repeat('é', 500) . '</p>', 100) . '<p>La fin</p>';
+        $this->assertStringEndsWith('</p><p>La fin</p>', $this->sanitizer->sanitize($html));
+    }
+
+    public function test_reads_an_article_up_to_its_5000th_tag(): void
+    {
+        $this->assertSame(5000, substr_count($this->sanitizer->sanitize(str_repeat('<em>', 50000)), '<em>'));
+    }
+
+    public function test_allows_the_alignment_of_paragraphs_and_headings(): void
+    {
+        $html = '<h2 style="text-align: center">Title</h2><h3 style="text-align: right">Subtitle</h3>'
+            . '<p style="text-align: justify">Text</p><p style="text-align: left">Text</p>';
+        $this->assertSame($html, $this->sanitizer->sanitize($html));
     }
 
     public function test_allows_links_with_href(): void
@@ -104,8 +136,7 @@ class PublicationSanitizerTest extends KernelTestCase
 
         $html = '<p>Hello world</p><p></p><div data-youtube-video=""><iframe width="640" height="480" allowfullscreen="true" autoplay="false" disablekbcontrols="false" enableiframeapi="false" endtime="0" ivloadpolicy="0" loop="false" modestbranding="false" origin="" playlist="" rel="1" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY?rel=1" start="0"></iframe></div><p></p>';
         // cleaning of some attributes
-        $this->assertSame('<p>Hello world</p><p></p><div data-youtube-video><iframe allowfullscreen="true" modestbranding="false"></iframe></div><p></p>', $this->sanitizer->sanitize($html));
-
+        $this->assertSame('<p>Hello world</p><p></p><div data-youtube-video><iframe allowfullscreen="true" modestbranding="false" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY?rel&#61;1"></iframe></div><p></p>', $this->sanitizer->sanitize($html));
 
         // Example of past video in a publication
         $html = '<div class="embed-responsive embed-responsive-21by9"><iframe src="https://www.youtube.com/embed/hVk9ql2vER4" allowfullscreen="true" class="embed-responsive-item" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" frameborder="0"></iframe></div>';
@@ -191,6 +222,21 @@ class PublicationSanitizerTest extends KernelTestCase
         $this->assertStringNotContainsString('evil.com', $result);
     }
 
+    #[DataProvider('otherVideoAddresses')]
+    public function test_blocks_a_video_from_any_other_host(string $address): void
+    {
+        $this->assertSame('<iframe></iframe>', $this->sanitizer->sanitize('<iframe src="' . $address . '"></iframe>'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function otherVideoAddresses(): iterable
+    {
+        yield 'another service' => ['https://player.vimeo.com/video/123'];
+        yield 'a name ending like the allowed one' => ['https://myyoutube-nocookie.com/embed/abc'];
+        yield 'a name starting like the allowed one' => ['https://youtube-nocookie.com.example.com/embed/abc'];
+        yield 'another scheme' => ['ftp://www.youtube-nocookie.com/embed/abc'];
+    }
+
     public function test_blocks_image_from_non_allowed_host(): void
     {
         $html = '<img src="https://evil.com/tracking.gif">';
@@ -203,6 +249,31 @@ class PublicationSanitizerTest extends KernelTestCase
         $html = '<p style="background: url(https://evil.com/track)">Text</p>';
         $result = $this->sanitizer->sanitize($html);
         $this->assertStringNotContainsString('style=', $result);
+    }
+
+    public function test_keeps_the_alignment_alone_out_of_a_style(): void
+    {
+        $html = '<p style="color: red; text-align: center; background: url(https://example.com/a.png)">Text</p>';
+        $this->assertSame('<p style="text-align: center">Text</p>', $this->sanitizer->sanitize($html));
+    }
+
+    public function test_blocks_the_style_of_every_other_element(): void
+    {
+        $html = '<div style="text-align: center"><pre style="text-align: center"><code style="text-align: center">a</code></pre>'
+            . '<blockquote style="text-align: center"><span style="text-align: center">b</span></blockquote></div>';
+        $this->assertSame(
+            '<div><pre><code>a</code></pre><blockquote><span>b</span></blockquote></div>',
+            $this->sanitizer->sanitize($html),
+        );
+    }
+
+    public function test_blocks_event_handlers_on_the_formatting_elements(): void
+    {
+        $html = '<p style="text-align: center" onclick="a()"><u onclick="a()">a</u><s onmouseover="a()">b</s><code onclick="a()">c</code></p><pre onclick="a()">d</pre>';
+        $this->assertSame(
+            '<p style="text-align: center"><u>a</u><s>b</s><code>c</code></p><pre>d</pre>',
+            $this->sanitizer->sanitize($html),
+        );
     }
 
     public function test_blocks_meta_tag(): void

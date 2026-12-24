@@ -146,6 +146,54 @@ class CommentGetCollectionTest extends ApiTestCase
         ]);
     }
 
+    /** A comment is plain text: what was typed is what is read (#1580). */
+    public function test_a_comment_shows_every_character_that_was_typed(): void
+    {
+        $thread = CommentThreadFactory::new()->create();
+        $author = UserFactory::new()->create(['username' => 'author', 'email' => 'author@test.com']);
+        $comment = CommentFactory::new([
+            'thread' => $thread,
+            'author' => $author,
+            'content' => "Contacte Jean <jean@example.com> si 2 < 3,\nécris \"&lt;\" et <b>c'est bon</b>",
+        ])->create();
+
+        $this->client->jsonRequest('GET', '/api/comments?thread=' . $thread->id, [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $refreshed = self::getContainer()->get(CommentRepository::class)->find($comment->id);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Comment',
+            '@id' => '/api/comments',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/comments/' . $comment->id,
+                    '@type' => 'Comment',
+                    'id' => $comment->id,
+                    'thread_id' => $thread->id,
+                    'author' => [
+                        'id' => $author->id,
+                        'username' => 'author',
+                        'display_name' => 'author',
+                        'profile_picture_url' => null,
+                        'deletion_datetime' => null,
+                    ],
+                    'content' => "Contacte Jean &lt;jean@example.com&gt; si 2 &lt; 3,<br />\nécris &quot;&amp;lt;&quot; et &lt;b&gt;c&#039;est bon&lt;/b&gt;",
+                    'creation_datetime' => $refreshed->creationDatetime->format(\DateTimeInterface::ATOM),
+                    'upvotes' => 0,
+                    'downvotes' => 0,
+                    'user_vote' => null,
+                    'parent_id' => null,
+                ],
+            ],
+            'view' => [
+                '@id' => '/api/comments?thread=' . $thread->id,
+                '@type' => 'PartialCollectionView',
+            ],
+        ]);
+    }
+
     /** One author per naming case, each named without a query of their own (#1118). */
     public function test_authors_are_named_by_their_public_profile_name_next_to_their_username(): void
     {

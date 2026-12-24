@@ -19,6 +19,13 @@ describe('htmlToText', () => {
     )
   })
 
+  it('gives back the angle brackets and the entities that were typed', () => {
+    assert.equal(
+      htmlToText('mets &lt;ton pseudo&gt; ici,<br />\npas &amp;lt; ni &lt;b&gt;'),
+      'mets <ton pseudo> ici,\npas &lt; ni <b>'
+    )
+  })
+
   it('drops any other tag and keeps its text', () => {
     assert.equal(
       htmlToText('<a href="https://example.com">le lien</a> et <span class="mention">@lea</span>'),

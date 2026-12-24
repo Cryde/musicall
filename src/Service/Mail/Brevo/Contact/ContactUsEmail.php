@@ -2,8 +2,7 @@
 
 namespace App\Service\Mail\Brevo\Contact;
 
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
+use App\Service\Html\TextToHtml;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\RemoteTemplateEmail;
 use Symfony\Component\Mime\Address;
@@ -14,10 +13,8 @@ class ContactUsEmail
     private const TEMPLATE_ID = '3';
 
     public function __construct(
-        private readonly string                 $email,
-        private readonly MailerInterface        $mailer,
-        #[Target('app.onlybr_sanitizer')]
-        private readonly HtmlSanitizerInterface $sanitizer
+        private readonly string          $email,
+        private readonly MailerInterface $mailer,
     ) {
     }
 
@@ -29,7 +26,8 @@ class ContactUsEmail
             ->template(self::TEMPLATE_ID, [
                 'name'    => $name,
                 'email'   => $emailAddress,
-                'message' => $this->sanitizer->sanitize(nl2br($message)),
+                // The template prints it as HTML.
+                'message' => TextToHtml::convert($message),
             ]);
         $this->mailer->send($email);
     }

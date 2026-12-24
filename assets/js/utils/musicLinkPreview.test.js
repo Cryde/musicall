@@ -113,7 +113,7 @@ describe('findMusicLinkPreview', () => {
 
     it('carries a secret token through, so an unreleased demo still plays', () => {
       const preview = findMusicLinkPreview(
-        'https://soundcloud.com/artist-name/unreleased-demo?secret_token&#61;s-AbCdEf12345'
+        'https://soundcloud.com/artist-name/unreleased-demo?si=1&amp;secret_token=s-AbCdEf12345'
       )
 
       assert.equal(
@@ -172,11 +172,10 @@ describe('findMusicLinkPreview', () => {
   })
 
   describe('reading the message it is given', () => {
-    it('decodes the entities the sanitizer left in a query string', () => {
-      // Exactly what `app.onlybr_sanitizer` returns for
-      // `https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123`, measured.
+    it('decodes the entities the API left in a query string', () => {
+      // What the API sends for `https://www.youtube.com/watch?list=PL123&v=dQw4w9WgXcQ`.
       const preview = findMusicLinkPreview(
-        'https://www.youtube.com/watch?v&#61;dQw4w9WgXcQ&amp;list&#61;PL123'
+        'https://www.youtube.com/watch?list=PL123&amp;v=dQw4w9WgXcQ'
       )
 
       assert.equal(preview.embedUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
@@ -184,10 +183,22 @@ describe('findMusicLinkPreview', () => {
 
     it('decodes the same entities in a Spotify link', () => {
       const preview = findMusicLinkPreview(
-        'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si&#61;abc&amp;nd&#61;1'
+        'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=abc&amp;nd=1'
       )
 
       assert.equal(preview.embedUrl, 'https://open.spotify.com/embed/track/4cOdK2wGLETKBW3PvgPWqT')
+    })
+
+    it('reads a link written between angle brackets or quotes', () => {
+      for (const typed of [
+        '&lt;https://youtu.be/dQw4w9WgXcQ&gt;',
+        'écoute &quot;https://youtu.be/dQw4w9WgXcQ&quot;'
+      ]) {
+        assert.equal(
+          findMusicLinkPreview(typed).embedUrl,
+          'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+        )
+      }
     })
 
     it('decodes a hexadecimal entity as well as a decimal one', () => {
@@ -249,10 +260,14 @@ describe('findMusicLinkPreview', () => {
     })
 
     it('refuses a host smuggled into the credentials, entities and all', () => {
-      // `@` comes back from the sanitizer as `&#64;`, so the decoded URL is what the browser would
-      // navigate to: everything before the `@` is a username, and the host is the attacker's.
+      // The decoded URL is what the browser would navigate to: everything before the `@` is a
+      // username, so the host is the one after it.
       assert.equal(
-        findMusicLinkPreview('https://www.youtube.com&#64;evil.test/watch?v&#61;dQw4w9WgXcQ'),
+        findMusicLinkPreview('https://www.youtube.com@evil.test/watch?v=dQw4w9WgXcQ'),
+        null
+      )
+      assert.equal(
+        findMusicLinkPreview('https://www.youtube.com&#64;evil.test/watch?v=dQw4w9WgXcQ'),
         null
       )
     })

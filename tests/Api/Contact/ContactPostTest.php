@@ -39,6 +39,34 @@ class ContactPostTest extends ApiTestCase
         ], $email->getRemoteTemplate()?->getVariables());
     }
 
+    /** The template prints the message as HTML, so every character reaches the team escaped (#1580). */
+    public function test_the_email_shows_every_character_that_was_typed(): void
+    {
+        $this->client->jsonRequest('POST', '/api/contact', [
+            'name'    => 'Name test',
+            'email'   => 'test@email.com',
+            'message' => "Contactez Jean <jean@example.com> si 2 < 3,\nécrivez \"&lt;\" et c'est bon",
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Contact',
+            '@id' => '/api/contacts',
+            '@type' => 'Contact',
+            'name'    => 'Name test',
+            'email'   => 'test@email.com',
+            'message' => "Contactez Jean <jean@example.com> si 2 < 3,\nécrivez \"&lt;\" et c'est bon",
+        ]);
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
+        $this->assertSame([
+            'name' => 'Name test',
+            'email' => 'test@email.com',
+            'message' => "Contactez Jean &lt;jean@example.com&gt; si 2 &lt; 3,<br />\nécrivez &quot;&amp;lt;&quot; et c&#039;est bon",
+        ], $email->getRemoteTemplate()?->getVariables());
+    }
+
     public function test_with_errors(): void
     {
         $this->client->jsonRequest('POST', '/api/contact', [

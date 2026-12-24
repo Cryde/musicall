@@ -33,7 +33,7 @@ readonly class ForumPostTargetLoader implements ReportTargetLoaderInterface
             return null;
         }
 
-        return new ReportTarget($post->creator, ReportTarget::text($post->content), [
+        return new ReportTarget($post->creator, ReportTarget::text(strip_tags($post->content)), [
             'topic_slug' => $post->topic->slug,
             'topic_title' => $post->topic->title,
             // Where the post sits, since a topic is paginated: the moderator's link lands on it.

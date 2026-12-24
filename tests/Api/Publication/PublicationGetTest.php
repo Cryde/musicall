@@ -94,6 +94,83 @@ class PublicationGetTest extends ApiTestCase
         ]);
     }
 
+    /** What the editor offers is what a reader sees: the video, the four formats, the alignment (#1580). */
+    public function test_get_item_shows_the_videos_and_the_formatting_of_an_article(): void
+    {
+        $sub = PublicationSubCategoryFactory::new()->asChronique()->create();
+        $author = UserFactory::new()->asAdminUser()->create();
+        $cover = PublicationCoverFactory::new(['imageName' => 'test.jpg'])->create();
+        $thread = CommentThreadFactory::new()->create();
+        $publication = PublicationFactory::new([
+            'author'              => $author,
+            'content'             => '<h2 style="text-align: center">Un titre</h2>'
+                . '<p style="text-align: justify">Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                . "<pre><code>ligne 1\nligne 2</code></pre>"
+                . '<div data-youtube-video=""><iframe width="640" height="480" allowfullscreen="true" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY"></iframe></div>',
+            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'shortDescription'    => 'Petite description de la publication',
+            'slug'                => 'titre-de-la-publication',
+            'status'              => Publication::STATUS_ONLINE,
+            'subCategory'         => $sub,
+            'title'               => 'Titre de la publication',
+            'type'                => Publication::TYPE_TEXT,
+            'cover'               => $cover,
+            'thread'              => $thread,
+        ])->create();
+
+        $this->client->request('GET', '/api/publications/titre-de-la-publication');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Publication',
+            '@id' => '/api/publications/titre-de-la-publication',
+            '@type' => 'Publication',
+            'id'                   => $publication->id,
+            'title'                => 'Titre de la publication',
+            'author'               => [
+                '@type'    => 'Author',
+                'username' => 'user_admin',
+                'display_name' => 'user_admin',
+                'deletion_datetime' => null,
+            ],
+            'slug'                 => 'titre-de-la-publication',
+            'content'              => '<h2 style="text-align: center">Un titre</h2>'
+                . '<p style="text-align: justify">Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                . "<pre><code>ligne 1\nligne 2</code></pre>"
+                . '<div data-youtube-video><iframe allowfullscreen="true" src="https://www.youtube-nocookie.com/embed/ROTwFlTS9kY"></iframe></div>',
+            'publication_datetime' => '2022-01-02T02:03:04+00:00',
+            'category'             => [
+                '@type'    => 'Category',
+                'id'       => $sub->id,
+                'title'    => 'Chroniques',
+                'slug'     => 'chroniques',
+                'is_course' => false,
+            ],
+            'description'          => 'Petite description de la publication',
+            'cover'                => [
+                '@type'     => 'Cover',
+                'cover_url' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/test.jpg',
+            ],
+            'thread'               => [
+                '@type'    => 'Thread',
+                'id'       => $thread->id,
+            ],
+            'type'                 => [
+                '@type'    => 'Type',
+                'id'       => 1,
+                'label'    => 'text',
+            ],
+            'language'             => 'fr',
+            'upvotes'              => 0,
+            'downvotes'            => 0,
+            'user_vote'            => null,
+            'view_count'           => 1,
+            'reading_time'         => 1,
+            'tags'                 => [],
+            'translations'         => [],
+        ]);
+    }
+
     public function test_get_item_video_has_no_language(): void
     {
         $sub = PublicationSubCategoryFactory::new()->asDecouvertes()->create();

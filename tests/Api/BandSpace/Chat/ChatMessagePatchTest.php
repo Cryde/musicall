@@ -84,7 +84,7 @@ class ChatMessagePatchTest extends ApiTestCase
             'author_display_name' => 'batteur',
             'author_is_deleted' => false,
             'author_profile_picture_url' => null,
-            // Sanitizer output, like every other read of a message: the apostrophe comes back escaped.
+            // HTML, like every other read of a message: the apostrophe comes back escaped.
             'content' => 'on répète mercredi, j&#039;apporte la basse',
             'creation_datetime' => '2026-09-10T20:00:00+00:00',
             'is_pinned' => false,

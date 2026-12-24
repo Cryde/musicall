@@ -63,6 +63,20 @@ class MessageReplyTest extends ApiTestCase
         ]));
     }
 
+    public function test_the_quote_shows_every_character_that_was_typed(): void
+    {
+        [$thread, $me, $lea] = $this->conversation();
+        $answered = $this->message($thread, $lea, "appelle Jean <jean@example.com>\nsi 2 < 3, écris \"&lt;\"", '2026-10-20 19:00:00');
+
+        $this->client->loginUser($me);
+        $this->post($thread, ['content' => 'oui', 'reply_to' => (string) $answered->id]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonEquals($this->expectedPost($this->sentBy($me, $thread), $thread, $me, 'oui', 'oui', [
+            'reply_to' => $this->expectedQuote($answered, $lea, 'Léa Martin', 'appelle Jean <jean@example.com> si 2 < 3, écris "&lt;"'),
+        ]));
+    }
+
     public function test_a_photo_can_be_a_reply(): void
     {
         $this->client->disableReboot();
