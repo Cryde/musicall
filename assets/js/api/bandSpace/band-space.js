@@ -17,6 +17,17 @@ export default {
   },
 
   /**
+   * @param {string} id - The band space id
+   * @returns {Promise<Object>} The band space, with the current user's role in it
+   */
+  getById(id) {
+    return axios
+      .get(Routing.generate('api_band_spaces_get_item', { id }))
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /**
    * Creates a new band space
    * @param {string} name - The name of the band space
    * @returns {Promise<Object>} The created band space

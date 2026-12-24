@@ -8,6 +8,7 @@
         :aria-label="t('band_space.members.invite_placeholder')"
         class="min-w-0 flex-1 max-md:!text-[0.9375rem]"
         :disabled="isSending"
+        :autofocus="autofocus"
       />
       <Button
         type="submit"
@@ -43,7 +44,9 @@ import { parseInvitees, sendInvitations } from '../../utils/sendInvitations.js'
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
   /** Keeps every invitation sent on screen, for a host with no list of invitations of its own. */
-  keepSent: { type: Boolean, default: false }
+  keepSent: { type: Boolean, default: false },
+  /** A dialog opened on this form would otherwise focus its close button. */
+  autofocus: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['invited'])

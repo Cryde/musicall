@@ -181,6 +181,8 @@
     "online": "En ligne",
     "retry": "Réessayer",
     "empty_title": "Aucun message",
-    "empty_text": "Écris le premier message du groupe, il restera ici pour tout le monde."
+    "empty_text": "Écris le premier message du groupe, il restera ici pour tout le monde.",
+    "empty_alone": "Invite les autres membres pour discuter avec eux.",
+    "invite_other": "Inviter quelqu'un d'autre"
   }
 }

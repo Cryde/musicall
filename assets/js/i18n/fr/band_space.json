@@ -173,6 +173,11 @@
       "dismiss": "Ne plus afficher"
     }
   },
+  "alone": {
+    "title": "Inviter le groupe",
+    "text": "Il n'y a que toi ici pour le moment.",
+    "how": "Invite les autres membres, un par un ou séparés par une virgule."
+  },
   "home": {
     "members": "{count} membre | {count} membres",
     "other_bands": "{count} autre groupe | {count} autres groupes",
@@ -348,6 +353,7 @@
     "invite_refused": "{target} : {reason}",
     "invite_limit_reached": "Trop d'invitations envoyées en peu de temps. Réessaie dans une heure.",
     "unknown_user": "un utilisateur",
+    "pending_names": "Invitation en attente : {names} | Invitations en attente : {names}",
     "cancel_invitation_message": "Annuler l'invitation envoyée à {target} ?",
     "cancel_invitation_header": "Confirmer l'annulation",
     "no": "Non",

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
+import en from '../i18n/en/index.js'
+import { i18n } from '../i18n/index.js'
 import {
   INVITATION_REFUSAL,
   invitationRefusalOnAnswer,
   invitationRefusalOnOpen,
+  invitationTarget,
   invitationTokenInReturnUrl,
+  pendingInvitationsSentence,
   registerRouteFromLogin
 } from './bandSpaceInvitation.js'
 
@@ -83,5 +87,50 @@ describe('invitationRefusalOnAnswer', () => {
     assert.equal(invitationRefusalOnAnswer(409), null)
     assert.equal(invitationRefusalOnAnswer(500), null)
     assert.equal(invitationRefusalOnAnswer(undefined), null)
+  })
+})
+
+const BY_EMAIL = { id: 'invitation-1', email: 'lea@example.com', invited_username: null }
+const BY_USERNAME = { id: 'invitation-2', email: null, invited_username: 'bob' }
+
+describe('invitationTarget', () => {
+  it('names an invitation as it was made, by email or by username', () => {
+    assert.equal(invitationTarget(BY_EMAIL), 'lea@example.com')
+    assert.equal(invitationTarget(BY_USERNAME), '@bob')
+  })
+
+  it('still names one whose account is gone', () => {
+    assert.equal(invitationTarget({ email: null, invited_username: null }), 'un utilisateur')
+  })
+})
+
+describe('pendingInvitationsSentence', () => {
+  it('says who is expected', () => {
+    assert.equal(
+      pendingInvitationsSentence([BY_EMAIL]),
+      'Invitation en attente\u00a0: lea@example.com'
+    )
+    assert.equal(
+      pendingInvitationsSentence([BY_EMAIL, BY_USERNAME]),
+      'Invitations en attente\u00a0: lea@example.com et @bob'
+    )
+  })
+
+  describe('in English', () => {
+    before(() => {
+      i18n.global.setLocaleMessage('en', en)
+      i18n.global.locale.value = 'en'
+    })
+    after(() => {
+      i18n.global.locale.value = 'fr'
+    })
+
+    it('joins the names the English way', () => {
+      assert.equal(pendingInvitationsSentence([BY_EMAIL]), 'Pending invitation: lea@example.com')
+      assert.equal(
+        pendingInvitationsSentence([BY_EMAIL, BY_USERNAME]),
+        'Pending invitations: lea@example.com and @bob'
+      )
+    })
   })
 })

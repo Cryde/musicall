@@ -1,4 +1,4 @@
-import { onMounted, reactive, toValue } from 'vue'
+import { onMounted, reactive, toValue, watch } from 'vue'
 import { useBandSpaceLiveRefresh } from './useBandSpaceLiveRefresh.js'
 
 /**
@@ -7,8 +7,7 @@ import { useBandSpaceLiveRefresh } from './useBandSpaceLiveRefresh.js'
  * reads every screen again, which is also what recovers a read that failed.
  *
  * `enabled` false skips the request, for a read the member may not make (invitations are admin only)
- * or a module they do not see. It is checked at each read; nothing reads again when it changes, since
- * a Band Space page is remounted for another space and the member's role is known before it renders.
+ * or a module they do not see. The data goes when it turns false, and is read when it turns true.
  *
  * `set()` puts in data the screen already holds, such as an answer the server just returned, and
  * drops any read still on its way, which would otherwise land after it with the older state.
@@ -18,9 +17,16 @@ import { useBandSpaceLiveRefresh } from './useBandSpaceLiveRefresh.js'
  * @param {string[]} options.modules BandSpaceModule values
  * @param {(bandSpaceId: string) => Promise<unknown>} options.load
  * @param {import('vue').MaybeRefOrGetter<boolean>} [options.enabled]
+ * @param {import('vue').MaybeRefOrGetter<boolean>} [options.isBusy] holds the live reads, see useBandSpaceLiveRefresh
  * @returns {{ data: unknown, isLoading: boolean, failed: boolean, set: (data: unknown) => void }} reactive
  */
-export function useBandSpaceResource({ bandSpaceId, modules, load, enabled = true }) {
+export function useBandSpaceResource({
+  bandSpaceId,
+  modules,
+  load,
+  enabled = true,
+  isBusy = false
+}) {
   // Only the latest read may write: two can overlap, and the older one can answer last.
   let latestRead = 0
 
@@ -36,11 +42,12 @@ export function useBandSpaceResource({ bandSpaceId, modules, load, enabled = tru
   })
 
   async function read({ quiet = false } = {}) {
+    const thisRead = ++latestRead
     if (!toValue(enabled)) {
-      resource.isLoading = false
+      Object.assign(resource, { data: null, isLoading: false, failed: false })
       return
     }
-    const thisRead = ++latestRead
+    if (!quiet) resource.isLoading = true
     try {
       const data = await load(toValue(bandSpaceId))
       if (thisRead !== latestRead) return
@@ -54,8 +61,12 @@ export function useBandSpaceResource({ bandSpaceId, modules, load, enabled = tru
     }
   }
 
-  useBandSpaceLiveRefresh({ bandSpaceId, modules, refresh: () => read({ quiet: true }) })
+  useBandSpaceLiveRefresh({ bandSpaceId, modules, refresh: () => read({ quiet: true }), isBusy })
   onMounted(() => read())
+  watch(
+    () => toValue(enabled),
+    () => read()
+  )
 
   return resource
 }

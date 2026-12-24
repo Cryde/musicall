@@ -1,3 +1,6 @@
+import { intlLocale } from '../i18n/formatLocale.js'
+import { i18n } from '../i18n/index.js'
+
 // The path of the invitation page (route app_band_invitation), the one place a token rides in a return_url.
 const INVITATION_PAGE = /^\/band\/invitation\/([^/?#]+)(?:[?#]|$)/
 
@@ -34,6 +37,28 @@ export function registerRouteFromLogin(returnUrl) {
   }
 
   return { name: 'app_register', query }
+}
+
+/** Who an invitation is for: one made by username carries no email (#1119), so that username names it. */
+export function invitationTarget(invitation) {
+  if (invitation.email) return invitation.email
+  // The account behind an invitation by username can be gone, leaving neither
+  return invitation.invited_username
+    ? `@${invitation.invited_username}`
+    : i18n.global.t('band_space.members.unknown_user')
+}
+
+/** « Invitations en attente : lea@example.com et @bob » */
+export function pendingInvitationsSentence(invitations) {
+  const names = new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(
+    invitations.map(invitationTarget)
+  )
+  return i18n.global.t('band_space.members.pending_names', { names }, invitations.length)
+}
+
+/** The list with an invitation just sent, which a live refetch may already have brought. */
+export function withInvitation(invitations, invitation) {
+  return [invitation, ...invitations.filter(({ id }) => id !== invitation.id)]
 }
 
 export const INVITATION_REFUSAL = Object.freeze({

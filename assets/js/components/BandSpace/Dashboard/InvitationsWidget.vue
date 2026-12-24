@@ -4,7 +4,7 @@
     icon="pi pi-envelope"
     :is-loading="isLoading"
     :error="error"
-    :is-empty="!isLoading && !error && pendingCount === 0"
+    :is-empty="pendingCount === 0"
     :empty-message="t('band_space.dashboard.invitations.empty')"
   >
     <template #header-action>
@@ -29,44 +29,24 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import bandSpaceSettingsApi from '../../../api/bandSpace/band-space-settings.js'
-import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import DashboardWidget from './DashboardWidget.vue'
 
 const props = defineProps({
-  bandSpaceId: { type: String, required: true }
+  bandSpaceId: { type: String, required: true },
+  /** The dashboard's read of them, from `useBandSpaceResource`. */
+  invitations: { type: Object, required: true },
+  isLoading: { type: Boolean, required: true }
 })
 
-const invitations = ref([])
-const isLoading = ref(true)
-const error = ref(null)
 const { t } = useI18n()
 
-const pendingCount = computed(
-  () => invitations.value.filter((inv) => inv.status === 'pending').length
+const error = computed(() =>
+  props.invitations.failed ? t('band_space.dashboard.invitations.load_error') : null
 )
-
-/** `quiet`: a live refetch (#1157), which keeps what is on screen when it fails. */
-async function load({ quiet = false } = {}) {
-  try {
-    invitations.value = await bandSpaceSettingsApi.getInvitations(props.bandSpaceId)
-    error.value = null
-  } catch {
-    if (quiet) return
-    error.value = t('band_space.dashboard.invitations.load_error')
-  } finally {
-    isLoading.value = false
-  }
-}
-
-useBandSpaceLiveRefresh({
-  bandSpaceId: () => props.bandSpaceId,
-  modules: ['settings'],
-  refresh: () => load({ quiet: true })
-})
-
-onMounted(() => load())
+const pendingCount = computed(
+  () => (props.invitations.data ?? []).filter((inv) => inv.status === 'pending').length
+)
 </script>
