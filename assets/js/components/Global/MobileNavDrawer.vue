@@ -81,7 +81,7 @@ import MobileMenuInbox from './MobileMenuInbox.vue'
 import MobileMenuItem from './MobileMenuItem.vue'
 import MobileMenuSection from './MobileMenuSection.vue'
 
-/** The site's menu below `lg`: the member's own places first, then the site, then the account. */
+/** The site's menu when its header has no room for the links: the member's places, the site, then the account. */
 const visible = defineModel('visible', { type: Boolean, default: false })
 
 const CHEVRON = 'pi pi-chevron-right ml-auto text-xs text-surface-500 dark:text-surface-400'

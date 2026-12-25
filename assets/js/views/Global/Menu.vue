@@ -1,6 +1,6 @@
 <template>
-    <nav :aria-label="t('menu.aria_label')" class="relative flex items-center justify-between gap-8 px-6 md:px-12 lg:px-20 py-3 lg:py-4 bg-surface-0 dark:bg-surface-900">
-      <div class="flex items-center gap-4">
+    <nav :aria-label="t('menu.aria_label')" class="relative flex items-center justify-between gap-4 xl:gap-8 px-6 md:px-12 lg:px-20 py-3 lg:py-4 bg-surface-0 dark:bg-surface-900">
+      <div class="flex lg:shrink-0 items-center gap-4">
         <RouterLink :to="{ name: 'app_home' }" class="bg-[#5b87ae] dark:bg-transparent rounded-xs px-4 py-2" :aria-label="t('common.musicall_home')">
           <img
             src="../../../image/logo-2.webp"
@@ -12,29 +12,10 @@
         </RouterLink>
       </div>
 
-      <!-- Below lg the links wait in a drawer; a member's inboxes stay in the header with their counts.
-           The negative margin lines the last icon up with the page's edge rather than its button's. -->
-      <template v-if="isCompactNav">
-        <div class="flex items-center gap-1 -mr-2.5">
-          <NavbarInbox v-if="userSecurityStore.isAuthenticated" />
-          <button
-            ref="menuButton"
-            type="button"
-            class="flex items-center justify-center w-10 h-10 rounded-full cursor-pointer text-surface-900 dark:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-            :aria-label="t('common.open_navigation_menu')"
-            aria-haspopup="dialog"
-            :aria-expanded="isMenuOpen"
-            :aria-controls="isMenuOpen ? MENU_ID : undefined"
-            @click="isMenuOpen = true"
-          >
-            <i class="pi pi-bars text-xl" aria-hidden="true" />
-          </button>
-        </div>
-        <MobileNavDrawer :id="MENU_ID" v-model:visible="isMenuOpen" @after-hide="returnFocus" />
-      </template>
-
-      <div v-else class="flex flex-1 items-center justify-between">
-        <div class="flex-1 flex items-start gap-4">
+      <!-- Links that do not fit wait in the drawer; below lg only a member's inboxes stay beside its button. The
+           negative margin lines the last icon up with the page's edge rather than its button's. -->
+      <div class="flex items-center" :class="isCompactNav ? 'gap-1 lg:gap-2 -mr-2.5' : 'flex-1 justify-between'">
+        <div v-if="!isCompactNav" class="flex-1 flex items-start gap-1 xl:gap-4">
           <template v-for="(item, i) in navs" :key="i">
             <RouterLink
               :to="{name: item.to}"
@@ -110,8 +91,23 @@
             </div>
           </template>
         </div>
-        <AppNavbarUserCluster />
+        <AppNavbarUserCluster v-if="isAtLeastLg" />
+        <NavbarInbox v-else-if="userSecurityStore.isAuthenticated" />
+        <button
+          v-if="isCompactNav"
+          ref="menuButton"
+          type="button"
+          class="flex items-center justify-center w-10 h-10 rounded-full cursor-pointer text-surface-900 dark:text-surface-100 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+          :aria-label="t('common.open_navigation_menu')"
+          aria-haspopup="dialog"
+          :aria-expanded="isMenuOpen"
+          :aria-controls="isMenuOpen ? MENU_ID : undefined"
+          @click="isMenuOpen = true"
+        >
+          <i class="pi pi-bars text-xl" aria-hidden="true" />
+        </button>
       </div>
+      <MobileNavDrawer v-if="isCompactNav" :id="MENU_ID" v-model:visible="isMenuOpen" @after-hide="returnFocus" />
     </nav>
 </template>
 <script setup>
@@ -122,20 +118,27 @@ import AppNavbarUserCluster from '../../components/AppNavbarUserCluster.vue'
 import MobileNavDrawer from '../../components/Global/MobileNavDrawer.vue'
 import NavbarInbox from '../../components/Global/NavbarInbox.vue'
 import { useCompactMenu } from '../../composables/useCompactMenu.js'
+import { useIsAtLeastLg } from '../../composables/useIsPhone.js'
 import { useServiceSearchLinks } from '../../composables/useServiceSearchLinks.js'
 import { DIRECTORY, SERVICE_KINDS } from '../../constants/serviceKinds.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 
 const MENU_ID = 'mobile-menu'
 
+/**
+ * Where the links stop fitting on one line: the widest header, a French visitor's, needs about 1150px, and 17px of
+ * scrollbar on Windows. Measure it again when a link or a button is added.
+ */
+const COMPACT_MEDIA_QUERY = '(width < 74rem)'
+
 const { t } = useI18n()
 const router = useRouter()
 const userSecurityStore = useUserSecurityStore()
 const serviceSearchLinks = useServiceSearchLinks()
 
-// Below lg the links collapse into the drawer, as they always have.
 const menuButton = useTemplateRef('menuButton')
-const { isCompactNav, isMenuOpen, returnFocus } = useCompactMenu(menuButton)
+const { isCompactNav, isMenuOpen, returnFocus } = useCompactMenu(menuButton, COMPACT_MEDIA_QUERY)
+const isAtLeastLg = useIsAtLeastLg()
 
 const searchDropdownWrapper = ref(null)
 const searchDropdownVisible = ref(false)
