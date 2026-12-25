@@ -18,6 +18,7 @@ use App\Service\Notification\Push\PushContentBuilder;
 use App\Service\Notification\Push\PushQueue;
 use App\Service\User\UserNotificationPreferenceChecker;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
@@ -42,6 +43,8 @@ readonly class MessagePostedListener
     public function __construct(
         private HubInterface $hub,
         private LoggerInterface $logger,
+        #[Target('realtime')]
+        private LoggerInterface $realtimeLogger,
         private ThreadMemberResolver $threadMemberResolver,
         private ChatMentionResolver $chatMentionResolver,
         private BandSpaceMemberNames $memberNames,
@@ -81,7 +84,7 @@ readonly class MessagePostedListener
             // topic selectors only for private updates.
             $this->hub->publish(new Update($topics, self::tagFor($message), private: true));
         } catch (\Throwable $throwable) {
-            $this->logger->error('Could not publish a message signal, the inbox will update on its next load', [
+            $this->realtimeLogger->error('Could not publish a message signal, the inbox will update on its next load', [
                 'exception' => $throwable,
                 'thread_id' => (string) $message->thread->id,
             ]);

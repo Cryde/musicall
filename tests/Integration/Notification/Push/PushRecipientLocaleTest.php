@@ -86,6 +86,7 @@ class PushRecipientLocaleTest extends KernelTestCase
         $listener = new MessagePostedListener(
             self::getContainer()->get(RecordingHub::class),
             new NullLogger(),
+            new NullLogger(),
             self::getContainer()->get(ThreadMemberResolver::class),
             self::getContainer()->get(ChatMentionResolver::class),
             self::getContainer()->get(BandSpaceMemberNames::class),

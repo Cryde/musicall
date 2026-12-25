@@ -10,6 +10,7 @@ use App\Service\Mail\Brevo\User\InactivityReminderEmail;
 use App\Service\User\UserEmailLogService;
 use App\Service\User\UserNotificationPreferenceChecker;
 use DateTimeImmutable;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -27,6 +28,7 @@ class SendInactivityReminderCommand extends Command
         private readonly InactivityReminderEmail $inactivityReminderEmail,
         private readonly UserEmailLogService $userEmailLogService,
         private readonly UserNotificationPreferenceChecker $notificationPreferenceChecker,
+        private readonly LoggerInterface $logger,
     ) {
         parent::__construct();
     }
@@ -120,6 +122,10 @@ class SendInactivityReminderCommand extends Command
                 ));
             } catch (\Throwable $e) {
                 $errorCount++;
+                $this->logger->error('Failed to send the inactivity reminder email', [
+                    'user_id' => (string) $user->id,
+                    'exception' => $e,
+                ]);
                 $output->writeln(sprintf(
                     '  <error>Failed to send to %s: %s</error>',
                     $user->email,

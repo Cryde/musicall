@@ -12,6 +12,7 @@ use App\Service\Notification\Push\PushQueue;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
 
@@ -32,6 +33,7 @@ readonly class NotificationCreator
     public function __construct(
         private EntityManagerInterface $entityManager,
         private HubInterface $hub,
+        #[Target('realtime')]
         private LoggerInterface $logger,
         private PushContentBuilder $pushContentBuilder,
         private PushQueue $pushQueue,

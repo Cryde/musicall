@@ -10,6 +10,7 @@ use App\Service\Mail\Brevo\User\EmailVerificationReminderEmail;
 use App\Service\User\EmailVerificationCodeGenerator;
 use App\Service\User\UserEmailLogService;
 use DateTimeImmutable;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -31,6 +32,7 @@ class SendEmailConfirmationReminderCommand extends Command
         private readonly UserEmailLogService $userEmailLogService,
         private readonly EmailVerificationCodeGenerator $codeGenerator,
         private readonly string $frontendUrl,
+        private readonly LoggerInterface $logger,
     ) {
         parent::__construct();
     }
@@ -134,6 +136,10 @@ class SendEmailConfirmationReminderCommand extends Command
                 ));
             } catch (\Throwable $e) {
                 $errorCount++;
+                $this->logger->error('Failed to send the email confirmation reminder email', [
+                    'user_id' => (string) $user->id,
+                    'exception' => $e,
+                ]);
                 $output->writeln(sprintf(
                     '  <error>Failed to send to %s: %s</error>',
                     $user->email,

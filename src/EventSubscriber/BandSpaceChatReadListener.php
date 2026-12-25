@@ -8,6 +8,7 @@ use App\Event\BandSpaceChatReadEvent;
 use App\Mercure\MercureTopic;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
@@ -25,6 +26,7 @@ readonly class BandSpaceChatReadListener
 {
     public function __construct(
         private HubInterface $hub,
+        #[Target('realtime')]
         private LoggerInterface $logger,
         private BandSpaceMembershipRepository $bandSpaceMembershipRepository,
     ) {

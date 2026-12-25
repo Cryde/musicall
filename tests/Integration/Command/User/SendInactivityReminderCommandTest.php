@@ -12,6 +12,10 @@ use App\Service\Mail\Brevo\User\InactivityReminderEmail;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -22,6 +26,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class SendInactivityReminderCommandTest extends KernelTestCase
 {
     private CommandTester $commandTester;
+    private InactivityReminderEmail&Stub $reminderEmail;
 
     protected function setUp(): void
     {
@@ -29,8 +34,8 @@ class SendInactivityReminderCommandTest extends KernelTestCase
         parent::setUp();
 
         // Stub the email service to avoid actually sending emails
-        $emailStub = $this->createStub(InactivityReminderEmail::class);
-        self::getContainer()->set(InactivityReminderEmail::class, $emailStub);
+        $this->reminderEmail = $this->createStub(InactivityReminderEmail::class);
+        self::getContainer()->set(InactivityReminderEmail::class, $this->reminderEmail);
 
         $application = new Application(self::$kernel);
         $command = $application->find('app:user:send-inactivity-reminder');
@@ -221,6 +226,26 @@ class SendInactivityReminderCommandTest extends KernelTestCase
         $this->assertSame(1, $this->commandTester->getStatusCode());
         $output = $this->commandTester->getDisplay();
         $this->assertStringContainsString('Option --since-days must be a positive number', $output);
+    }
+
+    public function test_a_failed_email_is_logged_with_its_exception(): void
+    {
+        $user = $this->createInactiveUser(90);
+        $providerDown = new \RuntimeException('the email provider is down');
+        $this->reminderEmail->method('send')->willThrowException($providerDown);
+        $records = new TestHandler(Level::Error);
+        $logger = self::getContainer()->get('monolog.logger');
+        $this->assertInstanceOf(Logger::class, $logger);
+        $logger->pushHandler($records);
+
+        $this->commandTester->execute([]);
+
+        $this->assertStringContainsString('Errors: 1', $this->commandTester->getDisplay());
+        $errors = $records->getRecords();
+        $this->assertCount(1, $errors);
+        $this->assertSame('Failed to send the inactivity reminder email', $errors[0]->message);
+        // The id and not the address: this context goes to Sentry.
+        $this->assertSame(['user_id' => (string) $user->id, 'exception' => $providerDown], $errors[0]->context);
     }
 
     private function createInactiveUser(int $daysAgo): \App\Entity\User

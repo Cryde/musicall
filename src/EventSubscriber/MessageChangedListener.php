@@ -8,6 +8,7 @@ use App\Event\MessageChangedEvent;
 use App\Mercure\MercureTopic;
 use App\Service\Message\ThreadMemberResolver;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
@@ -22,6 +23,7 @@ readonly class MessageChangedListener
 {
     public function __construct(
         private HubInterface $hub,
+        #[Target('realtime')]
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
     ) {
