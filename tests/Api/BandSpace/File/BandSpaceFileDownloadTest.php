@@ -2,6 +2,9 @@
 
 namespace App\Tests\Api\BandSpace\File;
 
+use App\Entity\User;
+use App\Enum\BandSpace\MembershipStatus;
+use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
@@ -11,6 +14,7 @@ use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -214,6 +218,91 @@ class BandSpaceFileDownloadTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
         $this->assertSame('bytes */30', $this->client->getResponse()->headers->get('Content-Range'));
         $this->assertSame('', $this->getStreamedBody());
+    }
+
+    public function test_a_member_resumes_a_download_that_was_cut(): void
+    {
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file, , $v2] = $this->setupFileWithTwoVersions(currentVersionNumber: 2);
+        $url = '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/download';
+
+        $etag = $this->downloadAndGetEtag($user, $url);
+        $this->assertMatchesRegularExpression('/^"[0-9a-f]{64}"\z/', $etag);
+        $this->assertStringNotContainsString((string) $v2->storagePath, $etag);
+
+        $this->resumeFromByte10($user, $url, $etag);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PARTIAL_CONTENT);
+        $response = $this->client->getResponse();
+        $this->assertSame('bytes 10-40/41', $response->headers->get('Content-Range'));
+        $this->assertSame($etag, $response->headers->get('ETag'));
+        $this->assertSame(substr(self::V2_CONTENT, 10), $this->getStreamedBody());
+    }
+
+    public function test_a_download_cut_before_a_new_version_starts_again_with_the_new_file(): void
+    {
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file, , $v2] = $this->setupFileWithTwoVersions(currentVersionNumber: 1);
+        $url = '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/download';
+
+        $etag = $this->downloadAndGetEtag($user, $url);
+
+        $file->currentVersion = $v2;
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->resumeFromByte10($user, $url, $etag);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $this->assertNotSame($etag, $this->client->getResponse()->headers->get('ETag'));
+        $this->assertSame(self::V2_CONTENT, $this->getStreamedBody());
+    }
+
+    public function test_a_download_is_not_resumed_by_someone_who_left_the_band(): void
+    {
+        $this->client->disableReboot();
+        [$user, $bandSpace, $file] = $this->setupFileWithTwoVersions(currentVersionNumber: 1);
+        $url = '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/download';
+
+        $etag = $this->downloadAndGetEtag($user, $url);
+
+        $membership = self::getContainer()->get(BandSpaceMembershipRepository::class)->findMembership($bandSpace, $user);
+        $this->assertNotNull($membership);
+        $membership->status = MembershipStatus::Left;
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->resumeFromByte10($user, $url, $etag);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/403',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "Tu n'es pas membre de ce Band Space",
+            'status' => 403,
+            'type' => '/errors/403',
+            'description' => "Tu n'es pas membre de ce Band Space",
+        ]);
+    }
+
+    private function downloadAndGetEtag(User $user, string $url): string
+    {
+        $this->client->loginUser($user);
+        $this->client->request('GET', $url);
+        $this->assertResponseIsSuccessful();
+
+        return (string) $this->client->getResponse()->headers->get('ETag');
+    }
+
+    private function resumeFromByte10(User $user, string $url, string $etag): void
+    {
+        // A Bearer, because loginUser() only signs in the first request of a test.
+        $jwt = self::getContainer()->get(JWTTokenManagerInterface::class)->create($user);
+        $this->client->request('GET', $url, server: [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt,
+            'HTTP_RANGE' => 'bytes=10-',
+            'HTTP_IF_RANGE' => $etag,
+        ]);
     }
 
     /**

@@ -7,6 +7,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\Entity\BandSpace\BandSpaceFile;
 use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Entity\User;
+use App\Http\ByteRangeStreamedResponse;
 use App\Http\StoredFileResponse;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
@@ -52,7 +53,7 @@ readonly class BandSpaceFileDownloadProvider implements ProviderInterface
     /**
      * @param bool $inline only for a chat image, which the page shows in place (#973)
      */
-    public static function stream(BandSpaceFile $file, BandSpaceFileVersion $version, StorageInterface $vichStorage, bool $inline = false): StreamedResponse
+    public static function stream(BandSpaceFile $file, BandSpaceFileVersion $version, StorageInterface $vichStorage, bool $inline = false): ByteRangeStreamedResponse
     {
         return StoredFileResponse::stream($vichStorage, $version, 'uploadedFile', $version->mimeType, $file->originalName, $version->size, $inline);
     }

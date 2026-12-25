@@ -18,6 +18,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -71,6 +72,53 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
         $this->assertCount(1, $accessed);
         $this->assertNull($accessed[0]->actor);
         $this->assertSame(['share_id' => $shareId], $accessed[0]->payload);
+    }
+
+    /** Chrome resumes with If-Range, Firefox with If-Match. */
+    #[TestWith(['HTTP_IF_RANGE'])]
+    #[TestWith(['HTTP_IF_MATCH'])]
+    public function test_a_download_cut_and_resumed_counts_as_one_access(string $etagHeader): void
+    {
+        $this->client->disableReboot();
+        ['token' => $token, 'shareId' => $shareId, 'fileId' => $fileId] = $this->setupShare();
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download');
+        $this->assertResponseIsSuccessful();
+        $etag = (string) $this->client->getResponse()->headers->get('ETag');
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download', server: ['HTTP_RANGE' => 'bytes=7-', $etagHeader => $etag]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PARTIAL_CONTENT);
+        $this->assertSame(substr(self::FILE_CONTENT, 7), $this->client->getInternalResponse()->getContent());
+        $this->assertCountedOnce($shareId, $fileId);
+    }
+
+    public function test_the_etag_of_another_link_does_not_hide_an_access(): void
+    {
+        $this->client->disableReboot();
+        ['file' => $file, 'owner' => $owner, 'token' => $token, 'shareId' => $shareId] = $this->setupShare();
+        BandSpaceFileShareFactory::createOneWithToken('another-link', ['bandSpaceFile' => $file, 'createdBy' => $owner]);
+
+        $this->client->request('GET', '/api/shares/another-link/download');
+        $this->assertResponseIsSuccessful();
+        $etag = (string) $this->client->getResponse()->headers->get('ETag');
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download', server: ['HTTP_RANGE' => 'bytes=1-', 'HTTP_IF_RANGE' => $etag]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_OK);
+        $this->assertSame(1, self::getContainer()->get(BandSpaceFileShareRepository::class)->find($shareId)?->accessCount);
+    }
+
+    /** The first byte of a file is worth nothing: skipping it must not be a way to download unseen. */
+    public function test_a_range_that_names_no_etag_counts_as_an_access(): void
+    {
+        $this->client->disableReboot();
+        ['token' => $token, 'shareId' => $shareId, 'fileId' => $fileId] = $this->setupShare();
+
+        $this->client->request('GET', '/api/shares/' . $token . '/download', server: ['HTTP_RANGE' => 'bytes=1-']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_PARTIAL_CONTENT);
+        $this->assertCountedOnce($shareId, $fileId);
     }
 
     public function test_feed_lists_a_download_with_nothing_but_its_share(): void
@@ -327,6 +375,13 @@ class BandSpaceFilePublicShareDownloadTest extends ApiTestCase
             'type' => '/errors/401',
             'description' => 'Mot de passe incorrect',
         ]);
+    }
+
+    private function assertCountedOnce(string $shareId, string $fileId): void
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->assertSame(1, self::getContainer()->get(BandSpaceFileShareRepository::class)->find($shareId)?->accessCount);
+        $this->assertCount(1, self::getContainer()->get(BandSpaceActivityRepository::class)->findBy(['resourceId' => $fileId, 'type' => 'public_accessed']));
     }
 
     /**
