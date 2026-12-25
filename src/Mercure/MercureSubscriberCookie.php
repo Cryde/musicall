@@ -6,6 +6,7 @@ namespace App\Mercure;
 
 use App\Entity\User;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mercure\Authorization;
@@ -24,6 +25,7 @@ readonly class MercureSubscriberCookie
 {
     public function __construct(
         private Authorization $authorization,
+        #[Target('realtime')]
         private LoggerInterface $logger,
     ) {
     }
@@ -38,7 +40,7 @@ readonly class MercureSubscriberCookie
      * reason to stop somebody signing in. Letting it escape would be worse than it looks on the
      * OAuth path, where the call sits inside AbstractOAuthController::callback()'s own `catch`, so a
      * valid Google account would be bounced to /login?oauth_error=oauth_failed. Realtime silently
-     * degrading to the existing poll is the cheaper failure, and the log line reaches Sentry.
+     * degrading to the existing poll is the cheaper failure, and prod.log says why.
      */
     public function attachTo(Response $response, User $user, Request $request): void
     {

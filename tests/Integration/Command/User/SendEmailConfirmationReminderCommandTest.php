@@ -12,6 +12,10 @@ use App\Service\Mail\Brevo\User\EmailVerificationReminderEmail;
 use App\Service\User\EmailVerificationCodeGenerator;
 use App\Tests\Factory\User\UserEmailLogFactory;
 use App\Tests\Factory\User\UserFactory;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -21,14 +25,15 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class SendEmailConfirmationReminderCommandTest extends KernelTestCase
 {
     private CommandTester $commandTester;
+    private EmailVerificationReminderEmail&Stub $reminderEmail;
 
     protected function setUp(): void
     {
         self::bootKernel();
         parent::setUp();
 
-        $emailStub = $this->createStub(EmailVerificationReminderEmail::class);
-        self::getContainer()->set(EmailVerificationReminderEmail::class, $emailStub);
+        $this->reminderEmail = $this->createStub(EmailVerificationReminderEmail::class);
+        self::getContainer()->set(EmailVerificationReminderEmail::class, $this->reminderEmail);
 
         $codeGeneratorStub = $this->createStub(EmailVerificationCodeGenerator::class);
         $codeGeneratorStub->method('generate')->willReturn('123456');
@@ -264,6 +269,26 @@ class SendEmailConfirmationReminderCommandTest extends KernelTestCase
         $this->assertSame(1, $this->commandTester->getStatusCode());
         $output = $this->commandTester->getDisplay();
         $this->assertStringContainsString('Option --since-days must be a positive number', $output);
+    }
+
+    public function test_a_failed_email_is_logged_with_its_exception(): void
+    {
+        $user = $this->createUnconfirmedUser(5);
+        $providerDown = new \RuntimeException('the email provider is down');
+        $this->reminderEmail->method('send')->willThrowException($providerDown);
+        $records = new TestHandler(Level::Error);
+        $logger = self::getContainer()->get('monolog.logger');
+        $this->assertInstanceOf(Logger::class, $logger);
+        $logger->pushHandler($records);
+
+        $this->commandTester->execute([]);
+
+        $this->assertStringContainsString('Errors: 1', $this->commandTester->getDisplay());
+        $errors = $records->getRecords();
+        $this->assertCount(1, $errors);
+        $this->assertSame('Failed to send the email confirmation reminder email', $errors[0]->message);
+        // The id and not the address: this context goes to Sentry.
+        $this->assertSame(['user_id' => (string) $user->id, 'exception' => $providerDown], $errors[0]->context);
     }
 
     private function createUnconfirmedUser(int $daysAgo): User

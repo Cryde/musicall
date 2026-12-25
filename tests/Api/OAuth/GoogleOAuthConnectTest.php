@@ -11,6 +11,9 @@ use App\Tests\Double\FakeGoogleOAuthClient;
 use App\Tests\Factory\User\SocialAccountFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Monolog\Logger;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -275,6 +278,20 @@ class GoogleOAuthConnectTest extends ApiTestCase
         $this->client->request('GET', '/oauth/google/callback?' . http_build_query(['error' => 'access_denied', 'state' => 'not-ours']));
 
         $this->assertResponseRedirects('http://localhost/login?oauth_error=oauth_failed', Response::HTTP_FOUND);
+    }
+
+    /** An error logged with its exception opens a Sentry issue (#1589), and cancelling is not a fault. */
+    public function test_a_cancelled_sign_in_is_logged_without_its_exception(): void
+    {
+        $errors = new TestHandler(Level::Error);
+        $logger = self::getContainer()->get('monolog.logger');
+        $this->assertInstanceOf(Logger::class, $logger);
+        $logger->pushHandler($errors);
+
+        $this->client->request('GET', '/oauth/google/callback?' . http_build_query(['error' => 'access_denied', 'state' => 'not-ours']));
+
+        $this->assertSame(['OAuth authentication failed'], array_column($errors->getRecords(), 'message'));
+        $this->assertSame(['provider', 'error'], array_keys($errors->getRecords()[0]->context));
     }
 
     public function test_connect_without_return_url_still_redirects(): void

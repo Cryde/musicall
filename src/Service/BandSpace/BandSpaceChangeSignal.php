@@ -8,6 +8,7 @@ use App\Mercure\MercureTopic;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\ConsoleEvents;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -31,6 +32,7 @@ class BandSpaceChangeSignal implements ResetInterface
 
     public function __construct(
         private readonly HubInterface $hub,
+        #[Target('realtime')]
         private readonly LoggerInterface $logger,
         private readonly BandSpaceMembershipRepository $membershipRepository,
     ) {

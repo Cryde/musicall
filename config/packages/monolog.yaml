@@ -6,6 +6,9 @@ monolog:
         - auth
         # One line per 4xx response (#1391), shipped to Sentry Logs by the same handler as `auth`.
         - http
+        # A live signal or a subscriber cookie that failed (#1589). Kept in prod.log and out of Sentry: the screen
+        # catches up on its own, and a hub that is down would use up the monthly quota of errors.
+        - realtime
 
 when@dev:
     monolog:
