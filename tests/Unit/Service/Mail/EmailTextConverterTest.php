@@ -38,6 +38,21 @@ class EmailTextConverterTest extends TestCase
             TEXT, new EmailTextConverter()->convert($html, 'utf-8'));
     }
 
+    public function test_it_keeps_where_the_links_go(): void
+    {
+        $html = <<<'HTML'
+            <a class="button" href="https://www.musicall.com/a?b=1&amp;c=2" target="_blank">Lire le <b>message</b></a>
+            <a href="https://www.musicall.com/user/settings">tes paramètres</a>,
+            <a href="mailto:contact@musicall.com">contact@musicall.com</a>
+            HTML;
+
+        self::assertSame(<<<'TEXT'
+            Lire le message (https://www.musicall.com/a?b=1&c=2)
+            tes paramètres (https://www.musicall.com/user/settings),
+            contact@musicall.com
+            TEXT, new EmailTextConverter()->convert($html, 'utf-8'));
+    }
+
     public function test_an_email_without_words_has_an_empty_text(): void
     {
         self::assertSame('', new EmailTextConverter()->convert("<table>\n <tr><td>&nbsp;</td></tr>\n</table>", 'utf-8'));

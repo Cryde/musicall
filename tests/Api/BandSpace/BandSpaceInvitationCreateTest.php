@@ -9,8 +9,8 @@ use App\Enum\Notification\NotificationType;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
 use App\Repository\BandSpace\BandSpaceInvitationRepository;
 use App\Repository\Notification\NotificationRepository;
-use App\Service\Mail\Brevo\BandSpace\BandSpaceInvitationExistingUserEmail;
-use App\Service\Mail\Brevo\BandSpace\BandSpaceInvitationNewUserEmail;
+use App\Service\Mail\BandSpace\BandSpaceInvitationExistingUserEmail;
+use App\Service\Mail\BandSpace\BandSpaceInvitationNewUserEmail;
 use App\Service\Notification\NotificationCreator;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -21,7 +21,7 @@ use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mailer\RemoteTemplateEmail;
+use Symfony\Component\Mime\Email;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -533,7 +533,7 @@ class BandSpaceInvitationCreateTest extends ApiTestCase
 
     public function test_an_invitation_without_an_account_from_an_english_inviter_gets_the_english_template(): void
     {
-        $admin = UserFactory::new()->asBaseUser()->create(['locale' => 'en']);
+        $admin = UserFactory::new()->asBaseUser()->create(['username' => 'jimmy', 'locale' => 'en']);
         $bandSpace = BandSpaceFactory::new(['name' => 'The Rockers'])->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
 
@@ -563,24 +563,22 @@ class BandSpaceInvitationCreateTest extends ApiTestCase
 
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
-        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
-        $this->assertSame('22', $email->getRemoteTemplate()?->getReference());
-        $this->assertSame([
-            'band_space_name' => 'The Rockers',
-            'register_url' => 'http://musicall.test/register?invitation_token=' . $invitation->token,
-        ], $email->getRemoteTemplate()?->getVariables());
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame("You've been invited to join The Rockers 🎸", $email->getSubject());
+        $this->assertStringContainsString('jimmy has invited you to join The Rockers on MusicAll', (string) $email->getTextBody());
+        $this->assertStringContainsString('(http://musicall.test/register?invitation_token=' . $invitation->token . ')', (string) $email->getTextBody());
         $this->assertEmailAddressContains($email, 'To', 'newuser@example.com');
     }
 
     public function test_an_invitation_without_an_account_uses_the_request_locale_not_the_inviter_one(): void
     {
         // A French page sends `X-Locale: fr`, so the request resolves to `fr` while the inviter's own locale says `en`.
-        $admin = UserFactory::new()->asBaseUser()->create(['locale' => 'en']);
+        $admin = UserFactory::new()->asBaseUser()->create(['username' => 'jimmy', 'locale' => 'en']);
         $bandSpace = BandSpaceFactory::new(['name' => 'The Rockers'])->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
         $newUserEmail = $this->createMock(BandSpaceInvitationNewUserEmail::class);
         $newUserEmail->expects($this->once())->method('send')
-            ->with('newuser@example.com', 'The Rockers', $this->anything(), 'fr');
+            ->with('newuser@example.com', 'jimmy', 'The Rockers', $this->anything(), 'fr');
         self::getContainer()->set(BandSpaceInvitationNewUserEmail::class, $newUserEmail);
 
         $this->client->loginUser($admin);
@@ -610,13 +608,13 @@ class BandSpaceInvitationCreateTest extends ApiTestCase
 
     public function test_an_invitation_to_an_existing_user_uses_the_invitee_locale(): void
     {
-        $admin = UserFactory::new()->asBaseUser()->create(['locale' => 'fr']);
+        $admin = UserFactory::new()->asBaseUser()->create(['username' => 'jimmy', 'locale' => 'fr']);
         UserFactory::new()->create(['username' => 'existing', 'email' => 'existing@example.com', 'locale' => 'en']);
         $bandSpace = BandSpaceFactory::new(['name' => 'The Rockers'])->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
         $existingUserEmail = $this->createMock(BandSpaceInvitationExistingUserEmail::class);
         $existingUserEmail->expects($this->once())->method('send')
-            ->with('existing@example.com', 'existing', 'The Rockers', $this->anything(), 'en');
+            ->with('existing@example.com', 'existing', 'jimmy', 'The Rockers', $this->anything(), 'en');
         self::getContainer()->set(BandSpaceInvitationExistingUserEmail::class, $existingUserEmail);
 
         $this->client->loginUser($admin);

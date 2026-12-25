@@ -3,10 +3,13 @@
     styles, the bgcolor and height attributes and the mso rules are what Outlook and the other clients need:
     they ignore most of the CSS a browser reads, so none of it can move to a class.
 
-    An email extends it and fills `preview`, `heading`, `intro` and `outro`. `button` and `footer` hold table rows: an
-    email with a button includes `_button.html.twig` in the first and `_button_fallback.html.twig` in the second.
+    An email extends it and fills `preview`, `heading`, `intro` and `outro`. `content` and `footer` hold table rows,
+    which the partials of this folder draw: a button or a code in the first, `_button_fallback.html.twig` or
+    `_opt_out.html.twig` in the second. A message with a `<strong>` goes through `trans_html(strong_tag, {...})`, which
+    escapes its parameters: `|raw` would let through the HTML a member typed.
 #}
 {% trans_default_domain 'emails' %}
+{% set strong_tag = {strong: {tag: 'strong'}} %}
 {% set font = 'font-family:arial,helvetica,sans-serif;word-break:break-word' %}
 {% set text_style = 'color:#3b3f44;' ~ font ~ ';font-size:16px;line-height:1.5;text-align:left' %}
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
@@ -57,7 +60,8 @@
     <table cellspacing="0" cellpadding="0" border="0" role="presentation" width="100%" style="table-layout:fixed;width:100%"><tr><td valign="top" class="column-content" style="padding-right:15px;padding-left:15px">
         <table width="100%" cellspacing="0" cellpadding="0" border="0" role="presentation">
             <tr><td align="center" style="font-size:0;line-height:0;padding-top:15px;padding-bottom:15px">
-                <img src="https://img.mailinblue.com/6984196/images/content_library/original/659aaa611db1583178621e6a.jpeg" width="570" border="0" alt="MusicAll" style="display:block;width:100%"/>
+                {# The font is for the name, shown while the picture is blocked: the cell's size of 0 would hide it. #}
+                <img src="{{ site_origin }}/images/email/banner.{{ app.locale }}.jpeg" width="570" border="0" alt="MusicAll" style="display:block;width:100%;color:#1f2d3d;{{ font }};font-size:32px;font-weight:bold;line-height:1.5"/>
             </td></tr>
         </table>
     </td></tr></table>
@@ -83,7 +87,7 @@
             <tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
                 {% block intro %}{% endblock %}
             </td></tr>
-            {% block button %}{% endblock %}
+            {% block content %}{% endblock %}
             <tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
                 {% block outro %}{% endblock %}
                 <p style="margin:0"><br/></p>

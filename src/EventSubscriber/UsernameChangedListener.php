@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\EventSubscriber;
 
 use App\Event\UsernameChangedEvent;
-use App\Service\Mail\Brevo\User\UsernameChangedEmail;
+use App\Service\Mail\User\UsernameChangedEmail;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 #[AsEventListener]

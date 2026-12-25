@@ -8,7 +8,7 @@ use App\Command\User\SendEmailConfirmationReminderCommand;
 use App\Entity\User;
 use App\Enum\User\UserEmailType;
 use App\Repository\User\UserEmailLogRepository;
-use App\Service\Mail\Brevo\User\EmailVerificationReminderEmail;
+use App\Service\Mail\User\EmailVerificationReminderEmail;
 use App\Service\User\EmailVerificationCodeGenerator;
 use App\Tests\Factory\User\UserEmailLogFactory;
 use App\Tests\Factory\User\UserFactory;

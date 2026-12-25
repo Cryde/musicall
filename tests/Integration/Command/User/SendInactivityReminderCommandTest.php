@@ -8,7 +8,7 @@ use App\Command\User\SendInactivityReminderCommand;
 use App\Entity\User\UserNotificationPreference;
 use App\Enum\User\UserEmailType;
 use App\Repository\User\UserEmailLogRepository;
-use App\Service\Mail\Brevo\User\InactivityReminderEmail;
+use App\Service\Mail\User\InactivityReminderEmail;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;

@@ -5,7 +5,7 @@ namespace App\State\Processor\Contact;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\Contact\Contact;
-use App\Service\Mail\Brevo\Contact\ContactUsEmail;
+use App\Service\Mail\Contact\ContactUsEmail;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;

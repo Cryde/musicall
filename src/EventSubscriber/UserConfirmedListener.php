@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\EventSubscriber;
 
 use App\Event\UserConfirmedEvent;
-use App\Service\Mail\Brevo\User\WelcomeEmail;
+use App\Service\Mail\User\WelcomeEmail;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 #[AsEventListener]

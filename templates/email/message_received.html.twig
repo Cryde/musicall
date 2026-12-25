@@ -1,0 +1,18 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'message_received.preview'|trans }}{% endblock %}
+
+{% block heading %}{{ 'message_received.heading'|trans({username: username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'message_received.announcement'|trans_html(strong_tag, {sender_username: sender_username}) }}</p>
+{% endblock %}
+
+{% block content %}{{ include('email/_button.html.twig', {url: message_url, label: 'message_received.button'|trans}) }}{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'message_received.closing'|trans }}</p>
+{% endblock %}
+
+{% block footer %}{{ include('email/_opt_out.html.twig', {setting: 'notification_setting.message_received'|trans}) }}{% endblock %}

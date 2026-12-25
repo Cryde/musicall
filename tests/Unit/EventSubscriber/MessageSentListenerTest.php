@@ -9,7 +9,7 @@ use App\Entity\User;
 use App\Event\MessageSentEvent;
 use App\EventSubscriber\MessageSentListener;
 use App\Repository\Message\MessageThreadMetaRepository;
-use App\Service\Mail\Brevo\Message\MessageReceivedEmail;
+use App\Service\Mail\Message\MessageReceivedEmail;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\RouterInterface;

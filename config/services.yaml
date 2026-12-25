@@ -93,7 +93,7 @@ services:
         arguments:
             $tokenParameterName: '%gesdinet_jwt_refresh_token.token_parameter_name%'
 
-    App\Service\Mail\Brevo\Contact\ContactUsEmail:
+    App\Service\Mail\Contact\ContactUsEmail:
         arguments:
             $email:  '%env(MAIL_CONTACT_EMAIL)%'
 

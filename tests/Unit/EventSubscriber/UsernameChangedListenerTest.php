@@ -7,7 +7,7 @@ namespace App\Tests\Unit\EventSubscriber;
 use App\Entity\User;
 use App\Event\UsernameChangedEvent;
 use App\EventSubscriber\UsernameChangedListener;
-use App\Service\Mail\Brevo\User\UsernameChangedEmail;
+use App\Service\Mail\User\UsernameChangedEmail;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 

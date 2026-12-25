@@ -1,0 +1,8 @@
+{#
+    How to stop an email, for the `footer` block of base.html.twig, which sets `text_style`. Takes `setting`, the
+    name of its row on the notification settings page (assets/js/i18n/{fr,en}/profile.json).
+#}
+{% trans_default_domain 'emails' %}
+<tr><td align="left" style="{{ text_style }};padding-top:15px;padding-bottom:15px">
+    <p style="margin:0;font-size:14px">{{ 'layout.opt_out'|trans_html({link: {tag: 'a', attr: {href: site_origin ~ '/user/settings/notifications', target: '_blank'}}}, {setting: setting}) }}</p>
+</td></tr>

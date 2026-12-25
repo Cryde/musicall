@@ -37,7 +37,6 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $link = 'http://musicall.test/lost-password/' . $user->token;
         $this->assertSame('Réinitialise ton mot de passe', $email->getSubject());
         $this->assertSame('fr', new Crawler($email->getHtmlBody())->filter('html')->attr('lang'));
-        $this->assertSame($link, $this->buttonLink($email));
         $this->assertSame(<<<TEXT
             Lien valable 15 minutes
 
@@ -46,7 +45,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
             Hey base_user_1,
             Pas de panique ! Clique sur le bouton ci-dessous pour choisir un nouveau mot de passe.
 
-            Réinitialiser mon mot de passe
+            Réinitialiser mon mot de passe ($link)
 
             ⏱️ Ce lien expire dans 15 minutes.
 
@@ -91,7 +90,6 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $link = 'http://musicall.test/lost-password/' . $user->token;
         $this->assertSame('Reset your password', $email->getSubject());
         $this->assertSame('en', new Crawler($email->getHtmlBody())->filter('html')->attr('lang'));
-        $this->assertSame($link, $this->buttonLink($email));
         $this->assertSame(<<<TEXT
             Link valid for 15 minutes
 
@@ -100,7 +98,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
             Hey base_user_1,
             No worries! Click the button below to choose a new password.
 
-            Reset my password
+            Reset my password ($link)
 
             ⏱️ This link expires in 15 minutes.
 

@@ -8,7 +8,7 @@ use App\Entity\User;
 use App\Enum\User\UserEmailType;
 use App\Exception\User\EmailVerificationException;
 use App\Repository\User\EmailVerificationCodeRepository;
-use App\Service\Mail\Brevo\User\EmailVerificationCodeEmail;
+use App\Service\Mail\User\EmailVerificationCodeEmail;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 

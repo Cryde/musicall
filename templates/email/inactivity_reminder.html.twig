@@ -1,0 +1,22 @@
+{% extends 'email/base.html.twig' %}
+{% trans_default_domain 'emails' %}
+
+{% block preview %}{{ 'inactivity_reminder.preview'|trans }}{% endblock %}
+
+{% block heading %}{{ 'inactivity_reminder.heading'|trans({username: username}) }}{% endblock %}
+
+{% block intro %}
+    <p style="margin:0">{{ 'inactivity_reminder.introduction'|trans }}</p>
+    <p style="margin:0">{{ 'inactivity_reminder.news_musicians'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'inactivity_reminder.news_discoveries'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'inactivity_reminder.news_courses'|trans_html(strong_tag) }}</p>
+    <p style="margin:0">{{ 'inactivity_reminder.invitation'|trans }}</p>
+{% endblock %}
+
+{% block content %}{{ include('email/_button.html.twig', {url: site_url('/'), label: 'inactivity_reminder.button'|trans}) }}{% endblock %}
+
+{% block outro %}
+    <p style="margin:0">{{ 'inactivity_reminder.closing'|trans }}</p>
+{% endblock %}
+
+{% block footer %}{{ include('email/_opt_out.html.twig', {setting: 'notification_setting.activity_reminder'|trans}) }}{% endblock %}

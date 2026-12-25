@@ -20,7 +20,7 @@ use App\Enum\Notification\NotificationType;
 use App\Messenger\SendPushNotification;
 use App\Messenger\SendPushNotificationHandler;
 use App\Service\Builder\BandSpace\AgendaEntryAvailabilityBuilder;
-use App\Service\Mail\Brevo\BandSpace\AgendaAvailabilityReminderEmail;
+use App\Service\Mail\BandSpace\AgendaAvailabilityReminderEmail;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingFirebaseMessaging;
@@ -36,7 +36,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mailer\RemoteTemplateEmail;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Messenger\Envelope;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -285,16 +285,20 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
         $this->assertEmailAddressContains($email, 'To', 'attente@example.com');
-        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
-        $this->assertSame('25', $email->getRemoteTemplate()?->getReference());
-        $this->assertSame([
-            'username' => 'attente',
-            'actor_username' => 'auteur',
-            'band_space_name' => 'Les Rockeurs',
-            'entry_title' => 'Concert au Bota',
-            'occurrence_label' => 'mardi 15 janvier 2030 à 21:00',
-            'agenda_url' => 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-01-15',
-        ], $email->getRemoteTemplate()?->getVariables());
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame('auteur te demande si tu es disponible', $email->getSubject());
+        $agendaUrl = 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-01-15';
+        $this->assertStringContainsString(<<<TEXT
+            Hey attente,
+            auteur attend ta réponse dans Les Rockeurs :
+
+            Concert au Bota
+            mardi 15 janvier 2030 à 21:00
+
+            Dis à ton groupe si tu es disponible à cette date.
+
+            Répondre dans l'agenda ($agendaUrl)
+            TEXT, (string) $email->getTextBody());
     }
 
     /** The date reminded, not the start of the series, in the member's language and summer time. */
@@ -321,16 +325,20 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
         $this->assertEmailCount(1);
         $email = $this->getMailerMessage();
         $this->assertEmailAddressContains($email, 'To', 'jane@example.com');
-        $this->assertInstanceOf(RemoteTemplateEmail::class, $email);
-        $this->assertSame('26', $email->getRemoteTemplate()?->getReference());
-        $this->assertSame([
-            'username' => 'jane',
-            'actor_username' => 'auteur',
-            'band_space_name' => 'The Rockers',
-            'entry_title' => 'Rehearsal',
-            'occurrence_label' => "Tuesday, July 16, 2030 at 8:00\u{202F}PM",
-            'agenda_url' => 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-07-16',
-        ], $email->getRemoteTemplate()?->getVariables());
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame('auteur is asking whether you are free', $email->getSubject());
+        $agendaUrl = 'http://musicall.test/band/' . $space->id . '/agenda?entry=' . $entry->id . '&occurrence=2030-07-16';
+        $this->assertStringContainsString(<<<TEXT
+            Hey jane,
+            auteur is waiting for your answer in The Rockers:
+
+            Rehearsal
+            Tuesday, July 16, 2030 at 8:00 PM
+
+            Let your band know whether you are free on that date.
+
+            Answer in the calendar ($agendaUrl)
+            TEXT, (string) $email->getTextBody());
     }
 
     public function test_a_failing_email_does_not_fail_the_reminder(): void
