@@ -9,3 +9,8 @@ export function resolveTypedCity(value, suggestions) {
   if (typeof value !== 'string' || value.trim().length < MIN_CITY_QUERY_LENGTH) return value
   return suggestions[0] ?? value
 }
+
+/** Text left in the field that names no city we know: a search must say so rather than run without it. */
+export function isUnresolvedCity(value) {
+  return typeof value === 'string' && value.trim() !== ''
+}

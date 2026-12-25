@@ -30,6 +30,8 @@
     "instrument_placeholder": "All instruments",
     "city": "Where",
     "city_placeholder": "City (optional)",
+    "city_not_found": "City not found. Pick one from the list, or clear the field to search everywhere.",
+    "city_lookup_failed": "City search isn't responding. Try again, or clear the field to search everywhere.",
     "submit": "Search"
   },
   "frequent_searches": {

@@ -21,7 +21,7 @@
     </SelectButton>
 
     <!-- On a phone the labels are read out but not shown: the placeholders already say what goes where. -->
-    <div class="flex flex-col md:flex-row gap-2 sm:gap-3 md:items-end">
+    <div class="flex flex-col md:flex-row md:flex-wrap gap-2 sm:gap-3 md:items-end">
       <div class="flex flex-col gap-1 flex-1 min-w-0">
         <label id="home-search-instrument" class="max-sm:sr-only text-sm font-medium text-surface-700 dark:text-surface-200">
           {{ t('home.search_form.instrument') }}
@@ -48,8 +48,14 @@
           v-model:loading="isCityLoading"
           input-id="home-search-city"
           :placeholder="t('home.search_form.city_placeholder')"
+          :invalid="cityError !== null"
+          :pt="{ pcInputText: { root: { 'aria-describedby': cityError ? 'home-search-city-error' : undefined } } }"
         />
       </div>
+      <!-- Under the field on a phone, on its own line under the whole row from md: the column is too narrow there. -->
+      <small v-if="cityError" id="home-search-city-error" role="alert" class="md:order-last md:basis-full text-sm text-red-700 dark:text-red-400">
+        {{ cityError }}
+      </small>
       <Button
         type="submit"
         :label="t('home.search_form.submit')"
@@ -67,10 +73,11 @@
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useInstrumentStore } from '../../store/attribute/instrument.js'
+import { isUnresolvedCity } from '../../utils/cityPick.js'
 import {
   LOOKING_FOR_BAND,
   LOOKING_FOR_MUSICIAN,
@@ -104,6 +111,11 @@ const city = ref(null)
 const cityField = ref(null)
 const isCityLoading = ref(false)
 const isSubmitting = ref(false)
+const cityError = ref(null)
+
+watch(city, () => {
+  cityError.value = null
+})
 
 onMounted(() => {
   if (instrumentStore.instruments.length === 0) instrumentStore.loadInstruments()
@@ -113,12 +125,23 @@ async function submit() {
   if (isCityLoading.value || isSubmitting.value) return
 
   isSubmitting.value = true
+  const typedCity = city.value
   try {
+    const searchedCity = await cityField.value.pickFirstSuggestion()
+    // Searching everywhere instead would pass for results near the city.
+    if (isUnresolvedCity(searchedCity)) {
+      // Typed over during the lookup: nothing is known about the new text yet.
+      if (searchedCity !== typedCity) return
+      cityError.value = cityField.value.hasLookupFailed
+        ? t('home.search_form.city_lookup_failed')
+        : t('home.search_form.city_not_found')
+      return
+    }
     await router.push(
       musicianSearchRoute({
         lookingFor: lookingFor.value,
         instrument: instrument.value,
-        city: await cityField.value.pickFirstSuggestion()
+        city: searchedCity
       })
     )
   } finally {

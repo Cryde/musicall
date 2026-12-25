@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { resolveTypedCity } from './cityPick.js'
+import { isUnresolvedCity, resolveTypedCity } from './cityPick.js'
 
 /**
  * Typing « Lyon » and submitting before picking a suggestion ran the search with no location at
@@ -31,5 +31,19 @@ describe('resolveTypedCity', () => {
 
   it('keeps an empty field empty', () => {
     assert.equal(resolveTypedCity(null, [LYON]), null)
+  })
+})
+
+describe('isUnresolvedCity', () => {
+  it('flags text that no suggestion settled, one letter included', () => {
+    assert.equal(isUnresolvedCity('xyzzy'), true)
+    assert.equal(isUnresolvedCity('l'), true)
+  })
+
+  it('lets a picked city and an empty field through', () => {
+    assert.equal(isUnresolvedCity(LYON), false)
+    assert.equal(isUnresolvedCity(null), false)
+    assert.equal(isUnresolvedCity(''), false)
+    assert.equal(isUnresolvedCity('   '), false)
   })
 })

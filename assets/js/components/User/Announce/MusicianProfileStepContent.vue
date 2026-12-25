@@ -95,12 +95,12 @@
 
       <!-- Only ask for skill level -->
       <div class="flex flex-col gap-2">
-        <label for="simplifiedSkillLevel" class="font-medium text-surface-900 dark:text-surface-0">
+        <label id="announce-profile-skill-level" class="font-medium text-surface-900 dark:text-surface-0">
           {{ t('profile.announce.profile_step.skill_level_question', { instrument: selectedInstrument?.musician_name }) }}
         </label>
         <Select
-          id="simplifiedSkillLevel"
           v-model="simplifiedSkillLevel"
+          aria-labelledby="announce-profile-skill-level"
           :options="skillLevelOptions"
           optionLabel="label"
           optionValue="value"
@@ -146,12 +146,12 @@
       <div class="flex flex-col gap-4">
         <!-- Availability status - Always visible -->
         <div class="flex flex-col gap-2">
-          <label for="availabilityStatus" class="font-medium text-surface-900 dark:text-surface-0">
+          <label id="announce-profile-availability" class="font-medium text-surface-900 dark:text-surface-0">
             {{ t('profile.announce.profile_step.availability') }}
           </label>
           <Select
-            id="availabilityStatus"
             v-model="availabilityStatus"
+            aria-labelledby="announce-profile-availability"
             :options="availabilityOptions"
             optionLabel="label"
             optionValue="value"
@@ -180,6 +180,7 @@
                 optionLabel="musician_name"
                 optionValue="id"
                 :placeholder="t('profile.announce.profile_step.instrument_placeholder')"
+                :aria-label="t('profile.announce.profile_step.instrument_placeholder')"
                 :disabled="isSaving"
                 class="flex-1"
               />
@@ -189,6 +190,7 @@
                 optionLabel="label"
                 optionValue="value"
                 :placeholder="t('profile.announce.profile_step.level_placeholder')"
+                :aria-label="t('profile.announce.profile_step.level_placeholder')"
                 :disabled="isSaving"
                 class="w-40"
               />
@@ -222,6 +224,7 @@
             optionLabel="name"
             optionValue="id"
             :placeholder="t('profile.announce.profile_step.styles_placeholder')"
+            :aria-label="t('profile.announce.profile_step.styles_placeholder')"
             :disabled="isSaving"
             class="w-full"
             display="chip"

@@ -4,7 +4,9 @@
     "description": "A community website for musicians. Music articles and lessons, a musician directory, forums and more."
   },
   "city": {
-    "placeholder": "City"
+    "placeholder": "City",
+    "none_found": "No city found",
+    "lookup_failed": "City search isn't responding"
   },
   "mention": {
     "suggestions": "Mention suggestions"

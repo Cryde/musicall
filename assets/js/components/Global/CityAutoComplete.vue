@@ -5,6 +5,7 @@
     optionLabel="name"
     :input-id="inputId"
     :placeholder="placeholder ?? t('shared.city.placeholder')"
+    :empty-search-message="hasLookupFailed ? t('shared.city.lookup_failed') : t('shared.city.none_found')"
     :delay="0"
     fluid
     @complete="search"
@@ -43,6 +44,8 @@ const { t } = useI18n()
 const city = defineModel({ type: [Object, String], default: null })
 const isLoading = defineModel('loading', { type: Boolean, default: false })
 const suggestions = ref([])
+// Whether the latest lookup got no answer at all, which is not the same as a city nobody knows.
+const hasLookupFailed = ref(false)
 
 // Only the answer to the latest query may land: an earlier, slower one would overwrite it.
 let latestQuery = ''
@@ -51,13 +54,16 @@ async function lookup(query) {
   latestQuery = query
   isLoading.value = true
   let results = []
+  let failed = false
   try {
     results = await geocodingApi.searchCities(query)
   } catch (error) {
+    failed = true
     console.error('Error searching location:', error)
   }
   if (query === latestQuery) {
     suggestions.value = results
+    hasLookupFailed.value = failed
     isLoading.value = false
   }
   return results
@@ -66,7 +72,10 @@ async function lookup(query) {
 const debouncedLookup = useDebounceFn(lookup, 300)
 
 function search(event) {
-  if (event.query.length < MIN_CITY_QUERY_LENGTH) return
+  if (event.query.length < MIN_CITY_QUERY_LENGTH) {
+    hasLookupFailed.value = false
+    return
+  }
   // Loading, and the latest query, from the first keystroke rather than once the debounce fires: an
   // answer to an earlier query still in flight must not release submit or replace the suggestions.
   latestQuery = event.query
@@ -81,8 +90,8 @@ async function pickFirstSuggestion() {
   const typed = city.value.trim()
   if (typed.length < MIN_CITY_QUERY_LENGTH) return city.value
 
-  const results =
-    typed === latestQuery && !isLoading.value ? suggestions.value : await lookup(typed)
+  const isAnswered = typed === latestQuery && !isLoading.value && !hasLookupFailed.value
+  const results = isAnswered ? suggestions.value : await lookup(typed)
   // Typing went on during the lookup: its answer is for text that is no longer there.
   if (typeof city.value !== 'string' || city.value.trim() !== typed) return city.value
 
@@ -93,5 +102,5 @@ async function pickFirstSuggestion() {
   return resolved
 }
 
-defineExpose({ pickFirstSuggestion })
+defineExpose({ pickFirstSuggestion, hasLookupFailed })
 </script>

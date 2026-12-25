@@ -30,6 +30,8 @@
     "instrument_placeholder": "Tous les instruments",
     "city": "Où",
     "city_placeholder": "Ville (optionnel)",
+    "city_not_found": "Ville introuvable. Choisis-en une dans la liste, ou vide le champ pour chercher partout.",
+    "city_lookup_failed": "La recherche de ville ne répond pas. Réessaie, ou vide le champ pour chercher partout.",
     "submit": "Rechercher"
   },
   "frequent_searches": {

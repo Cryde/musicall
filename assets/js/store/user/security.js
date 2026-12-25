@@ -10,6 +10,7 @@ import { isSafeReturnUrl } from '../../utils/returnUrl.js'
 import { grantsAdmin, grantsTester } from '../../utils/roles.js'
 import { createSessionKeeper } from '../../utils/sessionKeeper.js'
 import { routeReturningTo } from '../../utils/unauthenticatedRedirect.js'
+import { unsentMessages } from '../../utils/unsentMessages.js'
 
 export const useUserSecurityStore = defineStore('userSecurity', () => {
   const loginErrors = ref([])
@@ -38,6 +39,7 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
         userProfile.value = null
       },
       expired() {
+        unsentMessages.clear()
         authError.value = i18n.global.t('auth.session.expired')
       }
     }
