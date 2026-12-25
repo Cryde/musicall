@@ -18,7 +18,8 @@ final class BandSpaceFileFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'createdBy' => UserFactory::new(),
             'originalName' => self::faker()->word() . '.pdf',
-            'creationDatetime' => self::faker()->dateTime(),
+            // Before any archive date a test sets: the other way round means BandSpaceFile::isAwaitingPurge().
+            'creationDatetime' => self::faker()->dateTimeBetween('-10 years', '2025-12-31'),
         ];
     }
 

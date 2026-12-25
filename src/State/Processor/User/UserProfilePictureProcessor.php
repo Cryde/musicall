@@ -6,7 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Image\UserProfilePicture;
 use App\Entity\User;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\File\StoredFileReplacer;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
@@ -15,8 +15,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 class UserProfilePictureProcessor implements ProcessorInterface
 {
     public function __construct(
-        private readonly Security               $security,
-        private readonly EntityManagerInterface $entityManager
+        private readonly Security           $security,
+        private readonly StoredFileReplacer $storedFileReplacer,
     ) {
     }
 
@@ -24,17 +24,16 @@ class UserProfilePictureProcessor implements ProcessorInterface
     {
         /** @var User $user */
         $user = $this->security->getUser();
-        $previousProfilePicture = $user->profilePicture ?: null;
-        if ($previousProfilePicture) {
-            $user->profilePicture = null;
-            $this->entityManager->flush();
-            $this->entityManager->remove($previousProfilePicture);
-            $this->entityManager->flush();
-        }
-
         $data->user = $user;
-        $user->profilePicture = $data;
-        $this->entityManager->flush();
+        $this->storedFileReplacer->replace(
+            ['user' => $user],
+            $user->profilePicture,
+            $data,
+            'imageFile',
+            static function (?UserProfilePicture $picture) use ($user): void {
+                $user->profilePicture = $picture;
+            },
+        );
 
         return $data;
     }

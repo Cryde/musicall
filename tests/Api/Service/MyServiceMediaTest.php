@@ -13,6 +13,7 @@ use App\Tests\Factory\Service\ServiceFactory;
 use App\Tests\Factory\Service\ServiceMediaFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\Teacher\TeacherMediaLimit;
+use League\Flysystem\FilesystemOperator;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -126,6 +127,25 @@ class MyServiceMediaTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->assertNull(self::getContainer()->get(ServiceMediaRepository::class)->find($mediaId));
+    }
+
+    public function test_the_thumbnail_goes_with_its_embed(): void
+    {
+        $this->client->disableReboot();
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $service = ServiceFactory::new()->soundEngineering()->create(['user' => $user]);
+        $mediaId = ServiceMediaFactory::new()->create(['service' => $service, 'thumbnailImageName' => 'thumbnail.jpg'])->id;
+        $filesystem->write('/images/musician/media/thumbnail.jpg', 'stored');
+        self::getContainer()->get('doctrine')->getManager()->clear();
+
+        $this->client->loginUser($user);
+        $this->client->request('DELETE', '/api/user/services/' . $service->id . '/media/' . $mediaId);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $this->assertFalse($filesystem->fileExists('/images/musician/media/thumbnail.jpg'));
     }
 
     /** An embed of another service is not found through this one, even the same member's. */

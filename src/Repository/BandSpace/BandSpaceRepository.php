@@ -64,9 +64,8 @@ class BandSpaceRepository extends ServiceEntityRepository
      * MessageThreadRepository::deleteByBandSpace(). app:band-space:purge does that in the same
      * transaction as this call.
      *
-     * Two consequences the caller has to know about. A bulk delete never fires lifecycle events, so
-     * VichUploader does not run and the stored objects must be removed separately - which is exactly why
-     * app:band-space:purge deletes the storage prefix first. And the entities stay in Doctrine's identity
+     * Two consequences the caller has to know about. The stored files stay where they are, which is
+     * exactly why app:band-space:purge deletes the storage prefix first. And the entities stay in Doctrine's identity
      * map, so anything that re-reads them in the same process sees rows that no longer exist.
      */
     public function deleteById(string $id): void

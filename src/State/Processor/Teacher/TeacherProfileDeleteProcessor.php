@@ -10,6 +10,7 @@ use App\ApiResource\Teacher\Private\TeacherProfileOutput;
 use App\Entity\User;
 use App\Enum\Service\ServiceKind;
 use App\Repository\Service\ServiceRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -22,6 +23,7 @@ readonly class TeacherProfileDeleteProcessor implements ProcessorInterface
     public function __construct(
         private Security $security,
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
         private ServiceRepository $serviceRepository,
     ) {
     }
@@ -36,8 +38,10 @@ readonly class TeacherProfileDeleteProcessor implements ProcessorInterface
             throw new NotFoundHttpException('profile.teacher.not_found');
         }
 
+        $files = $this->storedFileRemover->pathsOf(...$profile->rowsWithFiles());
         $this->entityManager->remove($profile);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
 
         return null;
     }

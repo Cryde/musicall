@@ -14,6 +14,7 @@ use App\Repository\Service\ServiceRepository;
 use App\Repository\User\DeviceTokenRepository;
 use App\Repository\User\Relation\UserBlockRepository;
 use App\Repository\User\UserDailyActivityRepository;
+use App\Service\File\StoredFileRemover;
 use App\Service\OAuth\Apple\AppleTokenRevoker;
 use App\Service\Procedure\BandSpace\WithdrawUserFromBandSpacesProcedure;
 use Doctrine\DBAL\Connection;
@@ -36,6 +37,7 @@ readonly class DeleteAccountProcedure
         private ProfilePostCommentLikeRepository $profilePostCommentLikeRepository,
         private UserDailyActivityRepository $userDailyActivityRepository,
         private ServiceRepository $serviceRepository,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -49,9 +51,11 @@ readonly class DeleteAccountProcedure
         // tokens go out through the connection, so both reach the database straight away. Without
         // this, a flush that failed would leave a member's finance rows deleted for good while the
         // account they belong to is still standing.
-        $promotions = $this->entityManager->wrapInTransaction(
+        [$promotions, $files] = $this->entityManager->wrapInTransaction(
             fn(): array => $this->anonymize($user),
         );
+        // Only once committed: a deletion that fails leaves the account its files.
+        $this->storedFileRemover->removeOrLog($files);
 
         // Best-effort notifications dispatched after the commit (epic #689 contract).
         foreach ($promotions as $promotion) {
@@ -63,12 +67,14 @@ readonly class DeleteAccountProcedure
     }
 
     /**
-     * @return list<BandSpaceMemberRoleChangedEvent> the promotions to announce once committed
+     * @return array{list<BandSpaceMemberRoleChangedEvent>, list<string>} the promotions to announce and the files to
+     *                                                                    delete, once committed
      */
     private function anonymize(User $user): array
     {
         $oldUsername = $user->username;
         $uuid = $user->id;
+        $files = [];
 
         // Anonymize user data
         $user->username = 'deleted_' . $uuid;
@@ -84,7 +90,7 @@ readonly class DeleteAccountProcedure
         $user->usernameChangedDatetime = null;
         $user->deletionDatetime = new \DateTimeImmutable();
 
-        // Remove profile picture (cascade removes entity + VichUploader removes file)
+        // Unlink the profile picture
         $user->profilePicture = null;
 
         // Clear social accounts (orphanRemoval)
@@ -98,6 +104,7 @@ readonly class DeleteAccountProcedure
 
         // Remove the services, teaching included
         foreach ($this->serviceRepository->findBy(['user' => $user]) as $service) {
+            array_push($files, ...$this->storedFileRemover->pathsOf(...$service->rowsWithFiles()));
             $this->entityManager->remove($service);
         }
 
@@ -113,17 +120,18 @@ readonly class DeleteAccountProcedure
         $profile->socialLinks->clear();
 
         // The images and voice notes sent in direct conversations go with the account (#1247): the
-        // messages stay, and the other person's bubble reads « Image supprimée ». Removed through the
-        // ORM so VichUploader deletes each stored object.
+        // messages stay, and the other person's bubble reads « Image supprimée ».
         foreach ($this->messageFileRepository->findByUploader($user) as $messageFile) {
+            array_push($files, ...$this->storedFileRemover->pathsOf($messageFile));
             $this->entityManager->remove($messageFile);
         }
 
-        // The wall goes with the account (#1316), through the ORM so VichUploader deletes each photo.
+        // The wall goes with the account (#1316).
         // Their posts' comments and likes follow in the database. Their likes elsewhere go too, on posts and on
         // comments (#1331), whose counts drop with them; their comments stay, signed « Utilisateur supprimé », as
         // on publications.
         foreach ($this->profilePostRepository->findByAuthor($user) as $post) {
+            array_push($files, ...$this->storedFileRemover->pathsOf(...$post->images));
             $this->entityManager->remove($post);
         }
         $this->profilePostLikeRepository->deleteByUser($user);
@@ -146,6 +154,6 @@ readonly class DeleteAccountProcedure
         $this->userDailyActivityRepository->deleteForUser($user);
 
         // wrapInTransaction() flushes before it commits, so the caller gets one atomic unit.
-        return $promotions;
+        return [$promotions, $files];
     }
 }

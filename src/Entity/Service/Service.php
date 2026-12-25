@@ -314,9 +314,36 @@ class Service implements ViewableInterface
         return $this->audio->findFirst(static fn (int $key, ServiceAudio $audio): bool => $audio->side === $side);
     }
 
+    /** In place of the sound this side had: one per side at most. */
+    public function setAudioOn(BeforeAfterSide $side, ?ServiceAudio $audio): void
+    {
+        $current = $this->audioOn($side);
+        if ($current instanceof ServiceAudio) {
+            $this->audio->removeElement($current);
+        }
+        if ($audio instanceof ServiceAudio) {
+            $this->audio->add($audio);
+        }
+    }
+
     public function work(string $id): ?ServiceWork
     {
         return $this->works->findFirst(static fn (int $key, ServiceWork $work): bool => $work->id === $id);
+    }
+
+    /**
+     * What its removal cascades to and holds a file: Doctrine leaves those files, StoredFileRemover deletes them.
+     *
+     * @return list<ServiceAudio|ServiceMedia|ServiceWorkImage>
+     */
+    public function rowsWithFiles(): array
+    {
+        $rows = [...$this->audio, ...$this->media];
+        foreach ($this->works as $work) {
+            array_push($rows, ...$work->images);
+        }
+
+        return $rows;
     }
 
     /** @return list<ServiceWork> by position: the mapping's order is not applied to a collection already loaded */

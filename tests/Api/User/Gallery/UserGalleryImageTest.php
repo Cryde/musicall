@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Api\User\Gallery;
 
 use App\Entity\Gallery;
+use App\Entity\Image\GalleryImage;
 use App\Repository\GalleryImageRepository;
 use App\Repository\GalleryRepository;
 use App\Tests\ApiTestAssertionsTrait;
@@ -12,7 +13,9 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\Publication\GalleryFactory;
 use App\Tests\Factory\Publication\GalleryImageFactory;
 use App\Tests\Factory\User\UserFactory;
-use PHPUnit\Framework\Attributes\Group;
+use League\Flysystem\FilesystemOperator;
+use Liip\ImagineBundle\Imagine\Cache\CacheManager;
+use Liip\ImagineBundle\Model\Binary;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -218,14 +221,31 @@ class UserGalleryImageTest extends ApiTestCase
         ]);
     }
 
-    /**
-     * Skipped: VichUploader tries to delete non-existent files created by factory.
-     * The delete API works but file cleanup fails in test environment.
-     */
-    #[Group('skip-vich-uploader')]
     public function test_delete_image_success(): void
     {
-        $this->markTestSkipped('VichUploader file cleanup issue in tests');
+        $this->client->disableReboot();
+        $user = UserFactory::new()->asBaseUser()->create();
+        $gallery = GalleryFactory::new()->create(['author' => $user, 'status' => Gallery::STATUS_DRAFT]);
+        $image = GalleryImageFactory::new(['gallery' => $gallery, 'imageName' => 'deleted.jpg'])->create();
+        GalleryImageFactory::new(['gallery' => $gallery, 'imageName' => 'kept.jpg'])->create();
+        $folder = '/images/gallery/' . $gallery->id . '/';
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $filesystem->write($folder . 'deleted.jpg', 'stored');
+        $filesystem->write($folder . 'kept.jpg', 'stored');
+        $cacheManager = self::getContainer()->get(CacheManager::class);
+        $cacheManager->store(new Binary('resized', 'image/jpeg', 'jpeg'), $folder . 'deleted.jpg', 'gallery_image_filter_medium');
+
+        $this->client->loginUser($user);
+        $this->client->request('DELETE', '/api/user/gallery-images/' . $image->id);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $remaining = self::getContainer()->get(GalleryImageRepository::class)->findAll();
+        $this->assertSame(['kept.jpg'], array_map(static fn (GalleryImage $image): ?string => $image->imageName, $remaining));
+        $this->assertFalse($filesystem->fileExists($folder . 'deleted.jpg'));
+        $this->assertFalse($cacheManager->isStored($folder . 'deleted.jpg', 'gallery_image_filter_medium'));
+        $this->assertTrue($filesystem->fileExists($folder . 'kept.jpg'));
     }
 
     public function test_delete_image_not_owner(): void

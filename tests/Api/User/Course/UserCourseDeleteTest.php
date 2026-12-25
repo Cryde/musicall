@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\User\Course;
 
+use App\Entity\Image\PublicationCover;
+use App\Entity\Image\PublicationImage;
 use App\Entity\Publication;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Factory\Publication\PublicationCoverFactory;
 use App\Tests\Factory\Publication\PublicationFactory;
+use App\Tests\Factory\Publication\PublicationImageFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -167,5 +174,57 @@ class UserCourseDeleteTest extends ApiTestCase
             'type' => '/errors/404',
             'description' => 'Course not found',
         ]);
+    }
+
+    /**
+     * @param list<string> $imageNames
+     */
+    #[DataProvider('coursePictures')]
+    public function test_a_draft_goes_with_its_pictures(?string $coverName, array $imageNames): void
+    {
+        $this->client->disableReboot();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $course = PublicationFactory::new()->create([
+            'author' => $user,
+            'subCategory' => PublicationSubCategoryFactory::new()->asCourseCategory()->create(),
+            'slug' => 'draft-with-pictures',
+            'status' => Publication::STATUS_DRAFT,
+            'type' => Publication::TYPE_TEXT,
+        ]);
+        $courseId = $course->id;
+        if ($coverName !== null) {
+            $course->cover = PublicationCoverFactory::new()->create(['publication' => $course, 'imageName' => $coverName]);
+            $filesystem->write('/images/publication/cover/' . $coverName, 'stored');
+        }
+        foreach ($imageNames as $imageName) {
+            PublicationImageFactory::new()->create(['publication' => $course, 'imageName' => $imageName]);
+            $filesystem->write('/images/publication/post/' . $imageName, 'stored');
+        }
+        $entityManager->flush();
+        $entityManager->clear();
+
+        $this->client->loginUser($user);
+        $this->client->request('DELETE', '/api/user/courses/' . $courseId);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $entityManager->clear();
+        $this->assertSame(0, $entityManager->getRepository(Publication::class)->count());
+        $this->assertSame(0, $entityManager->getRepository(PublicationCover::class)->count());
+        $this->assertSame(0, $entityManager->getRepository(PublicationImage::class)->count());
+        $this->assertSame([], $filesystem->listContents('/', true)->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{?string, list<string>}>
+     */
+    public static function coursePictures(): iterable
+    {
+        yield 'a cover' => ['cover.jpg', []];
+        yield 'images' => [null, ['first.jpg', 'second.jpg']];
+        yield 'a cover and images' => ['cover.jpg', ['first.jpg', 'second.jpg']];
     }
 }

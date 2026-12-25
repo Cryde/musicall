@@ -3,8 +3,11 @@
 namespace App\Service\BandSpace\File;
 
 use App\Entity\BandSpace\BandSpaceFile;
+use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Repository\BandSpace\BandSpaceFileVersionRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemException;
 
 /**
  * Destroys a file for good: every version's stored object, every version row, then the file row.
@@ -19,11 +22,14 @@ readonly class BandSpaceFilePurger
     public function __construct(
         private EntityManagerInterface $entityManager,
         private BandSpaceFileVersionRepository $bandSpaceFileVersionRepository,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
     /**
      * @return bool false when the file is no longer in the trash and was therefore left alone
+     *
+     * @throws FilesystemException when the storage refuses: the file stays in the trash, for the next run to purge
      */
     public function purge(BandSpaceFile $file): bool
     {
@@ -37,24 +43,30 @@ readonly class BandSpaceFilePurger
             return false;
         }
 
-        // Detach the pointer first. The database would cope on its own (the FK is ON DELETE SET NULL),
-        // but this keeps Doctrine's in-memory graph honest: no managed entity is left pointing at a row
-        // that has just been removed.
-        $file->currentVersion = null;
-        $this->entityManager->flush();
-
-        // No explicit storage call here: VichUploader listens on the removal of an uploadable entity and
-        // deletes the object itself (delete_on_remove, on by default). That is the whole reason the
-        // versions go through the ORM one by one instead of dying by FK cascade. Replacing this loop with
-        // a bulk DQL delete would leave every object behind, with nothing left pointing at them.
-        foreach ($this->bandSpaceFileVersionRepository->findByFileNewestFirst($file) as $version) {
+        // One version at a time, object first then row, so a storage that refuses leaves no row without its object.
+        // The current version goes last: until then the file still has a content to be restored with.
+        foreach ($this->versionsCurrentLast($file) as $index => $version) {
+            if ($index > 0) {
+                // The object of the version before is gone: its row goes before the next object does.
+                $this->entityManager->flush();
+            }
+            $this->storedFileRemover->removeFilesOf($version);
             $this->entityManager->remove($version);
         }
-        $this->entityManager->flush();
 
+        // With the current version, which it points at.
         $this->entityManager->remove($file);
         $this->entityManager->flush();
 
         return true;
+    }
+
+    /** @return BandSpaceFileVersion[] */
+    private function versionsCurrentLast(BandSpaceFile $file): array
+    {
+        $versions = $this->bandSpaceFileVersionRepository->findByFileNewestFirst($file);
+        usort($versions, static fn (BandSpaceFileVersion $a, BandSpaceFileVersion $b): int => ($a === $file->currentVersion) <=> ($b === $file->currentVersion));
+
+        return $versions;
     }
 }

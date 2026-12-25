@@ -58,11 +58,17 @@ readonly class BandSpaceFilePermanentDeleteProcessor implements ProcessorInterfa
             throw new ConflictHttpException('band_space.file.not_in_trash');
         }
 
+        // Read before the purge: afterwards there is no entity left to read them from. The activity keeps
+        // its resourceId as a plain string, so it survives the row it points at.
         $originalName = $file->originalName;
         $fileId = (string) $file->id;
 
-        // Recorded before the purge: afterwards there is no entity left to read a name from. The activity
-        // keeps its resourceId as a plain string, so it survives the row it points at.
+        // A storage that refuses throws here, and the file stays in the trash with nothing said to the band.
+        if (!$this->filePurger->purge($file)) {
+            // Restored by someone else since it was read above.
+            throw new ConflictHttpException('band_space.file.not_in_trash');
+        }
+
         $this->activityRecorder->record(
             $bandSpace,
             BandSpaceModule::File,
@@ -72,7 +78,5 @@ readonly class BandSpaceFilePermanentDeleteProcessor implements ProcessorInterfa
             payload: ['original_name' => $originalName],
         );
         $this->entityManager->flush();
-
-        $this->filePurger->purge($file);
     }
 }

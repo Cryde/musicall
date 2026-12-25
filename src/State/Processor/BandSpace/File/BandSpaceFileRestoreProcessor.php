@@ -51,7 +51,7 @@ readonly class BandSpaceFileRestoreProcessor implements ProcessorInterface
 
         // findOneByIdAndBandSpace does not filter archived files, which is exactly what the trash needs.
         $file = $this->fileRepository->findOneByIdAndBandSpace((string) $uriVariables['id'], $bandSpace);
-        if (!$file instanceof \App\Entity\BandSpace\BandSpaceFile) {
+        if (!$file instanceof \App\Entity\BandSpace\BandSpaceFile || $file->isAwaitingPurge()) {
             throw new NotFoundHttpException('band_space.file.not_found');
         }
 

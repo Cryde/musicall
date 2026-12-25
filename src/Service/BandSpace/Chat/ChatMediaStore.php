@@ -13,11 +13,13 @@ use App\Repository\BandSpace\BandSpaceFileVersionRepository;
 use App\Service\BandSpace\File\BandSpaceFilePurger;
 use App\Service\BandSpace\File\BandSpaceFileQuotaService;
 use App\Service\BandSpace\File\BandSpaceFileSourceTypes;
+use App\Service\File\StoredFileRemover;
 use App\Service\Message\ChatMediaPreparer;
 use App\Service\Message\StoredVoiceNote;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemException;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\File;
-use Vich\UploaderBundle\Handler\UploadHandlerInterface;
 
 /**
  * A chat image or voice note is a band space file like any other (#973, #974): same storage, same
@@ -34,9 +36,11 @@ readonly class ChatMediaStore
         private BandSpaceFileQuotaService $quotaService,
         private BandSpaceFilePurger $filePurger,
         private EntityManagerInterface $entityManager,
-        private UploadHandlerInterface $uploadHandler,
+        private StoredFileRemover $storedFileRemover,
         private BandSpaceFileVersionRepository $versionRepository,
         private BandSpaceFileRepository $fileRepository,
+        #[Autowire('%band_space.file_retention_days%')]
+        private int $retentionDays,
     ) {
     }
 
@@ -76,27 +80,42 @@ readonly class ChatMediaStore
 
     /**
      * For good, object included: a deleted message takes its media with it.
+     *
+     * @throws FilesystemException when the storage refuses
      */
     public function discard(BandSpaceFile $file): void
     {
-        $file->archiveDatetime ??= new \DateTimeImmutable();
-        $this->entityManager->flush();
+        $this->handToPurge($file);
+        // Reads the archive date back before anything else.
         $this->filePurger->purge($file);
     }
 
     /**
      * discard() for a message that could not be sent: the failed send has closed the entity manager,
      * so this deletes without flushing.
+     *
+     * @throws FilesystemException when the storage refuses
      */
     public function discardUnsent(BandSpaceFile $file): void
     {
+        $this->handToPurge($file);
         foreach ($this->versionRepository->findByFileNewestFirst($file) as $version) {
-            $this->uploadHandler->remove($version, 'uploadedFile');
-            // The handler has just cleared its storage path: a later flush must not write it.
+            $this->storedFileRemover->removeFilesOf($version);
+            // DQL deletes its row, and the file's: a later find() would still return them.
             $this->entityManager->detach($version);
         }
         $this->fileRepository->deleteWithVersionsById((string) $file->id);
         $this->entityManager->detach($file);
+    }
+
+    /**
+     * Archived a whole grace period before its creation: what a storage refuses to delete now goes with the next
+     * app:band-space:purge, and BandSpaceFile::isAwaitingPurge() keeps it out of the trash until then.
+     */
+    private function handToPurge(BandSpaceFile $file): void
+    {
+        $archivedAt = \DateTimeImmutable::createFromInterface($file->creationDatetime)->modify(sprintf('-%d days', $this->retentionDays));
+        $this->fileRepository->archiveById((string) $file->id, $archivedAt);
     }
 
     private function persist(File $content, string $mimeType, string $name, BandSpace $bandSpace, User $uploader): BandSpaceFile

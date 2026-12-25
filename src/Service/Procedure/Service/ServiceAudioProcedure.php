@@ -8,6 +8,8 @@ use App\ApiResource\Service\MyServiceAudioInput;
 use App\Entity\Service\Service;
 use App\Entity\Service\ServiceAudio;
 use App\Enum\Service\BeforeAfterSide;
+use App\Service\File\StoredFileRemover;
+use App\Service\File\StoredFileReplacer;
 use App\Service\Service\ServiceAudioConverter;
 use App\Service\Service\ServiceWriter;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,10 +21,15 @@ readonly class ServiceAudioProcedure
     public function __construct(
         private ServiceAudioConverter $converter,
         private EntityManagerInterface $entityManager,
+        private StoredFileReplacer $storedFileReplacer,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
-    /** Converted before anything is removed, so an unreadable upload leaves the stored sound as it was. */
+    /**
+     * An unreadable upload, or a storage that refuses it, leaves the stored sound as it was. A new row each time: the
+     * web caches a sound under its `audio_id`.
+     */
     public function store(Service $service, BeforeAfterSide $side, MyServiceAudioInput $input): ServiceAudio
     {
         /** @var File $upload validated */
@@ -30,9 +37,6 @@ readonly class ServiceAudioProcedure
         $converted = $this->converter->convert($upload, $upload->getMimeType() ?? '');
 
         try {
-            // Removed and flushed first: the new row would otherwise meet the old one on the unique key.
-            $this->remove($service, $side);
-
             $audio = new ServiceAudio();
             $audio->side = $side;
             $audio->title = ServiceWriter::blankToNull($input->title);
@@ -41,9 +45,14 @@ readonly class ServiceAudioProcedure
             $audio->peaks = $converted->peaks;
             $audio->uploadedFile = $converted->file;
             $audio->service = $service;
-            $service->audio->add($audio);
-            $this->entityManager->persist($audio);
-            $this->entityManager->flush();
+
+            $this->storedFileReplacer->replace(
+                ['service' => $service, 'side' => $side],
+                $service->audioOn($side),
+                $audio,
+                'uploadedFile',
+                static fn (?ServiceAudio $attached) => $service->setAudioOn($side, $attached),
+            );
         } finally {
             if (is_file($converted->file->getPathname())) {
                 unlink($converted->file->getPathname());
@@ -53,15 +62,17 @@ readonly class ServiceAudioProcedure
         return $audio;
     }
 
-    /** VichUploader deletes the stored file with the row. */
     public function remove(Service $service, BeforeAfterSide $side): void
     {
         $audio = $service->audioOn($side);
         if (!$audio instanceof ServiceAudio) {
             return;
         }
-        $service->audio->removeElement($audio);
+
+        $files = $this->storedFileRemover->pathsOf($audio);
+        $service->setAudioOn($side, null);
         $this->entityManager->remove($audio);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
     }
 }

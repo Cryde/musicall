@@ -5,14 +5,21 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Service\File;
 
 use App\Service\File\RemoteFileDownloader;
+use App\Tests\Double\UnreliableStorageAdapter;
+use League\Flysystem\Filesystem as Storage;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToWriteFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\Filesystem\Filesystem;
 
 class RemoteFileDownloaderTest extends TestCase
 {
+    /** One transparent pixel. */
+    private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     #[DataProvider('unsafeUrlProvider')]
     public function test_download_rejects_unsafe_url(string $url): void
     {
@@ -51,5 +58,54 @@ class RemoteFileDownloaderTest extends TestCase
             'userinfo trick (real host is metadata IP)' => ['http://google.com@169.254.169.254/secret'],
             'no scheme (bare path)' => ['/etc/passwd'],
         ];
+    }
+
+    public function test_a_download_leaves_no_temporary_file(): void
+    {
+        $storage = new Storage(new UnreliableStorageAdapter());
+        $download = $this->downloadOf(self::PNG);
+        $downloader = new RemoteFileDownloader($storage, $download, new NullLogger());
+
+        [$filename, $size] = $downloader->download('https://192.0.2.1/picture.png', '/images', validateChecksum: false);
+
+        $this->assertSame(self::PNG, base64_encode($storage->read('/images/' . $filename)));
+        $this->assertSame(strlen((string) base64_decode(self::PNG, true)), $size);
+        $this->assertNotNull($download->temporaryPath);
+        $this->assertFileDoesNotExist($download->temporaryPath);
+    }
+
+    public function test_a_download_the_storage_refuses_leaves_no_temporary_file(): void
+    {
+        $adapter = new UnreliableStorageAdapter();
+        $adapter->refusesWrites = true;
+        $download = $this->downloadOf(self::PNG);
+        $downloader = new RemoteFileDownloader(new Storage($adapter), $download, new NullLogger());
+
+        try {
+            $downloader->download('https://192.0.2.1/picture.png', '/images', validateChecksum: false);
+            $this->fail('The refusal was expected to be thrown');
+        } catch (UnableToWriteFile) {
+        }
+
+        $this->assertNotNull($download->temporaryPath);
+        $this->assertFileDoesNotExist($download->temporaryPath);
+    }
+
+    /** Stands in for the network: the bytes land where the downloader asks for them. */
+    private function downloadOf(string $base64Content): Filesystem
+    {
+        return new class($base64Content) extends Filesystem {
+            public ?string $temporaryPath = null;
+
+            public function __construct(private readonly string $base64Content)
+            {
+            }
+
+            public function copy(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void
+            {
+                $this->temporaryPath = $targetFile;
+                file_put_contents($targetFile, base64_decode($this->base64Content, true));
+            }
+        };
     }
 }

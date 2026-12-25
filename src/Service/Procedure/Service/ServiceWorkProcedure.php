@@ -8,6 +8,7 @@ use App\ApiResource\Service\Work\MyServiceWork;
 use App\Entity\Service\Service;
 use App\Entity\Service\ServiceWork;
 use App\Entity\Service\ServiceWorkImage;
+use App\Service\File\StoredFileRemover;
 use App\Service\Message\ChatMediaPreparer;
 use App\Service\Musician\MediaMetadataFetcher;
 use App\Service\Service\PositionOrder;
@@ -15,9 +16,8 @@ use App\Service\Service\ServiceWriter;
 use App\Validator\Service\ServiceMediaUrlChecker;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\File;
-use Vich\UploaderBundle\Handler\UploadHandlerInterface;
 
-/** Writes a service's « Réalisations » and their images (#1407). VichUploader deletes a stored image with its row. */
+/** Writes a service's « Réalisations » and their images (#1407). */
 readonly class ServiceWorkProcedure
 {
     public function __construct(
@@ -25,7 +25,7 @@ readonly class ServiceWorkProcedure
         private ServiceMediaUrlChecker $mediaUrlChecker,
         private MediaMetadataFetcher $metadataFetcher,
         private ChatMediaPreparer $mediaPreparer,
-        private UploadHandlerInterface $uploadHandler,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -50,9 +50,11 @@ readonly class ServiceWorkProcedure
 
     public function delete(ServiceWork $work): void
     {
+        $files = $this->storedFileRemover->pathsOf(...$work->images);
         $work->service->works->removeElement($work);
         $this->entityManager->remove($work);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
     }
 
     /** @param list<string> $ids */
@@ -83,7 +85,7 @@ readonly class ServiceWorkProcedure
             $this->entityManager->flush();
         } catch (\Throwable $exception) {
             // Stored the moment it was persisted, so a row that never lands takes its file back.
-            $this->uploadHandler->remove($image, 'uploadedFile');
+            $this->storedFileRemover->removeOrLog($this->storedFileRemover->pathsOf($image));
             throw $exception;
         }
 
@@ -92,9 +94,11 @@ readonly class ServiceWorkProcedure
 
     public function removeImage(ServiceWorkImage $image): void
     {
+        $files = $this->storedFileRemover->pathsOf($image);
         $image->work->images->removeElement($image);
         $this->entityManager->remove($image);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
     }
 
     /** @param list<string> $ids */

@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Api\Service;
 
 use App\Entity\Service\Service;
+use App\Entity\Service\ServiceAudio;
+use App\Entity\Service\ServiceMedia;
 use App\Entity\Service\ServiceOffer;
 use App\Entity\Service\ServicePlace;
+use App\Entity\Service\ServiceWorkImage;
 use App\Entity\User;
+use App\Enum\Service\BeforeAfterSide;
 use App\Enum\Service\OfferUnit;
 use App\Enum\Service\ServiceKind;
 use App\Enum\Service\ServicePlaceType;
@@ -16,10 +20,16 @@ use App\Repository\Service\ServiceRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\Attribute\InstrumentFactory;
+use App\Tests\Factory\Service\ServiceAudioFactory;
 use App\Tests\Factory\Service\ServiceFactory;
+use App\Tests\Factory\Service\ServiceMediaFactory;
 use App\Tests\Factory\Service\ServiceOfferFactory;
 use App\Tests\Factory\Service\ServicePlaceFactory;
+use App\Tests\Factory\Service\ServiceWorkFactory;
+use App\Tests\Factory\Service\ServiceWorkImageFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -391,6 +401,40 @@ class MyServiceTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->assertNull(self::getContainer()->get(ServiceRepository::class)->find($serviceId));
+    }
+
+    public function test_a_deleted_service_leaves_nothing_in_storage(): void
+    {
+        $this->client->disableReboot();
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $service = ServiceFactory::new()->soundEngineering()->create(['user' => $user]);
+        $serviceId = $service->id;
+        foreach (BeforeAfterSide::cases() as $side) {
+            ServiceAudioFactory::new()->create(['service' => $service, 'side' => $side, 'storagePath' => $side->value . '.m4a']);
+            $filesystem->write('/service_audio/' . $serviceId . '/' . $side->value . '.m4a', 'stored');
+        }
+        $work = ServiceWorkFactory::new()->create(['service' => $service]);
+        foreach (['cover.webp', 'studio.webp'] as $position => $imageName) {
+            ServiceWorkImageFactory::new()->create(['work' => $work, 'position' => $position, 'storagePath' => $imageName]);
+            $filesystem->write('/service_work_images/' . $serviceId . '/' . $imageName, 'stored');
+        }
+        ServiceMediaFactory::new()->create(['service' => $service, 'thumbnailImageName' => 'thumbnail.jpg']);
+        $filesystem->write('/images/musician/media/thumbnail.jpg', 'stored');
+        $entityManager->clear();
+
+        $this->client->loginUser($user);
+        $this->client->request('DELETE', '/api/user/services/' . $serviceId);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $entityManager->clear();
+        foreach ([Service::class, ServiceAudio::class, ServiceWorkImage::class, ServiceMedia::class] as $class) {
+            $this->assertSame(0, $entityManager->getRepository($class)->count(), $class);
+        }
+        $this->assertSame([], $filesystem->listContents('/', true)->toArray());
     }
 
     public function test_delete_another_members_service_is_not_found(): void

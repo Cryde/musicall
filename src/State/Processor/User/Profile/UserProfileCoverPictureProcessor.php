@@ -9,7 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\User\Profile\UserProfileCoverPictureUpload;
 use App\Entity\Image\UserProfileCoverPicture;
 use App\Entity\User;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\File\StoredFileReplacer;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
@@ -19,7 +19,7 @@ readonly class UserProfileCoverPictureProcessor implements ProcessorInterface
 {
     public function __construct(
         private Security $security,
-        private EntityManagerInterface $entityManager,
+        private StoredFileReplacer $storedFileReplacer,
     ) {
     }
 
@@ -30,22 +30,20 @@ readonly class UserProfileCoverPictureProcessor implements ProcessorInterface
         $user = $this->security->getUser();
         $profile = $user->profile;
 
-        $previousCoverPicture = $profile->coverPicture;
-        if ($previousCoverPicture !== null) {
-            $profile->coverPicture = null;
-            $this->entityManager->flush();
-            $this->entityManager->remove($previousCoverPicture);
-            $this->entityManager->flush();
-        }
-
         // Create new cover picture entity from the uploaded data
         $coverPicture = new UserProfileCoverPicture();
         $coverPicture->setImageFile($data->imageFile);
         $coverPicture->profile = $profile;
 
-        $profile->coverPicture = $coverPicture;
-        $this->entityManager->persist($coverPicture);
-        $this->entityManager->flush();
+        $this->storedFileReplacer->replace(
+            ['profile' => $profile],
+            $profile->coverPicture,
+            $coverPicture,
+            'imageFile',
+            static function (?UserProfileCoverPicture $cover) use ($profile): void {
+                $profile->coverPicture = $cover;
+            },
+        );
 
         return $data;
     }

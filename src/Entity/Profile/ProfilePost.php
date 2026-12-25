@@ -50,8 +50,6 @@ class ProfilePost
     public bool $isPinned = false;
 
     /**
-     * Removed through the ORM with the post, so VichUploader deletes each stored photo.
-     *
      * @var Collection<int, ProfilePostImage>
      */
     #[ORM\OneToMany(targetEntity: ProfilePostImage::class, mappedBy: 'post', cascade: ['persist', 'remove'], orphanRemoval: true)]

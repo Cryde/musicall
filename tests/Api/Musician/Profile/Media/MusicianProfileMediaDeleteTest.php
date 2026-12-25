@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\Musician\Profile\Media;
 
+use App\Entity\Musician\MusicianProfileMedia;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\Musician\MusicianProfileFactory;
 use App\Tests\Factory\Musician\MusicianProfileMediaFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemOperator;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -41,6 +44,31 @@ class MusicianProfileMediaDeleteTest extends ApiTestCase
         $this->client->request('DELETE', '/api/user/musician-profile/media/' . $media->id);
 
         $this->assertResponseIsSuccessful();
+    }
+
+    public function test_the_thumbnail_goes_with_its_media(): void
+    {
+        $this->client->disableReboot();
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $musicianProfile = MusicianProfileFactory::new()->create(['user' => $user]);
+        $media = MusicianProfileMediaFactory::new()->create(['musicianProfile' => $musicianProfile, 'position' => 0, 'thumbnailImageName' => 'deleted.jpg']);
+        MusicianProfileMediaFactory::new()->create(['musicianProfile' => $musicianProfile, 'position' => 1, 'thumbnailImageName' => 'kept.jpg']);
+        $filesystem->write('/images/musician/media/deleted.jpg', 'stored');
+        $filesystem->write('/images/musician/media/kept.jpg', 'stored');
+        $mediaId = $media->id;
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $this->client->loginUser($user);
+        $this->client->request('DELETE', '/api/user/musician-profile/media/' . $mediaId);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $this->assertSame(1, $entityManager->getRepository(MusicianProfileMedia::class)->count());
+        $this->assertFalse($filesystem->fileExists('/images/musician/media/deleted.jpg'));
+        $this->assertTrue($filesystem->fileExists('/images/musician/media/kept.jpg'));
     }
 
     public function test_delete_media_not_owned(): void

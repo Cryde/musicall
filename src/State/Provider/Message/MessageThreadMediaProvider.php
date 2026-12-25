@@ -51,7 +51,7 @@ readonly class MessageThreadMediaProvider implements ProviderInterface
         $thread = $this->directThreadChecker->checkParticipantForWrite((string) $uriVariables['threadId'], $user);
 
         // The kind is checked too, so an image is never played as a voice note nor the other way round.
-        $file = $this->messageFileRepository->findOneInThread((string) $uriVariables['id'], $thread);
+        $file = $this->messageFileRepository->findOneCarriedInThread((string) $uriVariables['id'], $thread);
         if (!$file instanceof MessageFile || !in_array($file->mimeType, $acceptedMimeTypes, true)) {
             throw new NotFoundHttpException($notFoundKey);
         }

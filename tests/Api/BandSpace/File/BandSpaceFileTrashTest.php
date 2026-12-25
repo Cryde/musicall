@@ -2,7 +2,10 @@
 
 namespace App\Tests\Api\BandSpace\File;
 
+use App\Entity\BandSpace\BandSpace;
+use App\Entity\BandSpace\BandSpaceActivity;
 use App\Entity\BandSpace\BandSpaceFile;
+use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceFileActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\Role;
@@ -10,16 +13,26 @@ use App\Repository\BandSpace\BandSpaceActivityRepository;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Repository\BandSpace\BandSpaceFileVersionRepository;
+use App\Service\BandSpace\Chat\ChatMediaStore;
+use App\Service\BandSpace\File\BandSpaceFileSourceTypes;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
+use App\Tests\Factory\BandSpace\File\BandSpaceFileAttachmentFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileShareFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
+use App\Tests\Factory\Message\MessageFactory;
+use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToDeleteFile;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -50,6 +63,111 @@ class BandSpaceFileTrashTest extends ApiTestCase
         $this->assertSame('2026-07-02T09:00:00+00:00', $response['member'][0]['archive_datetime']);
         // Derived from band_space.file_retention_days, which is 30.
         $this->assertSame('2026-08-01T09:00:00+00:00', $response['member'][0]['purge_datetime']);
+    }
+
+    /** Left there by a storage that refused to delete it, until app:band-space:purge tries again (#1576). */
+    #[TestWith(['discard'], 'the media of a deleted message')]
+    #[TestWith(['discardUnsent'], 'the media of a message that could not be sent')]
+    public function test_the_trash_does_not_list_the_chat_media_the_storage_kept(string $discard): void
+    {
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        [$admin, $bandSpace, $archived] = $this->setupArchivedFile(archivedAt: new \DateTimeImmutable('2026-07-02T09:00:00+00:00'));
+        $this->leaveChatMediaInStorage($discard, $storage, $bandSpace, $admin);
+        // Put in the trash from Files, its message still there.
+        $fromLiveMessage = BandSpaceFileFactory::createOne(['bandSpace' => $bandSpace, 'createdBy' => $admin, 'originalName' => 'live-message.webp', 'archiveDatetime' => new \DateTimeImmutable('2026-07-03T09:00:00+00:00')]);
+        $messageId = $this->sendInTheChat($fromLiveMessage);
+
+        $this->client->loginUser($admin);
+        $this->client->request('GET', '/api/band_spaces/' . $bandSpace->id . '/files?archived=true&sort=name&order=asc', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $filesUri = '/api/band_spaces/' . $bandSpace->id . '/files';
+        $createdBy = ['id' => $admin->id, 'username' => 'base_admin', 'display_name' => 'base_admin', 'profile_picture_url' => null];
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceFile',
+            '@id' => $filesUri,
+            '@type' => 'Collection',
+            'totalItems' => 2,
+            'member' => [
+                [
+                    '@id' => $filesUri . '/' . $archived->id,
+                    '@type' => 'BandSpaceFile',
+                    'id' => $archived->id,
+                    'band_space_id' => $bandSpace->id,
+                    'original_name' => 'archived.txt',
+                    'size' => 19,
+                    'mime_type' => 'text/plain',
+                    'folder_id' => null,
+                    'folder_path' => [],
+                    'tags' => [],
+                    'attachments' => [],
+                    'current_version_id' => $archived->currentVersion?->id,
+                    'current_version_number' => 1,
+                    'version_count' => 1,
+                    'created_by' => $createdBy,
+                    'download_url' => $filesUri . '/' . $archived->id . '/download',
+                    'creation_datetime' => $archived->creationDatetime->format(\DateTimeInterface::ATOM),
+                    'update_datetime' => null,
+                    'archive_datetime' => '2026-07-02T09:00:00+00:00',
+                    'purge_datetime' => '2026-08-01T09:00:00+00:00',
+                ],
+                [
+                    '@id' => $filesUri . '/' . $fromLiveMessage->id,
+                    '@type' => 'BandSpaceFile',
+                    'id' => $fromLiveMessage->id,
+                    'band_space_id' => $bandSpace->id,
+                    'original_name' => 'live-message.webp',
+                    'size' => null,
+                    'mime_type' => null,
+                    'folder_id' => null,
+                    'folder_path' => [],
+                    'tags' => [],
+                    'attachments' => [
+                        ['source_type' => 'message', 'source_id' => $messageId, 'source_label' => 'Message du chat'],
+                    ],
+                    'current_version_id' => null,
+                    'current_version_number' => null,
+                    'version_count' => 0,
+                    'created_by' => $createdBy,
+                    'download_url' => $filesUri . '/' . $fromLiveMessage->id . '/download',
+                    'creation_datetime' => $fromLiveMessage->creationDatetime->format(\DateTimeInterface::ATOM),
+                    'update_datetime' => null,
+                    'archive_datetime' => '2026-07-03T09:00:00+00:00',
+                    'purge_datetime' => '2026-08-02T09:00:00+00:00',
+                ],
+            ],
+            'view' => [
+                '@id' => $filesUri . '?archived=true&order=asc&sort=name',
+                '@type' => 'PartialCollectionView',
+            ],
+        ]);
+    }
+
+    #[TestWith(['discard'], 'the media of a deleted message')]
+    #[TestWith(['discardUnsent'], 'the media of a message that could not be sent')]
+    public function test_the_chat_media_the_storage_kept_cannot_be_restored(string $discard): void
+    {
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        [$admin, $bandSpace] = $this->setupArchivedFile();
+        $keptId = $this->leaveChatMediaInStorage($discard, $storage, $bandSpace, $admin);
+        // The restore is a request of its own, with nothing loaded yet.
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $this->client->loginUser($entityManager->find(User::class, $admin->id));
+        $this->client->request('POST', '/api/band_spaces/' . $bandSpace->id . '/files/' . $keptId . '/restore', [], [], self::HEADERS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
     }
 
     public function test_the_default_collection_still_hides_the_trash(): void
@@ -232,6 +350,69 @@ class BandSpaceFileTrashTest extends ApiTestCase
         $this->assertSame(BandSpaceFileActivityType::Purged->value, $activities[0]->type);
     }
 
+    public function test_a_permanent_delete_the_storage_refuses_leaves_the_file_in_the_trash(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        [$admin, $bandSpace, $file, $storagePath] = $this->setupArchivedFile();
+        $fileId = (string) $file->id;
+        $storage->refusesDeletions = true;
+
+        $this->client->loginUser($admin);
+        $this->client->request('DELETE', '/api/band_spaces/' . $bandSpace->id . '/files/' . $fileId . '/permanent', [], [], self::HEADERS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/500',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Internal Server Error',
+            'status' => 500,
+            'type' => '/errors/500',
+            'description' => 'Internal Server Error',
+        ]);
+
+        $this->assertTrue($storage->fileExists('/band_space_files/' . $bandSpace->id . '/' . $storagePath));
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $kept = self::getContainer()->get(BandSpaceFileRepository::class)->findOneByIdAndBandSpace($fileId, $bandSpace);
+        $this->assertNotNull($kept?->archiveDatetime);
+        $this->assertSame($storagePath, $kept->currentVersion?->storagePath);
+        // The band is only told of a deletion that happened.
+        $activities = self::getContainer()->get(BandSpaceActivityRepository::class)->findForResource($bandSpace, BandSpaceModule::File, $fileId);
+        $this->assertSame([], array_map(static fn (BandSpaceActivity $activity): string => $activity->type, $activities));
+    }
+
+    /** The purge reads the file again, and leaves alone one that someone has just restored. */
+    public function test_a_permanent_delete_overtaken_by_a_restore_conflicts_and_announces_nothing(): void
+    {
+        $this->client->disableReboot();
+        [$admin, $bandSpace, $file, $storagePath] = $this->setupArchivedFile();
+        $fileId = (string) $file->id;
+        // The row only: the entity the request will read is still archived, as it is when both requests overlap.
+        self::getContainer()->get(Connection::class)->executeStatement('UPDATE band_space_file SET archive_datetime = NULL WHERE id = ?', [$fileId]);
+
+        $this->client->loginUser($admin);
+        $this->client->request('DELETE', '/api/band_spaces/' . $bandSpace->id . '/files/' . $fileId . '/permanent', [], [], self::HEADERS);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/409',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "Ce fichier n'est pas dans la corbeille",
+            'status' => 409,
+            'type' => '/errors/409',
+            'description' => "Ce fichier n'est pas dans la corbeille",
+        ]);
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $this->assertTrue($filesystem->fileExists('/band_space_files/' . $bandSpace->id . '/' . $storagePath));
+        $activities = self::getContainer()->get(BandSpaceActivityRepository::class)->findForResource($bandSpace, BandSpaceModule::File, $fileId);
+        $this->assertSame([], array_map(static fn (BandSpaceActivity $activity): string => $activity->type, $activities));
+    }
+
     public function test_permanent_delete_is_forbidden_for_a_regular_member(): void
     {
         [, $bandSpace, $file] = $this->setupArchivedFile();
@@ -317,6 +498,44 @@ class BandSpaceFileTrashTest extends ApiTestCase
             'type' => '/errors/409',
             'description' => 'Cet espace est en attente de suppression, les modifications sont désactivées',
         ]);
+    }
+
+    /** @return string the id of the file, whose object the storage refused to delete */
+    private function leaveChatMediaInStorage(string $discard, UnreliableStorageAdapter $storage, BandSpace $bandSpace, User $uploader): string
+    {
+        $temporaryFile = (string) tempnam(sys_get_temp_dir(), 'trash_test_');
+        imagejpeg(imagecreatetruecolor(400, 300), $temporaryFile);
+        $store = self::getContainer()->get(ChatMediaStore::class);
+        $file = $store->storeImage(new UploadedFile($temporaryFile, 'kept.jpg', 'image/jpeg', null, true), $bandSpace, $uploader);
+        if (is_file($temporaryFile)) {
+            unlink($temporaryFile);
+        }
+
+        $storage->refusesDeletions = true;
+        try {
+            $store->{$discard}($file);
+            $this->fail('The storage was expected to refuse');
+        } catch (UnableToDeleteFile) {
+        }
+
+        return (string) $file->id;
+    }
+
+    /** @return string the id of the message that carries the file */
+    private function sendInTheChat(BandSpaceFile $file): string
+    {
+        $message = MessageFactory::createOne([
+            'thread' => MessageThreadFactory::createOne(['bandSpace' => $file->bandSpace]),
+            'author' => $file->createdBy,
+        ]);
+        BandSpaceFileAttachmentFactory::createOne([
+            'bandSpaceFile' => $file,
+            'sourceType' => BandSpaceFileSourceTypes::CHAT_MESSAGE,
+            'sourceId' => $message->id,
+            'attachedBy' => $file->createdBy,
+        ]);
+
+        return (string) $message->id;
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Repository\BandSpace\Filter\BandSpaceFileFilter;
 use App\Entity\BandSpace\BandSpaceFileAttachment;
 use App\Service\BandSpace\File\BandSpaceFileSourceTypes;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
@@ -143,6 +144,19 @@ class BandSpaceFileRepository extends ServiceEntityRepository
             ->execute();
         $entityManager
             ->createQuery('DELETE FROM App\Entity\BandSpace\BandSpaceFile bsf WHERE bsf.id = :id')
+            ->setParameter('id', $id)
+            ->execute();
+    }
+
+    /**
+     * DQL for the same reason: a failed chat send has closed the entity manager. An entity in hand keeps
+     * its old archive date until it is refreshed.
+     */
+    public function archiveById(string $id, \DateTimeImmutable $archivedAt): void
+    {
+        $this->getEntityManager()
+            ->createQuery('UPDATE App\Entity\BandSpace\BandSpaceFile bsf SET bsf.archiveDatetime = :archivedAt WHERE bsf.id = :id')
+            ->setParameter('archivedAt', $archivedAt, Types::DATETIME_IMMUTABLE)
             ->setParameter('id', $id)
             ->execute();
     }
@@ -289,6 +303,11 @@ class BandSpaceFileRepository extends ServiceEntityRepository
             // collection hides, so no caller can accidentally mix a deleted file into a live listing.
             ->andWhere($filter->archivedOnly ? 'bsf.archiveDatetime IS NOT NULL' : 'bsf.archiveDatetime IS NULL')
             ->setParameter('bandSpace', $bandSpace);
+
+        if ($filter->archivedOnly) {
+            // BandSpaceFile::isAwaitingPurge()
+            $qb->andWhere('bsf.archiveDatetime >= bsf.creationDatetime');
+        }
 
         if ($filter->folderId !== null) {
             $qb->andWhere('bsf.folder = :folderId')

@@ -9,7 +9,7 @@ use App\ApiResource\User\Publication\UserPublicationUploadCoverOutput;
 use App\Entity\Image\PublicationCover;
 use App\Entity\Publication;
 use App\Repository\PublicationRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\File\StoredFileReplacer;
 use Liip\ImagineBundle\Imagine\Cache\CacheManager;
 use Vich\UploaderBundle\Templating\Helper\UploaderHelper;
 
@@ -19,7 +19,7 @@ use Vich\UploaderBundle\Templating\Helper\UploaderHelper;
 readonly class UserPublicationUploadCoverProcessor implements ProcessorInterface
 {
     public function __construct(
-        private EntityManagerInterface $entityManager,
+        private StoredFileReplacer $storedFileReplacer,
         private PublicationRepository $publicationRepository,
         private UploaderHelper $uploaderHelper,
         private CacheManager $cacheManager,
@@ -32,22 +32,19 @@ readonly class UserPublicationUploadCoverProcessor implements ProcessorInterface
         /** @var Publication $publication */
         $publication = $this->publicationRepository->find($uriVariables['id']);
 
-        // Remove old cover if exists (flush first to avoid unique constraint violation)
-        $oldCover = $publication->cover;
-        if ($oldCover) {
-            $publication->cover = null;
-            $this->entityManager->remove($oldCover);
-            $this->entityManager->flush();
-        }
-
         $publicationCover = new PublicationCover();
         $publicationCover->setImageFile($data->imageFile);
         $publicationCover->publication = $publication;
 
-        $publication->cover = $publicationCover;
-
-        $this->entityManager->persist($publicationCover);
-        $this->entityManager->flush();
+        $this->storedFileReplacer->replace(
+            ['publication' => $publication],
+            $publication->cover,
+            $publicationCover,
+            'imageFile',
+            static function (?PublicationCover $cover) use ($publication): void {
+                $publication->cover = $cover;
+            },
+        );
 
         $path = $this->uploaderHelper->asset($publicationCover, 'imageFile');
 

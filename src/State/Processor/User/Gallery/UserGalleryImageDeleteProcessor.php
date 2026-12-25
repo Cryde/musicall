@@ -5,6 +5,7 @@ namespace App\State\Processor\User\Gallery;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Image\GalleryImage;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -14,18 +15,21 @@ readonly class UserGalleryImageDeleteProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
     {
         /** @var GalleryImage $data */
+        $files = $this->storedFileRemover->pathsOf($data);
         $gallery = $data->gallery;
         $gallery->removeImage($data);
         $gallery->updateDatetime = new \DateTime();
 
         $this->entityManager->remove($data);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
 
         return null;
     }
