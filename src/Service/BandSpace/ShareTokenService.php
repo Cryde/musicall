@@ -32,11 +32,6 @@ final class ShareTokenService
         return hash('sha256', $token);
     }
 
-    public function verify(string $incoming, string $storedHash): bool
-    {
-        return hash_equals($storedHash, $this->hashOf($incoming));
-    }
-
     private function base64UrlEncode(string $raw): string
     {
         return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');

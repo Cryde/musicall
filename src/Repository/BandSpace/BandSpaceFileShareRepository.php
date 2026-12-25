@@ -20,8 +20,10 @@ class BandSpaceFileShareRepository extends ServiceEntityRepository
     public function findOneByTokenHash(string $tokenHash): ?BandSpaceFileShare
     {
         return $this->createQueryBuilder('s')
-            ->addSelect('f')
+            ->addSelect('f', 'bs', 'v')
             ->innerJoin('s.bandSpaceFile', 'f')
+            ->innerJoin('f.bandSpace', 'bs')
+            ->leftJoin('f.currentVersion', 'v')
             ->where('s.tokenHash = :hash')
             ->setParameter('hash', $tokenHash)
             ->getQuery()

@@ -3,14 +3,17 @@
 namespace App\Tests\Api\BandSpace\File;
 
 use App\Entity\User;
+use App\Enum\BandSpace\Role;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
+use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileShareFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -89,6 +92,16 @@ class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
         ]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_GONE);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/410',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Ce lien de partage a été révoqué',
+            'status' => 410,
+            'type' => '/errors/410',
+            'description' => 'Ce lien de partage a été révoqué',
+        ]);
     }
 
     public function test_expired_share_returns_410(): void
@@ -101,23 +114,182 @@ class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
         ]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_GONE);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/410',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Ce lien de partage a expiré',
+            'status' => 410,
+            'type' => '/errors/410',
+            'description' => 'Ce lien de partage a expiré',
+        ]);
+    }
+
+    public function test_file_in_the_trash_returns_404(): void
+    {
+        ['token' => $token] = $this->setupShare(inTrash: true);
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
+    }
+
+    public function test_file_without_version_returns_404(): void
+    {
+        ['token' => $token] = $this->setupShare(hasVersion: false);
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Aucune version disponible pour ce fichier',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Aucune version disponible pour ce fichier',
+        ]);
+    }
+
+    public function test_space_pending_deletion_returns_404_until_it_is_restored(): void
+    {
+        ['bandSpace' => $bandSpace, 'token' => $token, 'owner' => $owner] = $this->setupShare(
+            expiry: new \DateTimeImmutable('2099-03-01T10:00:00+00:00'),
+            pendingDeletion: true,
+        );
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Fichier introuvable',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Fichier introuvable',
+        ]);
+
+        // A Bearer, because loginUser() only signs in the first request of a test.
+        $jwt = self::getContainer()->get(JWTTokenManagerInterface::class)->create($owner);
+        $this->client->jsonRequest('POST', '/api/band_spaces/' . $bandSpace->id . '/restore', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt,
+        ]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceFilePublicShareMetadata',
+            '@id' => '/api/shares/' . $token . '/metadata',
+            '@type' => 'BandSpaceFilePublicShareMetadata',
+            'token' => $token,
+            'original_name' => 'doc.txt',
+            'size' => 42,
+            'mime_type' => 'text/plain',
+            'expiry_datetime' => '2099-03-01T10:00:00+00:00',
+            'has_password' => false,
+        ]);
+    }
+
+    /** A link that is over for good keeps its 410: restoring the space would not bring it back. */
+    public function test_expired_share_of_a_space_pending_deletion_returns_410(): void
+    {
+        ['token' => $token] = $this->setupShare(expiry: new \DateTimeImmutable('-1 hour'), pendingDeletion: true);
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_GONE);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/410',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Ce lien de partage a expiré',
+            'status' => 410,
+            'type' => '/errors/410',
+            'description' => 'Ce lien de partage a expiré',
+        ]);
+    }
+
+    public function test_requests_are_limited_per_address(): void
+    {
+        ['token' => $token] = $this->setupShare();
+        self::getContainer()->get('limiter.band_space_file_share_access')->create('127.0.0.1')->consume(60);
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/429',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Rate Limit Exceeded',
+            'status' => 429,
+            'type' => '/errors/429',
+            'description' => 'Rate Limit Exceeded',
+        ]);
     }
 
     /**
-     * @return array{token: string}
+     * @return array{bandSpace: \App\Entity\BandSpace\BandSpace, token: string, owner: User}
      */
     private function setupShare(
         bool $revoke = false,
         ?\DateTimeImmutable $expiry = null,
         ?string $passwordPlain = null,
+        bool $inTrash = false,
+        bool $hasVersion = true,
+        bool $pendingDeletion = false,
     ): array {
         $owner = UserFactory::new()->asBaseUser()->create();
-        $bandSpace = BandSpaceFactory::new()->create();
+        $bandSpace = BandSpaceFactory::new()->create([
+            'deletionScheduledDatetime' => $pendingDeletion ? new \DateTimeImmutable('+30 days') : null,
+        ]);
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $owner, 'role' => Role::Admin])->create();
 
         $file = BandSpaceFileFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $owner,
             'originalName' => 'doc.txt',
+            'archiveDatetime' => $inTrash ? new \DateTimeImmutable('-1 hour') : null,
         ])->create();
 
         $version = BandSpaceFileVersionFactory::new([
@@ -128,13 +300,12 @@ class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
             'size' => 42,
         ])->create();
 
-        $file->currentVersion = $version;
+        $file->currentVersion = $hasVersion ? $version : null;
 
         $token = bin2hex(random_bytes(16));
         $attributes = [
             'bandSpaceFile' => $file,
             'createdBy' => $owner,
-            'tokenHash' => hash('sha256', $token),
             'expiryDatetime' => $expiry ?? new \DateTimeImmutable('+1 day'),
         ];
         if ($revoke) {
@@ -144,10 +315,10 @@ class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
             $hasher = self::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(User::class);
             $attributes['passwordHash'] = $hasher->hash($passwordPlain);
         }
-        BandSpaceFileShareFactory::new($attributes)->create();
+        BandSpaceFileShareFactory::createOneWithToken($token, $attributes);
 
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
-        return ['token' => $token];
+        return ['bandSpace' => $bandSpace, 'token' => $token, 'owner' => $owner];
     }
 }

@@ -44,7 +44,7 @@ readonly class BandSpaceFileShareDeleteProcessor implements ProcessorInterface
             throw new NotFoundHttpException('band_space.file.share.not_found');
         }
 
-        if ($share->revocationDatetime instanceof \DateTimeImmutable) {
+        if ($share->isRevoked()) {
             return;
         }
 
