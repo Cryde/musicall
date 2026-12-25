@@ -7,6 +7,7 @@ namespace App\State\Processor\User;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Image\UserProfilePicture;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -16,6 +17,7 @@ readonly class UserProfilePictureDeleteProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -29,9 +31,10 @@ readonly class UserProfilePictureDeleteProcessor implements ProcessorInterface
         $user->profilePicture = null;
         $this->entityManager->flush();
 
-        // Remove the profile picture entity (VichUploader will handle file deletion)
+        $files = $this->storedFileRemover->pathsOf($data);
         $this->entityManager->remove($data);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
 
         return null;
     }

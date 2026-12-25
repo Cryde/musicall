@@ -8,13 +8,13 @@ use App\ApiResource\Profile\ProfilePostCreate;
 use App\Entity\Profile\ProfilePost;
 use App\Entity\Profile\ProfilePostImage;
 use App\Entity\User;
+use App\Service\File\StoredFileRemover;
 use App\Service\Message\ChatMediaPreparer;
 use App\Service\Musician\MediaMetadataFetcher;
 use App\Service\Musician\MediaUrlParser;
 use App\Service\Musician\MediaUrlParser\ParsedMediaUrl;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\File;
-use Vich\UploaderBundle\Handler\UploadHandlerInterface;
 
 readonly class CreateProfilePostProcedure
 {
@@ -23,7 +23,7 @@ readonly class CreateProfilePostProcedure
         private ChatMediaPreparer $mediaPreparer,
         private MediaUrlParser $mediaUrlParser,
         private MediaMetadataFetcher $metadataFetcher,
-        private UploadHandlerInterface $uploadHandler,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -43,9 +43,7 @@ readonly class CreateProfilePostProcedure
             $this->entityManager->flush();
         } catch (\Throwable $exception) {
             // Each photo is stored the moment it is persisted, so a post that never lands takes them back.
-            foreach ($post->images as $image) {
-                $this->uploadHandler->remove($image, 'uploadedFile');
-            }
+            $this->storedFileRemover->removeOrLog($this->storedFileRemover->pathsOf(...$post->images));
             throw $exception;
         }
 

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Service\Message;
 
+use App\Entity\Message\MessageFile;
 use App\Service\Message\DirectMessageMediaStore;
 use App\Service\Procedure\Message\MessageSenderProcedure;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\Message\MessageParticipantFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToDeleteFile;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -71,6 +74,39 @@ class DirectMessageMediaStoreTest extends KernelTestCase
         $this->assertFalse(
             self::getContainer()->get(Connection::class)->fetchOne('SELECT 1 FROM message_file WHERE id = ?', [$fileId]),
         );
+    }
+
+    public function test_media_the_storage_refuses_to_delete_keeps_its_row_and_goes_the_next_time(): void
+    {
+        self::bootKernel();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $sender = UserFactory::new()->asBaseUser()->create(['username' => 'alice_drums', 'email' => 'alice@test.com']);
+        $thread = MessageThreadFactory::new()->create();
+        $store = self::getContainer()->get(DirectMessageMediaStore::class);
+        $file = $store->storeImage($this->jpegUpload(), $thread, $sender);
+        $fileId = (string) $file->id;
+        $storagePath = $file->storagePath;
+        $path = '/message_files/' . $thread->id . '/' . $storagePath;
+        $storage->refusesDeletions = true;
+
+        try {
+            $store->discard($file);
+            $this->fail('The refusal was expected to be thrown');
+        } catch (UnableToDeleteFile) {
+        }
+
+        $this->assertTrue($storage->fileExists($path));
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $kept = $entityManager->find(MessageFile::class, $fileId);
+        $this->assertInstanceOf(MessageFile::class, $kept);
+        $this->assertSame($storagePath, $kept->storagePath);
+
+        $storage->refusesDeletions = false;
+        $store->discard($kept);
+
+        $this->assertFalse($storage->fileExists($path));
+        $this->assertFalse(self::getContainer()->get(Connection::class)->fetchOne('SELECT 1 FROM message_file WHERE id = ?', [$fileId]));
     }
 
     private function jpegUpload(): UploadedFile

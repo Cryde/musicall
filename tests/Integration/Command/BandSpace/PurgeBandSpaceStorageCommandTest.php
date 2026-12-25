@@ -8,6 +8,8 @@ use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceFile;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\BandSpace\BandSpaceRepository;
+use App\Tests\Double\RecordedLogs;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
@@ -315,6 +317,34 @@ class PurgeBandSpaceStorageCommandTest extends KernelTestCase
         // The row survived, so the next run retries and the object is never orphaned.
         $this->assertSame(1, $this->countBandSpaceRows($failingSpaceId));
         $this->assertSame(0, $this->countBandSpaceRows($healthySpaceId));
+    }
+
+    public function test_a_file_the_storage_refuses_to_delete_keeps_its_rows_for_the_next_run(): void
+    {
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $records = RecordedLogs::installIn(self::getContainer());
+        [$file, $path] = $this->createFileWithObject(BandSpaceFactory::new()->create(), new DateTimeImmutable('-40 days'));
+        $fileId = (string) $file->id;
+        $storage->refusesDeletions = true;
+
+        $this->assertSame(1, $this->commandTester()->execute([]));
+
+        $this->assertStringContainsString('Failed to purge file ' . $fileId, $this->commandTester()->getDisplay());
+        $this->assertSame(
+            [['Failed to purge archived band space file', $fileId]],
+            array_map(static fn ($record): array => [$record->message, $record->context['band_space_file_id'] ?? null], $records->getRecords()),
+        );
+        $this->assertTrue($storage->fileExists($path));
+        $this->assertSame(1, $this->countRows('band_space_file', 'id', $fileId));
+        $this->assertSame(1, $this->countRows('band_space_file_version', 'band_space_file_id', $fileId));
+
+        $storage->refusesDeletions = false;
+        $this->commandTester()->execute([]);
+
+        $this->commandTester()->assertCommandIsSuccessful();
+        $this->assertFalse($storage->fileExists($path));
+        $this->assertSame(0, $this->countRows('band_space_file', 'id', $fileId));
+        $this->assertSame(0, $this->countRows('band_space_file_version', 'band_space_file_id', $fileId));
     }
 
     /**

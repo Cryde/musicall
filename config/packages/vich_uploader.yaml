@@ -3,11 +3,15 @@ vich_uploader:
     storage: flysystem
     metadata:
         type: attribute
+    # `delete_on_remove` and `delete_on_update` off on every mapping: whoever removes a row deletes its file, with
+    # App\Service\File\StoredFileRemover.
     mappings:
         # this is used to store image inside a forum message
         forum_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -18,6 +22,8 @@ vich_uploader:
         publication_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -28,6 +34,8 @@ vich_uploader:
         publication_image_cover:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -38,6 +46,8 @@ vich_uploader:
         gallery_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             directory_namer:
                 service: App\Service\DirectoryNamer\StaticDirectoryNamer
                 options: { property: 'gallery.id', path: '/images/gallery'}
@@ -48,6 +58,8 @@ vich_uploader:
         featured_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -58,6 +70,8 @@ vich_uploader:
         wiki_artist_cover_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -69,6 +83,8 @@ vich_uploader:
         user_profile_picture:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -80,6 +96,8 @@ vich_uploader:
         band_space_file:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -90,6 +108,8 @@ vich_uploader:
         message_file:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -100,6 +120,8 @@ vich_uploader:
         profile_post_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -110,6 +132,8 @@ vich_uploader:
         service_audio:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -120,6 +144,8 @@ vich_uploader:
         service_work_image:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
@@ -130,9 +156,22 @@ vich_uploader:
         user_cover_picture:
             upload_destination: oneup_flysystem.musicall_filesystem
             uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
             namer:
                 service: Vich\UploaderBundle\Naming\HashNamer
             directory_namer:
                 service: App\Service\DirectoryNamer\StaticDirectoryNamer
                 options: { path: '/images/user/cover' }
             inject_on_load: true
+
+        # The preview of a musician's or a service's media, stored by RemoteFileDownloader and never uploaded: mapped so
+        # that StoredFileRemover finds it.
+        media_thumbnail:
+            upload_destination: oneup_flysystem.musicall_filesystem
+            uri_prefix: ''
+            delete_on_remove: false
+            delete_on_update: false
+            directory_namer:
+                service: App\Service\DirectoryNamer\StaticDirectoryNamer
+                options: { path: '%file_musician_media_thumbnail_destination%' }

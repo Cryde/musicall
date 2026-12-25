@@ -10,6 +10,8 @@ use App\Enum\Service\BeforeAfterSide;
 use App\Enum\Service\ServiceStatus;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\UnreliableStorageAdapter;
+use App\Tests\Factory\Service\ServiceAudioFactory;
 use App\Tests\Factory\Service\ServiceFactory;
 use App\Tests\Factory\User\UserFactory;
 use League\Flysystem\FilesystemOperator;
@@ -87,6 +89,35 @@ class ServiceAudioTest extends ApiTestCase
         $this->assertNotSame($old->id, $audio->id);
         $this->assertNull($audio->title);
         $this->assertCount(1, $this->refreshed($service->id)->audio);
+    }
+
+    public function test_a_sound_the_storage_refuses_leaves_the_old_one(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $user = UserFactory::new()->asBaseUser()->create();
+        $service = ServiceFactory::new()->soundEngineering()->create(['user' => $user]);
+        $old = $this->seedAudio($service, BeforeAfterSide::Before);
+        $storage->refusesWrites = true;
+
+        $this->client->loginUser($user);
+        $this->upload($service->id, 'before', $this->wav());
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/500',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Internal Server Error',
+            'status' => 500,
+            'type' => '/errors/500',
+            'description' => 'Internal Server Error',
+        ]);
+        self::getContainer()->get('doctrine')->resetManager();
+        $audio = $this->storedAudio($service->id, BeforeAfterSide::Before);
+        $this->assertSame([$old->id, 'seeded-before.m4a'], [$audio->id, $audio->storagePath]);
+        $this->assertSame(self::STORED_BYTES, $this->filesystem()->read($this->storedPath($service->id, $audio)));
     }
 
     public function test_a_file_that_is_not_audio_is_refused(): void
@@ -343,17 +374,13 @@ class ServiceAudioTest extends ApiTestCase
 
     private function seedAudio(Service $service, BeforeAfterSide $side): ServiceAudio
     {
-        $audio = new ServiceAudio();
-        $audio->service = $service;
-        $audio->side = $side;
-        $audio->durationSeconds = 2;
-        $audio->peaks = [0, 255];
-        $audio->size = strlen(self::STORED_BYTES);
-        $audio->storagePath = 'seeded-' . $side->value . '.m4a';
+        $audio = ServiceAudioFactory::createOne([
+            'service' => $service,
+            'side' => $side,
+            'size' => strlen(self::STORED_BYTES),
+            'storagePath' => 'seeded-' . $side->value . '.m4a',
+        ]);
         $service->audio->add($audio);
-        $entityManager = self::getContainer()->get('doctrine')->getManager();
-        $entityManager->persist($audio);
-        $entityManager->flush();
         $this->filesystem()->write($this->storedPath((string) $service->id, $audio), self::STORED_BYTES);
 
         return $audio;

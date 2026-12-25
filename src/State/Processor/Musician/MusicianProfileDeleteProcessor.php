@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\Musician\MusicianProfileEdit;
 use App\Entity\User;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -20,6 +21,7 @@ readonly class MusicianProfileDeleteProcessor implements ProcessorInterface
     public function __construct(
         private Security $security,
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -33,9 +35,11 @@ readonly class MusicianProfileDeleteProcessor implements ProcessorInterface
             throw new NotFoundHttpException('profile.musician.not_found');
         }
 
+        $files = $this->storedFileRemover->pathsOf(...$profile->media);
         $user->musicianProfile = null;
         $this->entityManager->remove($profile);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
 
         return null;
     }

@@ -68,8 +68,8 @@ class TechRiderPatchRowRepository extends ServiceEntityRepository
      * Bulk DQL rather than removing each row through the ORM: a save replaces the whole grid,
      * so up to 128 rows would otherwise be hydrated only to be thrown away.
      *
-     * Safe here because a row owns nothing. It has no uploaded file, so no VichUploader
-     * lifecycle event is skipped, and nothing cascades from it. The one ORM consequence that
+     * Safe here because a row owns nothing. It has no uploaded file to delete with it,
+     * and nothing cascades from it. The one ORM consequence that
      * does apply is the identity map: rows loaded earlier in the request survive this call, so
      * the caller must not read $item->patchRows afterwards without resetting it. The replace
      * procedure clears and refills that collection for exactly that reason.

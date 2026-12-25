@@ -43,7 +43,10 @@ readonly class BandSpaceFileBulkRestoreProcedure
             return;
         }
 
-        $files = $this->fileRepository->findByIdsAndBandSpace($fileIds, $bandSpace);
+        $files = array_filter(
+            $this->fileRepository->findByIdsAndBandSpace($fileIds, $bandSpace),
+            static fn (BandSpaceFile $file): bool => !$file->isAwaitingPurge(),
+        );
 
         $this->assertEveryFileWasFound($fileIds, $files);
         $this->assertEveryFileIsInTheTrash($files);

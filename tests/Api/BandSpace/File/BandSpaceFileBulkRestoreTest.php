@@ -229,6 +229,41 @@ class BandSpaceFileBulkRestoreTest extends ApiTestCase
         ]);
     }
 
+    /** The storage refused to delete it: it waits for app:band-space:purge (#1576). */
+    public function test_bulk_restore_does_not_find_the_chat_media_the_storage_kept(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $own = $this->archivedFile($bandSpace, $user, 'ok.wav');
+        $awaitingPurge = $this->archivedFile($bandSpace, $user, 'photo.webp');
+        $awaitingPurge->creationDatetime = new \DateTime(self::ARCHIVED_AT . ' +30 days');
+        \Zenstruck\Foundry\Persistence\save($awaitingPurge);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/files/bulk_restore',
+            ['file_ids' => [$awaitingPurge->id, $own->id]],
+            self::HEADERS,
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $detail = 'Fichier ' . $awaitingPurge->id . ' introuvable dans ce Band Space';
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/400',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => $detail,
+            'status' => 400,
+            'type' => '/errors/400',
+            'description' => $detail,
+        ]);
+        \Zenstruck\Foundry\Persistence\refresh($own);
+        $this->assertTrue($own->isArchived());
+    }
+
     public function test_bulk_restore_is_forbidden_for_a_non_member(): void
     {
         $owner = UserFactory::new()->asBaseUser()->create();

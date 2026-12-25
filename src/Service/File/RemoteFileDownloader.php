@@ -49,40 +49,38 @@ class RemoteFileDownloader
 
         try {
             $this->filesystem->copy($path, $tmpFilePath);
-        } catch (\Exception $e) {
-            $this->filesystem->remove($tmpFilePath);
-            throw $e;
-        }
 
-        $filename = sha1(uniqid(time() . '', true)) . '.'. (new File($tmpFilePath))->guessExtension();
-        $fullPath = $destinationDir . DIRECTORY_SEPARATOR . $filename;
-        $contents = file_get_contents($tmpFilePath);
-        if ($contents === false) {
-            throw new \RuntimeException(sprintf('Failed to read temporary file: %s', $tmpFilePath));
+            $filename = sha1(uniqid(time() . '', true)) . '.'. (new File($tmpFilePath))->guessExtension();
+            $storedPath = $destinationDir . DIRECTORY_SEPARATOR . $filename;
+            $contents = file_get_contents($tmpFilePath);
+            if ($contents === false) {
+                throw new \RuntimeException(sprintf('Failed to read temporary file: %s', $tmpFilePath));
+            }
+            $this->musicallFilesystem->write($storedPath, $contents);
+        } finally {
+            $this->filesystem->remove($tmpFilePath);
         }
-        $this->musicallFilesystem->write($fullPath, $contents);
-        $tmpFilePath = $fullPath;
 
         $this->logger->debug('end of download', [
             'origin' => $path,
-            'copy' => $tmpFilePath,
+            'copy' => $storedPath,
         ]);
 
         if ($validateChecksum) {
-            $tmpFileCheckSum = $this->musicallFilesystem->checksum($tmpFilePath);
-            if (md5_file($path) !== $tmpFileCheckSum) {
+            $storedChecksum = $this->musicallFilesystem->checksum($storedPath);
+            if (md5_file($path) !== $storedChecksum) {
                 $this->logger->warning('file corrupted after download', [
                     'origin' => $path,
-                    'copy' => $tmpFilePath,
+                    'copy' => $storedPath,
                     'md5_path' => md5_file($path),
-                    'md5_path_tmp' => $tmpFileCheckSum,
+                    'md5_path_tmp' => $storedChecksum,
                 ]);
-                $this->musicallFilesystem->delete($tmpFilePath);
-                throw new CorruptedFileException(sprintf('file corrupted after download: %s', $tmpFilePath));
+                $this->musicallFilesystem->delete($storedPath);
+                throw new CorruptedFileException(sprintf('file corrupted after download: %s', $storedPath));
             }
         }
 
-        return [$filename, $this->musicallFilesystem->fileSize($tmpFilePath)];
+        return [$filename, strlen($contents)];
     }
 
     /**

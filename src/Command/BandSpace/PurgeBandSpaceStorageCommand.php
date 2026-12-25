@@ -209,7 +209,7 @@ class PurgeBandSpaceStorageCommand extends Command
 
     /**
      * Objects first, then the rows: deleteById() drops most child rows by FK cascade, and a cascade at
-     * database level never reaches VichUploader, so the storage prefix has to go on its own.
+     * database level removes no stored file, so the storage prefix has to go on its own.
      *
      * The chat is the exception to that cascade and has to be deleted first, because the message tables
      * reference each other in a cycle that ON DELETE CASCADE cannot walk. The two row deletions share a

@@ -6,9 +6,10 @@ use App\Entity\Message\MessageFile;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Repository\Message\MessageFileRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
+use League\Flysystem\FilesystemException;
 use Symfony\Component\HttpFoundation\File\File;
-use Vich\UploaderBundle\Handler\UploadHandlerInterface;
 
 /**
  * Where a direct conversation keeps its images and voice notes (#1247). Stored before the message is
@@ -21,7 +22,7 @@ readonly class DirectMessageMediaStore
         private ChatMediaPreparer $mediaPreparer,
         private EntityManagerInterface $entityManager,
         private MessageFileRepository $messageFileRepository,
-        private UploadHandlerInterface $uploadHandler,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -45,15 +46,16 @@ readonly class DirectMessageMediaStore
     }
 
     /**
-     * For good, object first, then the row. Works on a closed entity manager too, which is what a send
-     * that failed inside its transaction leaves behind.
+     * For good, object first, then the row, which stays when the storage refuses. Works on a closed entity
+     * manager too, which is what a send that failed inside its transaction leaves behind.
+     *
+     * @throws FilesystemException
      */
     public function discard(MessageFile $file): void
     {
-        $this->uploadHandler->remove($file, 'uploadedFile');
+        $this->storedFileRemover->removeFilesOf($file);
         $this->messageFileRepository->deleteById((string) $file->id);
-        // Out of the identity map: the handler has just cleared its file name, and a later flush in
-        // this request would otherwise try to write that to a row that is gone.
+        // DQL has deleted its row: a later find() would still return it.
         $this->entityManager->detach($file);
     }
 

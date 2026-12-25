@@ -13,6 +13,8 @@ use App\Repository\Message\MessageRepository;
 use App\Service\Procedure\User\DeleteAccountProcedure;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\RecordedLogs;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\Message\MessageFactory;
@@ -21,6 +23,7 @@ use App\Tests\Factory\Message\MessageParticipantFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
@@ -387,6 +390,62 @@ class MessageImageTest extends ApiTestCase
         $this->assertFalse($filesystem->fileExists($path));
         $deleted = self::getContainer()->get(MessageRepository::class)->find($message->id);
         $this->assertNull($deleted?->imageFileId);
+    }
+
+    /** What the author has seen deleted stays deleted, and the row keeps the name of the file still to delete. */
+    public function test_deleting_the_message_succeeds_when_the_storage_keeps_its_image(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $records = RecordedLogs::installIn(self::getContainer());
+        [$thread, $me] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me);
+        $fileId = (string) $file->id;
+        $storagePath = $file->storagePath;
+        $messageId = (string) $this->sentBy($me, $thread)->id;
+        $storage->refusesDeletions = true;
+
+        $this->client->loginUser($me);
+        $this->client->request('DELETE', '/api/message_threads/' . $thread->id . '/messages/' . $messageId);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $deleted = self::getContainer()->get(MessageRepository::class)->find($messageId);
+        $this->assertTrue($deleted?->isDeleted());
+        $this->assertNull($deleted->imageFileId);
+        $this->assertSame($storagePath, self::getContainer()->get(MessageFileRepository::class)->find($fileId)?->storagePath);
+        $this->assertTrue($storage->fileExists('/message_files/' . $thread->id . '/' . $storagePath));
+        $this->assertSame(
+            [['Could not remove the media of a deleted direct message', $fileId]],
+            array_map(static fn ($record): array => [$record->message, $record->context['file_id'] ?? null], $records->getRecords()),
+        );
+    }
+
+    /** Its row can outlive the message, when the storage refused to delete the file. */
+    public function test_the_image_of_a_deleted_message_is_not_found(): void
+    {
+        [$thread, $me, $other] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me);
+        $message = $this->sentBy($me, $thread);
+        $message->deletionDatetime = new \DateTimeImmutable('2026-10-20 21:00:00');
+        $message->imageFileId = null;
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->client->loginUser($other);
+        $this->client->request('GET', '/api/message_threads/' . $thread->id . '/images/' . $file->id, server: ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'status' => 404,
+            'type' => '/errors/404',
+            'detail' => 'Image introuvable',
+            'description' => 'Image introuvable',
+        ]);
     }
 
     public function test_the_images_of_a_deleted_account_read_as_deleted(): void

@@ -6,6 +6,7 @@ namespace App\Tests\Integration\Service\BandSpace\Chat;
 
 use App\Service\BandSpace\Chat\ChatMediaStore;
 use App\Service\Procedure\Message\MessageSenderProcedure;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
@@ -13,7 +14,11 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToDeleteFile;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -69,6 +74,43 @@ class ChatMediaStoreTest extends KernelTestCase
 
         $this->assertFalse($filesystem->fileExists($path));
         $connection = self::getContainer()->get(Connection::class);
+        $this->assertFalse($connection->fetchOne('SELECT 1 FROM band_space_file WHERE id = ?', [$fileId]));
+        $this->assertFalse($connection->fetchOne('SELECT 1 FROM band_space_file_version WHERE band_space_file_id = ?', [$fileId]));
+    }
+
+    #[TestWith(['discard'], 'the media of a deleted message')]
+    #[TestWith(['discardUnsent'], 'the media of a message that could not be sent')]
+    public function test_media_the_storage_refuses_to_delete_goes_with_the_next_purge(string $discard): void
+    {
+        self::bootKernel();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        $store = self::getContainer()->get(ChatMediaStore::class);
+        $file = $store->storeImage($this->jpegUpload(), $space, $member);
+        $fileId = (string) $file->id;
+        $storagePath = $file->currentVersion?->storagePath;
+        $path = '/band_space_files/' . $space->id . '/' . $storagePath;
+        $storage->refusesDeletions = true;
+
+        try {
+            $store->{$discard}($file);
+            $this->fail('The refusal was expected to be thrown');
+        } catch (UnableToDeleteFile) {
+        }
+
+        $this->assertTrue($storage->fileExists($path));
+        $connection = self::getContainer()->get(Connection::class);
+        $this->assertSame([$storagePath], $connection->fetchFirstColumn('SELECT storage_path FROM band_space_file_version WHERE band_space_file_id = ?', [$fileId]));
+
+        // The purge runs in a process of its own, with nothing loaded yet.
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $storage->refusesDeletions = false;
+        $purge = new CommandTester((new Application(self::$kernel))->find('app:band-space:purge'));
+        $purge->execute([]);
+
+        $purge->assertCommandIsSuccessful();
+        $this->assertFalse($storage->fileExists($path));
         $this->assertFalse($connection->fetchOne('SELECT 1 FROM band_space_file WHERE id = ?', [$fileId]));
         $this->assertFalse($connection->fetchOne('SELECT 1 FROM band_space_file_version WHERE band_space_file_id = ?', [$fileId]));
     }

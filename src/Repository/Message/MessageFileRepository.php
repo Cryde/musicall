@@ -13,6 +13,8 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class MessageFileRepository extends ServiceEntityRepository
 {
+    private const string CARRIED_BY_A_MESSAGE = 'EXISTS (SELECT m.id FROM App\Entity\Message\Message m WHERE m.thread = f.thread AND (m.imageFileId = f.id OR m.voiceNoteFileId = f.id))';
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, MessageFile::class);
@@ -21,6 +23,38 @@ class MessageFileRepository extends ServiceEntityRepository
     public function findOneInThread(string $id, MessageThread $thread): ?MessageFile
     {
         return $this->findOneBy(['id' => $id, 'thread' => $thread]);
+    }
+
+    /**
+     * What a message of the conversation still carries: when the storage refuses to delete a file, its row outlives the
+     * message it was sent with.
+     */
+    public function findOneCarriedInThread(string $id, MessageThread $thread): ?MessageFile
+    {
+        return $this->createQueryBuilder('f')
+            ->where('f.id = :id')
+            ->andWhere('f.thread = :thread')
+            ->andWhere(self::CARRIED_BY_A_MESSAGE)
+            ->setParameter('id', $id)
+            ->setParameter('thread', $thread)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * For app:message:purge-files: what is left of deleted messages and of failed sends.
+     *
+     * @return list<MessageFile>
+     */
+    public function findCarriedByNoMessage(\DateTimeImmutable $storedBefore): array
+    {
+        return $this->createQueryBuilder('f')
+            ->where('f.creationDatetime < :storedBefore')
+            ->andWhere('NOT ' . self::CARRIED_BY_A_MESSAGE)
+            ->setParameter('storedBefore', $storedBefore)
+            ->orderBy('f.creationDatetime', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     /**

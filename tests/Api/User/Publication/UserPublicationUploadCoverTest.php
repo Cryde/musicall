@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\User\Publication;
 
+use App\Entity\Image\PublicationCover;
 use App\Entity\Publication;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\UnreliableStorageAdapter;
+use App\Tests\Factory\Publication\PublicationCoverFactory;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use Liip\ImagineBundle\Imagine\Cache\CacheManager;
+use Liip\ImagineBundle\Model\Binary;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -220,5 +226,135 @@ class UserPublicationUploadCoverTest extends ApiTestCase
                 ],
             ],
         ]);
+    }
+
+    public function test_a_new_cover_replaces_the_old_one_and_its_resized_copies(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $publication = $this->draftWithCover('replaced-cover.jpg');
+        $cacheManager = self::getContainer()->get(CacheManager::class);
+        $cacheManager->store(new Binary('resized', 'image/jpeg', 'jpeg'), '/images/publication/cover/replaced-cover.jpg', 'publication_cover_300x300');
+
+        $this->uploadCover($publication);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $cover = $this->onlyCover();
+        $this->assertJsonEquals([
+            '@context' => [
+                '@vocab' => 'http://musicall.test/api/docs.jsonld#',
+                'hydra' => 'http://www.w3.org/ns/hydra/core#',
+                'uri' => 'UserPublicationUploadCoverOutput/uri',
+            ],
+            '@id' => $this->getResponseAsArray()['@id'],
+            '@type' => 'UserPublicationUploadCoverOutput',
+            'uri' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/' . $cover->imageName,
+        ]);
+        $this->assertSame($cover->id, $cover->publication?->cover?->id);
+        $this->assertTrue($storage->fileExists('/images/publication/cover/' . $cover->imageName));
+        $this->assertFalse($storage->fileExists('/images/publication/cover/replaced-cover.jpg'));
+        $this->assertFalse($cacheManager->isStored('/images/publication/cover/replaced-cover.jpg', 'publication_cover_300x300'));
+    }
+
+    public function test_a_cover_the_storage_refuses_leaves_the_old_one(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $publication = $this->draftWithCover('kept-cover.jpg');
+        $storage->refusesWrites = true;
+
+        $this->uploadCover($publication);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/500',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Internal Server Error',
+            'status' => 500,
+            'type' => '/errors/500',
+            'description' => 'Internal Server Error',
+        ]);
+        $cover = $this->onlyCover();
+        $this->assertSame('kept-cover.jpg', $cover->imageName);
+        $this->assertSame($cover->id, $cover->publication?->cover?->id);
+        $this->assertTrue($storage->fileExists('/images/publication/cover/kept-cover.jpg'));
+    }
+
+    /** The state two overlapping uploads used to leave a publication in. */
+    public function test_a_publication_with_a_cover_it_does_not_point_at_takes_another_one(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $publication = $this->draftWithCover('left-behind.jpg');
+        // Past the relation's orphanRemoval, which would delete the cover here.
+        self::getContainer()->get(EntityManagerInterface::class)->getConnection()->update('publication', ['cover_id' => null], ['id' => $publication->id]);
+
+        $this->uploadCover($publication);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $cover = $this->onlyCover();
+        $this->assertJsonEquals([
+            '@context' => [
+                '@vocab' => 'http://musicall.test/api/docs.jsonld#',
+                'hydra' => 'http://www.w3.org/ns/hydra/core#',
+                'uri' => 'UserPublicationUploadCoverOutput/uri',
+            ],
+            '@id' => $this->getResponseAsArray()['@id'],
+            '@type' => 'UserPublicationUploadCoverOutput',
+            'uri' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/' . $cover->imageName,
+        ]);
+        $this->assertSame($cover->id, $cover->publication?->cover?->id);
+        $this->assertTrue($storage->fileExists('/images/publication/cover/' . $cover->imageName));
+        $this->assertFalse($storage->fileExists('/images/publication/cover/left-behind.jpg'));
+    }
+
+    public function test_a_removed_cover_leaves_the_storage(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        $publication = $this->draftWithCover('removed-cover.jpg');
+
+        $this->client->loginUser($publication->author);
+        $this->client->request('DELETE', '/api/user/publications/' . $publication->id . '/cover');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        $this->assertSame(0, self::getContainer()->get(EntityManagerInterface::class)->getRepository(PublicationCover::class)->count());
+        $this->assertFalse($storage->fileExists('/images/publication/cover/removed-cover.jpg'));
+    }
+
+    private function draftWithCover(string $imageName): Publication
+    {
+        $publication = PublicationFactory::new()->create([
+            'author' => UserFactory::new()->asBaseUser()->create(),
+            'subCategory' => PublicationSubCategoryFactory::new()->asNews()->create(),
+            'status' => Publication::STATUS_DRAFT,
+        ]);
+        $publication->cover = PublicationCoverFactory::new()->create(['publication' => $publication, 'imageName' => $imageName]);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+        self::getContainer()->get('oneup_flysystem.musicall_filesystem')->write('/images/publication/cover/' . $imageName, 'stored');
+
+        return $publication;
+    }
+
+    private function uploadCover(Publication $publication): void
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->client->loginUser($publication->author);
+        $this->client->request('POST', '/api/user/publications/' . $publication->id . '/upload-cover', [], ['imageFile' => new UploadedFile(__DIR__ . '/fixtures/image-ok.jpeg', 'image-ok.jpeg')], [
+            'CONTENT_TYPE' => 'multipart/form-data',
+        ]);
+    }
+
+    /** Read afresh, through a new manager when the request has closed its own. */
+    private function onlyCover(): PublicationCover
+    {
+        $entityManager = self::getContainer()->get('doctrine')->resetManager();
+        $covers = $entityManager->getRepository(PublicationCover::class)->findAll();
+        $this->assertCount(1, $covers);
+
+        return $covers[0];
     }
 }

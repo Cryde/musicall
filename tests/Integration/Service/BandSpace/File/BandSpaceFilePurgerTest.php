@@ -4,12 +4,15 @@ namespace App\Tests\Integration\Service\BandSpace\File;
 
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Service\BandSpace\File\BandSpaceFilePurger;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\UnableToDeleteFile;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -68,6 +71,35 @@ class BandSpaceFilePurgerTest extends KernelTestCase
         }
     }
 
+    /** Stopped at whichever version, what is left is a file whose every version still has its content. */
+    #[TestWith([0], 'the older version')]
+    #[TestWith([1], 'the current version')]
+    public function test_a_version_the_storage_refuses_to_delete_leaves_no_row_without_its_object(int $refused): void
+    {
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        [$file, $paths] = $this->createArchivedFileWithTwoVersions();
+        $fileId = (string) $file->id;
+        $storage->undeletablePath = $paths[$refused];
+
+        try {
+            $this->purger()->purge($file);
+            $this->fail('The refusal was expected to stop the purge');
+        } catch (UnableToDeleteFile) {
+        }
+
+        $storedPaths = array_values(array_filter($paths, $storage->fileExists(...)));
+        $this->assertContains($paths[$refused], $storedPaths);
+        $this->assertSame(array_map(basename(...), $storedPaths), $this->storagePathsOfVersions($fileId));
+        $this->assertSame(basename($paths[1]), $this->storagePathOfCurrentVersion($fileId));
+
+        $storage->undeletablePath = null;
+        $this->assertTrue($this->purger()->purge($file));
+
+        $this->assertSame([], array_values(array_filter($paths, $storage->fileExists(...))));
+        $this->assertSame([], $this->storagePathsOfVersions($fileId));
+        $this->assertFalse($this->storagePathOfCurrentVersion($fileId));
+    }
+
     private function purger(): BandSpaceFilePurger
     {
         return self::getContainer()->get(BandSpaceFilePurger::class);
@@ -118,6 +150,23 @@ class BandSpaceFilePurgerTest extends KernelTestCase
     {
         return (int) self::getContainer()->get(Connection::class)->fetchOne(
             'SELECT COUNT(*) FROM band_space_file_version WHERE band_space_file_id = :id',
+            ['id' => $fileId],
+        );
+    }
+
+    /** @return list<string> oldest version first */
+    private function storagePathsOfVersions(string $fileId): array
+    {
+        return self::getContainer()->get(Connection::class)->fetchFirstColumn(
+            'SELECT storage_path FROM band_space_file_version WHERE band_space_file_id = :id ORDER BY version_number',
+            ['id' => $fileId],
+        );
+    }
+
+    private function storagePathOfCurrentVersion(string $fileId): string|false
+    {
+        return self::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT v.storage_path FROM band_space_file f INNER JOIN band_space_file_version v ON v.id = f.current_version_id WHERE f.id = :id',
             ['id' => $fileId],
         );
     }

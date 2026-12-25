@@ -9,6 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Service\ServiceMedia;
 use App\Entity\User;
 use App\Security\Service\ServiceOwnerChecker;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -22,6 +23,7 @@ readonly class MyServiceMediaDeleteProcessor implements ProcessorInterface
         private Security $security,
         private ServiceOwnerChecker $ownerChecker,
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -35,8 +37,10 @@ readonly class MyServiceMediaDeleteProcessor implements ProcessorInterface
             throw new NotFoundHttpException('profile.media.not_found');
         }
 
+        $files = $this->storedFileRemover->pathsOf($media);
         $service->media->removeElement($media);
         $this->entityManager->flush();
+        $this->storedFileRemover->removeOrLog($files);
 
         return null;
     }

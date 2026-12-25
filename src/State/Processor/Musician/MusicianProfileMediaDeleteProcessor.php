@@ -8,6 +8,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\Musician\MusicianProfileMedia;
 use App\Repository\Musician\MusicianProfileMediaRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -17,6 +18,7 @@ readonly class MusicianProfileMediaDeleteProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
         private MusicianProfileMediaRepository $mediaRepository,
     ) {
     }
@@ -27,8 +29,10 @@ readonly class MusicianProfileMediaDeleteProcessor implements ProcessorInterface
         $media = $this->mediaRepository->find($data->id);
 
         if ($media instanceof \App\Entity\Musician\MusicianProfileMedia) {
+            $files = $this->storedFileRemover->pathsOf($media);
             $this->entityManager->remove($media);
             $this->entityManager->flush();
+            $this->storedFileRemover->removeOrLog($files);
         }
     }
 }

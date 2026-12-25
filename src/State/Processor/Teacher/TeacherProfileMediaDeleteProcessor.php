@@ -9,6 +9,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\Teacher\TeacherProfileMedia;
 use App\Entity\Service\ServiceMedia;
 use App\Repository\Service\ServiceMediaRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -18,6 +19,7 @@ readonly class TeacherProfileMediaDeleteProcessor implements ProcessorInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private StoredFileRemover $storedFileRemover,
         private ServiceMediaRepository $mediaRepository,
     ) {
     }
@@ -28,8 +30,10 @@ readonly class TeacherProfileMediaDeleteProcessor implements ProcessorInterface
         $media = $this->mediaRepository->find($data->id);
 
         if ($media instanceof ServiceMedia) {
+            $files = $this->storedFileRemover->pathsOf($media);
             $this->entityManager->remove($media);
             $this->entityManager->flush();
+            $this->storedFileRemover->removeOrLog($files);
         }
     }
 }

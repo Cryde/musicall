@@ -252,6 +252,16 @@ when@test:
             arguments:
                 $inner: '@.inner'
 
+        # Doctrine leaves the file of a removed row in the storage (#1576): the request of a test fails when nobody asked
+        # StoredFileRemover to delete it.
+        App\Tests\Double\ForgottenFileGuard:
+            tags:
+                - { name: doctrine.event_listener, event: preRemove }
+                - { name: kernel.event_listener, event: kernel.terminate }
+        App\Service\File\StoredFileRemover:
+            class: App\Tests\Double\GuardedStoredFileRemover
+            autowire: true
+
         # The Vite tags read public/build, which the PHP suite has no build of in CI. Replaced, under the bundle's
         # own id, so a test can render the page shell (base.html.twig).
         pentatrion_vite.twig_entry_files_extension:

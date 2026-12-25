@@ -19,12 +19,20 @@ use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\FakeAppleTokenClient;
 use App\Tests\Factory\Publication\PublicationFactory;
+use App\Tests\Factory\Service\ServiceAudioFactory;
 use App\Tests\Factory\Service\ServiceFactory;
+use App\Tests\Factory\Service\ServiceWorkFactory;
+use App\Tests\Factory\Service\ServiceWorkImageFactory;
 use App\Tests\Factory\User\DeviceTokenFactory;
 use App\Tests\Factory\User\SocialAccountFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserDailyActivityFactory;
 use App\Tests\Factory\User\UserFactory;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Event\PostFlushEventArgs;
+use Doctrine\ORM\Events;
+use League\Flysystem\FilesystemOperator;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -164,6 +172,79 @@ class DeleteAccountTest extends ApiTestCase
         $this->assertSame([$someoneElses->id], array_map(static fn (Service $service): ?string => $service->id, $services));
     }
 
+    public function test_the_sounds_and_images_of_its_services_leave_the_storage(): void
+    {
+        $this->client->disableReboot();
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $paths = [];
+        foreach ([$user, UserFactory::new()->asBaseUser()->create(['username' => 'someone_else', 'email' => 'someone_else@test.com'])] as $owner) {
+            $service = ServiceFactory::new()->soundEngineering()->create(['user' => $owner]);
+            ServiceAudioFactory::new()->create(['service' => $service, 'storagePath' => 'after.m4a']);
+            ServiceWorkImageFactory::new()->create(['work' => ServiceWorkFactory::new()->create(['service' => $service]), 'storagePath' => 'cover.webp']);
+            $paths[$owner->username] = ['service_audio/' . $service->id . '/after.m4a', 'service_work_images/' . $service->id . '/cover.webp'];
+            foreach ($paths[$owner->username] as $path) {
+                $filesystem->write($path, 'stored');
+            }
+        }
+        $username = $user->username;
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/delete_account', [
+            'password' => 'password',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        foreach ($paths[$username] as $path) {
+            $this->assertFalse($filesystem->fileExists($path), $path);
+        }
+        foreach ($paths['someone_else'] as $path) {
+            $this->assertTrue($filesystem->fileExists($path), $path);
+        }
+    }
+
+    /** The flush is not the last word: the transaction around it can still fail, and gives the rows back. */
+    public function test_a_deletion_that_fails_after_its_flush_keeps_the_files(): void
+    {
+        $this->client->disableReboot();
+        /** @var FilesystemOperator $filesystem */
+        $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $user = UserFactory::new()->asBaseUser()->create();
+        $service = ServiceFactory::new()->soundEngineering()->create(['user' => $user]);
+        ServiceAudioFactory::new()->create(['service' => $service, 'storagePath' => 'after.m4a']);
+        $path = 'service_audio/' . $service->id . '/after.m4a';
+        $filesystem->write($path, 'stored');
+        $entityManager->clear();
+        $entityManager->getEventManager()->addEventListener(Events::postFlush, new class {
+            public function postFlush(PostFlushEventArgs $event): void
+            {
+                if ($event->getObjectManager()->getRepository(Service::class)->count() === 0) {
+                    throw new \RuntimeException('the transaction fails');
+                }
+            }
+        });
+
+        $this->deleteAccountOf($user, ['password' => 'password']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_INTERNAL_SERVER_ERROR);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/500',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Internal Server Error',
+            'status' => 500,
+            'type' => '/errors/500',
+            'description' => 'Internal Server Error',
+        ]);
+        $this->assertSame([$service->id], self::getContainer()->get(Connection::class)->fetchFirstColumn('SELECT id FROM service'));
+        $this->assertTrue($filesystem->fileExists($path));
+    }
+
     public function test_delete_account_oauth_user_no_password(): void
     {
         $user = UserFactory::new()->asBaseUser()->create([
@@ -247,10 +328,11 @@ class DeleteAccountTest extends ApiTestCase
         return $user;
     }
 
-    private function deleteAccountOf(User $user): void
+    /** @param array{password?: string} $body */
+    private function deleteAccountOf(User $user, array $body = []): void
     {
         $this->client->loginUser($user);
-        $this->client->jsonRequest('POST', '/api/users/delete_account', [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+        $this->client->jsonRequest('POST', '/api/users/delete_account', $body, ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
     }
 
     private function reloaded(User $user): User

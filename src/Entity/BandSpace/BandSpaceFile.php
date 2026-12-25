@@ -64,6 +64,15 @@ class BandSpaceFile
         return $this->archiveDatetime instanceof DateTimeImmutable;
     }
 
+    /**
+     * Chat media the storage refused to delete, waiting for app:band-space:purge (#1576): no member may see it nor bring
+     * it back. ChatMediaStore archives it at a date before its creation, which nothing a member does can produce.
+     */
+    public function isAwaitingPurge(): bool
+    {
+        return $this->archiveDatetime instanceof DateTimeImmutable && $this->archiveDatetime < $this->creationDatetime;
+    }
+
     public function __construct()
     {
         $this->creationDatetime = new DateTime();

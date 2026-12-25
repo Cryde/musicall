@@ -70,8 +70,8 @@ readonly class MessageDeleteProcessor implements ProcessorInterface
         $message->voiceNotePeaks = null;
         $this->entityManager->flush();
 
-        // After the tombstone is written: a file that cannot be removed now is an orphan to log, never
-        // a reason to fail a delete the author has already seen succeed.
+        // After the tombstone is written: a file that cannot be removed now is logged and keeps its row,
+        // never a reason to fail a delete the author has already seen succeed.
         foreach ($mediaIds as $mediaId) {
             $this->discardQuietly($mediaId, $thread);
         }

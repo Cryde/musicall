@@ -6,6 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Publication;
 use App\Repository\PublicationRepository;
+use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -16,6 +17,7 @@ class UserPublicationRemoveCoverProcessor implements ProcessorInterface
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PublicationRepository $publicationRepository,
+        private readonly StoredFileRemover $storedFileRemover,
     ) {
     }
 
@@ -26,9 +28,11 @@ class UserPublicationRemoveCoverProcessor implements ProcessorInterface
 
         $cover = $publication->cover;
         if ($cover) {
+            $files = $this->storedFileRemover->pathsOf($cover);
             $publication->cover = null;
             $this->entityManager->remove($cover);
             $this->entityManager->flush();
+            $this->storedFileRemover->removeOrLog($files);
         }
 
         return null;

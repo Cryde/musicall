@@ -15,6 +15,7 @@ use App\Repository\Message\MessageRepository;
 use App\Service\BandSpace\Chat\ChatImageConverter;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TaskFactory;
@@ -351,6 +352,33 @@ class ChatImageTest extends ApiTestCase
         $tombstone = self::getContainer()->get(MessageRepository::class)->find((string) $message->id);
         $this->assertInstanceOf(Message::class, $tombstone);
         $this->assertNull($tombstone->imageFileId);
+    }
+
+    public function test_deleting_the_message_succeeds_when_the_storage_keeps_its_image(): void
+    {
+        $this->client->disableReboot();
+        $storage = UnreliableStorageAdapter::installIn(self::getContainer());
+        [$member, $space, $channel] = $this->memberWithChannel();
+        [$file, $message] = $this->seedChatImage($space, $channel, $member);
+        [$fileId, $messageId, $storagePath] = [(string) $file->id, (string) $message->id, $file->currentVersion?->storagePath];
+        $storage->refusesDeletions = true;
+
+        $this->client->loginUser($member);
+        $this->client->jsonRequest('DELETE', '/api/band_spaces/' . $space->id . '/chat/messages/' . $messageId, [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame('', $this->client->getResponse()->getContent());
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $tombstone = self::getContainer()->get(MessageRepository::class)->find($messageId);
+        $this->assertTrue($tombstone?->isDeleted());
+        $this->assertNull($tombstone->imageFileId);
+        // In the trash, past its grace period: the next app:band-space:purge deletes both.
+        $kept = self::getContainer()->get(BandSpaceFileRepository::class)->find($fileId);
+        $this->assertInstanceOf(BandSpaceFile::class, $kept);
+        $this->assertNotNull($kept->archiveDatetime);
+        $this->assertLessThanOrEqual(new \DateTimeImmutable('-30 days'), $kept->archiveDatetime);
+        $this->assertSame($storagePath, $kept->currentVersion?->storagePath);
+        $this->assertTrue($storage->fileExists('/band_space_files/' . $space->id . '/' . $storagePath));
     }
 
     public function test_a_chat_image_can_be_deleted_from_files(): void
