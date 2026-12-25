@@ -51,6 +51,7 @@
       "confirm_required": "Please confirm your new password",
       "mismatch": "The passwords do not match",
       "success": "Your password has been updated",
+      "too_many_tries": "Too many tries. Please try again in an hour.",
       "error": "An error occurred"
     },
     "privacy": {

@@ -101,6 +101,12 @@ framework:
             policy: fixed_window
             limit: 4
             interval: '1 hour'
+        # The current password, asked again to change it or to close the account (#1578): one budget per
+        # account for both routes, every try counted, right or wrong. Ten leave room for typos.
+        current_password_check:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
         band_space_invitation:
             policy: fixed_window
             limit: 10

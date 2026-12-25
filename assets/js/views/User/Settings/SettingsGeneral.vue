@@ -510,6 +510,8 @@ async function handleDeleteAccount() {
       deleteAccountError.value =
         error.violations?.[0]?.message ||
         t('profile.settings.general.delete_account.invalid_password')
+    } else if (error.status === 429) {
+      deleteAccountError.value = t('profile.settings.password.too_many_tries')
     } else {
       deleteAccountError.value = t('profile.settings.general.error')
     }

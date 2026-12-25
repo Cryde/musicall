@@ -14,7 +14,9 @@ use App\Tests\Double\RecordingHub;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceInvitationFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
+use App\Tests\Factory\User\RefreshTokenFactory;
 use App\Tests\Factory\User\UserFactory;
+use App\Tests\OpenSessions;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
@@ -257,6 +259,23 @@ class UserRegisterTest extends ApiTestCase
             'invitation' => ['pending', null],
         ], $this->bandOf((string) $invitation->id));
         $this->assertSame([], self::getContainer()->get(RecordingHub::class)->updates);
+    }
+
+    /** The sessions a previous owner of the username may have left are not the new account's (#1578). */
+    public function test_a_new_account_starts_with_no_session(): void
+    {
+        RefreshTokenFactory::createSequence([
+            ['refreshToken' => 'previous-owner', 'username' => 'super_username', 'family' => 'previous-family'],
+            ['refreshToken' => 'previous-owner-old-phone', 'username' => 'super_username'],
+            ['refreshToken' => 'someone-else', 'username' => 'someone_else', 'family' => 'other-family'],
+        ]);
+
+        $this->register([]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertNotNull(static::getContainer()->get(UserRepository::class)->findOneBy(['username' => 'super_username']));
+        $this->assertSame(['someone-else'], OpenSessions::all()['refresh_tokens']);
     }
 
     public function test_register_with_bad_input_1(): void

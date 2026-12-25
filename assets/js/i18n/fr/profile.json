@@ -51,6 +51,7 @@
       "confirm_required": "Confirme le nouveau mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas",
       "success": "Ton mot de passe a été mis à jour avec succès",
+      "too_many_tries": "Trop d'essais. Réessaie dans une heure.",
       "error": "Une erreur est survenue"
     },
     "privacy": {

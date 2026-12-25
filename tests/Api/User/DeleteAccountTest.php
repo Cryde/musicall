@@ -21,11 +21,14 @@ use App\Tests\Double\FakeAppleTokenClient;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Service\ServiceFactory;
 use App\Tests\Factory\User\DeviceTokenFactory;
+use App\Tests\Factory\User\RefreshTokenFactory;
 use App\Tests\Factory\User\SocialAccountFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserDailyActivityFactory;
 use App\Tests\Factory\User\UserFactory;
+use App\Tests\OpenSessions;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\LimiterInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -75,6 +78,8 @@ class DeleteAccountTest extends ApiTestCase
                 ],
             ],
         ]);
+        // The try counted, on the same budget as the password change (#1578).
+        $this->assertSame(9, $this->currentPasswordTries($user)->consume(0)->getRemainingTokens());
     }
 
     public function test_delete_account_success(): void
@@ -146,6 +151,70 @@ class DeleteAccountTest extends ApiTestCase
         $this->assertSame([null, null], [$deletedUser->lastPlatform, $deletedUser->lastAppVersion]);
         $days = static::getContainer()->get(UserDailyActivityRepository::class)->findAll();
         $this->assertSame([$someoneElsesDay->id], array_map(static fn (UserDailyActivity $day) => $day->id, $days));
+    }
+
+    /** Its reset link goes too: the anonymized account has no password to set again (#1578). */
+    public function test_deleting_an_account_ends_its_sessions(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['token' => 'token-abc', 'resetRequestDatetime' => new \DateTime('2 minutes ago')]);
+        $someoneElse = UserFactory::new()->create(['username' => 'someone_else', 'email' => 'someone_else@email.com']);
+        RefreshTokenFactory::createSequence([
+            ['refreshToken' => 'browser', 'username' => $user->username, 'family' => 'browser-family'],
+            ['refreshToken' => 'phone', 'username' => $user->username, 'family' => 'phone-family'],
+            ['refreshToken' => 'old-phone', 'username' => $user->username],
+            ['refreshToken' => 'someone-else', 'username' => $someoneElse->username, 'family' => 'other-family'],
+        ]);
+        DeviceTokenFactory::createSequence([
+            ['token' => 'phone-push', 'user' => $user],
+            ['token' => 'someone-else-push', 'user' => $someoneElse],
+        ]);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/delete_account', [
+            'password' => 'password',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertSame(['refresh_tokens' => ['someone-else'], 'push_tokens' => ['someone-else-push']], OpenSessions::all());
+        $deletedUser = $this->reloaded($user);
+        $this->assertSame([null, null], [$deletedUser->token, $deletedUser->resetRequestDatetime]);
+    }
+
+    /** On the same budget as the password change (#1578). */
+    public function test_past_the_limit_even_the_right_password_deletes_nothing(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $this->currentPasswordTries($user)->consume(10);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/users/delete_account', [
+            'password' => 'password',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/429',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Rate Limit Exceeded',
+            'status' => 429,
+            'type' => '/errors/429',
+            'description' => 'Rate Limit Exceeded',
+        ]);
+        $this->assertFalse($this->reloaded($user)->isDeleted());
+    }
+
+    /** An account created with Google or Apple is asked for no password, so there is no try to count. */
+    public function test_an_account_without_a_password_is_deleted_whatever_the_budget(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['password' => null]);
+        $this->currentPasswordTries($user)->consume(10);
+
+        $this->deleteAccountOf($user);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertTrue($this->reloaded($user)->isDeleted());
     }
 
     public function test_deleting_an_account_removes_its_services(): void
@@ -251,6 +320,11 @@ class DeleteAccountTest extends ApiTestCase
     {
         $this->client->loginUser($user);
         $this->client->jsonRequest('POST', '/api/users/delete_account', [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+    }
+
+    private function currentPasswordTries(User $user): LimiterInterface
+    {
+        return self::getContainer()->get('limiter.current_password_check')->create($user->id);
     }
 
     private function reloaded(User $user): User

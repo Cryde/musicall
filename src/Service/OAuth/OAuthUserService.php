@@ -13,6 +13,7 @@ use App\Event\UserConfirmedEvent;
 use App\Exception\OAuth\OAuthEmailExistsException;
 use App\Exception\OAuth\OAuthEmailNotVerifiedException;
 use App\Locale\RequestLocaleResolver;
+use App\Repository\RefreshTokenRepository;
 use App\Repository\SocialAccountRepository;
 use App\Repository\UserRepository;
 use App\Service\BandSpace\BandSpaceChangeSignal;
@@ -37,6 +38,7 @@ readonly class OAuthUserService
         private AcceptPendingInvitationsProcedure $acceptPendingInvitationsProcedure,
         private BandSpaceChangeSignal             $bandSpaceChangeSignal,
         private RegistrationOriginRecorder        $registrationOriginRecorder,
+        private RefreshTokenRepository            $refreshTokenRepository,
     ) {
     }
 
@@ -82,13 +84,18 @@ readonly class OAuthUserService
         $existingUser = $this->userRepository->findOneBy(['email' => $userData->email]);
 
         if ($existingUser !== null) {
-            // Email conflict: user must login with password and link in settings
             throw new OAuthEmailExistsException();
         }
 
-        // Create new user
-        $user = $this->createUser($userData->email, $userData->username, $userData->displayName, RegistrationMethod::from($provider), $platformWithoutHeader, $campaign, $pageLocale);
-        $this->createSocialAccount($user, $provider, $userData->id, $userData->email);
+        $user = $this->buildUser($userData->email, $userData->username, $userData->displayName, RegistrationMethod::from($provider), $platformWithoutHeader, $campaign, $pageLocale);
+        // One transaction: an account saved without its social link has no password either, so nothing could sign in to
+        // it, and its email would be refused at the next try (#1578).
+        $this->entityManager->wrapInTransaction(function () use ($user, $provider, $userData): void {
+            // A new account has no session: one left under its username is a previous owner's.
+            $this->refreshTokenRepository->deleteForUsername($user->username);
+            $this->entityManager->persist($user);
+            $this->createSocialAccount($user, $provider, $userData->id, $userData->email);
+        });
 
         // Import profile picture from OAuth provider
         if ($userData->pictureUrl !== null) {
@@ -106,7 +113,7 @@ readonly class OAuthUserService
         return new OAuthResult($user, true);
     }
 
-    private function createUser(string $email, string $username, ?string $displayName, RegistrationMethod $method, ClientPlatform $platformWithoutHeader, ?RegistrationCampaign $campaign, ?string $pageLocale): User
+    private function buildUser(string $email, string $username, ?string $displayName, RegistrationMethod $method, ClientPlatform $platformWithoutHeader, ?RegistrationCampaign $campaign, ?string $pageLocale): User
     {
         // Ensure username is unique
         $baseUsername = $this->sanitizeUsername($username);
@@ -123,9 +130,6 @@ readonly class OAuthUserService
         $profile = new UserProfile();
         $profile->displayName = $displayName;
         $user->profile = $profile;
-
-        $this->entityManager->persist($user);
-        $this->entityManager->flush();
 
         return $user;
     }

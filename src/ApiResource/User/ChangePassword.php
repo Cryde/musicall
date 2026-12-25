@@ -5,6 +5,7 @@ namespace App\ApiResource\User;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
 use App\State\Processor\User\ChangePasswordProcessor;
+use App\Validator\User\RateLimitedUserPasswordValidator;
 use Symfony\Component\Security\Core\Validator\Constraints as SecurityAssert;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -18,7 +19,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class ChangePassword
 {
     #[Assert\NotBlank]
-    #[SecurityAssert\UserPassword(message: 'user.change_password.old_password_invalid')]
+    #[SecurityAssert\UserPassword(message: 'user.change_password.old_password_invalid', service: RateLimitedUserPasswordValidator::class)]
     public string $oldPassword;
     #[Assert\NotBlank]
     #[Assert\Length(min: 8, max: 4096, minMessage: 'user.change_password.too_short')]

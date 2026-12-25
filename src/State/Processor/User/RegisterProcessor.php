@@ -12,6 +12,7 @@ use App\Entity\User\UserProfile;
 use App\Enum\User\RegistrationMethod;
 use App\Event\UserRegisteredEvent;
 use App\Exception\User\UserAlreadyLoggedException;
+use App\Repository\RefreshTokenRepository;
 use App\Service\User\RegistrationCampaign;
 use App\Service\User\RegistrationOriginRecorder;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,6 +54,7 @@ readonly class RegisterProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         private LocaleSwitcher $localeSwitcher,
         private RegistrationOriginRecorder $registrationOriginRecorder,
+        private RefreshTokenRepository $refreshTokenRepository,
     ) {
     }
 
@@ -95,8 +97,11 @@ readonly class RegisterProcessor implements ProcessorInterface
         $user->profile = $profile;
         $user->notificationPreference = $this->chosenEmailPreference($data);
 
-        $this->entityManager->persist($user);
-        $this->entityManager->flush();
+        $this->entityManager->wrapInTransaction(function () use ($user): void {
+            // A new account has no session: one left under its username is a previous owner's (#1578).
+            $this->refreshTokenRepository->deleteForUsername($user->username);
+            $this->entityManager->persist($user);
+        });
         $this->eventDispatcher->dispatch(new UserRegisteredEvent($user));
     }
 
