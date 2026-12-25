@@ -254,7 +254,7 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
 
         $this->applyCriteria($qb, $musician, $currentUser);
 
-        if ($this->hasPoint($musician)) {
+        if ($musician->hasPoint()) {
             $qb->addSelect(self::DISTANCE . ' as distance')
                 ->setParameter('point', $this->pointOf($musician))
                 ->orderBy('distance', 'ASC');
@@ -276,11 +276,6 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
         $this->applyCriteria($qb, $musician, $currentUser);
 
         return $qb->getQuery()->getOneOrNullResult() !== null;
-    }
-
-    private function hasPoint(MusicianSearch $musician): bool
-    {
-        return $musician->latitude && $musician->longitude;
     }
 
     private function pointOf(MusicianSearch $musician): string
@@ -324,7 +319,7 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
                 ->setParameter('language', json_encode($musician->language, JSON_THROW_ON_ERROR));
         }
 
-        if ($musician->radius !== null && $this->hasPoint($musician)) {
+        if ($musician->radius !== null && $musician->hasPoint()) {
             $qb->andWhere(self::DISTANCE . ' <= :radius')
                 ->setParameter('point', $this->pointOf($musician))
                 ->setParameter('radius', $musician->radius * 1000);

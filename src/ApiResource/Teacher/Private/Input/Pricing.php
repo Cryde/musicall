@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\ApiResource\Teacher\Private\Input;
 
+use App\Validator\IntegerColumn;
 use Symfony\Component\Validator\Constraints as Assert;
 
 class Pricing
@@ -17,5 +18,6 @@ class Pricing
 
     #[Assert\NotNull(message: 'profile.teacher.pricing.price_required')]
     #[Assert\PositiveOrZero(message: 'profile.teacher.pricing.price_positive')]
+    #[Assert\LessThanOrEqual(value: IntegerColumn::MAX, message: 'profile.teacher.pricing.price_too_high')]
     public ?int $price = null;
 }

@@ -60,6 +60,26 @@ class GalleryApproveTest extends ApiTestCase
         $this->assertNotNull($refreshedGallery->publicationDatetime);
     }
 
+    public function test_an_approved_gallery_always_has_a_slug(): void
+    {
+        $admin = UserFactory::new()->asAdminUser()->create();
+        $galleryId = GalleryFactory::new()->create([
+            'author' => $admin,
+            'status' => Gallery::STATUS_PENDING,
+            'title' => '???',
+            'slug' => 'brouillon',
+        ])->id;
+
+        $this->client->loginUser($admin);
+        $this->client->request('POST', '/api/admin/galleries/' . $galleryId . '/approve', [], [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+        ], '{}');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        static::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->assertSame('galerie', static::getContainer()->get(GalleryRepository::class)->find($galleryId)->slug);
+    }
+
     public function test_approve_gallery_with_no_admin(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();

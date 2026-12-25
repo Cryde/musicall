@@ -6,6 +6,7 @@ use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
 use App\State\Processor\BandSpace\AgendaEntryCreateProcessor;
+use App\Validator\BandSpace\Agenda\ValidEntryRange;
 use App\Validator\BandSpace\Agenda\ValidRecurrence;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
@@ -23,6 +24,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     name: 'api_band_space_agenda_entries_post',
     processor: AgendaEntryCreateProcessor::class,
 )]
+#[ValidEntryRange]
 #[ValidRecurrence]
 class AgendaEntryCreate
 {
@@ -54,7 +56,6 @@ class AgendaEntryCreate
     #[Context(denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => null])]
     public \DateTimeImmutable $eventDatetime;
 
-    #[Assert\GreaterThan(propertyPath: 'eventDatetime', message: 'band_space.agenda.end_before_start')]
     #[Context(denormalizationContext: [DateTimeNormalizer::FORMAT_KEY => null])]
     public ?\DateTimeImmutable $endDatetime = null;
 

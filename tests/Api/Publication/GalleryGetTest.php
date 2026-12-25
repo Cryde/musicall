@@ -8,8 +8,10 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\Publication\GalleryFactory;
 use App\Tests\Factory\Publication\GalleryImageFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
+
 
 
 #[ResetDatabase]
@@ -96,5 +98,36 @@ class GalleryGetTest extends ApiTestCase
             'type'              => '/errors/404',
             '@context' => '/api/contexts/Error',
         ]);
+    }
+
+    #[DataProvider('notOnline')]
+    public function test_a_gallery_that_is_not_online_is_not_found_by_its_slug_even_for_its_author(int $status): void
+    {
+        $author = UserFactory::new()->asBaseUser()->create();
+        GalleryFactory::createOne(['author' => $author, 'slug' => 'ma-galerie', 'status' => $status, 'publicationDatetime' => null]);
+
+        $this->client->loginUser($author);
+        $this->client->request('GET', '/api/galleries/ma-galerie');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Gallery inexistante',
+            'status' => 404,
+            'type' => '/errors/404',
+            'description' => 'Gallery inexistante',
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function notOnline(): iterable
+    {
+        yield 'draft' => [Gallery::STATUS_DRAFT];
+        yield 'pending' => [Gallery::STATUS_PENDING];
     }
 }

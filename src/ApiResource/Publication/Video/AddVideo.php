@@ -27,7 +27,7 @@ class AddVideo
     ])]
     public string $url;
     #[Assert\NotBlank]
-    #[Assert\Length(min: 3)]
+    #[Assert\Length(min: 3, max: 255, maxMessage: 'common.title.too_long')]
     public string $title;
     #[Assert\NotBlank]
     #[Assert\Length(min: 20)]

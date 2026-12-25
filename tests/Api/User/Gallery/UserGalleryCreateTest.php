@@ -61,6 +61,33 @@ class UserGalleryCreateTest extends ApiTestCase
         ]);
     }
 
+    public function test_a_gallery_slug_fits_its_column_whatever_its_title(): void
+    {
+        $galleryRepository = self::getContainer()->get(GalleryRepository::class);
+        $user = UserFactory::new()->asBaseUser()->create();
+        $title = str_repeat('œ', 200);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/user/galleries', [
+            'title' => $title,
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $galleries = $galleryRepository->findBy(['author' => $user]);
+        $this->assertCount(1, $galleries);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/UserGallery',
+            '@id' => '/api/user_galleries/' . $galleries[0]->id,
+            '@type' => 'UserGallery',
+            'id' => $galleries[0]->id,
+            'title' => $title,
+            'slug' => substr(str_repeat('oe', 200), 0, 255),
+            'status' => Gallery::STATUS_DRAFT,
+            'creation_datetime' => $galleries[0]->creationDatetime->format('c'),
+            'image_count' => 0,
+        ]);
+    }
+
     public function test_create_gallery_validation_error_empty_title(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();

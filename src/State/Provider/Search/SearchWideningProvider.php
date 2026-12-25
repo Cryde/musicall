@@ -42,7 +42,7 @@ readonly class SearchWideningProvider implements ProviderInterface
         $widening = new SearchWidening();
 
         // Only a search already bounded by a smaller radius can be widened by distance.
-        if ($search->radius !== null && $search->radius < SearchWidening::WIDER_RADIUS && $search->latitude && $search->longitude) {
+        if ($search->radius !== null && $search->radius < SearchWidening::WIDER_RADIUS && $search->hasPoint()) {
             $wider = clone $search;
             $wider->radius = SearchWidening::WIDER_RADIUS;
             $widening->widerRadius = $this->musicianAnnounceRepository->hasAnyByCriteria($wider, $user);

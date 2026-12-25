@@ -8,7 +8,6 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use App\Contracts\Metric\VotableInterface;
 use App\Contracts\Metric\ViewableInterface;
-use App\Contracts\SluggableEntityInterface;
 use App\Entity\Comment\CommentThread;
 use App\Entity\Image\PublicationCover;
 use App\Entity\Image\PublicationImage;
@@ -30,7 +29,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Index(columns: ['title', 'short_description', 'content'], flags: ['fulltext'])]
 #[ORM\UniqueConstraint(name: 'publication_translation_group_language_unique', columns: ['translation_group', 'language'])]
 #[ApiResource(operations: [])]
-class Publication implements ViewableInterface, VotableInterface, SluggableEntityInterface
+class Publication implements ViewableInterface, VotableInterface
 {
     final const ITEM = 'PUBLICATION_ITEM';
     final const LIST = 'PUBLICATION_LIST';

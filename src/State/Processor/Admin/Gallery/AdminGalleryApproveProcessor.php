@@ -11,7 +11,7 @@ use App\Entity\User;
 use App\Enum\Moderation\ModerationOutcome;
 use App\Event\GalleryModeratedEvent;
 use App\Repository\GalleryRepository;
-use App\Service\Publication\GallerySlug;
+use App\Service\Slugifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -26,7 +26,7 @@ readonly class AdminGalleryApproveProcessor implements ProcessorInterface
     public function __construct(
         private EntityManagerInterface $entityManager,
         private GalleryRepository $galleryRepository,
-        private GallerySlug $gallerySlug,
+        private Slugifier $slugifier,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
     ) {
@@ -44,7 +44,7 @@ readonly class AdminGalleryApproveProcessor implements ProcessorInterface
 
         $gallery->publicationDatetime = new \DateTime();
         $gallery->status = Gallery::STATUS_ONLINE;
-        $gallery->slug = $this->gallerySlug->create($gallery->title);
+        $gallery->slug = $this->slugifier->forGallery($gallery->title);
 
         $moderator = $this->security->getUser();
 

@@ -424,4 +424,22 @@ class UserPublicationGetCollectionTest extends ApiTestCase
         $this->assertSame($zebraPublication->id, $response['member'][1]['id']);
         $this->assertSame('Zebra Publication', $response['member'][1]['title']);
     }
+
+    public function test_get_collection_refuses_a_page_size_below_zero(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', '/api/user/publications?itemsPerPage=-1');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/400',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Limit should not be less than 0',
+            'status' => 400,
+            'type' => '/errors/400',
+            'description' => 'Limit should not be less than 0',
+        ]);
+    }
 }

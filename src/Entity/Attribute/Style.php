@@ -8,7 +8,6 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Contracts\SluggableEntityInterface;
 use App\Repository\Attribute\StyleRepository;
 use App\State\Provider\Attribute\ReferenceCollectionProvider;
 use DateTime;
@@ -34,7 +33,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         name: 'api_styles_get_collection',
     )
 ])]
-class Style implements SluggableEntityInterface
+class Style
 {
     #[ORM\Id]
     #[ORM\Column(type: Types::GUID, unique: true)]

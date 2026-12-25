@@ -17,6 +17,7 @@ use App\Repository\SocialAccountRepository;
 use App\Repository\UserRepository;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Procedure\BandSpace\AcceptPendingInvitationsProcedure;
+use App\Service\User\DisplayNameRules;
 use App\Service\User\RegistrationCampaign;
 use App\Service\User\RegistrationOriginRecorder;
 use Doctrine\ORM\EntityManagerInterface;
@@ -172,7 +173,7 @@ readonly class OAuthUserService
         $username = $baseUsername;
         $counter = 1;
 
-        while ($this->userRepository->findOneBy(['username' => $username]) !== null) {
+        while (DisplayNameRules::isReserved($username) || $this->userRepository->count(['username' => $username]) > 0) {
             $username = $baseUsername . $counter;
             $counter++;
         }

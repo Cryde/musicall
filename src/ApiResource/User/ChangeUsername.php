@@ -7,8 +7,8 @@ namespace App\ApiResource\User;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
 use App\State\Processor\User\ChangeUsernameProcessor;
+use App\Validator\User\Username;
 use App\Validator\User\UsernameChangeThrottle;
-use Symfony\Component\Validator\Constraints as Assert;
 
 #[Post(
     uriTemplate: '/users/change_username',
@@ -20,8 +20,6 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UsernameChangeThrottle]
 class ChangeUsername
 {
-    #[Assert\NotBlank(message: 'user.username.required')]
-    #[Assert\Regex(pattern: '/^[a-zA-Z0-9\._]+$/', message: 'user.username.invalid_characters')]
-    #[Assert\Length(min: 3, max: 40, minMessage: 'user.username.too_short', maxMessage: 'user.username.too_long')]
+    #[Username]
     public string $newUsername;
 }

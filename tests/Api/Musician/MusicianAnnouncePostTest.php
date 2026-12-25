@@ -12,7 +12,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Count;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\Range;
 use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Constraints\Unique;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -272,6 +275,121 @@ class MusicianAnnouncePostTest extends ApiTestCase
             'title' => 'An error occurred',
         ]);
         $this->assertCount(0, $musicianAnnounceRepository->findBy(['author' => $author]));
+    }
+
+    /** @return iterable<string, array{array<string, string>, string, string, string}> */
+    public static function invalidPlaces(): iterable
+    {
+        yield 'a latitude above 90' => [['latitude' => '90.1'], 'latitude', 'La latitude doit être comprise entre -90 et 90', Range::NOT_IN_RANGE_ERROR];
+        yield 'a latitude below -90' => [['latitude' => '-90.1'], 'latitude', 'La latitude doit être comprise entre -90 et 90', Range::NOT_IN_RANGE_ERROR];
+        yield 'a latitude that is not a number' => [['latitude' => 'au nord'], 'latitude', 'La latitude est invalide', Range::INVALID_CHARACTERS_ERROR];
+        yield 'a blank latitude' => [['latitude' => ''], 'latitude', 'Cette valeur ne doit pas être vide.', NotBlank::IS_BLANK_ERROR];
+        yield 'a latitude longer than its column' => [['latitude' => '50.' . str_repeat('1', 253)], 'latitude', 'La latitude est invalide', Length::TOO_LONG_ERROR];
+        yield 'a longitude above 180' => [['longitude' => '180.1'], 'longitude', 'La longitude doit être comprise entre -180 et 180', Range::NOT_IN_RANGE_ERROR];
+        yield 'a longitude below -180' => [['longitude' => '-180.1'], 'longitude', 'La longitude doit être comprise entre -180 et 180', Range::NOT_IN_RANGE_ERROR];
+        yield 'a longitude that is not a number' => [['longitude' => '4.35 est'], 'longitude', 'La longitude est invalide', Range::INVALID_CHARACTERS_ERROR];
+        yield 'a longitude longer than its column' => [['longitude' => '4.' . str_repeat('1', 254)], 'longitude', 'La longitude est invalide', Length::TOO_LONG_ERROR];
+        yield 'a city longer than its column' => [['location_name' => str_repeat('é', 256)], 'location_name', 'Le nom de la ville ne peut pas dépasser 255 caractères', Length::TOO_LONG_ERROR];
+    }
+
+    /** @param array<string, string> $place */
+    #[DataProvider('invalidPlaces')]
+    public function test_post_with_an_invalid_place_is_refused(array $place, string $propertyPath, string $message, string $code): void
+    {
+        $musicianAnnounceRepository = self::getContainer()->get(MusicianAnnounceRepository::class);
+        $author = UserFactory::new()->asBaseUser()->create();
+        $style = StyleFactory::new()->asRock()->create();
+        $instrument = InstrumentFactory::new()->asDrum()->create();
+
+        $this->client->loginUser($author);
+        $this->client->jsonRequest('POST', '/api/musician_announces', $place + [
+            'type'          => 1,
+            'instrument'    => '/api/instruments/' . $instrument->id,
+            'styles'        => ['/api/styles/' . $style->id],
+            'location_name' => 'Brussels',
+            'longitude'     => '4.3517103',
+            'latitude'      => '50.8503396',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . $code,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => $propertyPath, 'message' => $message, 'code' => $code],
+            ],
+            'detail' => $propertyPath . ': ' . $message,
+            'description' => $propertyPath . ': ' . $message,
+            'type' => '/validation_errors/' . $code,
+            'title' => 'An error occurred',
+        ]);
+        $this->assertCount(0, $musicianAnnounceRepository->findBy(['author' => $author]));
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function edgesOfTheMap(): iterable
+    {
+        yield 'latitude and longitude zero' => ['0', '0', 'Golfe de Guinée'];
+        yield 'the north pole, on the last meridian' => ['90', '180', 'Pôle Nord'];
+        yield 'the south pole, on the last meridian' => ['-90', '-180', 'Pôle Sud'];
+        // What a phone and a browser write for a point a few centimetres from the equator.
+        yield 'an exponent' => ['1e-7', '1.0E-7', str_repeat('é', 255)];
+    }
+
+    #[DataProvider('edgesOfTheMap')]
+    public function test_post_at_the_edges_of_the_map_keeps_the_place(string $latitude, string $longitude, string $city): void
+    {
+        $musicianAnnounceRepository = self::getContainer()->get(MusicianAnnounceRepository::class);
+        $author = UserFactory::new()->asBaseUser()->create();
+        $style = StyleFactory::new()->asRock()->create();
+        $instrument = InstrumentFactory::new()->asDrum()->create();
+
+        $this->client->loginUser($author);
+        $this->client->jsonRequest('POST', '/api/musician_announces', [
+            'type'          => 1,
+            'instrument'    => '/api/instruments/' . $instrument->id,
+            'styles'        => ['/api/styles/' . $style->id],
+            'location_name' => $city,
+            'longitude'     => $longitude,
+            'latitude'      => $latitude,
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $result = $musicianAnnounceRepository->findBy(['author' => $author]);
+        $this->assertCount(1, $result);
+        $createdAnnounce = $result[0];
+        $this->assertSame([$latitude, $longitude], [$createdAnnounce->latitude, $createdAnnounce->longitude]);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/MusicianAnnounce',
+            '@id' => '/api/musician_announces/' . $createdAnnounce->id,
+            '@type' => 'MusicianAnnounce',
+            'id' => $createdAnnounce->id,
+            'creation_datetime' => $createdAnnounce->creationDatetime->format('c'),
+            'type' => 1,
+            'instrument' => [
+                '@type' => 'Instrument',
+                'id' => $instrument->id,
+                'musician_name' => 'Batteur',
+            ],
+            'styles' => [
+                [
+                    '@type' => 'Style',
+                    'id' => $style->id,
+                    'name' => 'Rock',
+                ],
+            ],
+            'location_name' => $city,
+            'languages' => ['fr'],
+            'author' => [
+                '@type' => 'Author',
+                'id' => $author->id,
+                'username' => $author->username,
+                'display_name' => $author->username,
+                'has_musician_profile' => false,
+            ],
+        ]);
     }
 
     public function test_post_not_logged_in(): void

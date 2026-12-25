@@ -22,8 +22,9 @@ when@prod:
             enable_logs: true
             # A 4xx is the API doing its job, not an error (#1391): each one is counted in Sentry Logs
             # instead, on the `http` channel. Matched with is_a(), so a parent covers its subclasses.
-            # HttpException stays out (a 502 when Gotenberg is down), and so does the Serializer
-            # ExceptionInterface (mapped to 400, but a broken output normalizer throws it too).
+            # HttpException stays out (a 502 when Gotenberg is down), and so do the Serializer
+            # ExceptionInterface and API Platform's InvalidArgumentException (mapped to 400, but a broken
+            # output normalizer throws the first too, and an IRI that cannot be built the second).
             # Kept in sync with exception_to_status by SentryIgnoreExceptionsDriftTest.
             ignore_exceptions:
                 - 'Symfony\Component\ErrorHandler\Error\FatalError'

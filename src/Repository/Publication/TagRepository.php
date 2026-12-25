@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository\Publication;
 
+use App\Entity\Publication;
 use App\Entity\Publication\Tag;
 use DateTime;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -65,9 +66,9 @@ class TagRepository extends ServiceEntityRepository
     }
 
     /**
-     * Top N tags ranked by associated-publication count DESC then label ASC. Returned
+     * Top N tags ranked by online publication count DESC then label ASC. Returned
      * `Tag` instances are unmanaged read-only views (see `findAllWithPublicationCount`).
-     * Tags with zero publications are excluded.
+     * Tags with no online publication are excluded.
      *
      * @return array<int, array{tag: Tag, count: int}>
      */
@@ -79,11 +80,13 @@ class TagRepository extends ServiceEntityRepository
                 'SELECT t.id, t.label, t.slug, t.creation_datetime, COUNT(mpt.tag_id) AS cnt
                  FROM tag t
                  INNER JOIN map_publication_tag mpt ON mpt.tag_id = t.id
+                 INNER JOIN publication p ON p.id = mpt.publication_id
+                 WHERE p.status = :online
                  GROUP BY t.id, t.label, t.slug, t.creation_datetime
                  ORDER BY cnt DESC, t.label ASC
                  LIMIT :lim',
-                ['lim' => $limit],
-                ['lim' => ParameterType::INTEGER],
+                ['online' => Publication::STATUS_ONLINE, 'lim' => $limit],
+                ['online' => ParameterType::INTEGER, 'lim' => ParameterType::INTEGER],
             );
 
         return array_map(static function (array $row): array {

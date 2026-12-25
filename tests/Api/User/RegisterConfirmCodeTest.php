@@ -80,6 +80,30 @@ class RegisterConfirmCodeTest extends ApiTestCase
         $this->assertEmailAddressContains($email, 'To', 'user@email.com');
     }
 
+    /** An account created before the sign-up refused such addresses: no email can be sent to it. */
+    public function test_a_welcome_email_that_fails_to_leave_does_not_fail_the_confirmation(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create([
+            'confirmationDatetime' => null,
+            'email' => 'jean..dupont@gmail.com',
+        ]);
+        EmailVerificationCodeFactory::createOne([
+            'user' => $user,
+            'hashedCode' => $this->hashCode('123456'),
+        ]);
+
+        $this->client->jsonRequest('POST', '/api/email/verify/check', [
+            'email' => 'jean..dupont@gmail.com',
+            'code' => '123456',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertEmailCount(0);
+        static::getContainer()->get(EntityManagerInterface::class)->clear();
+        $this->assertNotNull(static::getContainer()->get(UserRepository::class)->find($user->id)->confirmationDatetime);
+    }
+
     /** A password sign-up joins the bands its email was invited to once that email is confirmed (#1353). */
     public function test_confirming_an_invited_email_joins_the_band(): void
     {

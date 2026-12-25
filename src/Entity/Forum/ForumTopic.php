@@ -2,7 +2,6 @@
 
 namespace App\Entity\Forum;
 
-use App\Contracts\SluggableEntityInterface;
 use App\Entity\User;
 use App\Repository\Forum\ForumTopicRepository;
 use DateTime;
@@ -13,7 +12,7 @@ use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
 
 #[ORM\Entity(repositoryClass: ForumTopicRepository::class)]
 #[ORM\Index(name: 'idx_forum_topic_title_ft', columns: ['title'], flags: ['FULLTEXT'])]
-class ForumTopic implements SluggableEntityInterface
+class ForumTopic
 {
     final const TYPE_TOPIC_DEFAULT = 0;
     final const TYPE_TOPIC_PINNED = 1;

@@ -14,6 +14,7 @@ use App\State\Processor\BandSpace\File\BandSpaceFileTagDeleteProcessor;
 use App\State\Processor\BandSpace\File\BandSpaceFileTagUpdateProcessor;
 use App\State\Provider\BandSpace\File\BandSpaceFileTagCollectionProvider;
 use App\State\Provider\BandSpace\File\BandSpaceFileTagItemProvider;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ApiResource(
     shortName: 'BandSpaceFileTag',
@@ -75,6 +76,8 @@ class BandSpaceFileTagResource
     #[ApiProperty(identifier: true)]
     public string $bandSpaceId;
 
+    // Trimmed before it is stored, hence the normalizer
+    #[Assert\Length(max: 255, normalizer: 'trim', maxMessage: 'common.name.too_long')]
     public string $name;
     public ?string $colorHex = null;
     public int $fileCount = 0;

@@ -33,16 +33,16 @@ readonly class GalleryProvider implements ProviderInterface
      */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): array|null|object
     {
-        $gallery = $this->galleryRepository->findOneBy(['slug' => $uriVariables['slug']]);
-        if (!$gallery instanceof \App\Entity\Gallery) {
+        // One that is not online is read by its author at /user/galleries/{id}/preview.
+        $gallery = $this->galleryRepository->findOneBy(['slug' => $uriVariables['slug'], 'status' => Gallery::STATUS_ONLINE]);
+        if (!$gallery instanceof Gallery) {
             throw new PublicationNotFoundException('publication.gallery.not_found');
         }
-        if ($gallery->status === Gallery::STATUS_ONLINE) {
-            /** @var User $user */
-            $user = $this->security->getUser();
-            if (($request = $this->requestStack->getCurrentRequest()) instanceof Request) {
-                $this->viewProcedure->process($gallery, $request, $user);
-            }
+
+        /** @var User $user */
+        $user = $this->security->getUser();
+        if (($request = $this->requestStack->getCurrentRequest()) instanceof Request) {
+            $this->viewProcedure->process($gallery, $request, $user);
         }
 
         return $this->galleryBuilder->buildFromEntity($gallery);

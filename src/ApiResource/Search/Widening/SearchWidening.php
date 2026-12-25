@@ -12,6 +12,8 @@ use App\Entity\Attribute\Style as StyleEntity;
 use App\Entity\Musician\MusicianAnnounce;
 use App\State\ParameterProvider\UuidLinkParameterProvider;
 use App\State\Provider\Search\SearchWideningProvider;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -50,8 +52,16 @@ use Symfony\Component\Validator\Constraints as Assert;
                 'not_found_message' => 'search.style.not_found',
             ],
         ),
-        'latitude' => new QueryParameter(key: 'latitude', schema: ['type' => 'number', 'format' => 'float']),
-        'longitude' => new QueryParameter(key: 'longitude', schema: ['type' => 'number', 'format' => 'float']),
+        'latitude' => new QueryParameter(
+            key: 'latitude',
+            schema: ['type' => 'number', 'format' => 'float'],
+            constraints: [new Latitude()],
+        ),
+        'longitude' => new QueryParameter(
+            key: 'longitude',
+            schema: ['type' => 'number', 'format' => 'float'],
+            constraints: [new Longitude()],
+        ),
         'radius' => new QueryParameter(
             key: 'radius',
             schema: ['type' => 'integer', 'minimum' => 1, 'maximum' => 500],

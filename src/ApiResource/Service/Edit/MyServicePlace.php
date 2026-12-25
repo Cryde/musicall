@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\ApiResource\Service\Edit;
 
 use App\Enum\Service\ServicePlaceType;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /** A place, as its owner edits it: with the address the page never shows. */
@@ -23,10 +25,10 @@ class MyServicePlace
     #[Assert\Length(max: 100)]
     public ?string $country = null;
 
-    #[Assert\Range(min: -90, max: 90)]
+    #[Latitude]
     public ?float $latitude = null;
 
-    #[Assert\Range(min: -180, max: 180)]
+    #[Longitude]
     public ?float $longitude = null;
 
     /** In km, how far the member travels for `at_client_place`. */

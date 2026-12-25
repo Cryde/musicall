@@ -17,7 +17,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class UserPublicationCreate
 {
     #[Assert\NotBlank(message: 'publication.title_required')]
-    #[Assert\Length(min: 3, minMessage: 'publication.title_too_short')]
+    #[Assert\Length(min: 3, max: 255, minMessage: 'publication.title_too_short', maxMessage: 'common.title.too_long')]
     public string $title;
 
     #[Assert\NotBlank(message: 'publication.category_required')]

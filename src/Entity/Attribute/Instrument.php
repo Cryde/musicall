@@ -8,7 +8,6 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Contracts\SluggableEntityInterface;
 use App\Repository\Attribute\InstrumentRepository;
 use App\State\Provider\Attribute\ReferenceCollectionProvider;
 use DateTime;
@@ -34,7 +33,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         name: 'api_instruments_get_collection',
     ),
 ])]
-class Instrument implements SluggableEntityInterface
+class Instrument
 {
     #[ORM\Id]
     #[ORM\Column(type: Types::GUID, unique: true)]

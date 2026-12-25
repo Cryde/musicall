@@ -8,7 +8,7 @@ use App\ApiResource\User\Gallery\UserGalleryCreate;
 use App\Entity\Gallery;
 use App\Entity\User;
 use App\Service\Builder\User\Gallery\UserGalleryBuilder;
-use App\Service\Publication\GallerySlug;
+use App\Service\Slugifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 
@@ -21,7 +21,7 @@ readonly class UserGalleryCreateProcessor implements ProcessorInterface
         private Security $security,
         private EntityManagerInterface $entityManager,
         private UserGalleryBuilder $userGalleryBuilder,
-        private GallerySlug $gallerySlug,
+        private Slugifier $slugifier,
     ) {
     }
 
@@ -35,7 +35,7 @@ readonly class UserGalleryCreateProcessor implements ProcessorInterface
         $gallery->title = $data->title;
         $gallery->author = $user;
         $gallery->status = Gallery::STATUS_DRAFT;
-        $gallery->slug = $this->gallerySlug->create($data->title . ' ' .uniqid('', true));
+        $gallery->slug = $this->slugifier->forGallery($data->title . ' ' . uniqid('', true));
 
         $this->entityManager->persist($gallery);
         $this->entityManager->flush();

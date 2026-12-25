@@ -46,6 +46,7 @@ class UserPublicationEdit
     #[ApiProperty(identifier: true)]
     public int $id;
 
+    #[Assert\Length(max: 255, maxMessage: 'common.title.too_long')]
     public string $title;
 
     public string $slug;

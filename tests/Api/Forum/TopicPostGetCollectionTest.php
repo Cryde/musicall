@@ -13,6 +13,8 @@ use App\Tests\Factory\Forum\ForumTopicFactory;
 use App\Tests\Factory\Metric\VoteCacheFactory;
 use App\Tests\Factory\Metric\VoteFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -540,6 +542,38 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'totalItems' => 3,
         ]);
         $this->assertNoQueryReadsTable('user_profile', 'A poster profile must come with the page, never in a query of its own');
+    }
+
+    #[DataProvider('pagesOutOfRange')]
+    public function test_get_collection_refuses_a_page_out_of_range(string $page, string $detail): void
+    {
+        $forum = ForumFactory::createOne(['forumCategory' => ForumCategoryFactory::createOne(), 'slug' => 'test-forum']);
+        ForumTopicFactory::createOne(['forum' => $forum, 'slug' => 'test-topic']);
+
+        $this->client->request('GET', '/api/forums/topics/test-topic/posts?page=' . $page);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/400',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => $detail,
+            'status' => 400,
+            'type' => '/errors/400',
+            'description' => $detail,
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function pagesOutOfRange(): iterable
+    {
+        yield 'zero' => ['0', 'Page should not be less than 1'];
+        yield 'negative' => ['-1', 'Page should not be less than 1'];
+        yield 'not a number' => ['deux', 'Page should not be less than 1'];
+        yield 'too large' => ['9223372036854775807', 'Page parameter is too large.'];
     }
 
     /**

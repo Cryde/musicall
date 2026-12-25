@@ -139,6 +139,31 @@ class UserSearchTest extends ApiTestCase
         ]);
     }
 
+    public function test_users_search_without_a_term(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->request('GET', '/api/users/search');
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'search',
+                    'message' => 'Saisis un terme de recherche',
+                    'code' => 'ad32d13f-c3d4-423b-909a-857b961eb720',
+                ],
+            ],
+            'detail' => 'search: Saisis un terme de recherche',
+            'description' => 'search: Saisis un terme de recherche',
+            'type' => '/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            'title' => 'An error occurred',
+        ]);
+    }
+
     public function test_search_not_logged(): void
     {
         $this->client->request('GET', '/api/users/search?search=test');

@@ -334,6 +334,21 @@ class HomeControllerTest extends WebTestCase
         $this->assertResponseRedirects('http://localhost/cours/old-slug-we-care');
     }
 
+    public function test_old_course_redirect_with_an_unknown_id_is_a_404(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/cours/123456/we-dont-care', server: ['HTTP_ACCEPT' => 'application/json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertSame([
+            'type' => 'https://tools.ietf.org/html/rfc2616#section-10',
+            'title' => 'An error occurred',
+            'status' => 404,
+            'detail' => 'Not Found',
+        ], json_decode((string) $client->getResponse()->getContent(), true));
+    }
+
     /** The musician page folded into the profile (#1317): old links and crawlers land on its « Médias » view. */
     public function test_the_musician_page_redirects_to_the_profile_media(): void
     {

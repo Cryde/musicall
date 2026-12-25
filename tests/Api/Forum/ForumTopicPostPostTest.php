@@ -152,6 +152,59 @@ class ForumTopicPostPostTest extends ApiTestCase
         $this->assertSame([], $forumTopicRepository->findRecentlyActive('fr', 3));
     }
 
+    public function test_a_title_with_no_letter_nor_digit_gives_a_topic_with_a_slug(): void
+    {
+        $forumTopicRepository = static::getContainer()->get(ForumTopicRepository::class);
+        $user = UserFactory::new()->asBaseUser()->create();
+        $category = ForumCategoryFactory::new(['position' => 1, 'title' => 'General'])->create();
+        $forum = ForumFactory::new(['forumCategory' => $category, 'slug' => 'presentations'])->create();
+        $userId = $user->id;
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/forum/topic/post',
+            [
+                'title' => '???',
+                'message' => 'test content for new topic',
+                'forum' => '/api/forum/presentations',
+            ],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseIsSuccessful();
+        $topics = $forumTopicRepository->findBy(['forum' => $forum]);
+        $this->assertCount(1, $topics);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ForumTopic',
+            '@id' => '/api/forum_topics/sujet',
+            '@type' => 'ForumTopic',
+            'id' => $topics[0]->id,
+            'title' => '???',
+            'slug' => 'sujet',
+            'type' => 0,
+            'is_locked' => false,
+            'is_resolved' => false,
+            'is_pinned' => false,
+            'last_post' => [
+                '@type' => 'ForumPost',
+                'id' => $topics[0]->lastPost->id,
+                'creation_datetime' => $topics[0]->lastPost->creationDatetime->format('c'),
+                'creator' => [
+                    '@type' => 'User',
+                    'id' => $userId,
+                    'username' => 'base_admin',
+                    'display_name' => 'base_admin',
+                ],
+            ],
+            'creation_datetime' => $topics[0]->creationDatetime->format('c'),
+            'author' => [
+                '@type' => 'User',
+                'id' => $userId,
+                'username' => 'base_admin',
+                'display_name' => 'base_admin',
+            ],
+            'post_number' => 1,
+        ]);
+    }
+
     public function test_post_topic_validation(): void
     {
         $forumTopicRepository =  static::getContainer()->get(ForumTopicRepository::class);

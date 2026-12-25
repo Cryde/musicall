@@ -11,6 +11,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\BandSpace\Agenda\ValidRecurrence;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Date;
 use Symfony\Component\Validator\Constraints\Type;
@@ -253,13 +254,7 @@ class AgendaEntryCreateTest extends ApiTestCase
         ]);
     }
 
-    /**
-     * Assert\GreaterThan only parses a value into a date when the value under validation already is
-     * one. While both fields were strings it fell through to PHP's `>` and sorted them character by
-     * character, which works only when both carry the same offset: 10:00Z sorts after 09:00-05:00 and
-     * is four hours before it, so this payload was accepted and the entry stored ending before it
-     * began. The fields are real datetimes now, so the constraint compares instants.
-     */
+    /** The two are compared as instants: as text, 10:00Z sorts after 09:00-05:00 and is four hours before it. */
     public function test_create_agenda_entry_rejects_an_end_before_the_start_across_two_offsets(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
@@ -633,6 +628,106 @@ class AgendaEntryCreateTest extends ApiTestCase
         $this->assertCount(0, $repo->findByBandSpace($bandSpace));
     }
 
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function yearsItsColumnDoesNotHold(): iterable
+    {
+        yield 'the start' => [['eventDatetime' => '+020226-12-24T19:00:00.000Z'], 'event_datetime'];
+        yield 'the start of an all day entry' => [['eventDatetime' => '+020226-12-24T00:00:00+01:00', 'isAllDay' => true], 'event_datetime'];
+        yield 'the start of a series' => [
+            ['eventDatetime' => '+020226-12-24T19:00:00.000Z', 'recurrenceFrequency' => 'weekly', 'recurrenceUntilDate' => '2026-12-31'],
+            'event_datetime',
+        ];
+        yield 'the start, after the end' => [
+            ['eventDatetime' => '+010000-01-01T20:00:00Z', 'endDatetime' => '2026-12-24T21:00:00Z'],
+            'event_datetime',
+        ];
+        yield 'year 0' => [['eventDatetime' => '0000-12-24T19:00:00Z'], 'event_datetime'];
+        yield 'a series from year 0' => [
+            ['eventDatetime' => '0000-12-24T19:00:00Z', 'recurrenceFrequency' => 'daily', 'recurrenceUntilDate' => '2026-12-31'],
+            'event_datetime',
+        ];
+        yield 'before year 0' => [['eventDatetime' => '-000001-12-24T19:00:00Z'], 'event_datetime'];
+        yield 'the year 10000 once in UTC' => [['eventDatetime' => '9999-12-31T23:30:00-05:00'], 'event_datetime'];
+        yield 'an all day entry on the first day of the year 10000' => [['eventDatetime' => '+010000-01-01T00:00:00+14:00', 'isAllDay' => true], 'event_datetime'];
+        yield 'the end' => [['eventDatetime' => '2026-12-24T19:00:00Z', 'endDatetime' => '+020226-12-24T21:00:00.000Z'], 'end_datetime'];
+    }
+
+    /** @param array<string, mixed> $fields */
+    #[DataProvider('yearsItsColumnDoesNotHold')]
+    public function test_create_refuses_a_year_its_column_does_not_hold(array $fields, string $refusedField): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/agenda-entries',
+            ['title' => 'Répétition générale', ...$fields],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => $refusedField,
+                    'message' => 'L\'année doit être comprise entre 1 et 9999',
+                    'code' => 'music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+                ],
+            ],
+            'detail' => $refusedField . ': L\'année doit être comprise entre 1 et 9999',
+            'description' => $refusedField . ': L\'année doit être comprise entre 1 et 9999',
+            'type' => '/validation_errors/music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+            'title' => 'An error occurred',
+        ]);
+        $this->assertSame([], self::getContainer()->get(AgendaEntryRepository::class)->findByBandSpace($bandSpace));
+    }
+
+    public function test_create_accepts_the_last_day_its_column_holds(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/agenda-entries',
+            ['title' => 'Le dernier concert', 'eventDatetime' => '9999-12-31T20:00:00Z', 'endDatetime' => '9999-12-31T23:59:59Z'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $entry = self::getContainer()->get(AgendaEntryRepository::class)->findByBandSpace($bandSpace)[0];
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AgendaEntry',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/agenda-entries/' . $entry->id,
+            '@type' => 'AgendaEntry',
+            'id' => $entry->id,
+            'band_space_id' => $bandSpace->id,
+            'title' => 'Le dernier concert',
+            'description' => null,
+            'location' => null,
+            'event_datetime' => '9999-12-31T20:00:00+00:00',
+            'end_datetime' => '9999-12-31T23:59:59+00:00',
+            'is_all_day' => false,
+            'ask_availability' => true,
+            'recurrence_frequency' => null,
+            'recurrence_until_date' => null,
+            'recurrence_monthly_mode' => null,
+            'creator_id' => $user->id,
+            'creator_username' => $user->username,
+            'creator_display_name' => $user->username,
+            'creation_datetime' => $entry->creationDatetime->format(\DateTimeInterface::ATOM),
+        ]);
+    }
+
     public function test_create_weekly_recurrence(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
@@ -806,6 +901,39 @@ class AgendaEntryCreateTest extends ApiTestCase
             'type' => '/validation_errors/' . ValidRecurrence::MISSING_UNTIL_CODE,
             'title' => 'An error occurred',
             'description' => 'recurrence_until_date: Indique une date de fin de récurrence.',
+        ]);
+    }
+
+    public function test_create_recurrence_without_an_event_datetime_names_the_missing_date(): void
+    {
+        $member = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::createOne();
+        BandSpaceMembershipFactory::createOne(['bandSpace' => $bandSpace, 'user' => $member]);
+
+        $this->client->loginUser($member);
+        $this->client->jsonRequest('POST', '/api/band_spaces/' . $bandSpace->id . '/agenda-entries', [
+            'title' => 'Répétition',
+            'recurrence_frequency' => 'weekly',
+            'recurrence_until_date' => '2027-01-31',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'event_datetime',
+                    'message' => 'Indique une date et heure',
+                    'code' => 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+                ],
+            ],
+            'detail' => 'event_datetime: Indique une date et heure',
+            'description' => 'event_datetime: Indique une date et heure',
+            'type' => '/validation_errors/c1051bb4-d103-4f74-8988-acbcafc7fdc3',
+            'title' => 'An error occurred',
         ]);
     }
 

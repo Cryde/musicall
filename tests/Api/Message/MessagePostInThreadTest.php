@@ -188,4 +188,31 @@ class MessagePostInThreadTest extends ApiTestCase
             '@context' => '/api/contexts/ConstraintViolation',
         ]);
     }
+
+    public function test_post_message_without_a_thread(): void
+    {
+        $this->client->loginUser(UserFactory::new()->asBaseUser()->create());
+        $this->client->jsonRequest('POST', '/api/messages', [
+            'content' => 'Bonjour',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'thread',
+                    'message' => 'Cette valeur ne doit pas être nulle.',
+                    'code' => 'ad32d13f-c3d4-423b-909a-857b961eb720',
+                ],
+            ],
+            'detail' => 'thread: Cette valeur ne doit pas être nulle.',
+            'description' => 'thread: Cette valeur ne doit pas être nulle.',
+            'type' => '/validation_errors/ad32d13f-c3d4-423b-909a-857b961eb720',
+            'title' => 'An error occurred',
+        ]);
+    }
 }

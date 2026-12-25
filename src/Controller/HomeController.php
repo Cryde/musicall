@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Entity\Publication;
 use App\Http\MobileAppStore;
 use App\Locale\BrowserLocaleRedirect;
 use App\Locale\LocalizedPath;
@@ -32,6 +33,9 @@ class HomeController extends AbstractController
     public function oldCourseRedirect(int $id, string $slug, PublicationRepository $publicationRepository): RedirectResponse
     {
         $course = $publicationRepository->findOldCourseByOldId($id);
+        if (!$course instanceof Publication) {
+            throw $this->createNotFoundException();
+        }
         $url = $this->generateUrl('app_homepage', [], UrlGeneratorInterface::ABSOLUTE_URL) . 'cours/' . $course->slug;
 
         return $this->redirect($url, Response::HTTP_MOVED_PERMANENTLY);

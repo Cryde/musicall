@@ -71,7 +71,8 @@ final class DisplayNameRules
         };
     }
 
-    private static function isReserved(string $name): bool
+    /** A name of the site itself, whatever its case. */
+    public static function isReserved(string $name): bool
     {
         return array_any(self::RESERVED_NAMES, static fn (string $reserved): bool => mb_strtolower($reserved) === mb_strtolower($name));
     }

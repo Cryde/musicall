@@ -22,6 +22,7 @@ use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Type;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -445,6 +446,53 @@ class AgendaEntryUpdateTest extends ApiTestCase
             'title' => 'An error occurred',
             '@context' => '/api/contexts/ConstraintViolation',
             'description' => 'end_datetime: La fin doit être postérieure au début',
+        ]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function datetimeFields(): iterable
+    {
+        yield 'the start' => ['event_datetime'];
+        yield 'the end' => ['end_datetime'];
+    }
+
+    #[DataProvider('datetimeFields')]
+    public function test_update_refuses_a_year_its_column_does_not_hold(string $field): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $entry = AgendaEntryFactory::new([
+            'bandSpace' => $bandSpace,
+            'creator' => $user,
+            'eventDatetime' => new DateTimeImmutable('2026-06-15 20:00:00', new DateTimeZone('UTC')),
+        ])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PATCH',
+            '/api/band_spaces/' . $bandSpace->id . '/agenda-entries/' . $entry->id,
+            [$field => '+020226-12-24T19:00:00.000Z'],
+            ['CONTENT_TYPE' => 'application/merge-patch+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => $field,
+                    'message' => 'L\'année doit être comprise entre 1 et 9999',
+                    'code' => 'music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+                ],
+            ],
+            'detail' => $field . ': L\'année doit être comprise entre 1 et 9999',
+            'description' => $field . ': L\'année doit être comprise entre 1 et 9999',
+            'type' => '/validation_errors/music_all_3546ec8a-26ac-47e7-9b09-a12e7ed0d4eb',
+            'title' => 'An error occurred',
         ]);
     }
 

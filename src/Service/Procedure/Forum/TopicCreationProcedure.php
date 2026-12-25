@@ -38,7 +38,7 @@ class TopicCreationProcedure
         // Create the topic
         $topic = $this->forumTopicBuilder->build($forum, $user, $title);
         $topic->postNumber = 1;
-        $topic->slug = $this->slugifier->create($topic, 'title');
+        $topic->slug = $this->slugifier->forTopic($title);
         $this->entityManager->persist($topic);
         // create the first post related to the topic
         $post = new ForumPost();

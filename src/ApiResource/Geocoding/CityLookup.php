@@ -10,6 +10,8 @@ use ApiPlatform\Metadata\QueryParameter;
 use App\Service\Geocoding\City;
 use App\State\Provider\Geocoding\CityReverseProvider;
 use App\State\Provider\Geocoding\CitySearchProvider;
+use App\Validator\Geocoding\Latitude;
+use App\Validator\Geocoding\Longitude;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -60,7 +62,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             constraints: [new Assert\Sequentially([
                 new Assert\NotBlank(message: 'geocoding.latitude.required'),
                 new Assert\Regex(pattern: self::COORDINATE_PATTERN, message: 'geocoding.latitude.invalid'),
-                new Assert\Range(min: -90, max: 90, notInRangeMessage: 'geocoding.latitude.out_of_range'),
+                new Latitude(),
             ])],
         ),
         'longitude' => new QueryParameter(
@@ -69,7 +71,7 @@ use Symfony\Component\Validator\Constraints as Assert;
             constraints: [new Assert\Sequentially([
                 new Assert\NotBlank(message: 'geocoding.longitude.required'),
                 new Assert\Regex(pattern: self::COORDINATE_PATTERN, message: 'geocoding.longitude.invalid'),
-                new Assert\Range(min: -180, max: 180, notInRangeMessage: 'geocoding.longitude.out_of_range'),
+                new Longitude(),
             ])],
         ),
     ],

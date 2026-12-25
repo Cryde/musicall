@@ -12,7 +12,7 @@ use App\Enum\Moderation\ModerationOutcome;
 use App\Event\PublicationModeratedEvent;
 use App\Repository\PublicationRepository;
 use App\Service\Builder\CommentThreadDirector;
-use App\Service\Publication\PublicationSlug;
+use App\Service\Slugifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -27,7 +27,7 @@ readonly class AdminPublicationApproveProcessor implements ProcessorInterface
     public function __construct(
         private EntityManagerInterface $entityManager,
         private PublicationRepository $publicationRepository,
-        private PublicationSlug $publicationSlug,
+        private Slugifier $slugifier,
         private CommentThreadDirector $commentThreadDirector,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
@@ -50,7 +50,7 @@ readonly class AdminPublicationApproveProcessor implements ProcessorInterface
         $publication->thread = $commentThread;
         $publication->publicationDatetime = new \DateTime();
         $publication->status = Publication::STATUS_ONLINE;
-        $publication->slug = $this->publicationSlug->create($publication->title);
+        $publication->slug = $this->slugifier->forPublication($publication->title);
 
         $moderator = $this->security->getUser();
 

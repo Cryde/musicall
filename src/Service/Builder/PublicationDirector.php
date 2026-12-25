@@ -8,14 +8,14 @@ use App\Entity\PublicationSubCategory;
 use App\Entity\User;
 use App\Repository\PublicationSubCategoryRepository;
 use App\Service\Google\YoutubeUrlHelper;
-use App\Service\Publication\PublicationSlug;
+use App\Service\Slugifier;
 
 class PublicationDirector
 {
     public function __construct(
         private readonly YoutubeUrlHelper                 $youtubeUrlHelper,
         private readonly PublicationSubCategoryRepository $publicationSubCategoryRepository,
-        private readonly PublicationSlug                  $publicationSlug
+        private readonly Slugifier                        $slugifier
     ) {
     }
 
@@ -26,7 +26,7 @@ class PublicationDirector
         $publication->title = $title;
         $publication->subCategory = $category;
         $publication->author = $author;
-        $publication->slug = $this->publicationSlug->createForDraft($title);
+        $publication->slug = $this->slugifier->forPublicationDraft($title);
         $publication->status = Publication::STATUS_DRAFT;
         $publication->assignType(Publication::TYPE_TEXT);
 
@@ -53,7 +53,7 @@ class PublicationDirector
         $publication->author = $user;
         $publication->assignType(Publication::TYPE_VIDEO);
         $publication->publicationDatetime = new \DateTime();
-        $publication->slug = $this->publicationSlug->create('v-' . $addVideo->title);
+        $publication->slug = $this->slugifier->forPublication('v-' . $addVideo->title);
 
         return $publication;
     }

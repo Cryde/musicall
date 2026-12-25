@@ -14,7 +14,9 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\BandSpaceNoteFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Enum\BandSpace\MembershipStatus;
+use App\Validator\BandSpace\ListPosition;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\LessThanOrEqual;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -1147,6 +1149,37 @@ class BandSpaceNoteUpdateTest extends ApiTestCase
             'detail' => 'position: La position doit être positive ou zéro',
             'description' => 'position: La position doit être positive ou zéro',
             'type' => '/validation_errors/ea4e51d1-3342-48bd-87f1-9e672cd90cad',
+            'title' => 'An error occurred',
+        ]);
+    }
+
+    public function test_update_position_too_high(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'title' => 'My Note', 'position' => 0])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PATCH',
+            '/api/band_spaces/' . $bandSpace->id . '/notes/' . $note->id,
+            ['position' => ListPosition::MAX + 1],
+            ['CONTENT_TYPE' => 'application/merge-patch+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . LessThanOrEqual::TOO_HIGH_ERROR,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => 'position', 'message' => 'La position est trop élevée', 'code' => LessThanOrEqual::TOO_HIGH_ERROR],
+            ],
+            'detail' => 'position: La position est trop élevée',
+            'description' => 'position: La position est trop élevée',
+            'type' => '/validation_errors/' . LessThanOrEqual::TOO_HIGH_ERROR,
             'title' => 'An error occurred',
         ]);
     }

@@ -28,8 +28,12 @@ use App\Tests\Factory\Attribute\StyleFactory;
 use App\Tests\Factory\Service\ServiceFactory;
 use App\Tests\Factory\Service\ServiceInstrumentFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\LessThanOrEqual;
+use Symfony\Component\Validator\Constraints\Range;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -342,6 +346,157 @@ instrument_ids: Tu dois sélectionner au moins un instrument',
             'detail' => 'age_groups[0]: Tranche d\'âge invalide : "invalid_age"',
             'type' => '/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
             'description' => 'age_groups[0]: Tranche d\'âge invalide : "invalid_age"',
+        ]);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string, string, string}> */
+    public static function valuesOutOfBounds(): iterable
+    {
+        $place = static fn (array $fields): array => ['locations' => [['type' => 'teacher_place', ...$fields]]];
+        $package = static fn (array $fields): array => ['packages' => [[...['title' => 'Pack', 'price' => 5000], ...$fields]]];
+
+        yield 'a course title of 256 characters' => [['course_title' => str_repeat('é', 256)], 'course_title', 'Le titre du cours ne peut pas dépasser 255 caractères', Length::TOO_LONG_ERROR];
+        yield 'an address of 256 characters' => [$place(['address' => str_repeat('é', 256)]), 'locations[0].address', "L'adresse ne peut pas dépasser 255 caractères", Length::TOO_LONG_ERROR];
+        yield 'a city of 101 characters' => [$place(['city' => str_repeat('é', 101)]), 'locations[0].city', 'La ville ne peut pas dépasser 100 caractères', Length::TOO_LONG_ERROR];
+        yield 'a country of 101 characters' => [$place(['country' => str_repeat('é', 101)]), 'locations[0].country', 'Le pays ne peut pas dépasser 100 caractères', Length::TOO_LONG_ERROR];
+        yield 'a latitude above 90' => [$place(['latitude' => 90.5, 'longitude' => 4]), 'locations[0].latitude', 'La latitude doit être comprise entre -90 et 90', Range::NOT_IN_RANGE_ERROR];
+        yield 'a latitude below -90' => [$place(['latitude' => -120, 'longitude' => 4]), 'locations[0].latitude', 'La latitude doit être comprise entre -90 et 90', Range::NOT_IN_RANGE_ERROR];
+        yield 'a longitude above 180' => [$place(['latitude' => 50, 'longitude' => 180.5]), 'locations[0].longitude', 'La longitude doit être comprise entre -180 et 180', Range::NOT_IN_RANGE_ERROR];
+        yield 'a longitude below -180' => [$place(['latitude' => 50, 'longitude' => -200]), 'locations[0].longitude', 'La longitude doit être comprise entre -180 et 180', Range::NOT_IN_RANGE_ERROR];
+        yield 'a radius over its column' => [$place(['radius' => 2147483648]), 'locations[0].radius', 'Le rayon est trop grand', LessThanOrEqual::TOO_HIGH_ERROR];
+        yield 'a package title of 101 characters' => [$package(['title' => str_repeat('é', 101)]), 'packages[0].title', 'Le titre du forfait ne peut pas dépasser 100 caractères', Length::TOO_LONG_ERROR];
+        yield 'a package price over its column' => [$package(['price' => 2147483648]), 'packages[0].price', 'Le prix est trop élevé', LessThanOrEqual::TOO_HIGH_ERROR];
+        yield 'a number of sessions over its column' => [$package(['sessions_count' => 2147483648]), 'packages[0].sessions_count', 'Le nombre de séances est trop élevé', LessThanOrEqual::TOO_HIGH_ERROR];
+        yield 'a lesson price over its column' => [['pricing' => [['duration' => '1h', 'price' => 2147483648]]], 'pricing[0].price', 'Le prix est trop élevé', LessThanOrEqual::TOO_HIGH_ERROR];
+    }
+
+    /** @param array<string, mixed> $values */
+    #[DataProvider('valuesOutOfBounds')]
+    public function test_create_refuses_a_value_out_of_bounds(array $values, string $propertyPath, string $message, string $code): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $guitar = InstrumentFactory::new()->asGuitar()->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('POST', '/api/user/teacher-profile', $values + [
+            'description' => 'Cours de guitare',
+            'years_of_experience' => 5,
+            'instrument_ids' => [$guitar->id],
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@type' => 'ConstraintViolation',
+            '@id' => '/api/validation_errors/' . $code,
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => $propertyPath, 'message' => $message, 'code' => $code],
+            ],
+            'title' => 'An error occurred',
+            'detail' => $propertyPath . ': ' . $message,
+            'type' => '/validation_errors/' . $code,
+            'description' => $propertyPath . ': ' . $message,
+        ]);
+        $this->assertNull(self::getContainer()->get(ServiceRepository::class)->findOneBy(['user' => $user]));
+    }
+
+    public function test_update_refuses_a_value_out_of_bounds(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create();
+        $this->teachingStartedIn(2020, $user, InstrumentFactory::new()->asGuitar()->create());
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('PATCH', '/api/user/teacher-profile', [
+            'locations' => [['type' => 'teacher_place', 'latitude' => 90.5, 'longitude' => 4]],
+        ], ['CONTENT_TYPE' => 'application/merge-patch+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@type' => 'ConstraintViolation',
+            '@id' => '/api/validation_errors/' . Range::NOT_IN_RANGE_ERROR,
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'locations[0].latitude',
+                    'message' => 'La latitude doit être comprise entre -90 et 90',
+                    'code' => Range::NOT_IN_RANGE_ERROR,
+                ],
+            ],
+            'title' => 'An error occurred',
+            'detail' => 'locations[0].latitude: La latitude doit être comprise entre -90 et 90',
+            'type' => '/validation_errors/' . Range::NOT_IN_RANGE_ERROR,
+            'description' => 'locations[0].latitude: La latitude doit être comprise entre -90 et 90',
+        ]);
+    }
+
+    public function test_update_keeps_values_right_at_their_limit(): void
+    {
+        self::mockTime('2026-06-15T10:00:00+00:00');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $guitar = InstrumentFactory::new()->asGuitar()->create();
+        $teacherProfile = $this->teachingStartedIn(2020, $user, $guitar);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('PATCH', '/api/user/teacher-profile', [
+            'course_title' => str_repeat('é', 255),
+            'locations' => [[
+                'type' => 'teacher_place',
+                'address' => str_repeat('é', 255),
+                'city' => str_repeat('é', 100),
+                'country' => str_repeat('é', 100),
+                'latitude' => 0,
+                'longitude' => -180,
+                'radius' => 2147483647,
+            ]],
+            'pricing' => [['duration' => '1h', 'price' => 2147483647]],
+            'packages' => [['title' => str_repeat('é', 100), 'sessions_count' => 2147483647, 'price' => 2147483647]],
+        ], ['CONTENT_TYPE' => 'application/merge-patch+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $places = $teacherProfile->places->toArray();
+        $lessons = $teacherProfile->offersIn(OfferUnit::Lesson);
+        $packages = $teacherProfile->offersIn(OfferUnit::Package);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TeacherProfileOutput',
+            '@id' => '/api/user/teacher-profile',
+            '@type' => 'TeacherProfileOutput',
+            'id' => $teacherProfile->id,
+            'description' => 'Cours de guitare',
+            'years_of_experience' => 6,
+            'experience_start_year' => 2020,
+            'student_levels' => [],
+            'age_groups' => [],
+            'course_title' => str_repeat('é', 255),
+            'offers_trial' => false,
+            'locations' => [
+                [
+                    'id' => end($places)->id,
+                    'type' => 'teacher_place',
+                    'address' => str_repeat('é', 255),
+                    'city' => str_repeat('é', 100),
+                    'country' => str_repeat('é', 100),
+                    'latitude' => '0',
+                    'longitude' => '-180',
+                    'radius' => 2147483647,
+                    '@type' => 'TeacherProfileLocation',
+                ],
+            ],
+            'instruments' => [
+                ['instrument_id' => $guitar->id, 'instrument_name' => 'Guitariste', '@type' => 'TeacherProfileInstrument'],
+            ],
+            'styles' => [],
+            'pricing' => [
+                ['id' => end($lessons)->id, 'duration' => '1h', 'price' => 2147483647, '@type' => 'TeacherProfilePricing'],
+            ],
+            'availability' => [],
+            'packages' => [
+                ['id' => end($packages)->id, 'title' => str_repeat('é', 100), 'sessions_count' => 2147483647, 'price' => 2147483647, '@type' => 'TeacherProfilePackage'],
+            ],
+            'social_links' => [],
+            'level_goals' => [],
+            'songs' => [],
         ]);
     }
 

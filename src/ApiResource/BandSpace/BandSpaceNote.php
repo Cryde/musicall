@@ -14,6 +14,7 @@ use App\State\Processor\BandSpace\BandSpaceNoteDeleteProcessor;
 use App\State\Processor\BandSpace\BandSpaceNoteUpdateProcessor;
 use App\State\Provider\BandSpace\BandSpaceNoteCollectionProvider;
 use App\State\Provider\BandSpace\BandSpaceNoteItemProvider;
+use App\Validator\BandSpace\ListPosition;
 use App\Validator\BandSpace\NoteContent;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -87,7 +88,7 @@ class BandSpaceNote
     public ?string $emoji = null;
     public ?string $parentId = null;
 
-    #[Assert\PositiveOrZero(message: 'common.position.positive_or_zero')]
+    #[ListPosition]
     public int $position;
     /** @var array<string, mixed>|null */
     #[NoteContent]

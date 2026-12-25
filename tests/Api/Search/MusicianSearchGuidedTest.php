@@ -15,6 +15,7 @@ use App\Tests\Factory\Attribute\StyleFactory;
 use App\Tests\Factory\User\MusicianAnnounceFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Range;
 use Symfony\Component\Validator\Constraints\Regex;
@@ -31,6 +32,9 @@ class MusicianSearchGuidedTest extends ApiTestCase
 
     private const array BRUSSELS = ['latitude' => '50.8503', 'longitude' => '4.3517'];
     private const array LIEGE = ['latitude' => '50.6326', 'longitude' => '5.5797'];
+    // On the Greenwich meridian, and on the equator: a coordinate of 0 is a place like any other (#1579).
+    private const array VILLERS_SUR_MER = ['latitude' => '49.3226', 'longitude' => '0'];
+    private const array PONTIANAK = ['latitude' => '0', 'longitude' => '109.3333'];
 
     public function test_a_radius_keeps_the_announces_within_it(): void
     {
@@ -58,6 +62,60 @@ class MusicianSearchGuidedTest extends ApiTestCase
                 '@type' => 'PartialCollectionView',
             ],
             'search' => $this->searchTemplate(),
+        ]);
+    }
+
+    /** @return iterable<string, array{array{latitude: string, longitude: string}}> */
+    public static function placesAtZero(): iterable
+    {
+        yield 'a longitude of 0' => [self::VILLERS_SUR_MER];
+        yield 'a latitude of 0' => [self::PONTIANAK];
+    }
+
+    /** @param array{latitude: string, longitude: string} $point */
+    #[DataProvider('placesAtZero')]
+    public function test_a_coordinate_of_zero_is_a_place_to_search_around(array $point): void
+    {
+        $drum = InstrumentFactory::new()->asDrum()->create();
+        $rock = StyleFactory::new()->asRock()->create();
+        $near = $this->announce('proche', $drum, [$rock], 'Zéro', $point);
+        $this->announce('loin', $drum, [$rock], 'Liège', self::LIEGE);
+
+        $this->client->request('GET', '/api/musicians/search', ['type' => '2', 'radius' => '25'] + $point);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AnnounceMusician',
+            '@id' => '/api/musicians/search',
+            '@type' => 'Collection',
+            'totalItems' => 4,
+            'member' => [$this->member($near, 'proche', 'Zéro', [['@type' => 'Style', 'name' => 'Rock']], 0.0)],
+            'view' => [
+                '@id' => '/api/musicians/search?latitude=' . $point['latitude'] . '&longitude=' . $point['longitude'] . '&radius=25&type=2',
+                '@type' => 'PartialCollectionView',
+            ],
+            'search' => $this->searchTemplate(),
+        ]);
+    }
+
+    /** @param array{latitude: string, longitude: string} $point */
+    #[DataProvider('placesAtZero')]
+    public function test_a_search_around_a_coordinate_of_zero_can_be_widened(array $point): void
+    {
+        $drum = InstrumentFactory::new()->asDrum()->create();
+        // About 55 km away.
+        $this->announce('voisin', $drum, [], 'Plus loin', ['latitude' => (string) ((float) $point['latitude'] + 0.5), 'longitude' => $point['longitude']]);
+
+        $this->client->request('GET', '/api/musicians/search/widen', ['type' => '2', 'instrument' => $drum->id, 'radius' => '25'] + $point);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/SearchWidening',
+            '@id' => '/api/musicians/search/widen',
+            '@type' => 'SearchWidening',
+            'wider_radius' => true,
+            'wider_radius_km' => 100,
+            'all_styles' => false,
         ]);
     }
 
