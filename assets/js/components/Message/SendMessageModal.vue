@@ -32,12 +32,13 @@
         <label for="message-recipient" class="sr-only">{{ t('message.send_modal.recipient') }}</label>
         <AutoComplete
           inputId="message-recipient"
-          v-model="recipient"
+          :model-value="recipient"
           :suggestions="recipientsOptions"
           :disabled="isSending"
           optionLabel="username"
           :placeholder="t('message.send_modal.recipient_placeholder')"
           fluid
+          @update:model-value="writeRecipient"
           @complete="searchUsers"
         >
           <template #option="{ option }">
@@ -94,12 +95,13 @@
 
       <!-- Message input -->
       <Textarea
-        v-model="content"
+        :model-value="content"
         :aria-label="t('message.send_modal.content_aria_label')"
         :disabled="isSending"
         rows="5"
         fluid
         :placeholder="t('message.send_modal.content_placeholder')"
+        @update:model-value="writeContent"
       />
 
       <!-- Error message -->
@@ -114,7 +116,7 @@
           :label="t('message.send_modal.cancel')"
           severity="secondary"
           text
-          @click="visible = false"
+          @click="forgetAndClose"
         />
         <Button
           :label="t('message.send_modal.send')"
@@ -144,6 +146,7 @@ import { useSendMessage } from '../../composables/useSendMessage.js'
 import { displayName } from '../../helper/user/displayName.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { getAvatarStyle } from '../../utils/avatar.js'
+import { unsentMessages } from '../../utils/unsentMessages.js'
 
 const props = defineProps({
   selectedRecipient: {
@@ -192,6 +195,29 @@ const canSend = computed(() => {
   )
 })
 
+// Nobody for the inbox, whose recipient is picked in the box: it has one unsent message, whoever that is for.
+const unsentKey = computed(() => [props.selectedRecipient?.id ?? null, props.contactOrigin])
+
+// Kept as it is typed rather than on closing: some pages unmount the dialog at once, with no closing event.
+function keepUnsent() {
+  unsentMessages.keep(unsentKey.value, { recipient: recipient.value, content: content.value })
+}
+
+function writeContent(text) {
+  content.value = text
+  keepUnsent()
+}
+
+function writeRecipient(picked) {
+  recipient.value = picked
+  keepUnsent()
+}
+
+function forgetAndClose() {
+  unsentMessages.forget(unsentKey.value)
+  visible.value = false
+}
+
 watch(
   () => props.selectedRecipient,
   (newVal) => {
@@ -203,7 +229,10 @@ watch(
 watch(
   visible,
   (isVisible) => {
-    if (isVisible) content.value = props.initialContent
+    if (!isVisible) return
+    const unsent = unsentMessages.read(unsentKey.value)
+    if (!props.selectedRecipient) recipient.value = unsent?.recipient ?? null
+    writeContent(unsent?.content ?? props.initialContent)
   },
   { immediate: true }
 )
@@ -232,14 +261,18 @@ async function sendMessage() {
     return
   }
 
+  // Forgotten before it leaves, not after: the box can be closed and reopened while the message is on its way.
+  const sentKey = unsentKey.value
+  const sentMessage = { recipient: recipient.value, content: content.value }
+  unsentMessages.forget(sentKey)
   const sent = await send({
     recipientId: targetRecipient.id,
-    content: content.value,
+    content: sentMessage.content,
     contactOrigin: props.selectedRecipient ? props.contactOrigin : null
   })
-  if (sent) {
-    visible.value = false
-  }
+  if (sent) visible.value = false
+  // A session that expired on this very request has just cleared everything.
+  else if (userSecurityStore.isAuthenticated) unsentMessages.keep(sentKey, sentMessage)
 }
 
 function reset() {

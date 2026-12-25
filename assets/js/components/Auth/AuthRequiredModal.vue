@@ -1,9 +1,10 @@
 <template>
   <Dialog
-    v-model:visible="isVisible"
+    :visible="visible"
     modal
     :header="t('auth_modal.title')"
     :style="{ width: '28rem' }"
+    @update:visible="close"
   >
     <p class="text-surface-700 dark:text-surface-300 mb-6">
       {{ displayMessage }}
@@ -15,8 +16,9 @@
 
 <script setup>
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
+import { useEventListener } from '@vueuse/core'
 import Dialog from 'primevue/dialog'
-import { computed, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SignupOptions from './SignupOptions.vue'
 
@@ -47,10 +49,35 @@ const props = defineProps({
 const emit = defineEmits(['update:visible'])
 const { t } = useI18n()
 
-const isVisible = computed({
-  get: () => props.visible,
-  set: (value) => emit('update:visible', value)
-})
+let openedFrom = null
+watch(
+  () => props.visible,
+  (isOpen) => {
+    if (isOpen) openedFrom = document.activeElement
+  },
+  { immediate: true }
+)
+
+// Some pages unmount the prompt as it closes, before the dialog can hand the focus back by itself.
+function close() {
+  const opener = openedFrom
+  openedFrom = null
+  emit('update:visible', false)
+  nextTick(() => opener?.focus())
+}
+
+// Every open PrimeVue dialog closes on Escape, the one this prompt was opened over included: caught before they
+// hear it, so Escape gives the visitor back what they were writing.
+useEventListener(
+  () => (props.visible ? document : null),
+  'keydown',
+  (event) => {
+    if (event.key !== 'Escape' || event.isComposing) return
+    event.stopPropagation()
+    close()
+  },
+  { capture: true }
+)
 
 const displayMessage = computed(() => {
   // If a custom message is provided, use it

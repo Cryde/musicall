@@ -4,7 +4,9 @@
     "description": "Site communautaire au service de la musique. Articles et cours sur la musique, annuaire de musiciens, forums, ..."
   },
   "city": {
-    "placeholder": "Ville"
+    "placeholder": "Ville",
+    "none_found": "Aucune ville trouvée",
+    "lookup_failed": "La recherche de ville ne répond pas"
   },
   "mention": {
     "suggestions": "Suggestions de mention"

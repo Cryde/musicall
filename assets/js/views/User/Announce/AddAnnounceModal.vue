@@ -55,39 +55,28 @@
 
       <StepPanels>
         <StepPanel v-slot="{ activateCallback }" value="1">
-          <div class="flex flex-col gap-4 py-4">
-            <p class="text-surface-700 dark:text-surface-300 font-medium">
+          <fieldset class="mx-0 my-4 min-w-0 border-0 p-0">
+            <legend :id="questionId('1')" tabindex="-1" class="mb-4 p-0 outline-none text-surface-700 dark:text-surface-300 font-medium">
               {{ t('profile.announce.add.type_question') }}
-            </p>
+            </legend>
             <div class="flex flex-col gap-3">
-              <div
-                class="flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all"
-                :class="selectedType === 'band'
+              <label
+                v-for="option in typeOptions"
+                :key="option.value"
+                class="relative flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+                :class="selectedType === option.value
                   ? 'border-primary bg-primary-50 dark:bg-primary-900/20'
                   : 'border-surface-200 dark:border-surface-700 hover:border-primary'"
-                @click="selectedType = 'band'"
               >
-                <i class="pi pi-users text-2xl" :class="selectedType === 'band' ? 'text-primary' : 'text-surface-500'" />
-                <div>
-                  <p class="font-semibold text-surface-900 dark:text-surface-0">{{ t('profile.announce.add.type_band') }}</p>
-                  <p class="text-sm text-surface-500 dark:text-surface-400">{{ t('profile.announce.add.type_band_hint') }}</p>
-                </div>
-              </div>
-              <div
-                class="flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all"
-                :class="selectedType === 'musician'
-                  ? 'border-primary bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-surface-200 dark:border-surface-700 hover:border-primary'"
-                @click="selectedType = 'musician'"
-              >
-                <i class="pi pi-user text-2xl" :class="selectedType === 'musician' ? 'text-primary' : 'text-surface-500'" />
-                <div>
-                  <p class="font-semibold text-surface-900 dark:text-surface-0">{{ t('profile.announce.add.type_musician') }}</p>
-                  <p class="text-sm text-surface-500 dark:text-surface-400">{{ t('profile.announce.add.type_musician_hint') }}</p>
-                </div>
-              </div>
+                <input v-model="selectedType" type="radio" name="announce-type" :value="option.value" class="sr-only" />
+                <i :class="['pi text-2xl', option.icon, selectedType === option.value ? 'text-primary' : 'text-surface-500']" aria-hidden="true" />
+                <span class="flex flex-col">
+                  <span class="font-semibold text-surface-900 dark:text-surface-0">{{ option.label }}</span>
+                  <span class="text-sm text-surface-500 dark:text-surface-400">{{ option.hint }}</span>
+                </span>
+              </label>
             </div>
-          </div>
+          </fieldset>
           <div class="flex justify-end pt-4">
             <Button
               :label="t('profile.announce.add.next')"
@@ -101,7 +90,7 @@
 
         <StepPanel v-slot="{ activateCallback }" value="2">
           <div class="flex flex-col gap-4 py-4">
-            <p class="text-surface-700 dark:text-surface-300 font-medium">
+            <p :id="questionId('2')" tabindex="-1" class="outline-none text-surface-700 dark:text-surface-300 font-medium">
               {{ selectedType === 'band' ? t('profile.announce.add.instrument_question_band') : t('profile.announce.add.instrument_question_musician') }}
             </p>
             <Select
@@ -110,6 +99,7 @@
               filter
               optionLabel="musician_name"
               :placeholder="t('profile.announce.add.instrument_placeholder')"
+              :aria-labelledby="questionId('2')"
               class="w-full"
             />
           </div>
@@ -133,7 +123,7 @@
 
         <StepPanel v-slot="{ activateCallback }" value="3">
           <div class="flex flex-col gap-4 py-4">
-            <p class="text-surface-700 dark:text-surface-300 font-medium">
+            <p :id="questionId('3')" tabindex="-1" class="outline-none text-surface-700 dark:text-surface-300 font-medium">
               {{ selectedType === 'band' ? t('profile.announce.add.styles_question_band') : t('profile.announce.add.styles_question_musician') }}
             </p>
             <MultiSelect
@@ -142,6 +132,7 @@
               optionLabel="name"
               filter
               :placeholder="t('profile.announce.add.styles_placeholder')"
+              :aria-labelledby="questionId('3')"
               class="w-full"
               display="chip"
               :selectionLimit="10"
@@ -170,30 +161,15 @@
 
         <StepPanel v-slot="{ activateCallback }" value="4">
           <div class="flex flex-col gap-4 py-4">
-            <p class="text-surface-700 dark:text-surface-300 font-medium">
+            <p :id="questionId('4')" tabindex="-1" class="outline-none text-surface-700 dark:text-surface-300 font-medium">
               {{ t('profile.announce.add.location_question') }}
             </p>
 
-            <AutoComplete
+            <CityAutoComplete
               v-model="selectedLocation"
-              :suggestions="locationSuggestions"
-              optionLabel="name"
               :placeholder="t('profile.announce.add.location_placeholder')"
-              fluid
-              @complete="searchLocation"
-            >
-              <template #option="{ option }">
-                <div class="flex items-center gap-3 py-1">
-                  <i class="pi pi-map-marker text-primary" />
-                  <div>
-                    <div class="font-medium">{{ option.name }}</div>
-                    <div v-if="option.context" class="text-sm text-surface-500 dark:text-surface-400">
-                      {{ option.context }}
-                    </div>
-                  </div>
-                </div>
-              </template>
-            </AutoComplete>
+              :aria-labelledby="questionId('4')"
+            />
 
             <div v-if="selectedLocation && typeof selectedLocation === 'object'" class="flex items-center gap-2 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
               <i class="pi pi-map-marker text-primary" />
@@ -225,6 +201,9 @@
         <!-- It edits the member's musician profile, so a visitor meets it after signing in (#1306). -->
         <StepPanel v-if="!isVisitor" v-slot="{ activateCallback }" value="5">
           <MusicianProfileStepContent
+            :id="questionId('5')"
+            tabindex="-1"
+            class="outline-none"
             :announcement-type="selectedType"
             :selected-instrument="selectedInstrument"
             :selected-styles="selectedStyles"
@@ -235,13 +214,14 @@
 
         <StepPanel v-slot="{ activateCallback }" :value="noteStep">
           <div class="flex flex-col gap-4 py-4">
-            <p class="text-surface-700 dark:text-surface-300 font-medium">
+            <p :id="questionId(noteStep)" tabindex="-1" class="outline-none text-surface-700 dark:text-surface-300 font-medium">
               {{ t('profile.announce.add.note_question') }}
             </p>
             <Textarea
               v-model="note"
               rows="4"
               :placeholder="t('profile.announce.add.note_placeholder')"
+              :aria-labelledby="questionId(noteStep)"
               class="w-full"
             />
 
@@ -326,8 +306,6 @@
 
 <script setup>
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
-import { useDebounceFn } from '@vueuse/core'
-import AutoComplete from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
@@ -339,9 +317,9 @@ import StepPanel from 'primevue/steppanel'
 import StepPanels from 'primevue/steppanels'
 import Stepper from 'primevue/stepper'
 import Textarea from 'primevue/textarea'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import geocodingApi from '../../../api/geocoding.js'
+import CityAutoComplete from '../../../components/Global/CityAutoComplete.vue'
 import MusicianProfileStepContent from '../../../components/User/Announce/MusicianProfileStepContent.vue'
 import { useIsBelowMd } from '../../../composables/useIsPhone.js'
 import { useUserAnnounceStore } from '../../../store/announce/userAnnounce.js'
@@ -415,6 +393,20 @@ const dialogPt = computed(() => ({
 }))
 const isSuccess = ref(false)
 
+const typeOptions = computed(() => [
+  {
+    value: 'band',
+    icon: 'pi-users',
+    label: t('profile.announce.add.type_band'),
+    hint: t('profile.announce.add.type_band_hint')
+  },
+  {
+    value: 'musician',
+    icon: 'pi-user',
+    label: t('profile.announce.add.type_musician'),
+    hint: t('profile.announce.add.type_musician_hint')
+  }
+])
 const selectedType = ref(null)
 const selectedInstrument = ref(null)
 const selectedStyles = ref([])
@@ -422,9 +414,6 @@ const selectedLocation = ref(null)
 const note = ref('')
 const selectedLanguages = ref([])
 const languageChoices = computed(() => languageOptions())
-
-// Location search
-const locationSuggestions = ref([])
 
 const hasInitialValues = computed(() => {
   return (
@@ -437,6 +426,17 @@ const hasInitialValues = computed(() => {
 
 onMounted(async () => {
   await Promise.all([instrumentStore.loadInstruments(), styleStore.loadStyles()])
+})
+
+function questionId(step) {
+  return `announce-question-${step}`
+}
+
+// The button that was pressed goes away with its step, so the new question takes the focus.
+watch(currentStep, async (step) => {
+  if (!visible.value) return
+  await nextTick()
+  document.getElementById(questionId(step))?.focus()
 })
 
 // Initialize from props when modal opens. Immediate, because the search page mounts it already open.
@@ -508,22 +508,6 @@ function handleLocationNext(activateCallback) {
   activateCallback('5')
 }
 
-const debouncedSearch = useDebounceFn(async (query) => {
-  try {
-    locationSuggestions.value = await geocodingApi.searchCities(query)
-  } catch (error) {
-    console.error('Error searching location:', error)
-    locationSuggestions.value = []
-  }
-}, 300)
-
-function searchLocation(event) {
-  const query = event.query
-  if (query.length >= 2) {
-    debouncedSearch(query)
-  }
-}
-
 async function save() {
   if (!canPublish.value) return
   if (isVisitor.value) {
@@ -567,7 +551,6 @@ function reset() {
   selectedLocation.value = null
   note.value = ''
   selectedLanguages.value = []
-  locationSuggestions.value = []
   userAnnounceStore.clearError()
   musicianProfileStore.resetProfileStepCompleted()
 }
