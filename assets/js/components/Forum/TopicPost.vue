@@ -47,7 +47,8 @@
           />
         </div>
 
-        <div class="flex-1">
+        <!-- `min-w-0`: a long line of code scrolls inside the post instead of widening the page. -->
+        <div class="flex-1 min-w-0">
           <div class="text-sm text-surface-500 dark:text-surface-400 mb-3 flex items-center gap-2">
             <span>{{ formatDate(post.creation_datetime) }}</span>
             <span v-if="post.update_datetime" class="italic">

@@ -46,7 +46,7 @@ readonly class ForumPostBuilder
         $dto->id = (string) $entity->id;
         $dto->creationDatetime = $entity->creationDatetime;
         $dto->updateDatetime = $entity->updateDatetime;
-        $dto->content = $this->sanitizer->sanitize(nl2br($entity->content));
+        $dto->content = $this->sanitizer->sanitize($this->markLineBreaks($entity->content));
         $dto->creator = $this->userDtoBuilder->buildFromEntity($entity->creator);
 
         $voteCache = $entity->voteCache;
@@ -55,5 +55,19 @@ readonly class ForumPostBuilder
         $dto->userVote = $userVote;
 
         return $dto;
+    }
+
+    /**
+     * The posts older than the rich text editor are plain text, so their line breaks need a `<br />`. A
+     * code block shows its own already: one more and every line of it would be followed by a blank one.
+     * One that is never closed runs to the end of the post, as it does in a browser.
+     */
+    private function markLineBreaks(string $content): string
+    {
+        return preg_replace_callback(
+            '~<pre\b.*?(?:</pre>|\z)|\r\n|\n|\r~is',
+            static fn (array $match): string => str_starts_with($match[0], '<') ? $match[0] : '<br />' . $match[0],
+            $content,
+        ) ?? nl2br($content);
     }
 }

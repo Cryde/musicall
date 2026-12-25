@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Sanitizer;
 
-use App\Service\Builder\Comment\CommentBuilder;
 use App\Service\Builder\Forum\ForumPostBuilder;
 use App\Service\Builder\Publication\PublicationBuilder;
-use App\Tests\Factory\Comment\CommentFactory;
 use App\Tests\Factory\Comment\CommentThreadFactory;
 use App\Tests\Factory\Forum\ForumPostFactory;
 use App\Tests\Factory\Publication\PublicationCoverFactory;
@@ -57,24 +55,6 @@ class SanitizerWiringTest extends KernelTestCase
         $this->assertSame(
             '<p>Un <a href="https://musicall.com">lien</a></p>',
             $builder->buildItem($post)->content,
-        );
-    }
-
-    public function test_a_comment_keeps_only_the_line_break_the_onlybr_sanitizer_allows(): void
-    {
-        $comment = CommentFactory::createOne([
-            'content' => "<strong>gras</strong>Ligne 1\nLigne 2",
-        ]);
-
-        /** @var CommentBuilder $builder */
-        $builder = static::getContainer()->get(CommentBuilder::class);
-
-        // The br comes from the builder's own nl2br and survives where the default would drop it;
-        // strong does not, where both rich sanitizers would have kept it. A disallowed element goes
-        // with its text, so the word inside it is gone too, not just the tag.
-        $this->assertSame(
-            "Ligne 1<br />\nLigne 2",
-            $builder->buildItem($comment)->content,
         );
     }
 }

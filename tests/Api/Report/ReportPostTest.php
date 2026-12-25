@@ -120,13 +120,14 @@ class ReportPostTest extends ApiTestCase
         $thread = MessageThreadFactory::new()->create();
         MessageParticipantFactory::new(['thread' => $thread, 'participant' => $reporter])->create();
         MessageParticipantFactory::new(['thread' => $thread, 'participant' => $sender])->create();
-        $message = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => 'Message insultant'])->create();
+        // The reader sees every character typed (#1580), so the moderator has to.
+        $message = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => "Message <insultant> <3\n&amp; la suite"])->create();
 
         $this->report($reporter, 'message', (string) $message->id, 'harassment');
 
         $this->assertNoContent();
         $report = $this->onlyReport();
-        $this->assertSame('Message insultant', $report->snapshotText);
+        $this->assertSame('Message <insultant> <3 &amp; la suite', $report->snapshotText);
         $this->assertSame(['thread_id' => (string) $thread->id], $report->snapshotContext);
         // A private conversation is never named, not even to the person who reported it.
         $this->assertNotifiedOnce($reporter, ['target_type' => 'message', 'target_label' => null]);
@@ -151,14 +152,16 @@ class ReportPostTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create(['name' => 'The Rockers']);
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $reporter])->create();
         $channel = MessageThreadFactory::new()->forBandSpace($bandSpace)->create();
-        $message = MessageFactory::new(['thread' => $channel, 'content' => 'Propos haineux'])->create();
+        $message = MessageFactory::new(['thread' => $channel, 'content' => '<Propos haineux>'])->create();
 
         $this->report($reporter, 'band_chat_message', (string) $message->id, 'inappropriate');
 
         $this->assertNoContent();
+        $report = $this->onlyReport();
+        $this->assertSame('<Propos haineux>', $report->snapshotText);
         $this->assertSame(
             ['band_space_id' => (string) $bandSpace->id, 'band_space_name' => 'The Rockers'],
-            $this->onlyReport()->snapshotContext,
+            $report->snapshotContext,
         );
     }
 
@@ -327,14 +330,16 @@ class ReportPostTest extends ApiTestCase
         $reporter = $this->reporter();
         $thread = CommentThreadFactory::new()->create();
         $publication = $this->onlinePublication(['thread' => $thread, 'slug' => 'ma-chronique', 'title' => 'Ma chronique']);
-        $comment = CommentFactory::new(['thread' => $thread, 'content' => 'Commentaire injurieux'])->create();
+        $comment = CommentFactory::new(['thread' => $thread, 'content' => 'Commentaire <injurieux>'])->create();
 
         $this->report($reporter, 'comment', (string) $comment->id, 'harassment');
 
         $this->assertNoContent();
+        $report = $this->onlyReport();
+        $this->assertSame('Commentaire <injurieux>', $report->snapshotText);
         $this->assertSame(
             ['publication_slug' => 'ma-chronique', 'publication_title' => 'Ma chronique', 'is_course' => false],
-            $this->onlyReport()->snapshotContext,
+            $report->snapshotContext,
         );
         $this->assertSame(Publication::STATUS_ONLINE, $publication->status);
     }

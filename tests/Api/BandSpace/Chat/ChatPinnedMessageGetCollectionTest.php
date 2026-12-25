@@ -62,6 +62,39 @@ class ChatPinnedMessageGetCollectionTest extends ApiTestCase
         ]);
     }
 
+    public function test_a_pinned_message_shows_every_character_that_was_typed(): void
+    {
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $typed = "Jean <jean@example.com>\nle code : \"4 < 5\"";
+        $message = $this->message($this->channelOf($space), $member, $typed, '2026-09-10 20:00:00', '2026-09-11 09:00:00', $member);
+
+        $this->client->loginUser($member);
+        $this->client->request('GET', $this->url($space));
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => $this->url($space),
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                $this->expectedMessage(
+                    $message,
+                    $space,
+                    $member,
+                    'batteur',
+                    "Jean &lt;jean@example.com&gt;<br />\nle code : &quot;4 &lt; 5&quot;",
+                    '2026-09-10T20:00:00+00:00',
+                    '2026-09-11T09:00:00+00:00',
+                    'batteur',
+                    $typed,
+                ),
+            ],
+        ]);
+    }
+
     public function test_only_this_band_channel_is_listed(): void
     {
         $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
@@ -328,6 +361,7 @@ class ChatPinnedMessageGetCollectionTest extends ApiTestCase
         string $creationDatetime,
         string $pinnedDatetime,
         string $pinnedByUsername,
+        ?string $typed = null,
     ): array {
         return [
             '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
@@ -346,7 +380,7 @@ class ChatPinnedMessageGetCollectionTest extends ApiTestCase
             'update_datetime' => null,
             // Every case here is read by the member who wrote the message, so the raw text comes back
             // for the edit box (#966).
-            'editable_content' => $content,
+            'editable_content' => $typed ?? $content,
             'is_deleted' => false,
             'is_pinned' => true,
             'pinned_datetime' => $pinnedDatetime,

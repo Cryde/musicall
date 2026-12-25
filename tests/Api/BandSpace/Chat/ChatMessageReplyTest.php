@@ -69,6 +69,27 @@ class ChatMessageReplyTest extends ApiTestCase
         ));
     }
 
+    public function test_the_quote_shows_every_character_that_was_typed(): void
+    {
+        [$batteur, $bassiste, $space, $channel] = $this->band();
+        $answered = $this->message($channel, $bassiste, '<@[' . $batteur->id . "]> appelle Jean <jean@example.com>\nsi 2 < 3, écris \"&lt;\"", '2026-09-10 20:00:00');
+        MessageMentionFactory::new(['message' => $answered, 'mentionedUser' => $batteur])->create();
+
+        $this->client->loginUser($batteur);
+        $this->post($space, ['content' => 'oui', 'reply_to' => (string) $answered->id]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonEquals(['@context' => '/api/contexts/ChatMessage'] + $this->expectedMessage(
+            $this->replyIn($channel),
+            $space,
+            $batteur,
+            'oui',
+            editableContent: 'oui',
+            // Text and not HTML, unlike `content`: nothing in it is escaped.
+            replyTo: $this->expectedQuote($answered, $bassiste, '<@batteur> appelle Jean <jean@example.com> si 2 < 3, écris "&lt;"'),
+        ));
+    }
+
     public function test_a_photo_can_be_a_reply(): void
     {
         [$batteur, $bassiste, $space, $channel] = $this->band();

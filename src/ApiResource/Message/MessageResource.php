@@ -130,7 +130,7 @@ class MessageResource
 
     /**
      * The message as stored, for its author only and never on a tombstone: `content` above is
-     * sanitized HTML, which an edit box cannot be seeded from. Its presence is what says the PATCH will
+     * HTML, which an edit box cannot be seeded from. Its presence is what says the PATCH will
      * be accepted (#1245).
      */
     #[Groups([MessageResource::LIST, MessageResource::ITEM])]

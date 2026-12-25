@@ -490,6 +490,65 @@ class TopicPostGetCollectionTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * What the editor offers is what a reader sees (#1580). The posts older than that editor are plain text:
+     * their line breaks still show, and a code block keeps its own.
+     */
+    public function test_a_post_shows_its_formatting_and_its_line_breaks(): void
+    {
+        $forum = ForumFactory::new([
+            'forumCategory' => ForumCategoryFactory::new(['position' => 1]),
+            'slug' => 'test-forum',
+        ])->create();
+        $poster = UserFactory::new(['username' => 'poster'])->create();
+        $topic = ForumTopicFactory::new(['forum' => $forum, 'title' => 'Test Topic', 'slug' => 'test-topic', 'author' => $poster])->create();
+        $plain = ForumPostFactory::new([
+            'topic' => $topic,
+            'creator' => $poster,
+            'content' => "Bonjour,\r\nune question :\n\nquel ampli ?",
+            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'updateDatetime' => null,
+        ])->create();
+        $formatted = ForumPostFactory::new([
+            'topic' => $topic,
+            'creator' => $poster,
+            'content' => '<p>Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                . "<pre><code class=\"language-js\">ligne 1\n\nligne 3</code></pre>\n<p>fin</p>",
+            'creationDatetime' => new \DateTime('2024-01-06 10:00:00'),
+            'updateDatetime' => null,
+        ])->create();
+
+        $unclosed = ForumPostFactory::new([
+            'topic' => $topic,
+            'creator' => $poster,
+            'content' => "<p>avant</p>\n<pre><code>ligne 1\nligne 2",
+            'creationDatetime' => new \DateTime('2024-01-07 10:00:00'),
+            'updateDatetime' => null,
+        ])->create();
+
+        $this->client->request('GET', '/api/forums/topics/test-topic/posts');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/TopicPost',
+            '@id' => '/api/forums/topics/test-topic/posts',
+            '@type' => 'Collection',
+            'member' => [
+                [
+                    'content' => "Bonjour,<br />\nune question :<br />\n<br />\nquel ampli ?",
+                ] + $this->expectedPost($plain, $poster, 'poster', null),
+                [
+                    'content' => '<p>Un mot <u>souligné</u>, un <s>barré</s> et <code>du code</code></p>'
+                        . "<pre><code>ligne 1\n\nligne 3</code></pre><br />\n<p>fin</p>",
+                ] + $this->expectedPost($formatted, $poster, 'poster', null),
+                [
+                    'content' => "<p>avant</p><br />\n<pre><code>ligne 1\nligne 2</code></pre>",
+                ] + $this->expectedPost($unclosed, $poster, 'poster', null),
+            ],
+            'totalItems' => 3,
+        ]);
+    }
+
     /** One poster per naming case, each named without a query of their own (#1118). */
     public function test_posters_are_named_by_their_public_profile_name_next_to_their_username(): void
     {

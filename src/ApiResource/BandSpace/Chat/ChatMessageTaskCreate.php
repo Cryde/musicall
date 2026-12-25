@@ -15,7 +15,7 @@ use App\State\Processor\BandSpace\Chat\ChatMessageTaskCreateProcessor;
  *
  * A command with nothing to send, like the pin endpoints: the title and the description are worked
  * out from the stored message, server side, because that is the only place the plain text exists.
- * `content` in the read payload is sanitized HTML with its mentions already turned into spans, and
+ * `content` in the read payload is HTML with its mentions already turned into spans, and
  * `editable_content`, which is the stored shape, only ever reaches the author while anybody may turn
  * a message into a task. A client posting text it had scraped out of a bubble could also post text
  * the message never contained.

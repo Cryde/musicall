@@ -16,6 +16,20 @@
     @apply font-semibold text-slate-400;
 }
 
+.publication-container code {
+    @apply rounded bg-surface-100 px-1.5 py-0.5 dark:bg-surface-700;
+    font-size: 0.9em;
+}
+
+/* A long line scrolls inside its block, it never widens the page. */
+.publication-container pre {
+    @apply my-4 overflow-x-auto rounded-md bg-surface-100 p-4 dark:bg-surface-900;
+}
+
+.publication-container pre code {
+    @apply bg-transparent p-0;
+}
+
 .publication-container [data-youtube-video],
 .publication-container .embed-responsive {
     margin: 1.5rem auto;
@@ -63,6 +77,11 @@
 
 :root.dark .publication-editor [data-type="columns"] {
     outline-color: var(--p-surface-600);
+}
+
+/* A column keeps its width whatever the code block in it holds */
+.publication-container [data-type="column"] {
+    min-width: 0;
 }
 
 /* Inside narrow columns, images shrink to fit instead of overflowing */

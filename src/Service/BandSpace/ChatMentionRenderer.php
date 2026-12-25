@@ -4,22 +4,15 @@ declare(strict_types=1);
 
 namespace App\Service\BandSpace;
 
+use App\Service\Html\TextToHtml;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Turns the stored `@[uuid]` tokens of a chat message into something a browser can show (#964).
  *
- * **This runs on already-sanitized content, and that order is the whole of its safety.** Everything
- * the sender typed has been escaped by then, so the only markup in the result is the span below, and
- * the only variable inside it is a username, which is escaped here. Doing it the other way round, or
- * letting the client build this string, would mean injecting a username that has never been through
- * any sanitizer into an `innerHTML`: `assets/js/utils/autoLink.js` is explicit that it does no
- * escaping of its own and relies entirely on the server having already done it.
- *
- * The `@` is matched in both forms on purpose. `app.onlybr_sanitizer` turns it into `&#64;`, measured,
- * so the escaped form is the one that actually occurs today; accepting the bare one as well means a
- * change in how the sanitizer escapes cannot silently stop mentions rendering. ChatMessageBuilderTest
- * pins the real pipeline so such a change fails loudly rather than quietly.
+ * The clients put the result in the page without escaping it, so the order is its safety: what the
+ * sender typed is escaped first, and the only markup added to it is the span below, around a username
+ * that is escaped too.
  */
 readonly class ChatMentionRenderer
 {
@@ -29,7 +22,7 @@ readonly class ChatMentionRenderer
     /** Somebody the message named who has no mention row: only legacy messages and corrupt data. */
     private const string UNKNOWN_KEY = 'band_space.chat.mention_unknown';
 
-    private const string TOKEN_PATTERN = '/(?:@|&#64;)\[([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|tous)\]/i';
+    private const string TOKEN_PATTERN = '/@\[([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|tous)\]/i';
 
     public function __construct(
         private TranslatorInterface $translator,
@@ -37,13 +30,14 @@ readonly class ChatMentionRenderer
     }
 
     /**
+     * @param string                $content       as it is stored, so as it was typed
      * @param array<string, string> $usernamesById the names this message's mention rows resolve to,
      *                                             lower-cased ids, from MessageMentionRepository
      */
-    public function render(string $sanitizedContent, array $usernamesById): string
+    public function render(string $content, array $usernamesById): string
     {
         return $this->replaceTokens(
-            $sanitizedContent,
+            TextToHtml::convert($content),
             fn (string $label): string => $this->span($label),
             $usernamesById,
             null,

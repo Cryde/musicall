@@ -19,3 +19,9 @@
     width: 100%;
     height: auto;
 }
+
+/* The typography plugin writes backticks around inline code, which nobody typed. */
+.prose code::before,
+.prose code::after {
+    content: none;
+}

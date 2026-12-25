@@ -20,10 +20,10 @@ final readonly class ReportTarget
     ) {
     }
 
-    /** Plain text, markup removed, whitespace collapsed and capped. */
+    /** Plain text as it was typed, « <word> » included, whitespace collapsed and capped. HTML is stripped by its loader. */
     public static function text(string ...$parts): string
     {
-        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags(implode("\n", array_filter($parts, static fn (string $part): bool => $part !== '')))));
+        $text = trim((string) preg_replace('/\s+/u', ' ', implode("\n", array_filter($parts, static fn (string $part): bool => $part !== ''))));
 
         return mb_substr($text, 0, self::TEXT_MAX_LENGTH);
     }

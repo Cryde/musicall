@@ -10,7 +10,6 @@ use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Service\BandSpace\ChatMentionRenderer;
 use App\Service\BandSpace\ChatMessageTaskSeed;
-use App\Service\Message\MessagePlainTextExtractor;
 use App\Tests\Double\CatalogueTranslator;
 use App\Translation\DisplayNameTranslator;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,10 +18,6 @@ use PHPUnit\Framework\TestCase;
 /**
  * What a message is worth as a task (#979): the title it gets cut down to, and the description that
  * keeps the whole of it and says who wrote it.
- *
- * The extractor is stubbed to the identity, because the sanitizer it wraps is configured in yaml and
- * proving the real pipeline belongs to MessagePlainTextExtractorTest. What is exercised here is the
- * truncation and the wording, which is the part with a decision in it.
  */
 class ChatMessageTaskSeedTest extends TestCase
 {
@@ -62,12 +57,12 @@ class ChatMessageTaskSeedTest extends TestCase
     }
 
     #[DataProvider('messagesWithNothingToSay')]
-    public function test_a_message_that_sanitizes_down_to_nothing_still_names_the_task(
+    public function test_a_message_without_a_word_still_names_the_task(
         string $locale,
         string $expectedTitle,
         string $expectedDescription,
     ): void {
-        $input = $this->seed(extracted: '', locale: $locale)->fromMessage($this->message('<b></b>'));
+        $input = $this->seed(locale: $locale)->fromMessage($this->message(''));
 
         self::assertSame($expectedTitle, $input->title);
         self::assertSame($expectedDescription, $input->description);
@@ -88,6 +83,17 @@ class ChatMessageTaskSeedTest extends TestCase
 
         self::assertSame(
             "Message de chanteuse dans la discussion du groupe :\n\n" . $content,
+            $input->description,
+        );
+    }
+
+    public function test_a_task_says_what_was_typed(): void
+    {
+        $input = $this->seed()->fromMessage($this->message("\n mets <ton pseudo> \n et &lt; ici \n"));
+
+        self::assertSame('mets <ton pseudo> et &lt; ici', $input->title);
+        self::assertSame(
+            "Message de batteur dans la discussion du groupe :\n\nmets <ton pseudo> \n et &lt; ici",
             $input->description,
         );
     }
@@ -236,21 +242,10 @@ class ChatMessageTaskSeedTest extends TestCase
      * @param list<string> $attachmentLabels the cards the message carries, as the repository returns them
      */
     private function seed(
-        ?string $extracted = null,
         ?MessageMentionRepository $mentionRepository = null,
         array $attachmentLabels = [],
         string $locale = 'fr',
     ): ChatMessageTaskSeed {
-        $extractor = $this->createStub(MessagePlainTextExtractor::class);
-        // The identity, unless the case under test is "the sanitizer left nothing".
-        $extractor->method('extract')->willReturnCallback(
-            static fn (string $content): string => $extracted ?? $content,
-        );
-        $extractor->method('extractOneLine')->willReturnCallback(
-            static fn (string $content): string => $extracted
-                ?? trim((string) preg_replace('/\s+/u', ' ', $content)),
-        );
-
         $attachmentRepository = $this->createStub(MessageAttachmentRepository::class);
         $attachmentRepository->method('findByMessageIds')->willReturn($attachmentLabels === [] ? [] : [
             'aaaa0000-0000-4000-8000-000000000001' => array_map(
@@ -266,7 +261,6 @@ class ChatMessageTaskSeedTest extends TestCase
         $translator = CatalogueTranslator::in($locale);
 
         return new ChatMessageTaskSeed(
-            $extractor,
             new ChatMentionRenderer($translator),
             $mentionRepository ?? $this->createStub(MessageMentionRepository::class),
             $attachmentRepository,

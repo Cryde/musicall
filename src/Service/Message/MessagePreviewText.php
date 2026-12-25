@@ -13,7 +13,6 @@ use App\Service\BandSpace\ChatMentionRenderer;
 readonly class MessagePreviewText
 {
     public function __construct(
-        private MessagePlainTextExtractor $plainTextExtractor,
         private ChatMentionRenderer $chatMentionRenderer,
     ) {
     }
@@ -30,7 +29,16 @@ readonly class MessagePreviewText
             ? $this->chatMentionRenderer->renderPlain($content, $mentionUsernamesById, $locale)
             : $content;
 
-        return $this->plainTextExtractor->extractOneLine($text);
+        return self::collapse($text);
+    }
+
+    /**
+     * Nothing is removed or decoded: a message is stored as it was typed, and « <ton pseudo> » and « &lt; »
+     * are words of it. The result is text, never HTML.
+     */
+    public static function collapse(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 
     public static function shorten(string $text, int $maxLength): string

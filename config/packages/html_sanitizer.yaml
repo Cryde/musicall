@@ -4,16 +4,9 @@ framework:
             default:
                 allow_safe_elements: false
                 allow_static_elements: false
-            app.onlybr_sanitizer:
-                allow_safe_elements: false
-                allow_static_elements: false
-                allow_elements:
-                    br: [ ]
-            app.plain_text_sanitizer:
-                allow_safe_elements: false
-                allow_static_elements: false
-                allow_elements: [ ]
             app.publication_sanitizer:
+                # In bytes. What is longer is cut without a word, and Symfony's own 20,000 cut long articles.
+                max_input_length: 200000
                 allow_elements:
                     div: ['class', 'data-youtube-video', 'data-type', 'data-cols']
                     span: ['class']
@@ -21,10 +14,14 @@ framework:
                     blockquote: []
                     br: []
                     em: []
-                    h2: []
-                    h3: []
-                    p: []
+                    h2: ['style']
+                    h3: ['style']
+                    p: ['style']
                     strong: []
+                    u: []
+                    s: []
+                    code: []
+                    pre: []
                     hr: []
                     dd: []
                     dl: []
@@ -35,10 +32,13 @@ framework:
                     img: ['src']
                     iframe: ['class', 'src', 'frameborder', 'allow', 'allowfullscreen', 'modestbranding' ]
 
-                allowed_media_hosts: ['musicall.com', 'youtube.com']
+                # Turns the `style` allowed above into a text-align, or drops it.
+                with_attribute_sanitizers: ['App\Service\Html\TextAlignAttributeSanitizer']
+                allowed_media_hosts: ['musicall.com', 'youtube.com', 'youtube-nocookie.com']
                 allowed_media_schemes: ['http', 'https']
                 allowed_link_schemes: ['http', 'https']
             app.forum_sanitizer:
+                max_input_length: 200000
                 allow_elements:
                     span: ['class']
                     a: ['href']
@@ -48,6 +48,10 @@ framework:
                     div: ['data-youtube-video']
                     p: []
                     strong: []
+                    u: []
+                    s: []
+                    code: []
+                    pre: []
                     hr: []
                     dd: []
                     dl: []
@@ -65,9 +69,8 @@ when@dev:
     framework:
         html_sanitizer:
             sanitizers:
+                # Added to the hosts above, so one missing in production is missing here too.
                 app.publication_sanitizer:
-                    allowed_media_hosts: [ 'musicall.com', 'youtube.com', '127.0.0.1:8000', '127.0.0.1', 'musicall.local', 'youtube-nocookie.com']
-                    allowed_media_schemes: ['http', 'https']
+                    allowed_media_hosts: ['127.0.0.1', 'musicall.local']
                 app.forum_sanitizer:
-                    allowed_media_hosts: [ 'musicall.com', 'youtube.com', '127.0.0.1:8000', '127.0.0.1', 'musicall.local', 'youtube-nocookie.com' ]
-                    allowed_media_schemes: [ 'http', 'https']
+                    allowed_media_hosts: ['127.0.0.1', 'musicall.local']

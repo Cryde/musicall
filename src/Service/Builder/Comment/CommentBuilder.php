@@ -5,15 +5,12 @@ namespace App\Service\Builder\Comment;
 use App\ApiResource\Comment\CommentResource;
 use App\Entity\Comment\Comment;
 use App\Service\Builder\User\UserProfilePictureUrlBuilder;
+use App\Service\Html\TextToHtml;
 use App\Translation\DisplayNameTranslator;
-use Symfony\Component\DependencyInjection\Attribute\Target;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 readonly class CommentBuilder
 {
     public function __construct(
-        #[Target('app.onlybr_sanitizer')]
-        private HtmlSanitizerInterface $sanitizer,
         private UserProfilePictureUrlBuilder $profilePictureUrlBuilder,
         private DisplayNameTranslator $displayNames,
     ) {
@@ -55,7 +52,7 @@ readonly class CommentBuilder
             'profile_picture_url' => $this->profilePictureUrlBuilder->build($entity->author),
             'deletion_datetime' => $entity->author->deletionDatetime?->format(\DateTimeInterface::ATOM),
         ];
-        $dto->content = $this->sanitizer->sanitize(nl2br($entity->content));
+        $dto->content = TextToHtml::convert($entity->content);
         $dto->creationDatetime = $entity->creationDatetime;
         $dto->upvotes = $entity->voteCache->upvoteCount ?? 0;
         $dto->downvotes = $entity->voteCache->downvoteCount ?? 0;

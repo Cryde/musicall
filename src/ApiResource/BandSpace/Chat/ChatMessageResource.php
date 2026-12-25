@@ -90,7 +90,7 @@ class ChatMessageResource
 
     public ?string $authorProfilePictureUrl = null;
 
-    /** Sanitized to text plus `<br>`, like the direct message thread. Rendered with v-html. */
+    /** Escaped text plus `<br />` and the mention spans, like the direct message thread. Rendered with v-html. */
     public string $content;
 
     public DateTimeInterface $creationDatetime;
@@ -176,7 +176,7 @@ class ChatMessageResource
      * The message as it is **stored**, with its `@[uuid]` tokens intact, and only for the member who
      * wrote it (#966).
      *
-     * `content` above is rendered: sanitized, and with its mentions already turned into spans by
+     * `content` above is rendered: escaped, and with its mentions already turned into spans by
      * ChatMentionRenderer. MentionEditor round trips the stored format, so an edit box seeded from
      * `content` would offer somebody their own message with the markup in it. Nothing is leaked by
      * shipping it, since it is the viewer's own text, and gating it on authorship keeps the payload

@@ -10,10 +10,10 @@ import { extractUrls } from './autoLink.js'
  * here becomes an iframe `src`. Nothing the sender typed is passed through verbatim either, the
  * embed URL is rebuilt from parts that each had to match their own shape.
  *
- * The input is sanitizer output, so a URL arrives HTML escaped: measured on `app.onlybr_sanitizer`,
- * `=` reads `&#61;` and `&` reads `&amp;`, which is enough to make `new URL().searchParams` see no
- * `v` at all. Decoding first is also what makes this agree with the anchor `autoLink` builds, since
- * the browser decodes the same entities out of the `href` before navigating.
+ * The input is HTML, so a URL arrives escaped: `&` reads `&amp;`, which is enough to make
+ * `new URL().searchParams` see an `amp;v` where the link has a `v`. Decoding first is also what makes
+ * this agree with the anchor `autoLink` builds, since the browser decodes the same entities out of the
+ * `href` before navigating.
  */
 
 const KIND_TITLE_KEYS = {
@@ -70,7 +70,7 @@ export function findMusicLinkPreview(content) {
   return null
 }
 
-/** The five HTML5 predefined entities. Of them the sanitizer emits `&amp;` and `&gt;`, measured. */
+/** The five HTML5 predefined entities. The API writes an apostrophe as `&#039;`, the others by name. */
 const NAMED_ENTITIES = {
   amp: '&',
   apos: "'",

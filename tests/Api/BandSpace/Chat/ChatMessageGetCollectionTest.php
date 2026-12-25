@@ -76,10 +76,66 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             // Newest first, which is what a chat pane wants and what the composite index reads
             // backwards without sorting.
             'member' => [
-                // The apostrophe comes back escaped: the content is sanitizer output, exactly like
-                // the direct message thread, and the thread view renders it with v-html.
+                // The apostrophe comes back escaped: the content is HTML, exactly like the direct
+                // message thread, and the thread view renders it with v-html.
                 $this->expectedMessage($newer->id, $space, $member, 'batteur', 'j&#039;apporte la basse', '2026-09-10T20:05:00+00:00', "j'apporte la basse"),
                 $this->expectedMessage($older->id, $space, $member, 'batteur', 'on répète mardi', '2026-09-10T20:00:00+00:00', 'on répète mardi'),
+            ],
+        ]);
+    }
+
+    /** A message is plain text: what was typed is what is read, a mention keeping its name (#1580). */
+    public function test_a_message_shows_every_character_that_was_typed(): void
+    {
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $space = BandSpaceFactory::new()->create(['name' => 'Les Trois Accords']);
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $channel = $this->channelOf($space);
+
+        $quoted = "Contacte Jean <jean@example.com> si 2 < 3,\nécris \"&lt;\" et <b>c'est bon</b>";
+        $older = MessageFactory::new([
+            'thread' => $channel,
+            'author' => $member,
+            'content' => $quoted,
+            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+        ])->create();
+        $mentioning = 'demande à <@[' . $member->id . ']> si 2 < 3';
+        $newer = MessageFactory::new([
+            'thread' => $channel,
+            'author' => $member,
+            'content' => $mentioning,
+            'creationDatetime' => new \DateTime('2026-09-10 20:05:00'),
+        ])->create();
+        MessageMentionFactory::new(['message' => $newer, 'mentionedUser' => $member])->create();
+
+        $this->client->loginUser($member);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => '/api/band_spaces/' . $space->id . '/chat/messages',
+            '@type' => 'Collection',
+            'totalItems' => 2,
+            'member' => [
+                $this->expectedMessage(
+                    $newer->id,
+                    $space,
+                    $member,
+                    'batteur',
+                    'demande à &lt;<span class="chat-mention">@batteur</span>&gt; si 2 &lt; 3',
+                    '2026-09-10T20:05:00+00:00',
+                    $mentioning,
+                ),
+                $this->expectedMessage(
+                    $older->id,
+                    $space,
+                    $member,
+                    'batteur',
+                    "Contacte Jean &lt;jean@example.com&gt; si 2 &lt; 3,<br />\nécris &quot;&amp;lt;&quot; et &lt;b&gt;c&#039;est bon&lt;/b&gt;",
+                    '2026-09-10T20:00:00+00:00',
+                    $quoted,
+                ),
             ],
         ]);
     }

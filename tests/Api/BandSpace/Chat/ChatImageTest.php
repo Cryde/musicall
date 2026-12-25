@@ -127,7 +127,7 @@ class ChatImageTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $message = self::getContainer()->get(MessageRepository::class)->findOneBy(['thread' => $channel->id]);
         $this->assertInstanceOf(Message::class, $message);
-        $this->assertJsonEquals($this->expectedMessage($message, $space, $member, '[&#34;intro&#34;,&#34;couplet&#34;]', '["intro","couplet"]', [
+        $this->assertJsonEquals($this->expectedMessage($message, $space, $member, '[&quot;intro&quot;,&quot;couplet&quot;]', '["intro","couplet"]', [
             'file_id' => (string) $message->imageFileId,
             'is_available' => true,
         ]));
