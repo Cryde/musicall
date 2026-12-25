@@ -10,6 +10,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * A stored file streamed with byte ranges (#1549): an `<audio>` seeks by asking for one, and Safari plays nothing from a
  * URL that serves none. Answered in prepare(), like BinaryFileResponse, so no caller has to pass the request.
  *
+ * The ETag lets a browser resume a cut download without mixing two files (#1590): Chrome names it in If-Range, Firefox in
+ * If-Match.
+ *
  * The object storage stream cannot seek, so a range starting at byte N reads and drops N bytes on the server.
  */
 final class ByteRangeStreamedResponse extends StreamedResponse
@@ -24,10 +27,12 @@ final class ByteRangeStreamedResponse extends StreamedResponse
     /**
      * @param resource $stream
      * @param int|null $size   no ranges without it
+     * @param string   $etag   changes whenever the bytes do
      */
-    public function __construct(private $stream, private readonly ?int $size)
+    public function __construct(private $stream, private readonly ?int $size, string $etag)
     {
         parent::__construct($this->streamBody(...));
+        $this->setEtag($etag);
         if ($size !== null) {
             $this->headers->set('Content-Length', (string) $size);
         }
@@ -37,23 +42,22 @@ final class ByteRangeStreamedResponse extends StreamedResponse
     {
         parent::prepare($request);
 
+        $ifMatch = $request->headers->get('If-Match');
+        if ($ifMatch !== null && !self::matchesAnyFile($ifMatch) && !$this->isNamedIn($ifMatch)) {
+            $this->sendNothing(Response::HTTP_PRECONDITION_FAILED);
+
+            return $this;
+        }
+
         if ($this->size === null) {
             return $this;
         }
         $this->headers->set('Accept-Ranges', 'bytes');
 
-        // An If-Range cannot be checked, since nothing here sends a validator: the whole file is the safe answer.
-        $range = $request->headers->get('Range');
-        if ($range === null || !$request->isMethod(Request::METHOD_GET) || $request->headers->has('If-Range')) {
-            return $this;
-        }
-
-        $bounds = self::byteRange($range, $this->size);
+        $bounds = $this->requestedBounds($request);
         if ($bounds === false) {
-            $this->setStatusCode(Response::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
             $this->headers->set('Content-Range', 'bytes */' . $this->size);
-            $this->headers->set('Content-Length', '0');
-            $this->length = 0;
+            $this->sendNothing(Response::HTTP_REQUESTED_RANGE_NOT_SATISFIABLE);
         } elseif ($bounds !== null) {
             [$this->offset, $last] = $bounds;
             $this->length = $last - $this->offset + 1;
@@ -63,6 +67,19 @@ final class ByteRangeStreamedResponse extends StreamedResponse
         }
 
         return $this;
+    }
+
+    /**
+     * Whether the request goes on with a download already begun: it starts past the first byte, and names an ETag, which
+     * only an earlier answer can have given. Without the ETag, asking from byte 1 would pass for a resumption.
+     */
+    public function isResumedBy(Request $request): bool
+    {
+        $bounds = $this->requestedBounds($request);
+
+        // The ETag of another file is no way around: If-Range then has no bounds, and If-Match gets a 412.
+        return is_array($bounds) && $bounds[0] > 0
+            && ($request->headers->has('If-Range') || !self::matchesAnyFile($request->headers->get('If-Match', '*')));
     }
 
     /**
@@ -96,6 +113,41 @@ final class ByteRangeStreamedResponse extends StreamedResponse
         }
 
         return [$start, $last === '' ? $size - 1 : min((int) $last, $size - 1)];
+    }
+
+    /**
+     * @return array{int, int}|false|null as byteRange(), null for the whole file
+     */
+    private function requestedBounds(Request $request): array|false|null
+    {
+        $range = $request->headers->get('Range');
+        if ($this->size === null || $range === null || !$request->isMethod(Request::METHOD_GET)) {
+            return null;
+        }
+        // Another file's ETag, a weak one or a date: the whole file is the safe answer.
+        $ifRange = $request->headers->get('If-Range');
+        if ($ifRange !== null && $ifRange !== $this->getEtag()) {
+            return null;
+        }
+
+        return self::byteRange($range, $this->size);
+    }
+
+    private static function matchesAnyFile(string $ifMatch): bool
+    {
+        return trim($ifMatch) === '*';
+    }
+
+    private function isNamedIn(string $etagList): bool
+    {
+        return in_array($this->getEtag(), array_map(trim(...), explode(',', $etagList)), true);
+    }
+
+    private function sendNothing(int $statusCode): void
+    {
+        $this->setStatusCode($statusCode);
+        $this->headers->set('Content-Length', '0');
+        $this->length = 0;
     }
 
     private function streamBody(): void

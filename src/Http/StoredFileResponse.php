@@ -2,7 +2,6 @@
 
 namespace App\Http;
 
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
@@ -24,13 +23,16 @@ final class StoredFileResponse
         string $fileName,
         ?int $size,
         bool $inline = false,
-    ): StreamedResponse {
+    ): ByteRangeStreamedResponse {
         $stream = $vichStorage->resolveStream($uploadable, $fieldName);
         if ($stream === null) {
             throw new NotFoundHttpException('band_space.file.version_binary_not_found');
         }
 
-        $response = new ByteRangeStreamedResponse($stream, $size);
+        // Every upload is stored under a new path, so the path stands for the bytes. Hashed, because it stays private.
+        $etag = hash('sha256', (string) $vichStorage->resolvePath($uploadable, $fieldName));
+
+        $response = new ByteRangeStreamedResponse($stream, $size, $etag);
         $response->headers->set('Content-Type', $mimeType);
         // Stop browsers from MIME-sniffing the body into an executable type
         // (defence-in-depth alongside the attachment disposition below).

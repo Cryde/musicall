@@ -4,6 +4,7 @@ namespace App\Tests\Unit\Http;
 
 use App\Http\ByteRangeStreamedResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -13,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 class ByteRangeStreamedResponseTest extends TestCase
 {
     private const string CONTENT = 'Hello, MusicAll Files module!';
+    private const string ETAG = '"the-etag"';
 
     /**
      * @param array{int, int}|false|null $expected
@@ -66,6 +68,7 @@ class ByteRangeStreamedResponseTest extends TestCase
         $this->assertNull($response->headers->get('Content-Range'));
         $this->assertSame('29', $response->headers->get('Content-Length'));
         $this->assertSame('bytes', $response->headers->get('Accept-Ranges'));
+        $this->assertSame(self::ETAG, $response->headers->get('ETag'));
         $this->assertSame(self::CONTENT, $this->body($response));
     }
 
@@ -87,20 +90,114 @@ class ByteRangeStreamedResponseTest extends TestCase
         $this->assertSame(self::CONTENT, $this->body($response));
     }
 
-    public function test_an_if_range_gets_the_whole_file_since_nothing_can_validate_it(): void
+    /**
+     * Chrome resumes with If-Range, Firefox with If-Match, and so do the parallel requests of Chrome.
+     *
+     * @param array<string, string> $condition
+     */
+    #[DataProvider('conditionsThatHold')]
+    public function test_a_range_that_names_the_etag_gets_the_rest_of_the_file(array $condition): void
     {
-        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-11', 'HTTP_IF_RANGE' => '"some-etag"']);
+        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-'] + $condition);
+
+        $this->assertSame(206, $response->getStatusCode());
+        $this->assertSame('bytes 7-28/29', $response->headers->get('Content-Range'));
+        $this->assertSame(self::ETAG, $response->headers->get('ETag'));
+        $this->assertSame('MusicAll Files module!', $this->body($response));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function conditionsThatHold(): iterable
+    {
+        yield 'If-Range' => [['HTTP_IF_RANGE' => self::ETAG]];
+        yield 'If-Match' => [['HTTP_IF_MATCH' => self::ETAG]];
+        yield 'If-Match with a list' => [['HTTP_IF_MATCH' => '"another-etag", "the-etag"']];
+        yield 'If-Match with any file' => [['HTTP_IF_MATCH' => '*']];
+    }
+
+    #[DataProvider('ifRangesOfAnotherFile')]
+    public function test_an_if_range_that_does_not_match_gets_the_whole_file(string $ifRange): void
+    {
+        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_RANGE' => $ifRange]);
 
         $this->assertSame(200, $response->getStatusCode());
+        $this->assertNull($response->headers->get('Content-Range'));
+        $this->assertSame('29', $response->headers->get('Content-Length'));
         $this->assertSame(self::CONTENT, $this->body($response));
     }
 
-    public function test_an_unknown_size_serves_no_range(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function ifRangesOfAnotherFile(): iterable
     {
-        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-11'], size: null);
+        yield 'another file' => ['"another-etag"'];
+        yield 'the same ETag, weak' => ['W/"the-etag"'];
+        yield 'the same ETag, unquoted' => ['the-etag'];
+        yield 'a date' => ['Fri, 25 Dec 2026 10:00:00 GMT'];
+        yield 'empty' => [''];
+    }
+
+    #[DataProvider('ifMatchesOfAnotherFile')]
+    public function test_an_if_match_that_does_not_match_gets_nothing(string $ifMatch, ?int $size): void
+    {
+        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_MATCH' => $ifMatch], $size);
+
+        $this->assertSame(412, $response->getStatusCode());
+        $this->assertSame('0', $response->headers->get('Content-Length'));
+        $this->assertNull($response->headers->get('Content-Range'));
+        $this->assertSame('', $this->body($response));
+    }
+
+    /**
+     * @return iterable<string, array{string, int|null}>
+     */
+    public static function ifMatchesOfAnotherFile(): iterable
+    {
+        yield 'another file' => ['"another-etag"', 29];
+        yield 'the same ETag, weak' => ['W/"the-etag"', 29];
+        yield 'another file, of unknown size' => ['"another-etag"', null];
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[DataProvider('resumptions')]
+    public function test_a_request_resumes_a_download_past_the_first_byte_and_with_the_etag(array $server, ?int $size, bool $expected): void
+    {
+        $request = Request::create('/', server: $server);
+
+        $this->assertSame($expected, $this->response($size)->isResumedBy($request));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, int|null, bool}>
+     */
+    public static function resumptions(): iterable
+    {
+        yield 'with If-Range' => [['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_RANGE' => self::ETAG], 29, true];
+        yield 'with If-Match' => [['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_MATCH' => self::ETAG], 29, true];
+        yield 'no range' => [['HTTP_IF_RANGE' => self::ETAG], 29, false];
+        yield 'from the first byte' => [['HTTP_RANGE' => 'bytes=0-', 'HTTP_IF_RANGE' => self::ETAG], 29, false];
+        yield 'without an ETag' => [['HTTP_RANGE' => 'bytes=1-'], 29, false];
+        yield 'any file' => [['HTTP_RANGE' => 'bytes=1-', 'HTTP_IF_MATCH' => '*'], 29, false];
+        yield 'another file, which gets the whole file' => [['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_RANGE' => '"another-etag"'], 29, false];
+        yield 'another file, which gets nothing' => [['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_MATCH' => '"another-etag"'], 29, true];
+        yield 'an unknown size' => [['HTTP_RANGE' => 'bytes=7-', 'HTTP_IF_RANGE' => self::ETAG], null, false];
+    }
+
+    #[TestWith([self::ETAG])]
+    #[TestWith(['W/"the-etag"'])]
+    #[TestWith(['"another-etag"'])]
+    public function test_an_unknown_size_serves_no_range(string $ifRange): void
+    {
+        $response = $this->prepared(['HTTP_RANGE' => 'bytes=7-11', 'HTTP_IF_RANGE' => $ifRange], size: null);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertNull($response->headers->get('Accept-Ranges'));
+        $this->assertSame(self::ETAG, $response->headers->get('ETag'));
         $this->assertSame(self::CONTENT, $this->body($response));
     }
 
@@ -109,12 +206,17 @@ class ByteRangeStreamedResponseTest extends TestCase
      */
     private function prepared(array $server, ?int $size = 29): ByteRangeStreamedResponse
     {
+        return $this->response($size)->prepare(Request::create('/', server: $server));
+    }
+
+    private function response(?int $size): ByteRangeStreamedResponse
+    {
         $stream = fopen('php://temp', 'w+b');
         $this->assertNotFalse($stream);
         fwrite($stream, self::CONTENT);
         rewind($stream);
 
-        return (new ByteRangeStreamedResponse($stream, $size))->prepare(Request::create('/', server: $server));
+        return new ByteRangeStreamedResponse($stream, $size, 'the-etag');
     }
 
     private function body(ByteRangeStreamedResponse $response): string

@@ -35,11 +35,12 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
     {
         [$share, $version] = $this->shareChecker->checkOpen((string) $uriVariables['token']);
         $file = $share->bandSpaceFile;
+        $request = $this->requestStack->getCurrentRequest();
 
         if ($share->passwordHash !== null) {
             // Read the password from a header, not the query string: query strings
             // leak into access logs, browser history and the Referer header.
-            $submittedPassword = $this->requestStack->getCurrentRequest()?->headers->get('X-Share-Password') ?? '';
+            $submittedPassword = $request?->headers->get('X-Share-Password') ?? '';
             if ($submittedPassword === '') {
                 throw new UnauthorizedHttpException('Bearer', 'band_space.file.share.password_required');
             }
@@ -47,6 +48,14 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
             if (!$hasher->verify($share->passwordHash, $submittedPassword)) {
                 throw new UnauthorizedHttpException('Bearer', 'band_space.file.share.password_incorrect');
             }
+        }
+
+        $response = BandSpaceFileDownloadProvider::stream($file, $version, $this->vichStorage);
+        // One ETag per link: another link's, or a member's, would pass for a resumption and leave this one at 0 access.
+        $response->setEtag(hash('sha256', $share->id . $response->getEtag()));
+        // A download cut and resumed is one access, however many requests it took (#1590).
+        if ($request !== null && $response->isResumedBy($request)) {
+            return $response;
         }
 
         $share->accessCount += 1;
@@ -63,6 +72,6 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
 
         $this->entityManager->flush();
 
-        return BandSpaceFileDownloadProvider::stream($file, $version, $this->vichStorage);
+        return $response;
     }
 }
