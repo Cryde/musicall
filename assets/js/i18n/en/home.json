@@ -15,8 +15,8 @@
     }
   },
   "hero": {
-    "title": "Find the musicians {highlight}",
-    "title_highlight": "your band is missing",
+    "title": "Find your band {highlight}",
+    "title_highlight": "or your bandmates",
     "intro": "Musician and band ads, a private space to run your band, lessons, and a community of music lovers.",
     "post_question": "Rather be contacted?"
   },
