@@ -1,46 +1,44 @@
 <template>
   <section class="flex flex-col gap-4 sm:gap-6" aria-labelledby="home-announces-title">
-    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-      <div class="flex flex-col gap-4">
-        <div class="flex items-center justify-between gap-3">
-          <h2 id="home-announces-title" class="m-0 text-[1.375rem] sm:text-2xl lg:text-3xl font-semibold text-surface-900 dark:text-surface-0">
-            {{ t('home.announces.title') }}
-          </h2>
-          <!-- On a phone the two actions sit at either end of the list, so the header keeps one line. -->
+    <div class="flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="home-announces-title" class="m-0 text-[1.375rem] sm:text-2xl lg:text-3xl font-semibold text-surface-900 dark:text-surface-0">
+          {{ t('home.announces.title') }}
+        </h2>
+        <div class="flex shrink-0 items-center gap-5">
+          <!-- On a phone the button is at the end of the list instead, so the header keeps one line. -->
+          <Button
+            :label="t('home.announces.post')"
+            icon="pi pi-plus"
+            severity="info"
+            class="max-sm:hidden!"
+            @click="$emit('open-announce-modal')"
+          />
           <router-link
             :to="{ name: 'app_search_musician' }"
-            class="sm:hidden inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            class="inline-flex items-center gap-1.5 sm:gap-2 max-sm:text-sm font-semibold text-primary hover:underline"
           >
-            {{ t('home.announces.see_all_short') }}
-            <i class="pi pi-arrow-right text-xs" aria-hidden="true" />
+            <span class="lg:hidden">{{ t('home.announces.see_all_short') }}</span>
+            <span class="hidden lg:inline">{{ t('home.announces.see_all') }}</span>
+            <i class="pi pi-arrow-right text-xs sm:text-sm" aria-hidden="true" />
           </router-link>
         </div>
-        <SelectButton
-          :model-value="filter"
-          :options="filterOptions"
-          option-label="label"
-          option-value="value"
-          :allow-empty="false"
-          :aria-label="t('home.announces.filter_aria_label')"
-          class="w-full sm:w-auto max-w-full max-sm:[&_.p-togglebutton]:flex-1"
-          @update:model-value="$emit('update:filter', $event)"
-        >
-          <template #option="{ option }">
-            <span class="sm:hidden">{{ option.short }}</span>
-            <span class="hidden sm:inline">{{ option.label }}</span>
-          </template>
-        </SelectButton>
       </div>
-      <div class="hidden sm:flex flex-wrap items-center gap-3">
-        <Button :label="t('home.announces.post')" icon="pi pi-plus" severity="secondary" outlined @click="$emit('open-announce-modal')" />
-        <router-link
-          :to="{ name: 'app_search_musician' }"
-          class="inline-flex items-center gap-2 font-semibold text-primary hover:underline"
-        >
-          {{ t('home.announces.see_all') }}
-          <i class="pi pi-arrow-right text-sm" aria-hidden="true" />
-        </router-link>
-      </div>
+      <SelectButton
+        :model-value="filter"
+        :options="filterOptions"
+        option-label="label"
+        option-value="value"
+        :allow-empty="false"
+        :aria-label="t('home.announces.filter_aria_label')"
+        class="sm:self-start max-sm:[&_.p-togglebutton]:flex-1"
+        @update:model-value="$emit('update:filter', $event)"
+      >
+        <template #option="{ option }">
+          <span class="lg:hidden">{{ option.short }}</span>
+          <span class="hidden lg:inline">{{ option.label }}</span>
+        </template>
+      </SelectButton>
     </div>
 
     <!-- A phone gets a list of lines rather than a column of cards: the cards were two screens tall there. -->
@@ -100,7 +98,7 @@ import HomeAnnounceCard from './HomeAnnounceCard.vue'
 import HomeAnnounceRow from './HomeAnnounceRow.vue'
 import HomePhoneList from './HomePhoneList.vue'
 
-// The filter is who posted the announce, which is the announce type. A phone gets the short labels.
+// The filter is who posted the announce, which is the announce type. Its long labels, like the link's, need lg.
 const { t } = useI18n()
 const isPhone = useIsPhone()
 
