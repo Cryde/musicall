@@ -43,6 +43,8 @@ export const useMessageStore = defineStore('message', () => {
   // Distinct from `threads.length`, which cannot tell "never opened the inbox" from "opened it and
   // has no conversations yet". The second one still has to light up on a first ever message.
   const hasLoadedThreads = ref(false)
+  // Until a load succeeds or starts over: an empty list says nothing about the inbox meanwhile.
+  const haveThreadsFailed = ref(false)
 
   // Both lists are replaced wholesale by their loader, so an older response landing after a newer one
   // would put the stale version on screen and drop the message that just arrived. Signals arrive in
@@ -109,19 +111,23 @@ export const useMessageStore = defineStore('message', () => {
     const currentRequestId = ++threadsRequestId
     if (!silent) {
       isLoading.value = true
+      haveThreadsFailed.value = false
     }
     try {
       const response = await messageApi.getThreads()
       if (currentRequestId !== threadsRequestId) return
       threads.value = response.member || []
       hasLoadedThreads.value = true
+      haveThreadsFailed.value = false
     } catch (e) {
       console.error('Failed to load threads:', e)
-      if (!silent && currentRequestId === threadsRequestId) {
-        threads.value = []
+      if (currentRequestId === threadsRequestId) {
+        if (!silent) threads.value = []
+        // Also when a silent call overtook a load that was on screen: it answers for both.
+        if (isLoading.value) haveThreadsFailed.value = true
       }
     } finally {
-      if (!silent && currentRequestId === threadsRequestId) {
+      if (currentRequestId === threadsRequestId) {
         isLoading.value = false
       }
     }
@@ -735,6 +741,7 @@ export const useMessageStore = defineStore('message', () => {
     currentThreadMetaId: readonly(currentThreadMetaId),
     isLoading: readonly(isLoading),
     hasLoadedThreads: readonly(hasLoadedThreads),
+    haveThreadsFailed: readonly(haveThreadsFailed),
     isLoadingMessages: readonly(isLoadingMessages),
     isLoadingOlderMessages: readonly(isLoadingOlderMessages),
     loadOlderError: readonly(loadOlderError),

@@ -5,7 +5,7 @@
   >
     <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-baseline gap-2">
-        <h2 :id="titleId" class="m-0 text-[17px] sm:text-lg font-semibold text-surface-900 dark:text-surface-0">{{ title }}</h2>
+        <h2 :id="titleId" tabindex="-1" class="m-0 text-[17px] sm:text-lg font-semibold text-surface-900 dark:text-surface-0">{{ title }}</h2>
         <slot v-if="isPhone" name="aside" />
       </div>
       <slot v-if="!isPhone" name="aside" />
@@ -20,7 +20,8 @@
     </div>
     <!-- On a phone a heading over one card of lines, like the homepage's other lists; the frame is the panel above. -->
     <div :class="isPhone ? PHONE_CARD : 'contents'">
-      <slot />
+      <HomeLoadError v-if="loadError" inline :message="loadError" :heading-id="titleId" class="max-sm:py-2" @retry="$emit('retry')" />
+      <slot v-else />
     </div>
     <router-link
       v-if="linkTo && !isPhone"
@@ -36,13 +37,18 @@
 <script setup>
 import { useId } from 'vue'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
+import HomeLoadError from '../HomeLoadError.vue'
 
 /** One block of the logged in home (#1078): a titled panel, with an optional « see all » link. */
 defineProps({
   title: { type: String, required: true },
   linkLabel: { type: String, default: null },
-  linkTo: { type: [Object, String], default: null }
+  linkTo: { type: [Object, String], default: null },
+  /** Said in place of the content, with a button to try again, when it could not be loaded. */
+  loadError: { type: String, default: null }
 })
+
+defineEmits(['retry'])
 
 // Rows bring their own height; an empty-state sentence does not, so it gets some here.
 const PHONE_CARD =

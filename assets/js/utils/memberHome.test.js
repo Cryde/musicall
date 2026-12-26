@@ -114,6 +114,7 @@ describe('announces for a member', () => {
         instrument: { name: 'Batteur' },
         styles: [{ name: 'Rock' }],
         location_name: 'Mons',
+        note: 'Répète le jeudi soir',
         distance: 12.4,
         user
       }),
@@ -123,6 +124,7 @@ describe('announces for a member', () => {
         instrument: { musician_name: 'Batteur' },
         styles: [{ name: 'Rock' }],
         location_name: 'Mons',
+        note: 'Répète le jeudi soir',
         author: user,
         creation_datetime: null,
         distance: 12.4

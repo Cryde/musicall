@@ -1,10 +1,16 @@
 <template>
-  <HomeMemberPanel :title="t('home.member.forum.title')" :link-label="t('home.member.forum.link')" :link-to="{ name: 'app_forum_index' }">
-    <div v-if="isLoading" class="flex flex-col gap-3" aria-busy="true">
+  <HomeMemberPanel
+    :title="t('home.member.forum.title')"
+    :link-label="t('home.member.forum.link')"
+    :link-to="{ name: 'app_forum_index' }"
+    :load-error="topics.failed ? t('home.member.forum.load_error') : null"
+    @retry="topics.read()"
+  >
+    <div v-if="topics.isLoading" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="i in 3" :key="i" class="h-12 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" />
     </div>
-    <ul v-else-if="topics.length > 0" class="m-0 p-0 list-none flex flex-col divide-y divide-surface-200 dark:divide-surface-700">
-      <li v-for="topic in topics" :key="topic.slug">
+    <ul v-else-if="topics.data?.length > 0" class="m-0 p-0 list-none flex flex-col divide-y divide-surface-200 dark:divide-surface-700">
+      <li v-for="topic in topics.data" :key="topic.slug">
         <router-link
           :to="{ name: 'forum_topic_item', params: { slug: topic.slug } }"
           class="flex items-start justify-between gap-3 py-3 rounded-md hover:bg-surface-50 dark:hover:bg-surface-800/60"
@@ -24,24 +30,13 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import forumApi from '../../../api/forum/forum.js'
+import { useResource } from '../../../composables/useResource.js'
 import relativeDate from '../../../helper/date/relative-date.js'
 import HomeMemberPanel from './HomeMemberPanel.vue'
 
 /** The topics that moved last across the forums of the page's locale (#1078). */
 const { t } = useI18n()
-const isLoading = ref(true)
-const topics = ref([])
-
-onMounted(async () => {
-  try {
-    topics.value = await forumApi.getRecentTopics()
-  } catch {
-    topics.value = []
-  } finally {
-    isLoading.value = false
-  }
-})
+const topics = useResource(() => forumApi.getRecentTopics())
 </script>

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { readonly, ref, watch } from 'vue'
 import userNotificationApi from '../../api/notification/userNotification.js'
 import { announceBandSpaceChange } from '../../utils/bandSpaceLiveRefresh.js'
+import { latestOnly } from '../../utils/latestOnly.js'
 import { routeLiveSignal } from '../../utils/liveSignalRouter.js'
 import { createNotificationStream, notificationTopic } from '../../utils/notificationStream.js'
 import { useBandSpaceChatStore } from '../bandSpace/bandSpaceChat.js'
@@ -14,6 +15,7 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
   const items = ref([])
   const unreadCount = ref(0)
   const isLoading = ref(false)
+  const hasFeedFailed = ref(false)
 
   // Full notifications page (#719): an independent paginated slice so it never clobbers the bell feed
   // (loadFeed overwrites `items` on every popover open).
@@ -21,13 +23,18 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
   const pageTotalItems = ref(0)
   const pageIsLoading = ref(false)
 
+  // The bell can be opened while the homepage is still reading the same feed.
+  const fetchFeed = latestOnly(() => userNotificationApi.getFeed())
+
   async function loadFeed() {
     isLoading.value = true
+    hasFeedFailed.value = false
     try {
-      const { items: feedItems } = await userNotificationApi.getFeed()
+      const { items: feedItems } = await fetchFeed()
       items.value = feedItems
     } catch (e) {
       console.error('Failed to load notifications feed:', e)
+      hasFeedFailed.value = true
     } finally {
       isLoading.value = false
     }
@@ -170,6 +177,7 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
     items: readonly(items),
     unreadCount: readonly(unreadCount),
     isLoading: readonly(isLoading),
+    hasFeedFailed: readonly(hasFeedFailed),
     pageItems: readonly(pageItems),
     pageTotalItems: readonly(pageTotalItems),
     pageIsLoading: readonly(pageIsLoading),

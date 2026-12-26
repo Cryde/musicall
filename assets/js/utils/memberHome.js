@@ -10,6 +10,9 @@ import { splitByDistance } from './announceDistance.js'
 export const MEMBER_LAYOUT_BAND = 'band'
 export const MEMBER_LAYOUT_SEARCH = 'search'
 
+/** The page's own heading, which takes the focus when the block that held it goes away. */
+export const MEMBER_HOME_TITLE_ID = 'home-member-title'
+
 /**
  * Which home a member gets: a member with a Band Space gets their band first, one without is most
  * likely still looking for musicians or a band, and gets the search first.
@@ -62,6 +65,7 @@ export function searchResultAsAnnounce(result) {
     instrument: { musician_name: result.instrument.name },
     styles: result.styles,
     location_name: result.location_name,
+    note: result.note ?? null,
     author: result.user,
     creation_datetime: null,
     distance: result.distance ?? null
