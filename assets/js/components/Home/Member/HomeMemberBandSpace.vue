@@ -1,13 +1,13 @@
 <template>
   <section
     class="flex flex-col gap-2 sm:gap-5 sm:rounded-2xl sm:border sm:border-surface-200 dark:sm:border-surface-700 sm:bg-surface-0 dark:sm:bg-surface-900 sm:p-5 lg:p-6"
-    aria-labelledby="home-member-band-space-title"
+    :aria-labelledby="TITLE_ID"
   >
     <!-- On a phone a heading over four lines, like the other blocks of the home: the band (tap to
          switch), what is next, the open tasks, the last setlist. -->
     <template v-if="space && isPhone">
       <div class="flex items-baseline justify-between gap-3">
-        <h2 id="home-member-band-space-title" class="m-0 text-[17px] font-semibold text-surface-900 dark:text-surface-0">
+        <h2 :id="TITLE_ID" tabindex="-1" class="m-0 text-[17px] font-semibold text-surface-900 dark:text-surface-0">
           {{ t('home.member.band_space.eyebrow') }}
         </h2>
         <router-link
@@ -42,14 +42,18 @@
           </div>
         </li>
         <li>
-          <router-link :to="nextEventLink" :class="PHONE_ROW">
-            <span v-if="!isLoadingDetails && nextEvents.length > 0" class="flex w-9 shrink-0 flex-col items-center">
+          <div v-if="agenda.failed" :class="PHONE_ROW">
+            <span :class="PHONE_ICON"><i class="pi pi-calendar" aria-hidden="true" /></span>
+            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.agenda_load_error')" :heading-id="TITLE_ID" @retry="agenda.read()" />
+          </div>
+          <router-link v-else :to="nextEventLink" :class="PHONE_ROW">
+            <span v-if="nextEvents.length > 0" class="flex w-9 shrink-0 flex-col items-center">
               <span class="text-[11px] font-medium uppercase text-primary">{{ dayOf(nextEvents[0]) }}</span>
               <span class="text-lg leading-tight font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ dateOf(nextEvents[0]) }}</span>
             </span>
             <span v-else :class="PHONE_ICON"><i class="pi pi-calendar" aria-hidden="true" /></span>
             <span :class="PHONE_TEXT">
-              <span v-if="isLoadingDetails" :class="PHONE_PLACEHOLDER" />
+              <span v-if="agenda.isLoading" :class="PHONE_PLACEHOLDER" />
               <template v-else-if="nextEvents.length > 0">
                 <span :class="PHONE_TITLE">{{ nextEvents[0].title }}</span>
                 <span :class="PHONE_SUB">{{ nextEventDetail }}</span>
@@ -63,23 +67,31 @@
           </router-link>
         </li>
         <li>
-          <router-link :to="{ name: 'app_band_tasks', params: { id: space.id } }" :class="PHONE_ROW">
+          <div v-if="tasks.failed" :class="PHONE_ROW">
+            <span :class="PHONE_ICON"><i class="pi pi-check-square" aria-hidden="true" /></span>
+            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.tasks_load_error')" :heading-id="TITLE_ID" @retry="tasks.read()" />
+          </div>
+          <router-link v-else :to="{ name: 'app_band_tasks', params: { id: space.id } }" :class="PHONE_ROW">
             <span :class="PHONE_ICON"><i class="pi pi-check-square" aria-hidden="true" /></span>
             <span :class="PHONE_TEXT">
-              <span v-if="isLoadingDetails" :class="PHONE_PLACEHOLDER" />
+              <span v-if="tasks.isLoading" :class="PHONE_PLACEHOLDER" />
               <template v-else>
                 <span :class="PHONE_TITLE">{{ t('home.member.band_space.open_tasks') }}{{ ` ${separator()} ${openTaskCount}` }}</span>
-                <span :class="PHONE_SUB">{{ tasks.length > 0 ? taskTitles : t('home.member.band_space.no_open_task') }}</span>
+                <span :class="PHONE_SUB">{{ nextTasks.length > 0 ? taskTitles : t('home.member.band_space.no_open_task') }}</span>
               </template>
             </span>
             <i :class="PHONE_CHEVRON" aria-hidden="true" />
           </router-link>
         </li>
         <li>
-          <router-link :to="setlistLink" :class="PHONE_ROW">
+          <div v-if="lastSetlist.failed" :class="PHONE_ROW">
+            <span :class="PHONE_ICON"><i class="pi pi-list" aria-hidden="true" /></span>
+            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.setlists_load_error')" :heading-id="TITLE_ID" @retry="lastSetlist.read()" />
+          </div>
+          <router-link v-else :to="setlistLink" :class="PHONE_ROW">
             <span :class="PHONE_ICON"><i class="pi pi-list" aria-hidden="true" /></span>
             <span :class="PHONE_TEXT">
-              <span v-if="isLoadingDetails" :class="PHONE_PLACEHOLDER" />
+              <span v-if="lastSetlist.isLoading" :class="PHONE_PLACEHOLDER" />
               <template v-else-if="setlist">
                 <span :class="PHONE_TITLE">{{ setlist.setlist.name }}</span>
                 <span :class="PHONE_SUB">{{ setlistDetail }}</span>
@@ -93,7 +105,6 @@
           </router-link>
         </li>
       </ul>
-      <p v-if="detailsError" class="m-0 text-sm text-red-700 dark:text-red-400" role="alert">{{ detailsError }}</p>
     </template>
 
     <template v-else-if="space">
@@ -103,7 +114,7 @@
           <div class="flex flex-col min-w-0">
             <span class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.eyebrow') }}</span>
             <!-- The name is the switcher: that is where the eye already is, and it does not repeat it. -->
-            <h2 id="home-member-band-space-title" class="m-0 min-w-0 text-xl font-semibold text-surface-900 dark:text-surface-0">
+            <h2 :id="TITLE_ID" tabindex="-1" class="m-0 min-w-0 text-xl font-semibold text-surface-900 dark:text-surface-0">
               <button
                 v-if="hasSeveralSpaces"
                 type="button"
@@ -132,9 +143,13 @@
       </div>
 
       <div class="grid md:grid-cols-3 gap-3">
-        <router-link :to="nextEventLink" :class="TILE">
+        <div v-if="agenda.failed" :class="TILE_FRAME">
           <span :class="TILE_LABEL">{{ t('home.member.band_space.next_event') }}</span>
-          <span v-if="isLoadingDetails" :class="PLACEHOLDER" />
+          <HomeLoadError inline :message="t('home.member.band_space.agenda_load_error')" :heading-id="TITLE_ID" @retry="agenda.read()" />
+        </div>
+        <router-link v-else :to="nextEventLink" :class="TILE">
+          <span :class="TILE_LABEL">{{ t('home.member.band_space.next_event') }}</span>
+          <span v-if="agenda.isLoading" :class="PLACEHOLDER" />
           <template v-else-if="nextEvents.length > 0">
             <div class="flex items-center gap-3">
               <div class="flex flex-col items-center w-11 shrink-0">
@@ -159,11 +174,12 @@
             :to="{ name: 'app_band_tasks', params: { id: space.id } }"
             class="self-start hover:underline focus-visible:underline" :class="TILE_LABEL"
           >
-            {{ t('home.member.band_space.open_tasks') }}<template v-if="!isLoadingDetails">{{ ` ${separator()} ${openTaskCount}` }}</template>
+            {{ t('home.member.band_space.open_tasks') }}<template v-if="tasks.data">{{ ` ${separator()} ${openTaskCount}` }}</template>
           </router-link>
-          <span v-if="isLoadingDetails" :class="PLACEHOLDER" />
-          <ul v-else-if="tasks.length > 0" class="m-0 p-0 list-none flex flex-col gap-1.5">
-            <li v-for="task in tasks" :key="task.id" class="flex items-center gap-2 text-sm text-surface-900 dark:text-surface-0 min-w-0">
+          <span v-if="tasks.isLoading" :class="PLACEHOLDER" />
+          <HomeLoadError v-else-if="tasks.failed" inline :message="t('home.member.band_space.tasks_load_error')" :heading-id="TITLE_ID" @retry="tasks.read()" />
+          <ul v-else-if="nextTasks.length > 0" class="m-0 p-0 list-none flex flex-col gap-1.5">
+            <li v-for="task in nextTasks" :key="task.id" class="flex items-center gap-2 text-sm text-surface-900 dark:text-surface-0 min-w-0">
               <span class="w-3.5 h-3.5 shrink-0 rounded border-2 border-surface-400 dark:border-surface-500" aria-hidden="true" />
               <router-link
                 :to="{ name: 'app_band_tasks', params: { id: space.id }, query: { task: task.id } }"
@@ -176,9 +192,13 @@
           <span v-else class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.no_open_task') }}</span>
         </div>
 
-        <router-link :to="setlistLink" :class="TILE">
+        <div v-if="lastSetlist.failed" :class="TILE_FRAME">
           <span :class="TILE_LABEL">{{ t('home.member.band_space.last_setlist') }}</span>
-          <span v-if="isLoadingDetails" :class="PLACEHOLDER" />
+          <HomeLoadError inline :message="t('home.member.band_space.setlists_load_error')" :heading-id="TITLE_ID" @retry="lastSetlist.read()" />
+        </div>
+        <router-link v-else :to="setlistLink" :class="TILE">
+          <span :class="TILE_LABEL">{{ t('home.member.band_space.last_setlist') }}</span>
+          <span v-if="lastSetlist.isLoading" :class="PLACEHOLDER" />
           <template v-else-if="setlist">
             <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ setlist.setlist.name }}</span>
             <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">
@@ -190,7 +210,6 @@
         </router-link>
       </div>
 
-      <p v-if="detailsError" class="m-0 text-sm text-red-700 dark:text-red-400" role="alert">{{ detailsError }}</p>
       <p class="m-0 flex items-center gap-2 text-sm text-surface-600 dark:text-surface-300">
         <i class="pi pi-lock text-xs" aria-hidden="true" />
         {{ t('home.member.band_space.private') }}
@@ -206,13 +225,13 @@
 import { format, parseISO } from 'date-fns'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceAgendaApi from '../../../api/bandSpace/band-space-agenda.js'
 import bandSpaceSetlistsApi from '../../../api/bandSpace/band-space-setlists.js'
 import bandSpaceTasksApi from '../../../api/bandSpace/band-space-tasks.js'
-import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useBandSpaceNavigation } from '../../../composables/useBandSpaceNavigation.js'
+import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import relativeDate from '../../../helper/date/relative-date.js'
 import { dateFnsLocale, separator } from '../../../i18n/formatLocale.js'
@@ -222,12 +241,15 @@ import { agendaItemLink, isAllDayItem } from '../../../utils/agendaItem.js'
 import { upcomingAgendaWindow } from '../../../utils/agendaRange.js'
 import { lastChangedSetlist, openTasks, pickBandSpace } from '../../../utils/memberHome.js'
 import { formatDuration } from '../../../utils/setlistDuration.js'
+import HomeLoadError from '../HomeLoadError.vue'
 
 /**
  * « Mon Band Space » on the logged in home (#1078): what is next for the band, at a glance. Only
  * shown to a member with a space; one without gets HomeMemberBandSpaceStrip instead.
  */
+const TITLE_ID = 'home-member-band-space-title'
 const AGENDA_DAYS = 30
+const EVENTS_SHOWN = 2
 const TASKS_SHOWN = 3
 const TILE_FRAME =
   'flex flex-col gap-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-950 p-4 min-w-0'
@@ -252,13 +274,29 @@ const { getLastSpaceId, setLastSpaceId } = useBandSpaceNavigation()
 
 // The page loaded the spaces to choose this layout, so there is at least one to pick from.
 const space = ref(pickBandSpace(bandSpaceStore.spaces, getLastSpaceId()))
-const isLoadingDetails = ref(false)
-const detailsError = ref(null)
-const nextEvents = ref([])
-const tasks = ref([])
-const openTaskCount = ref(0)
-const setlist = ref(null)
-let detailsRequest = 0
+const spaceId = () => space.value.id
+
+// Each tile reads for itself, so that one failing says nothing false about the others.
+// The agenda feed carries task due dates and finance entries too (#1157).
+const agenda = useBandSpaceResource({
+  bandSpaceId: spaceId,
+  modules: ['agenda', 'task', 'finance'],
+  load: loadNextEvents
+})
+const tasks = useBandSpaceResource({
+  bandSpaceId: spaceId,
+  modules: ['task'],
+  load: loadOpenTasks
+})
+const lastSetlist = useBandSpaceResource({
+  bandSpaceId: spaceId,
+  modules: ['setlist'],
+  load: async (id) => lastChangedSetlist(await bandSpaceSetlistsApi.getSetlists(id))
+})
+const nextEvents = computed(() => agenda.data ?? [])
+const nextTasks = computed(() => tasks.data?.next ?? [])
+const openTaskCount = computed(() => tasks.data?.count ?? 0)
+const setlist = computed(() => lastSetlist.data)
 
 // The tiles open what they show (#1159), and the module when they show nothing.
 const nextEventLink = computed(
@@ -283,7 +321,7 @@ const nextEventDetail = computed(() =>
     .filter(Boolean)
     .join(` ${separator()} `)
 )
-const taskTitles = computed(() => tasks.value.map((task) => task.title).join(', '))
+const taskTitles = computed(() => nextTasks.value.map((task) => task.title).join(', '))
 const setlistDetail = computed(() =>
   [
     t('home.member.band_space.last_setlist'),
@@ -301,10 +339,6 @@ const setlistLink = computed(() => ({
   query: setlist.value ? { setlist: setlist.value.setlist.id } : {}
 }))
 
-onMounted(() => {
-  if (space.value) loadDetails(space.value.id)
-})
-
 const switcherMenu = useTemplateRef('switcherMenu')
 const isSwitcherOpen = ref(false)
 // The blank fixed-width icon keeps every name on the same column as the ticked one.
@@ -316,50 +350,26 @@ const switcherItems = computed(() =>
   }))
 )
 
-function switchTo(spaceId) {
-  space.value = bandSpaceStore.getById(spaceId) ?? space.value
-  setLastSpaceId(spaceId)
-  loadDetails(spaceId)
+function switchTo(id) {
+  space.value = bandSpaceStore.getById(id) ?? space.value
+  setLastSpaceId(id)
+  for (const tile of [agenda, tasks, lastSetlist]) tile.read()
 }
 
-// The agenda feed carries task due dates and finance entries too (#1157).
-useBandSpaceLiveRefresh({
-  bandSpaceId: () => space.value?.id ?? null,
-  modules: ['agenda', 'task', 'finance', 'setlist'],
-  refresh: () => {
-    if (space.value) loadDetails(space.value.id, { quiet: true })
-  }
-})
+async function loadNextEvents(id) {
+  const items = await bandSpaceAgendaApi.getAgenda(
+    id,
+    upcomingAgendaWindow(new Date(), AGENDA_DAYS)
+  )
+  return [...items].sort((a, b) => a.datetime.localeCompare(b.datetime)).slice(0, EVENTS_SHOWN)
+}
 
-/**
- * Only the latest space lands: switching twice quickly must not show the first one's agenda.
- * `quiet` keeps what is on screen, with no placeholders and no error, for a live refetch.
- */
-async function loadDetails(spaceId, { quiet = false } = {}) {
-  const request = ++detailsRequest
-  if (!quiet) {
-    isLoadingDetails.value = true
-    detailsError.value = null
-  }
-  try {
-    const { from, to } = upcomingAgendaWindow(new Date(), AGENDA_DAYS)
-    const [agenda, taskList, stats, setlists] = await Promise.all([
-      bandSpaceAgendaApi.getAgenda(spaceId, { from, to }),
-      bandSpaceTasksApi.getTasks(spaceId, { archived: false }),
-      bandSpaceTasksApi.getStats(spaceId),
-      bandSpaceSetlistsApi.getSetlists(spaceId)
-    ])
-    if (request !== detailsRequest) return
-    nextEvents.value = [...agenda].sort((a, b) => a.datetime.localeCompare(b.datetime)).slice(0, 2)
-    tasks.value = openTasks(taskList, TASKS_SHOWN)
-    openTaskCount.value = stats.todo + stats.in_progress
-    setlist.value = lastChangedSetlist(setlists)
-  } catch {
-    if (request !== detailsRequest || quiet) return
-    detailsError.value = t('home.member.band_space.load_error')
-  } finally {
-    if (request === detailsRequest) isLoadingDetails.value = false
-  }
+async function loadOpenTasks(id) {
+  const [taskList, stats] = await Promise.all([
+    bandSpaceTasksApi.getTasks(id, { archived: false }),
+    bandSpaceTasksApi.getStats(id)
+  ])
+  return { next: openTasks(taskList, TASKS_SHOWN), count: stats.todo + stats.in_progress }
 }
 
 function dateOfItem(item) {

@@ -46,7 +46,6 @@
     "messages": "Messages",
     "messages_unread": "Messages ({count} unread) | Messages ({count} unread)",
     "feedbacks_pending": "User feedback ({count} to review)",
-    "avatar_alt": "Photo of {username}",
     "open": "User menu for {username}",
     "profile": "My profile",
     "services": "My services",

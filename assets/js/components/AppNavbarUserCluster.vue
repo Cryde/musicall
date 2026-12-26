@@ -4,29 +4,31 @@
       <LocaleSwitcher v-if="CAN_CHOOSE_LOCALE" />
       <template v-if="userSecurityStore.isAuthenticated">
         <NavbarInbox />
-        <Avatar
-          v-if="userSecurityStore.profilePictureUrl"
-          :image="userSecurityStore.profilePictureUrl"
-          :pt="{ image: { alt: t('user_menu.avatar_alt', { username: userSecurityStore.user.username }) } }"
-          class="cursor-pointer"
-          shape="circle"
-          role="button"
+        <button
+          type="button"
+          class="cursor-pointer rounded-full"
           :aria-label="t('user_menu.open', { username: userSecurityStore.user.username })"
           aria-haspopup="menu"
+          :aria-expanded="isUserMenuOpen"
           @click="userMenu?.toggle($event)"
-        />
-        <Avatar
-          v-else
-          :label="userSecurityStore.user.username.charAt(0).toUpperCase()"
-          :style="getAvatarStyle(userSecurityStore.user.username)"
-          class="cursor-pointer"
-          shape="circle"
-          role="button"
-          :aria-label="t('user_menu.open', { username: userSecurityStore.user.username })"
-          aria-haspopup="menu"
-          @click="userMenu?.toggle($event)"
-        />
-        <Menu ref="userMenu" :popup="true" :model="menuItems" />
+        >
+          <Avatar
+            v-if="userSecurityStore.profilePictureUrl"
+            :image="userSecurityStore.profilePictureUrl"
+            :pt="{ image: { alt: '' } }"
+            class="align-top"
+            shape="circle"
+          />
+          <Avatar
+            v-else
+            :label="userSecurityStore.user.username.charAt(0).toUpperCase()"
+            :style="getAvatarStyle(userSecurityStore.user.username)"
+            class="align-top"
+            shape="circle"
+          />
+        </button>
+        <!-- PrimeVue's popup does not tell its button whether it is open, so the state is kept here. -->
+        <Menu ref="userMenu" :popup="true" :model="menuItems" @show="isUserMenuOpen = true" @hide="isUserMenuOpen = false" />
       </template>
       <template v-else>
         <Button asChild v-slot="slotProps" severity="info" outlined>
@@ -62,6 +64,7 @@ const userSecurityStore = useUserSecurityStore()
 const { entries, logout } = useUserMenu()
 
 const userMenu = ref(null)
+const isUserMenuOpen = ref(false)
 
 // The rules between the profile, the member's content, the settings and the administration.
 const SEPARATED_BEFORE = new Set(['services', 'settings', 'admin'])

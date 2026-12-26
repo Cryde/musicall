@@ -1,12 +1,11 @@
 <template>
   <section class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-3">
     <div class="flex flex-col gap-1.5">
-      <h1 class="m-0 text-[1.75rem] sm:text-3xl lg:text-4xl font-semibold tracking-tight text-surface-900 dark:text-surface-0">
+      <h1 :id="MEMBER_HOME_TITLE_ID" tabindex="-1" class="m-0 text-[1.75rem] sm:text-3xl lg:text-4xl font-semibold tracking-tight text-surface-900 dark:text-surface-0">
         {{ t('home.member.title') }}
       </h1>
-      <p class="max-sm:hidden m-0 text-lg text-surface-600 dark:text-surface-300">
-        {{ hasBand ? t('home.member.intro_band') : t('home.member.intro_search') }}
-      </p>
+      <!-- Its height is kept while the sentence waits, so the page does not move when it comes. -->
+      <p class="max-sm:hidden m-0 min-h-7 text-lg text-surface-600 dark:text-surface-300">{{ intro }}</p>
     </div>
     <!-- On a phone the three actions wait behind one button, beside the title rather than three rows below it. -->
     <template v-if="isPhone">
@@ -37,16 +36,22 @@ import Menu from 'primevue/menu'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
+import { MEMBER_HOME_TITLE_ID } from '../../../utils/memberHome.js'
 
-defineProps({
-  /** Whether the member already has a Band Space, which is what the page talks about first. */
-  hasBand: { type: Boolean, default: false }
+const props = defineProps({
+  /** Whether the member already has a Band Space, which is what the page talks about first. Null until known. */
+  hasBand: { type: Boolean, default: null }
 })
 
 const emit = defineEmits(['post-announce', 'post-discovery', 'new-topic'])
 
 const { t } = useI18n()
 const isPhone = useIsPhone()
+
+const intro = computed(() => {
+  if (props.hasBand === null) return ''
+  return props.hasBand ? t('home.member.intro_band') : t('home.member.intro_search')
+})
 
 const publishMenu = useTemplateRef('publishMenu')
 const isPublishMenuOpen = ref(false)

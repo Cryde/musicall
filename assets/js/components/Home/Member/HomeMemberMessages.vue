@@ -1,12 +1,18 @@
 <template>
-  <HomeMemberPanel :title="t('home.member.messages.title')" :link-label="t('home.member.messages.link')" :link-to="{ name: 'app_messages' }">
+  <HomeMemberPanel
+    :title="t('home.member.messages.title')"
+    :link-label="t('home.member.messages.link')"
+    :link-to="{ name: 'app_messages' }"
+    :load-error="threads.length === 0 && messageStore.haveThreadsFailed ? t('home.member.messages.load_error') : null"
+    @retry="messageStore.loadThreads()"
+  >
     <template #aside>
       <span v-if="notificationStore.unreadMessages > 0" class="text-sm font-medium tabular-nums text-orange-700 dark:text-orange-300">
         {{ t('home.member.messages.unread_count', notificationStore.unreadMessages) }}
       </span>
     </template>
 
-    <div v-if="!messageStore.hasLoadedThreads" class="flex flex-col gap-3" aria-busy="true">
+    <div v-if="isWaiting" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="i in 2" :key="i" class="h-12 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" />
     </div>
     <ul v-else-if="threads.length > 0" class="m-0 p-0 list-none flex flex-col divide-y divide-surface-200 dark:divide-surface-700">
@@ -49,6 +55,9 @@ const messageStore = useMessageStore()
 const notificationStore = useNotificationStore()
 
 const threads = computed(() => messageStore.orderedThreads.slice(0, THREADS_SHOWN))
+const isWaiting = computed(
+  () => threads.value.length === 0 && (messageStore.isLoading || !messageStore.hasLoadedThreads)
+)
 
 onMounted(() => {
   messageStore.loadThreads({ silent: messageStore.hasLoadedThreads })

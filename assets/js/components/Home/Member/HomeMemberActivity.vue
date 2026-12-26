@@ -1,5 +1,11 @@
 <template>
-  <HomeMemberPanel :title="t('home.member.activity.title')" :link-label="t('home.member.activity.link')" :link-to="{ name: 'app_notifications_index' }">
+  <HomeMemberPanel
+    :title="t('home.member.activity.title')"
+    :link-label="t('home.member.activity.link')"
+    :link-to="{ name: 'app_notifications_index' }"
+    :load-error="items.length === 0 && userNotificationStore.hasFeedFailed ? t('home.member.activity.load_error') : null"
+    @retry="userNotificationStore.loadFeed()"
+  >
     <div v-if="userNotificationStore.isLoading && items.length === 0" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="i in 2" :key="i" class="h-12 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" />
     </div>

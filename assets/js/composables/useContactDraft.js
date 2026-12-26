@@ -10,6 +10,7 @@ import {
   profileContactAvailability,
   readContactDraft
 } from '../utils/contactDraft.js'
+import { nullWhenMissing } from '../utils/nullWhenMissing.js'
 import { usePendingAction, usePendingActionResumer } from './usePendingAction.js'
 
 const UNAVAILABLE_KEYS = {
@@ -140,11 +141,6 @@ export function useProfileContactDraftResumer({ isLoading, loadedProfile }, open
 }
 
 /** The announce, or null once it is deleted. Any other failure is thrown, so the draft is kept for later. */
-async function announceStillOnline(id) {
-  try {
-    return await musicianAnnounceApi.getItem(id)
-  } catch (error) {
-    if (error?.response?.status === 404) return null
-    throw error
-  }
+function announceStillOnline(id) {
+  return nullWhenMissing(musicianAnnounceApi.getItem(id))
 }

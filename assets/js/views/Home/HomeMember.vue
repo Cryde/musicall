@@ -1,21 +1,30 @@
 <template>
   <div class="flex flex-col gap-7 sm:gap-10 lg:gap-14">
     <HomeMemberGreeting
-      :has-band="layout === MEMBER_LAYOUT_BAND"
+      :has-band="layout === null ? null : layout === MEMBER_LAYOUT_BAND"
       @post-announce="showAnnounceModal = true"
       @post-discovery="videoStore.openModal()"
       @new-topic="showTopicModal = true"
     />
 
     <!-- Nothing until the spaces are known, as the layout depends on them. -->
-    <div v-if="layout === null" class="flex flex-col gap-5" aria-busy="true">
+    <div v-if="isWaiting" class="flex flex-col gap-5" aria-busy="true">
       <div class="h-72 rounded-2xl bg-surface-100 dark:bg-surface-900 animate-pulse" />
     </div>
 
-    <!-- A band first: what is next for it, then the rest. -->
-    <template v-else-if="layout === MEMBER_LAYOUT_BAND">
+    <!-- A band first: what is next for it, then the rest. Also when the spaces could not be loaded:
+         only the band block is missing then. -->
+    <template v-else-if="layout !== MEMBER_LAYOUT_SEARCH">
       <div class="flex flex-col gap-7 sm:gap-5">
-        <HomeMemberBandSpace />
+        <HomeMemberBandSpace v-if="layout === MEMBER_LAYOUT_BAND" />
+        <HomeMemberPanel
+          v-else
+          :title="t('home.member.band_space.eyebrow')"
+          :load-error="hasFailed ? t('home.member.band_space.list_load_error') : null"
+          @retry="retryLayout"
+        >
+          <div class="h-12 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" aria-busy="true" />
+        </HomeMemberPanel>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-5">
           <HomeMemberMessages />
           <HomeMemberActivity />
@@ -43,7 +52,7 @@
     </template>
 
     <!-- Below the fold: asked for once it comes into view, not with the rest of the page. -->
-    <div v-if="layout !== null" ref="lowerBlocks" class="flex flex-col gap-7 sm:gap-5 min-h-64">
+    <div v-if="!isWaiting" ref="lowerBlocks" class="flex flex-col gap-7 sm:gap-5 min-h-64">
       <div v-if="showLowerBlocks" class="grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-5">
         <HomeMemberDiscoveries :key="discoveriesKey" />
         <div class="flex flex-col gap-7 sm:gap-5">
@@ -75,7 +84,8 @@
 
 <script setup>
 import { useElementVisibility } from '@vueuse/core'
-import { defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import HomeMemberActivity from '../../components/Home/Member/HomeMemberActivity.vue'
 import HomeMemberAnnounces from '../../components/Home/Member/HomeMemberAnnounces.vue'
@@ -86,18 +96,19 @@ import HomeMemberForum from '../../components/Home/Member/HomeMemberForum.vue'
 import HomeMemberGreeting from '../../components/Home/Member/HomeMemberGreeting.vue'
 import HomeMemberMessages from '../../components/Home/Member/HomeMemberMessages.vue'
 import HomeMemberMyAnnounces from '../../components/Home/Member/HomeMemberMyAnnounces.vue'
+import HomeMemberPanel from '../../components/Home/Member/HomeMemberPanel.vue'
 import HomeMemberSearch from '../../components/Home/Member/HomeMemberSearch.vue'
 import HomeMemberTeacher from '../../components/Home/Member/HomeMemberTeacher.vue'
 import AddDiscoverModal from '../../components/Publication/AddDiscoverModal.vue'
 import { useAnnounceDraftResumer } from '../../composables/useAnnounceDraft.js'
 import { useContactDraftResumer } from '../../composables/useContactDraft.js'
-import { useBandSpaceStore } from '../../store/bandSpace/bandSpace.js'
+import { useMemberLayout } from '../../composables/useMemberLayout.js'
 import { useVideoStore } from '../../store/publication/video.js'
 import { announceSummary } from '../../utils/homeSearch.js'
 import {
+  MEMBER_HOME_TITLE_ID,
   MEMBER_LAYOUT_BAND,
-  MEMBER_LAYOUT_SEARCH,
-  memberLayoutFor
+  MEMBER_LAYOUT_SEARCH
 } from '../../utils/memberHome.js'
 
 /**
@@ -113,20 +124,19 @@ const SendMessageModal = defineAsyncComponent(
 const AddAnnounceModal = defineAsyncComponent(() => import('../User/Announce/AddAnnounceModal.vue'))
 const AddTopicModal = defineAsyncComponent(() => import('../../components/Forum/AddTopicModal.vue'))
 
+const { t } = useI18n()
 const router = useRouter()
 const videoStore = useVideoStore()
-const bandSpaceStore = useBandSpaceStore()
+const { layout, isWaiting, hasFailed, load: loadLayout } = useMemberLayout()
 
-const layout = ref(null)
-
-onMounted(async () => {
-  try {
-    await bandSpaceStore.loadMyBandSpaces()
-  } catch {
-    // Read as no space: the search layout still works, and the menu still leads to the Band Space.
+// The panel goes away once the spaces are there, and the focus with it when it was still on its heading.
+async function retryLayout() {
+  await loadLayout()
+  await nextTick()
+  if (document.activeElement === document.body) {
+    document.getElementById(MEMBER_HOME_TITLE_ID)?.focus({ preventScroll: true })
   }
-  layout.value = memberLayoutFor(bandSpaceStore.spaces)
-})
+}
 
 const showAnnounceModal = ref(false)
 // The modal's props for an announce filled in on the visitor home, while it is open (#1305).

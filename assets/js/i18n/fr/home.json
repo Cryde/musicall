@@ -172,7 +172,8 @@
     "activity": {
       "title": "Activité",
       "link": "Toutes les notifications",
-      "empty": "Rien de neuf pour le moment."
+      "empty": "Rien de neuf pour le moment.",
+      "load_error": "Impossible de charger tes notifications."
     },
     "messages": {
       "title": "Messages",
@@ -180,13 +181,15 @@
       "unread_count": "{count} non lu | {count} non lus",
       "unread": "Non lu",
       "empty": "Pas encore de conversation.",
+      "load_error": "Impossible de charger tes messages.",
       "fallback_name": "Conversation"
     },
     "forum": {
       "title": "Forum",
       "link": "Tout le forum",
       "meta": "{forum} · {count} réponse | {forum} · {count} réponses",
-      "empty": "Le forum est encore calme."
+      "empty": "Le forum est encore calme.",
+      "load_error": "Impossible de charger les sujets du forum."
     },
     "teacher": {
       "title": "Professeurs",
@@ -199,7 +202,8 @@
       "title": "Découvertes",
       "link": "Voir plus",
       "upvotes": "{count} vote positif | {count} votes positifs",
-      "empty": "Pas encore de découverte."
+      "empty": "Pas encore de découverte.",
+      "load_error": "Impossible de charger les découvertes."
     },
     "my_announces": {
       "title": "Mes annonces · {count} en ligne",
@@ -250,7 +254,10 @@
       "modified": "Modifiée {date}",
       "no_setlist": "Pas encore de setlist.",
       "private": "Visible uniquement par toi et les membres du groupe.",
-      "load_error": "Impossible de charger le résumé du Band Space.",
+      "list_load_error": "Impossible de charger tes groupes.",
+      "agenda_load_error": "Impossible de charger l'agenda.",
+      "tasks_load_error": "Impossible de charger les tâches.",
+      "setlists_load_error": "Impossible de charger les setlists.",
       "all_day": "Toute la journée"
     }
   },

@@ -172,7 +172,8 @@
     "activity": {
       "title": "Activity",
       "link": "All notifications",
-      "empty": "Nothing new for now."
+      "empty": "Nothing new for now.",
+      "load_error": "Could not load your notifications."
     },
     "messages": {
       "title": "Messages",
@@ -180,13 +181,15 @@
       "unread_count": "{count} unread | {count} unread",
       "unread": "Unread",
       "empty": "No conversations yet.",
+      "load_error": "Could not load your messages.",
       "fallback_name": "Conversation"
     },
     "forum": {
       "title": "Forum",
       "link": "Browse the forum",
       "meta": "{forum} - {count} reply | {forum} - {count} replies",
-      "empty": "The forum is quiet for now."
+      "empty": "The forum is quiet for now.",
+      "load_error": "Could not load the forum topics."
     },
     "teacher": {
       "title": "Teachers",
@@ -199,7 +202,8 @@
       "title": "Discoveries",
       "link": "See more",
       "upvotes": "{count} upvote | {count} upvotes",
-      "empty": "No discoveries yet."
+      "empty": "No discoveries yet.",
+      "load_error": "Could not load the discoveries."
     },
     "my_announces": {
       "title": "My ads - {count} live",
@@ -250,7 +254,10 @@
       "modified": "Edited {date}",
       "no_setlist": "No setlist yet.",
       "private": "Only visible to you and your band members.",
-      "load_error": "Could not load the Band Space summary.",
+      "list_load_error": "Could not load your bands.",
+      "agenda_load_error": "Could not load the calendar.",
+      "tasks_load_error": "Could not load the tasks.",
+      "setlists_load_error": "Could not load the setlists.",
       "all_day": "All day"
     }
   },

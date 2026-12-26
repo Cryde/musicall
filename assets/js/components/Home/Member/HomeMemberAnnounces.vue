@@ -4,7 +4,7 @@
          a second line that scrolls sideways. From sm the filters' wrapper dissolves back into the row. -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-y-2">
       <div class="flex flex-wrap items-center gap-3 max-sm:contents">
-        <h2 id="home-member-announces-title" class="m-0 text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1">
+        <h2 id="home-member-announces-title" tabindex="-1" class="m-0 text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1">
           {{ title }}
         </h2>
         <div
@@ -38,7 +38,7 @@
     </div>
 
     <HomeMemberCityPrompt
-      v-if="!isLoading && (!city || isChangingCity)"
+      v-if="asksCity"
       :current-city="isChangingCity ? city : null"
       :cancellable="isChangingCity"
       @saved="handleCitySaved"
@@ -46,7 +46,7 @@
     />
 
     <i18n-t
-      v-if="!isLoading && !criteria"
+      v-if="hasAnswered && !criteria"
       keypath="home.member.announces.profile_nudge"
       tag="p"
       class="m-0 text-surface-700 dark:text-surface-300"
@@ -60,10 +60,12 @@
       {{ noAnnounceNearbyText(city.name) }}
     </p>
 
+    <HomeLoadError v-if="results.failed" :message="t('home.announces.load_error')" heading-id="home-member-announces-title" @retry="results.read()" />
+
     <!-- A phone gets lines rather than cards, as on the visitor's homepage. -->
     <HomePhoneList
-      v-if="isPhone"
-      :is-loading="isLoading"
+      v-else-if="isPhone"
+      :is-loading="results.isLoading"
       :is-empty="announces.length === 0"
       :placeholders="phoneCount"
       :empty-text="t('home.member.announces.empty')"
@@ -73,8 +75,8 @@
       </li>
     </HomePhoneList>
 
-    <div v-else :class="['grid grid-cols-1 md:grid-cols-2 gap-4', columns === 3 && 'lg:grid-cols-3']" :aria-busy="isLoading">
-      <template v-if="isLoading">
+    <div v-else :class="['grid grid-cols-1 md:grid-cols-2 gap-4', columns === 3 && 'lg:grid-cols-3']" :aria-busy="results.isLoading">
+      <template v-if="results.isLoading">
         <AnnounceCardSkeleton v-for="i in limit" :key="i" />
       </template>
       <template v-else-if="announces.length > 0">
@@ -93,13 +95,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import musicianAnnounceApi from '../../../api/announce/musician.js'
 import searchApi from '../../../api/search/musician.js'
 import musicianProfileApi from '../../../api/user/musicianProfile.js'
 import profileApi from '../../../api/user/profile.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
+import { useResource } from '../../../composables/useResource.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { areAllFar } from '../../../utils/announceDistance.js'
 import { LOOKING_FOR_BAND, musicianSearchRoute } from '../../../utils/homeSearch.js'
@@ -109,10 +112,12 @@ import {
   memberAnnouncesTitle
 } from '../../../utils/memberHome.js'
 import { noAnnounceNearbyText } from '../../../utils/nobodyNearby.js'
+import { nullWhenMissing } from '../../../utils/nullWhenMissing.js'
 import { profileCity } from '../../../utils/profileLocation.js'
 import AnnounceCardSkeleton from '../../Skeleton/AnnounceCardSkeleton.vue'
 import HomeAnnounceCard from '../HomeAnnounceCard.vue'
 import HomeAnnounceRow from '../HomeAnnounceRow.vue'
+import HomeLoadError from '../HomeLoadError.vue'
 import HomePhoneList from '../HomePhoneList.vue'
 import HomeMemberCityPrompt from './HomeMemberCityPrompt.vue'
 
@@ -140,11 +145,17 @@ const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
 const isPhone = useIsPhone()
 
-const isLoading = ref(true)
 const criteria = ref(null)
 const city = ref(null)
 const isChangingCity = ref(false)
-const announces = ref([])
+const results = useResource(loadAnnounces)
+const announces = computed(() => results.data ?? [])
+// A failure asks nothing: the member may well have a city and an instrument.
+const hasAnswered = computed(() => !results.isLoading && !results.failed)
+// Never while the list loads: two cities saved in a row would answer in any order.
+const asksCity = computed(() =>
+  isChangingCity.value ? !results.isLoading : hasAnswered.value && !city.value
+)
 const isNobodyNearby = computed(() => areAllFar(announces.value))
 
 const title = computed(() =>
@@ -179,51 +190,21 @@ const allAnnouncesRoute = computed(() => {
   }
 })
 
-onMounted(() =>
-  show(async () => {
-    const [musicianProfile, profile] = await Promise.all([loadMusicianProfile(), loadProfile()])
-    criteria.value = announceCriteriaFor(musicianProfile)
-    city.value = profileCity(profile)
-    return criteria.value || city.value ? loadMatching() : loadLatest()
-  })
-)
+async function loadAnnounces() {
+  const [musicianProfile, profile] = await Promise.all([
+    // None yet for a member who never filled it in.
+    nullWhenMissing(musicianProfileApi.getMyMusicianProfile()),
+    profileApi.getMyProfile()
+  ])
+  criteria.value = announceCriteriaFor(musicianProfile)
+  city.value = profileCity(profile)
+  return criteria.value || city.value ? loadMatching() : loadLatest()
+}
 
 function handleCitySaved(savedCity) {
   city.value = savedCity
   isChangingCity.value = false
-  return show(loadMatching)
-}
-
-// Never two at once: the city can only be saved once the list is there. What was far from the
-// previous city is dropped first, as it says nothing about the new one.
-async function show(load) {
-  isLoading.value = true
-  announces.value = []
-  try {
-    announces.value = await load()
-  } catch {
-    // The block reads as empty.
-  } finally {
-    isLoading.value = false
-  }
-}
-
-// A member without a musician profile gets a 404, which is an answer rather than a failure.
-async function loadMusicianProfile() {
-  try {
-    return await musicianProfileApi.getMyMusicianProfile()
-  } catch {
-    return null
-  }
-}
-
-// Without a city the block still works, by instrument only.
-async function loadProfile() {
-  try {
-    return await profileApi.getMyProfile()
-  } catch {
-    return null
-  }
+  return results.read()
 }
 
 // Every kind of announce near the member when their musician profile names no instrument.
