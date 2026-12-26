@@ -4,7 +4,8 @@
   <section class="-mx-6 -mt-8 overflow-hidden border-b border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 bg-brand-halo sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border">
     <div class="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-12 items-center p-6 sm:p-10 lg:p-16 xl:p-20">
       <div class="flex flex-col gap-6">
-        <h1 class="m-0 text-[2rem] sm:text-5xl xl:text-6xl font-semibold leading-[1.06] tracking-tight">
+        <!-- Sized so each half of the title keeps to one line, in both languages: the column is narrow from lg. -->
+        <h1 class="m-0 text-[2rem] sm:text-5xl lg:text-[2.625rem] xl:text-[3.5rem] font-semibold leading-[1.06] tracking-tight">
           <i18n-t keypath="home.hero.title" tag="span" class="text-surface-900 dark:text-white">
             <template #highlight>
               <br />
