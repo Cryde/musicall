@@ -29,18 +29,20 @@ export function routeLiveSignal(payload, handlers) {
     handlers.refreshBell()
   }
   if (type === null || type === 'message') {
-    // The navbar count, which is live even for somebody who never opens the inbox, and then the
-    // inbox itself, which no-ops when it was never opened.
+    // The navbar count, which is live even for somebody who never opens the inbox.
     handlers.refreshNotificationCounts()
-    handlers.inboxMessage(payload?.thread_id ?? null)
   }
   if (type === null || type === 'band_space_message') {
     // A Band Space channel. The band chat refetches it wherever it is shown, the Band Space tab or
-    // « Messages » (#1244), and the inbox refreshes its list of conversations.
+    // « Messages » (#1244).
     //
     // The chat store refreshes the sidebar badge itself, because whether the member is looking at
     // the conversation is also what decides whether the signal marks it read.
     handlers.chatMessage(payload?.band_space_id ?? null)
+  }
+  if (type === null || type === 'message' || type === 'band_space_message') {
+    // The inbox lists both kinds of conversation, and no-ops when it was never opened. On its own
+    // rather than in the two branches above, or a reconnect fetches the list twice (#1611).
     handlers.inboxMessage(payload?.thread_id ?? null)
   }
   // Somebody else read a channel (#977). Only the band space tab draws « Vu par », so the inbox never
