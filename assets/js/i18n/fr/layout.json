@@ -118,7 +118,9 @@
     }
   },
   "auth_modal": {
-    "title": "Inscription requise",
+    "title": "Crée ton compte ou connecte-toi",
+    "title_contact": "Crée ton compte pour envoyer ton message",
+    "title_post_announce": "Crée ton compte pour publier ton annonce",
     "see_more": "Inscris-toi pour voir tous les résultats et contacter les musiciens",
     "contact_musician": "Crée ton profil pour contacter {name}",
     "contact": "Crée ton profil pour contacter ce musicien",

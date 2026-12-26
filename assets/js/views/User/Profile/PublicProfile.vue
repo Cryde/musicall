@@ -108,6 +108,7 @@
 
     <AuthRequiredModal
       v-model:visible="showAuthModal"
+      variant="contact"
       :message="authModalMessage"
     />
 

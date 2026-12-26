@@ -2,7 +2,7 @@
   <Dialog
     :visible="visible"
     modal
-    :header="t('auth_modal.title')"
+    :header="title"
     :style="{ width: '28rem' }"
     @update:visible="close"
   >
@@ -78,6 +78,13 @@ useEventListener(
   },
   { capture: true }
 )
+
+// What the account is for, when the visitor was stopped in the middle of something.
+const TITLE_KEYS = {
+  contact: 'auth_modal.title_contact',
+  post_announce: 'auth_modal.title_post_announce'
+}
+const title = computed(() => t(TITLE_KEYS[props.variant] ?? 'auth_modal.title'))
 
 const displayMessage = computed(() => {
   // If a custom message is provided, use it

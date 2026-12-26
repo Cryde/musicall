@@ -58,8 +58,9 @@
     <SendMessageModal
       v-if="showMessageModal"
       v-model:visible="showMessageModal"
-      :selected-recipient="selectedRecipient"
-      :contact-origin="selectedContactOrigin"
+      :selected-recipient="contactedAnnounce.author"
+      :contact-origin="{ musicianAnnounceId: contactedAnnounce.id }"
+      :announce-summary="announceSummary(contactedAnnounce)"
       :initial-content="initialMessage"
     />
     <AddAnnounceModal
@@ -92,6 +93,7 @@ import { useAnnounceDraftResumer } from '../../composables/useAnnounceDraft.js'
 import { useContactDraftResumer } from '../../composables/useContactDraft.js'
 import { useBandSpaceStore } from '../../store/bandSpace/bandSpace.js'
 import { useVideoStore } from '../../store/publication/video.js'
+import { announceSummary } from '../../utils/homeSearch.js'
 import {
   MEMBER_LAYOUT_BAND,
   MEMBER_LAYOUT_SEARCH,
@@ -131,8 +133,7 @@ const showAnnounceModal = ref(false)
 const resumedAnnounce = ref(null)
 const showTopicModal = ref(false)
 const showMessageModal = ref(false)
-const selectedRecipient = ref(null)
-const selectedContactOrigin = ref(null)
+const contactedAnnounce = ref(null)
 const initialMessage = ref('')
 // Bumped to reload a block after the member posted to it.
 const announcesKey = ref(0)
@@ -152,8 +153,7 @@ function openTopic(topic) {
 }
 
 function openMessageTo(announce) {
-  selectedRecipient.value = announce.author
-  selectedContactOrigin.value = { musicianAnnounceId: announce.id }
+  contactedAnnounce.value = announce
   initialMessage.value = ''
   showMessageModal.value = true
 }
@@ -167,9 +167,8 @@ useAnnounceDraftResumer((initialProps) => {
   resumedAnnounce.value = initialProps
   showAnnounceModal.value = true
 })
-useContactDraftResumer(({ recipient, contactOrigin, content }) => {
-  selectedRecipient.value = recipient
-  selectedContactOrigin.value = contactOrigin
+useContactDraftResumer(({ announce, content }) => {
+  contactedAnnounce.value = announce
   initialMessage.value = content
   showMessageModal.value = true
 })

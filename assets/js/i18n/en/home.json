@@ -10,9 +10,7 @@
     },
     "auth": {
       "teacher_profile": "You need to log in to create your teacher profile.",
-      "discover": "To share a video with the community, you need to log in.",
-      "announce": "To post an ad, you need to log in.",
-      "contact": "You need to log in to send this user a message."
+      "discover": "To share a video with the community, you need to log in."
     }
   },
   "hero": {
@@ -65,6 +63,10 @@
     "kind_musician": "Musician",
     "styles": "Genres",
     "more_styles": "Also: {styles}",
+    "read_more": "Read more",
+    "read_more_of": "Read more of {name}'s ad",
+    "read_less": "Show less",
+    "read_less_of": "Show less of {name}'s ad",
     "contact": "Contact",
     "contact_author": "Contact {name}",
     "report": "Report {name}'s ad"

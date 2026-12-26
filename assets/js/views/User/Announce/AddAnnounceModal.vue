@@ -77,6 +77,9 @@
               </label>
             </div>
           </fieldset>
+          <Message v-if="isVisitor" severity="info" size="small">
+            {{ t('profile.announce.add.account_needed') }}
+          </Message>
           <div class="flex justify-end pt-4">
             <Button
               :label="t('profile.announce.add.next')"

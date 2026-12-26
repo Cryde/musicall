@@ -1,6 +1,6 @@
 <template>
-    <nav :aria-label="t('menu.aria_label')" class="relative flex items-center justify-between gap-4 xl:gap-8 px-6 md:px-12 lg:px-20 py-3 lg:py-4 bg-surface-0 dark:bg-surface-900">
-      <div class="flex lg:shrink-0 items-center gap-4">
+    <nav :aria-label="t('menu.aria_label')" class="relative flex items-center justify-between gap-2 sm:gap-4 xl:gap-8 px-6 md:px-12 lg:px-20 py-3 lg:py-4 bg-surface-0 dark:bg-surface-900">
+      <div class="flex shrink-0 items-center gap-4">
         <RouterLink :to="{ name: 'app_home' }" class="bg-[#5b87ae] dark:-ml-4 dark:bg-transparent rounded-xs px-4 py-2" :aria-label="t('common.musicall_home')">
           <img
             src="../../../image/logo-2.webp"
@@ -12,8 +12,8 @@
         </RouterLink>
       </div>
 
-      <!-- Links that do not fit wait in the drawer; below lg only a member's inboxes stay beside its button. The
-           negative margin lines the last icon up with the page's edge rather than its button's. -->
+      <!-- Links that do not fit wait in the drawer; below lg only a member's inboxes, or a visitor's sign-up, stay
+           beside its button. The negative margin lines the last icon up with the page's edge rather than its button's. -->
       <div class="flex items-center" :class="isCompactNav ? 'gap-1 lg:gap-2 -mr-2.5' : 'flex-1 justify-between'">
         <div v-if="!isCompactNav" class="flex-1 flex items-start gap-1 xl:gap-4">
           <template v-for="(item, i) in navs" :key="i">
@@ -93,6 +93,14 @@
         </div>
         <AppNavbarUserCluster v-if="isAtLeastLg" />
         <NavbarInbox v-else-if="userSecurityStore.isAuthenticated" />
+        <Button
+          v-else-if="!userSecurityStore.isAuthenticatedLoading"
+          as="router-link"
+          :to="signInRouteFrom('app_register', route)"
+          :label="t('common.register')"
+          size="small"
+          class="h-10 whitespace-nowrap"
+        />
         <button
           v-if="isCompactNav"
           ref="menuButton"
@@ -111,9 +119,10 @@
     </nav>
 </template>
 <script setup>
+import Button from 'primevue/button'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppNavbarUserCluster from '../../components/AppNavbarUserCluster.vue'
 import MobileNavDrawer from '../../components/Global/MobileNavDrawer.vue'
 import NavbarInbox from '../../components/Global/NavbarInbox.vue'
@@ -122,6 +131,7 @@ import { useIsAtLeastLg } from '../../composables/useIsPhone.js'
 import { useServiceSearchLinks } from '../../composables/useServiceSearchLinks.js'
 import { DIRECTORY, SERVICE_KINDS } from '../../constants/serviceKinds.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
+import { signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 
 const MENU_ID = 'mobile-menu'
 
@@ -132,6 +142,7 @@ const MENU_ID = 'mobile-menu'
 const COMPACT_MEDIA_QUERY = '(width < 74rem)'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const userSecurityStore = useUserSecurityStore()
 const serviceSearchLinks = useServiceSearchLinks()

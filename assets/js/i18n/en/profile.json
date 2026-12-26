@@ -417,6 +417,7 @@
       "type_band_hint": "You're a musician looking for a band",
       "type_musician": "I'm looking for a musician",
       "type_musician_hint": "You have a band and you're looking for a musician",
+      "account_needed": "You will be asked for a free account at the end, to publish your ad.",
       "next": "Next",
       "previous": "Previous",
       "instrument_question_band": "What instrument do you play?",

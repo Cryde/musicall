@@ -417,6 +417,7 @@
       "type_band_hint": "Tu es musicien et cherches un groupe",
       "type_musician": "Je recherche un musicien",
       "type_musician_hint": "Tu as un groupe et cherches un musicien",
+      "account_needed": "Un compte gratuit te sera demandé à la fin, pour publier ton annonce.",
       "next": "Suivant",
       "previous": "Précédent",
       "instrument_question_band": "Quel instrument joues-tu ?",

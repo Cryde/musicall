@@ -36,6 +36,7 @@
     "subtitle": "Envoie un message privé",
     "recipient": "Destinataire",
     "recipient_placeholder": "Rechercher un destinataire...",
+    "about_announce": "Au sujet de son annonce : {announce}",
     "content_aria_label": "Ton message",
     "content_placeholder": "Écris ton message...",
     "cancel": "Annuler",

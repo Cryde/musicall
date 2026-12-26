@@ -67,6 +67,11 @@ export function announceHeadline(announce) {
     : i18n.global.t('home.announce_card.musician_looking_for', { instrument })
 }
 
+/** An announce in one line, where a message says which one it is about: what is sought, and where. */
+export function announceSummary(announce) {
+  return announceRowMeta([announceHeadline(announce), shortPlace(announce.location_name)])
+}
+
 /** Who posted the announce, for the badge on its card. */
 export function announceKindLabel(announce) {
   return announce.type === TYPES_ANNOUNCE_MUSICIAN
@@ -105,7 +110,7 @@ export function shortPlace(locationName) {
   return area ? `${city}, ${area}` : city
 }
 
-/** The line under an announce on a phone, leaving out what the announce does not say. */
+/** What an announce says, on one line, leaving out what it does not. */
 export function announceRowMeta(parts) {
   return parts.filter(Boolean).join(` ${separator()} `)
 }

@@ -52,6 +52,8 @@
       </li>
     </ul>
 
+    <HomeAnnounceNote v-if="!compact" :note="announce.note" :author-name="authorName" />
+
     <div
       v-if="!compact"
       class="mt-auto flex items-center justify-between gap-3 border-t border-surface-200 dark:border-surface-700 pt-3"
@@ -71,7 +73,6 @@
           :aria-label="t('home.announce_card.contact_author', { name: authorName })"
           @click="$emit('contact', announce)"
         />
-        <AnnounceNoteButton :note="announce.note" :author-name="authorName" />
         <ReportButton
           v-if="!isDeleted"
           target-type="announce"
@@ -100,10 +101,10 @@ import {
   announceStyleTags,
   canContactAnnounceAuthor
 } from '../../utils/homeSearch.js'
-import AnnounceNoteButton from '../Announce/AnnounceNoteButton.vue'
 import ReportButton from '../Report/ReportButton.vue'
 import UserName from '../User/UserName.vue'
 import HomeAnnounceAvatar from './HomeAnnounceAvatar.vue'
+import HomeAnnounceNote from './HomeAnnounceNote.vue'
 import HomeAnnouncePlace from './HomeAnnouncePlace.vue'
 
 /** One musician announce as the homepage shows it (#1074); `compact` is the hero's preview. */

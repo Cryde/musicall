@@ -36,6 +36,7 @@
     "subtitle": "Send a private message",
     "recipient": "Recipient",
     "recipient_placeholder": "Search for a recipient...",
+    "about_announce": "About their ad: {announce}",
     "content_aria_label": "Your message",
     "content_placeholder": "Write your message...",
     "cancel": "Cancel",
