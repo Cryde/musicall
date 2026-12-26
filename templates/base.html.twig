@@ -32,7 +32,7 @@
 
     {# Defer non-critical scripts to avoid render blocking #}
     <script src="{{ asset('bundles/fosjsrouting/js/router.min.js') }}" defer></script>
-    <script src="{{ path('fos_js_routing_js', { callback: 'fos.Router.setData' }) }}" defer></script>
+    <script src="{{ routing_script_url() }}" defer></script>
 
 </head>
 <body>
