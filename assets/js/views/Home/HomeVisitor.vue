@@ -1,6 +1,10 @@
 <template>
   <div class="flex flex-col gap-10 sm:gap-16 lg:gap-24">
-    <HomeHero :preview-announces="heroAnnounces" :frequent-searches="frequentSearches" />
+    <HomeHero
+      :preview-announces="heroAnnounces"
+      :frequent-searches="frequentSearches"
+      @open-announce-modal="handleOpenAnnounceModal"
+    />
 
     <HomeAnnounces
       v-model:filter="announceFilter"

@@ -17,7 +17,8 @@
   "hero": {
     "title": "Trouve les musiciens {highlight}",
     "title_highlight": "qui manquent à ton groupe",
-    "intro": "Annonces de musiciens et de groupes, un espace privé pour gérer ton groupe, des cours et une communauté de passionné·e·s."
+    "intro": "Annonces de musiciens et de groupes, un espace privé pour gérer ton groupe, des cours et une communauté de passionné·e·s.",
+    "post_question": "Tu préfères qu'on te contacte ?"
   },
   "search_form": {
     "aria_label": "Rechercher un musicien ou un groupe",

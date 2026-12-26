@@ -19,6 +19,19 @@
         <HomeSearchForm />
 
         <HomeFrequentSearches :searches="frequentSearches" />
+
+        <!-- The other way in, for whoever would rather be found than search. On a phone the button says enough. -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <p class="max-sm:hidden m-0 text-surface-700 dark:text-surface-200">{{ t('home.hero.post_question') }}</p>
+          <Button
+            :label="t('home.announces.post')"
+            icon="pi pi-plus"
+            severity="info"
+            outlined
+            class="max-sm:w-full"
+            @click="$emit('open-announce-modal')"
+          />
+        </div>
       </div>
 
       <!-- A glimpse of the latest announces. Decorative here, since the same announces are listed,
@@ -43,6 +56,7 @@
 </template>
 
 <script setup>
+import Button from 'primevue/button'
 import { useI18n } from 'vue-i18n'
 import HomeAnnounceCard from './HomeAnnounceCard.vue'
 import HomeFrequentSearches from './HomeFrequentSearches.vue'
@@ -54,6 +68,8 @@ defineProps({
   /** What enough different people searched for lately (#1075); the row stays out when there is none. */
   frequentSearches: { type: Array, default: () => [] }
 })
+
+defineEmits(['open-announce-modal'])
 
 const { t } = useI18n()
 
