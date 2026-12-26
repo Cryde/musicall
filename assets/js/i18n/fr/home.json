@@ -1,5 +1,6 @@
 {
   "title": "MusicAll, le site de référence au service de la musique",
+  "retry": "Réessayer",
   "visitor": {
     "cta": {
       "title": "Rejoins la communauté {brand}",
@@ -22,7 +23,7 @@
   },
   "search_form": {
     "aria_label": "Rechercher un musicien ou un groupe",
-    "looking_for_aria_label": "Ce que tu cherches",
+    "looking_for": "Je cherche",
     "looking_for_musician": "Je cherche un musicien",
     "looking_for_band": "Je cherche un groupe",
     "looking_for_musician_short": "Un musicien",
@@ -54,7 +55,8 @@
     "post": "Poster une annonce",
     "see_all": "Voir toutes les annonces",
     "see_all_short": "Tout voir",
-    "empty": "Aucune annonce pour le moment."
+    "empty": "Aucune annonce pour le moment.",
+    "load_error": "Impossible de charger les annonces."
   },
   "announce_card": {
     "band_looking_for": "Groupe cherche un {instrument}",
@@ -82,7 +84,7 @@
       "done": "(fait)",
       "band_fund": "Caisse du groupe",
       "agenda": {
-        "title": "Cette semaine",
+        "title": "À venir",
         "thu": "JEU",
         "sat": "SAM",
         "tue": "MAR",
@@ -94,20 +96,17 @@
         "recording_detail": "14:00 · Studio"
       },
       "chat": {
-        "title": "Discussion",
         "room": "Le local est réservé jeudi, 20:00.",
         "snare": "Parfait, j'apporte la deuxième caisse claire.",
         "demo": "La démo de « Nuit blanche » est dans les fichiers."
       },
       "tasks": {
-        "title": "Tâches",
         "send_rider": "Envoyer le tech rider",
         "book_room": "Réserver le local",
         "chase_venue": "Relancer la salle",
         "pay_venue": "Payer la salle"
       },
       "notes": {
-        "title": "Notes",
         "name": "Compte rendu de la répét",
         "bridge": "Le pont de « Nuit blanche » passe à 8 mesures.",
         "cover": "On garde la reprise pour le rappel.",
@@ -115,7 +114,6 @@
         "edited": "Modifiée par Léa hier"
       },
       "setlists": {
-        "title": "Setlists",
         "name": "Tournée",
         "total": "5 titres · 21 min",
         "songs": {
@@ -127,14 +125,12 @@
         }
       },
       "files": {
-        "title": "Fichiers",
         "demo": "demo-nuit-blanche.mp3",
         "bass_score": "partition-basse-beton.pdf",
         "tech_rider": "tech-rider.pdf",
         "gig_photo": "photo-concert.jpg"
       },
       "finances": {
-        "title": "Finances",
         "gig_fee": "Cachet du concert",
         "room_rent": "Location du local",
         "strings": "Cordes et baguettes"
@@ -147,7 +143,8 @@
     "post_discovery": "Poster une découverte",
     "see_more_aria_label": "Voir plus de publications",
     "see_more": "Voir plus",
-    "empty": "Aucune publication pour le moment."
+    "empty": "Aucune publication pour le moment.",
+    "load_error": "Impossible de charger les publications."
   },
   "teachers": {
     "avatars_aria_label": "Quelques professeurs",

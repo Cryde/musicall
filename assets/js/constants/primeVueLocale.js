@@ -1,12 +1,11 @@
 /**
- * The calendar part of PrimeVue's locale, per app locale. PrimeVue deep merges it into its English
- * defaults, so every DatePicker starts its weeks on Monday and names its days and months in the
- * language, like the agenda (FullCalendar `firstDay: 1`). Without it the pickers started on Sunday
- * and read "Su Mo Tu", "January".
+ * PrimeVue's own wording, per app locale. PrimeVue deep merges it into its English defaults, so every
+ * DatePicker starts its weeks on Monday and names its days and months in the language, like the
+ * agenda (FullCalendar `firstDay: 1`), and a list with no match or a dialog's close button speaks it too.
  *
- * Only the keys a DatePicker reads: the rest of PrimeVue's wording is set per component. Keyed by
- * app locale, picked with `forActiveLocale()`. Both entries carry the same keys, so switching from
- * one to the other replaces every one of them.
+ * Only what a DatePicker, the pickers (Select, MultiSelect, AutoComplete) and the dialogs read: the
+ * rest is set per component. Keyed by app locale, picked with `forActiveLocale()`. Both entries carry
+ * the same keys, so switching from one to the other replaces every one of them.
  */
 const FRENCH = Object.freeze({
   firstDayOfWeek: 1,
@@ -59,7 +58,19 @@ const FRENCH = Object.freeze({
   prevMinute: 'Minute précédente',
   nextMinute: 'Minute suivante',
   prevSecond: 'Seconde précédente',
-  nextSecond: 'Seconde suivante'
+  nextSecond: 'Seconde suivante',
+  emptyMessage: 'Aucun choix disponible',
+  emptyFilterMessage: 'Aucun résultat',
+  emptySearchMessage: 'Aucun résultat',
+  emptySelectionMessage: 'Aucune sélection',
+  searchMessage: 'Résultats : {0}',
+  selectionMessage: 'Sélection : {0}',
+  aria: Object.freeze({
+    close: 'Fermer',
+    listLabel: 'Liste des choix',
+    selectAll: 'Tous les choix sont sélectionnés',
+    unselectAll: 'Tous les choix ne sont pas sélectionnés'
+  })
 })
 
 // British English: Monday first and the day before the month, unlike PrimeVue's American defaults.
@@ -114,7 +125,19 @@ const ENGLISH = Object.freeze({
   prevMinute: 'Previous minute',
   nextMinute: 'Next minute',
   prevSecond: 'Previous second',
-  nextSecond: 'Next second'
+  nextSecond: 'Next second',
+  emptyMessage: 'No options available',
+  emptyFilterMessage: 'No results found',
+  emptySearchMessage: 'No results found',
+  emptySelectionMessage: 'Nothing selected',
+  searchMessage: 'Results: {0}',
+  selectionMessage: 'Selected: {0}',
+  aria: Object.freeze({
+    close: 'Close',
+    listLabel: 'Options',
+    selectAll: 'All options selected',
+    unselectAll: 'Not all options selected'
+  })
 })
 
-export const PRIME_VUE_CALENDAR_LOCALES = Object.freeze({ fr: FRENCH, en: ENGLISH })
+export const PRIME_VUE_LOCALES = Object.freeze({ fr: FRENCH, en: ENGLISH })

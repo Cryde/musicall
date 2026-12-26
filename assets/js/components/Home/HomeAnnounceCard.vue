@@ -58,7 +58,7 @@
     >
       <span class="flex items-center gap-1.5 text-sm text-surface-600 dark:text-surface-300 min-w-0">
         <i class="pi pi-map-marker text-xs" aria-hidden="true" />
-        <HomeAnnouncePlace :text="announce.location_name" :distance="announce.distance" />
+        <HomeAnnouncePlace :location-name="announce.location_name" :distance="announce.distance" />
       </span>
       <div class="flex shrink-0 items-center gap-1">
         <Button

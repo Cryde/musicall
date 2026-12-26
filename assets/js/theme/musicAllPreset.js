@@ -33,6 +33,15 @@ const MusicAllPreset = definePreset(Aura, {
     }
   },
   components: {
+    // Darken the options not picked so they meet AA on the toggle's grey (surface-500 was 4.34).
+    togglebutton: {
+      colorScheme: {
+        light: {
+          root: { color: '{surface.600}' },
+          icon: { color: '{surface.600}' }
+        }
+      }
+    },
     button: {
       colorScheme: {
         light: {

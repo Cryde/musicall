@@ -1,10 +1,10 @@
 <template>
-  <section>
+  <section aria-labelledby="home-publications-title">
     <div class="flex justify-between items-center gap-3 mb-4 sm:mb-6">
-      <h2 class="m-0 text-[1.375rem] sm:text-2xl lg:text-3xl font-semibold text-surface-900 dark:text-surface-0">
+      <h2 id="home-publications-title" tabindex="-1" class="m-0 text-[1.375rem] sm:text-2xl lg:text-3xl font-semibold text-surface-900 dark:text-surface-0">
         {{ t('home.publications.title') }}
       </h2>
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 items-center gap-5">
         <!-- In a wrapper, because PrimeVue's own display rule wins over `hidden` set on the Button itself. -->
         <span class="hidden md:inline-flex">
           <Button
@@ -17,34 +17,22 @@
             @click="$emit('open-discover-modal')"
           />
         </span>
-        <!-- A plain link on a phone, as the announces' « Tout voir »: the button's padding pushed the title onto two lines. -->
         <router-link
           :to="{ name: 'app_publications' }"
           :aria-label="t('home.publications.see_more_aria_label')"
-          class="sm:hidden inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+          class="inline-flex items-center gap-1.5 sm:gap-2 max-sm:-my-3 max-sm:py-3 max-sm:text-sm font-semibold text-primary hover:underline"
         >
           {{ t('home.publications.see_more') }}
-          <i class="pi pi-arrow-right text-xs" aria-hidden="true" />
+          <i class="pi pi-arrow-right text-xs sm:text-sm" aria-hidden="true" />
         </router-link>
-        <span class="hidden sm:inline-flex">
-          <Button
-            as="router-link"
-            :to="{ name: 'app_publications' }"
-            :aria-label="t('home.publications.see_more_aria_label')"
-            :label="t('home.publications.see_more')"
-            icon="pi pi-arrow-right"
-            icon-pos="right"
-            severity="secondary"
-            text
-            size="small"
-          />
-        </span>
       </div>
     </div>
 
+    <HomeLoadError v-if="hasFailed" :message="t('home.publications.load_error')" heading-id="home-publications-title" @retry="$emit('retry')" />
+
     <!-- A phone gets three compact lines: four cover cards were a screen and a half there. -->
     <HomePhoneList
-      v-if="isPhone"
+      v-else-if="isPhone"
       :is-loading="isLoading"
       :is-empty="publications.length === 0"
       :placeholders="PHONE_PUBLICATIONS"
@@ -65,7 +53,7 @@
       </li>
     </HomePhoneList>
 
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <template v-if="isLoading">
         <PublicationListItemSkeleton v-for="i in 4" :key="i" />
       </template>
@@ -86,7 +74,7 @@
           :user-vote="publication.user_vote ?? null"
         />
       </FadeList>
-      <div v-else class="col-span-full text-center py-12 text-surface-500">
+      <div v-else class="col-span-full text-center py-12 text-surface-600 dark:text-surface-300">
         {{ t('home.publications.empty') }}
       </div>
     </div>
@@ -102,6 +90,7 @@ import PublicationListItem from '../../views/Publication/PublicationListItem.vue
 import FadeList from '../Global/FadeList.vue'
 import PublicationRow from '../Publication/PublicationRow.vue'
 import PublicationListItemSkeleton from '../Skeleton/PublicationListItemSkeleton.vue'
+import HomeLoadError from './HomeLoadError.vue'
 import HomePhoneList from './HomePhoneList.vue'
 
 const props = defineProps({
@@ -112,10 +101,14 @@ const props = defineProps({
   isLoading: {
     type: Boolean,
     default: true
+  },
+  hasFailed: {
+    type: Boolean,
+    default: false
   }
 })
 
-defineEmits(['open-discover-modal'])
+defineEmits(['open-discover-modal', 'retry'])
 
 const { t } = useI18n()
 const isPhone = useIsPhone()

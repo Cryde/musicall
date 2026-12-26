@@ -13,7 +13,7 @@
             </template>
           </i18n-t>
         </h1>
-        <p class="m-0 text-[15px] sm:text-lg lg:text-xl leading-relaxed text-surface-600 dark:text-surface-300 max-w-xl">
+        <p class="m-0 text-pretty text-[15px] sm:text-lg xl:text-xl leading-relaxed text-surface-600 dark:text-surface-300 max-w-xl">
           {{ t('home.hero.intro') }}
         </p>
 
@@ -39,7 +39,7 @@
            reachable, right below: inert keeps their links out of the tab order. -->
       <div
         v-if="previewAnnounces.length > 0"
-        class="relative hidden lg:block h-[28rem]"
+        class="relative hidden lg:block h-[32rem] xl:h-[28rem]"
         aria-hidden="true"
         inert
       >
@@ -77,7 +77,7 @@ const { t } = useI18n()
 const STACK_POSITIONS = [
   // Dimmed rather than faded: a translucent card would show the text of the one behind it.
   'left-10 top-0 -rotate-2 dark:brightness-[0.6]',
-  'left-2 top-32 rotate-[1.5deg] dark:brightness-[0.8]',
-  'left-8 top-64'
+  'left-2 top-36 xl:top-32 rotate-[1.5deg] dark:brightness-[0.8]',
+  'left-8 top-72 xl:top-64'
 ]
 </script>

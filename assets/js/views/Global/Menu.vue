@@ -1,7 +1,7 @@
 <template>
     <nav :aria-label="t('menu.aria_label')" class="relative flex items-center justify-between gap-4 xl:gap-8 px-6 md:px-12 lg:px-20 py-3 lg:py-4 bg-surface-0 dark:bg-surface-900">
       <div class="flex lg:shrink-0 items-center gap-4">
-        <RouterLink :to="{ name: 'app_home' }" class="bg-[#5b87ae] dark:bg-transparent rounded-xs px-4 py-2" :aria-label="t('common.musicall_home')">
+        <RouterLink :to="{ name: 'app_home' }" class="bg-[#5b87ae] dark:-ml-4 dark:bg-transparent rounded-xs px-4 py-2" :aria-label="t('common.musicall_home')">
           <img
             src="../../../image/logo-2.webp"
             :alt="t('common.musicall_logo')"

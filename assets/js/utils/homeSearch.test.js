@@ -12,7 +12,8 @@ import {
   frequentSearchLink,
   LOOKING_FOR_BAND,
   LOOKING_FOR_MUSICIAN,
-  musicianSearchRoute
+  musicianSearchRoute,
+  shortPlace
 } from './homeSearch.js'
 
 const brussels = { name: 'Bruxelles', context: 'Belgique', latitude: 50.85, longitude: 4.35 }
@@ -124,17 +125,32 @@ describe('announce author', () => {
   })
 })
 
-describe('announceRowMeta', () => {
-  it('joins who, where and when with the locale separator', () => {
+describe('shortPlace', () => {
+  it('keeps the city and the area it is in', () => {
     assert.equal(
-      announceRowMeta(['Aoife Ryan', 'Dublin', '29 octobre']),
-      'Aoife Ryan · Dublin · 29 octobre'
+      shortPlace('Châteauneuf-en-Thymerais, Eure-et-Loir, Centre-Val de Loire, France'),
+      'Châteauneuf-en-Thymerais, Eure-et-Loir'
     )
+    assert.equal(shortPlace('Galway, Ireland'), 'Galway, Ireland')
+  })
+
+  it('skips a county that only repeats the city', () => {
+    assert.equal(shortPlace('Mons, Mons, Hainaut, Belgique'), 'Mons, Hainaut')
+  })
+
+  it('leaves a place without a context as it is, and says nothing without a place', () => {
+    assert.equal(shortPlace('Lake Effieborough'), 'Lake Effieborough')
+    assert.equal(shortPlace(null), '')
+  })
+})
+
+describe('announceRowMeta', () => {
+  it('joins who and when with the locale separator', () => {
+    assert.equal(announceRowMeta(['Aoife Ryan', '29 octobre']), 'Aoife Ryan · 29 octobre')
   })
 
   it('leaves out what the announce does not say', () => {
-    assert.equal(announceRowMeta(['Aoife Ryan', null, '29 octobre']), 'Aoife Ryan · 29 octobre')
-    assert.equal(announceRowMeta(['Aoife Ryan', '', null]), 'Aoife Ryan')
+    assert.equal(announceRowMeta(['Aoife Ryan', null]), 'Aoife Ryan')
   })
 })
 

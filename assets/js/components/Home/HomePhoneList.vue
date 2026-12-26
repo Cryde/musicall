@@ -7,7 +7,7 @@
       <div v-for="i in placeholders" :key="i" class="flex items-center gap-3 px-4 py-3">
         <slot name="placeholder">
           <div class="size-10 shrink-0 rounded-full bg-surface-100 dark:bg-surface-800 animate-pulse" />
-          <div class="h-9 flex-1 rounded-md bg-surface-100 dark:bg-surface-800 animate-pulse" />
+          <div class="h-16 flex-1 rounded-md bg-surface-100 dark:bg-surface-800 animate-pulse" />
         </slot>
       </div>
     </div>

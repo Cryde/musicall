@@ -1,12 +1,12 @@
 <template>
   <section
-    class="grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-10 lg:gap-16 items-center rounded-3xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-5 sm:p-10 lg:p-16"
+    class="grid xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-10 xl:gap-16 items-center rounded-3xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-5 sm:p-10 lg:p-16"
     aria-labelledby="home-band-space-title"
   >
     <div class="flex flex-col gap-6">
       <div class="flex flex-wrap items-center gap-3">
         <span class="text-sm font-medium text-primary">{{ t('home.band_space.eyebrow') }}</span>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-0 dark:bg-surface-800 px-2.5 py-1 text-xs text-surface-700 dark:text-surface-200">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-100 dark:bg-surface-800 px-2.5 py-1 text-xs text-surface-700 dark:text-surface-200">
           <i class="pi pi-lock text-[0.7rem]" aria-hidden="true" />
           {{ t('home.band_space.private') }}
         </span>
@@ -19,7 +19,7 @@
           </template>
         </i18n-t>
       </h2>
-      <p class="m-0 text-base sm:text-lg leading-relaxed text-surface-600 dark:text-surface-300">
+      <p class="m-0 text-pretty text-base sm:text-lg leading-relaxed text-surface-600 dark:text-surface-300">
         {{ t('home.band_space.intro') }}
       </p>
       <!-- Not on a phone: the demo's tabs right below already name every module. -->
