@@ -34,7 +34,7 @@ export const SERVICE_KINDS = {
       countKey: 'search.sound_engineer.count',
       tileKey: 'search.directory.tile.sound_engineering',
       tileShortKey: 'search.directory.tile_short.sound_engineering',
-      testerOnly: true
+      testerOnly: false
     }
   },
   photography: {
@@ -49,7 +49,7 @@ export const SERVICE_KINDS = {
       countKey: 'search.photographer.count',
       tileKey: 'search.directory.tile.photography',
       tileShortKey: 'search.directory.tile_short.photography',
-      testerOnly: true
+      testerOnly: false
     }
   },
   video: {
@@ -64,7 +64,7 @@ export const SERVICE_KINDS = {
       countKey: 'search.videographer.count',
       tileKey: 'search.directory.tile.video',
       tileShortKey: 'search.directory.tile_short.video',
-      testerOnly: true
+      testerOnly: false
     }
   },
   graphic_design: {
@@ -79,7 +79,7 @@ export const SERVICE_KINDS = {
       countKey: 'search.graphic_designer.count',
       tileKey: 'search.directory.tile.graphic_design',
       tileShortKey: 'search.directory.tile_short.graphic_design',
-      testerOnly: true
+      testerOnly: false
     }
   },
   web: {
@@ -94,7 +94,7 @@ export const SERVICE_KINDS = {
       countKey: 'search.webmaster.count',
       tileKey: 'search.directory.tile.web',
       tileShortKey: 'search.directory.tile_short.web',
-      testerOnly: true
+      testerOnly: false
     }
   },
   production: {
@@ -109,20 +109,20 @@ export const SERVICE_KINDS = {
       countKey: 'search.producer.count',
       tileKey: 'search.directory.tile.production',
       tileShortKey: 'search.directory.tile_short.production',
-      testerOnly: true
+      testerOnly: false
     }
   }
 }
 
 /**
- * The « Annuaire » (#1414), the page leading to every kind's search. While `testerOnly`, only a ROLE_TESTER account
- * finds it in the menu, which keeps the announced searches for everyone else; the page itself stays open.
+ * The « Annuaire » (#1414), the page leading to every kind's search and the menu's entry for them (#1458). `testerOnly`
+ * is kept for the next kind or for the places (#1409).
  */
 export const DIRECTORY = {
   route: 'app_directory',
   menuKey: 'menu.directory',
   icon: 'pi pi-id-card',
-  testerOnly: true
+  testerOnly: false
 }
 
 /** How « Mes services » says what a service still needs before it can be published. */

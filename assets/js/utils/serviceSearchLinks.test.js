@@ -24,11 +24,9 @@ describe('visibleServiceSearches', () => {
     assert.deepEqual(kindsOf(visibleServiceSearches(kinds, false)), ['announced'])
   })
 
-  // The teacher search is announced; sound engineers, photographers, videographers, graphic designers, webmasters and
-  // producers not yet (#1410, #1411, #1412, #1413).
-  it('shows only the teacher search to a member who is not a tester today', () => {
-    assert.deepEqual(kindsOf(visibleServiceSearches(SERVICE_KINDS, false)), ['teaching'])
-    assert.deepEqual(kindsOf(visibleServiceSearches(SERVICE_KINDS, true)), [
+  // Every kind is announced (#1458): a member who is not a tester sees them all.
+  it('shows every kind to every member today, tester or not', () => {
+    const every = [
       'teaching',
       'sound_engineering',
       'photography',
@@ -36,7 +34,9 @@ describe('visibleServiceSearches', () => {
       'graphic_design',
       'web',
       'production'
-    ])
+    ]
+    assert.deepEqual(kindsOf(visibleServiceSearches(SERVICE_KINDS, false)), every)
+    assert.deepEqual(kindsOf(visibleServiceSearches(SERVICE_KINDS, true)), every)
   })
 })
 
@@ -76,17 +76,12 @@ describe('serviceMenuEntries', () => {
     ])
   })
 
-  // The annuaire is not announced yet (#1414): a tester gets it, everyone else keeps the teacher search.
-  it('gives a tester the annuaire and everyone else the teacher search today', () => {
+  // The annuaire is announced (#1458): it is the menu's entry for every member, tester or not.
+  it('gives every member the annuaire today, tester or not', () => {
+    assert.deepEqual(serviceMenuEntries(SERVICE_KINDS, DIRECTORY, false), annuaire)
     assert.deepEqual(serviceMenuEntries(SERVICE_KINDS, DIRECTORY, true), annuaire)
-    assert.deepEqual(serviceMenuEntries(SERVICE_KINDS, DIRECTORY, false), [
-      {
-        key: 'teaching',
-        menuKey: 'menu.search_teachers',
-        icon: 'pi pi-graduation-cap',
-        route: 'app_search_teacher'
-      }
-    ])
+    // And so a search's breadcrumb leads back to it for everyone.
+    assert.equal(isDirectoryVisible(DIRECTORY, false), true)
   })
 })
 
