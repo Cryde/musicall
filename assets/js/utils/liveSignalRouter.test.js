@@ -120,11 +120,11 @@ describe('routeLiveSignal', () => {
     assert.deepEqual(route({ type: 'band_space_chat_read' }), [])
   })
 
-  it('refreshes everything on a reconnect, exactly as before, without the chat read handler', () => {
+  it('refreshes everything once on a reconnect, without the chat read handler', () => {
+    // The inbox above all: its list of conversations is the most expensive request of the site (#1611).
     assert.deepEqual(route(null), [
       ['refreshBell'],
       ['refreshNotificationCounts'],
-      ['inboxMessage', null],
       ['chatMessage', null],
       ['inboxMessage', null],
       ['bandSpaceChanged', null]
