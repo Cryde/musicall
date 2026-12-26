@@ -45,12 +45,14 @@ export function shortDay(date) {
 
 /**
  * Whether an entered date is behind the band. A timed one is from the moment it starts, as in the
- * app; an all day one only once its day is over, where the app drops it at midnight UTC.
+ * app; an all day one only once its last day is over, where the app drops it at midnight UTC on the
+ * first.
  */
 function isPastDate(item, now) {
   const date = shownDate(item)
   if (date === null) return true
-  return isAllDayItem(item) ? differenceInCalendarDays(date, now) < 0 : date < now
+  if (!isAllDayItem(item)) return date < now
+  return differenceInCalendarDays(toAgendaDate(item.end_datetime, true) ?? date, now) < 0
 }
 
 function byShownDate(a, b) {

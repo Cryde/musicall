@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
+import { BAND_SPACE_ROUTES } from '../constants/bandSpace.js'
 import {
   announceCriteriaFor,
   announcesToShow,
+  dailySentence,
+  emptyTile,
   lastChangedSetlist,
   MEMBER_LAYOUT_BAND,
   MEMBER_LAYOUT_SEARCH,
@@ -10,8 +13,34 @@ import {
   memberLayoutFor,
   openTasks,
   pickBandSpace,
-  searchResultAsAnnounce
+  searchResultAsAnnounce,
+  taskDetail
 } from './memberHome.js'
+
+const ME = 'user-me'
+const LEA = { id: 'user-lea', display_name: 'Léa' }
+const TOM = { id: 'user-tom', display_name: 'Tom' }
+
+// West of UTC is where a day pinned to midnight UTC would show the day before.
+const TIME_ZONES = ['Europe/Paris', 'UTC', 'America/Martinique']
+
+function describeInTimeZone(timeZone, defineTests) {
+  describe(`in ${timeZone}`, () => {
+    const original = process.env.TZ
+    before(() => {
+      process.env.TZ = timeZone
+    })
+    after(() => {
+      process.env.TZ = original
+    })
+
+    defineTests()
+  })
+}
+
+function task(title, { status = 'todo', dueDate = null, assignees = [] } = {}) {
+  return { title, status, due_date: dueDate, assignees }
+}
 
 describe('memberLayoutFor', () => {
   it('puts the band first for a member with a Band Space, the search first otherwise', () => {
@@ -60,32 +89,216 @@ describe('lastChangedSetlist', () => {
 })
 
 describe('openTasks', () => {
+  const titles = (tasks) => openTasks(tasks, ME).map((openTask) => openTask.title)
+
   it('leaves the done ones out and puts the soonest due first, the undated last', () => {
-    const tasks = [
-      { title: 'Payer la salle', status: 'done', due_date: '2026-09-01' },
-      { title: 'Réserver le local', status: 'todo', due_date: null },
-      { title: 'Envoyer le tech rider', status: 'in_progress', due_date: '2026-10-02' },
-      { title: 'Relancer la salle', status: 'todo', due_date: '2026-09-30' }
-    ]
     assert.deepEqual(
-      openTasks(tasks, 3).map((task) => task.title),
+      titles([
+        task('Payer la salle', { status: 'done', dueDate: '2026-09-01' }),
+        task('Réserver le local'),
+        task('Envoyer le tech rider', { status: 'in_progress', dueDate: '2026-10-02' }),
+        task('Relancer la salle', { dueDate: '2026-09-30' })
+      ]),
       ['Relancer la salle', 'Envoyer le tech rider', 'Réserver le local']
     )
-    assert.equal(openTasks(tasks, 1).length, 1)
+  })
+
+  it("puts the reader's own first, even undated, and one shared with others is theirs", () => {
+    assert.deepEqual(
+      titles([
+        task('En retard, à Léa', { dueDate: '2026-09-01', assignees: [LEA] }),
+        task('À moi, sans date', { assignees: [{ id: ME }] }),
+        task('À personne', { dueDate: '2026-09-02' }),
+        task('À Léa et moi', { dueDate: '2026-12-31', assignees: [LEA, { id: ME }] })
+      ]),
+      ['À Léa et moi', 'À moi, sans date', 'En retard, à Léa', 'À personne']
+    )
   })
 
   it('sorts the undated by title in French order, accents beside their letter', () => {
-    const tasks = ['Zoom', 'Écrire le set', 'enregistrer', 'Appeler'].map((title) => ({
-      title,
-      status: 'todo',
-      due_date: null
-    }))
     assert.deepEqual(
-      openTasks(tasks, 4).map((task) => task.title),
+      titles(['Zoom', 'Écrire le set', 'enregistrer', 'Appeler'].map((title) => task(title))),
       ['Appeler', 'Écrire le set', 'enregistrer', 'Zoom']
     )
   })
 })
+
+describe('emptyTile', () => {
+  const space = { id: 'band', deletion_scheduled_datetime: null }
+
+  it('says what is missing, and opens the form that adds it', () => {
+    assert.deepEqual(emptyTile(BAND_SPACE_ROUTES.AGENDA, space), {
+      text: 'Rien de prévu ces 30 prochains jours.',
+      step: {
+        label: 'Ajouter une date',
+        to: { name: BAND_SPACE_ROUTES.AGENDA, params: { id: 'band' }, query: { new: 1 } }
+      }
+    })
+    assert.deepEqual(emptyTile(BAND_SPACE_ROUTES.TASKS, space), {
+      text: 'Aucune tâche pour le moment.',
+      step: {
+        label: 'Ajouter une première tâche',
+        to: { name: BAND_SPACE_ROUTES.TASKS, params: { id: 'band' }, query: { new: 1 } }
+      }
+    })
+    assert.deepEqual(emptyTile(BAND_SPACE_ROUTES.SETLIST, space), {
+      text: 'Pas encore de setlist.',
+      step: {
+        label: 'Créer une setlist',
+        to: { name: BAND_SPACE_ROUTES.SETLIST, params: { id: 'band' }, query: { new: 1 } }
+      }
+    })
+  })
+
+  it('says a band whose tasks are all done is done, rather than asking for a first one', () => {
+    assert.deepEqual(emptyTile(BAND_SPACE_ROUTES.TASKS, space, { isAllDone: true }), {
+      text: 'Tout est fait.',
+      step: null
+    })
+  })
+
+  it('offers nothing in a space being deleted, where the server refuses every write', () => {
+    const leaving = { ...space, deletion_scheduled_datetime: '2027-01-20T10:00:00+00:00' }
+    assert.deepEqual(emptyTile(BAND_SPACE_ROUTES.AGENDA, leaving), {
+      text: 'Rien de prévu ces 30 prochains jours.',
+      step: null
+    })
+  })
+})
+
+for (const timeZone of TIME_ZONES) {
+  describeInTimeZone(timeZone, () => {
+    // Local times, so the day is the reader's own whatever the zone.
+    const now = () => new Date(2026, 11, 26, 9, 0)
+    const at = (title, day, hour) => ({
+      source: 'manual',
+      title,
+      datetime: new Date(2026, 11, day, hour, 0).toISOString(),
+      is_all_day: false
+    })
+    const allDay = (title, day) => ({
+      source: 'manual',
+      title,
+      datetime: `2026-12-${day}T00:00:00+00:00`,
+      is_all_day: true
+    })
+
+    describe('taskDetail', () => {
+      const detail = (dueDate, assignees) =>
+        taskDetail(task('T', { dueDate, assignees }), ME, now())
+
+      it('says a task due before today is late, one due today is not', () => {
+        assert.deepEqual(detail('2026-12-25', [{ id: ME }]), {
+          due: 'En retard',
+          isOverdue: true,
+          owner: 'Pour toi'
+        })
+        assert.deepEqual(detail('2026-12-26', [{ id: ME }]), {
+          due: '26 déc.',
+          isOverdue: false,
+          owner: 'Pour toi'
+        })
+      })
+
+      it('names who it is for, dates it with its year when it is another one, and has no date without one', () => {
+        assert.equal(detail(null, [LEA, TOM]).owner, 'Pour Léa et Tom')
+        assert.equal(detail('2027-01-04', [LEA]).due, '4 janv. 2027')
+        assert.deepEqual(detail(null, []), {
+          due: null,
+          isOverdue: false,
+          owner: 'Sans responsable'
+        })
+      })
+    })
+
+    describe('dailySentence', () => {
+      const mine = { assignees: [{ id: ME }] }
+      const sentence = (state) =>
+        dailySentence({
+          space: { name: 'The Collaborators' },
+          dates: [],
+          tasks: [],
+          userId: ME,
+          unreadMessages: 0,
+          now: now(),
+          ...state
+        })
+
+      it('says a date today or tomorrow before anything else', () => {
+        const rest = {
+          tasks: [task('Mixer', { ...mine, dueDate: '2026-12-01' })],
+          unreadMessages: 4
+        }
+        assert.equal(
+          sentence({ ...rest, dates: [at('Répète', 26, 15), at('Concert', 27, 20)] }),
+          "Aujourd'hui à 15:00 avec The Collaborators : Répète"
+        )
+        assert.equal(
+          sentence({ ...rest, dates: [at('Concert', 27, 20)] }),
+          'Demain à 20:00 avec The Collaborators : Concert'
+        )
+      })
+
+      it('gives an all day date no hour, on the day it was written for', () => {
+        assert.equal(
+          sentence({ dates: [allDay('Studio', 26)] }),
+          "Aujourd'hui avec The Collaborators : Studio"
+        )
+        assert.equal(
+          sentence({ dates: [allDay('Studio', 27)] }),
+          'Demain avec The Collaborators : Studio'
+        )
+      })
+
+      it('says a date already under way is today', () => {
+        const residency = { ...allDay('Résidence', 25), end_datetime: '2026-12-28T00:00:00+00:00' }
+        assert.equal(
+          sentence({ dates: [residency] }),
+          "Aujourd'hui avec The Collaborators : Résidence"
+        )
+      })
+
+      it("then the reader's own late task, the one late for longest", () => {
+        assert.equal(
+          sentence({
+            dates: [at('Petit Bain', 28, 20)],
+            tasks: [
+              task('Payer la salle', { ...mine, dueDate: '2026-12-20' }),
+              task('Mixer la maquette', { ...mine, dueDate: '2026-12-10' })
+            ],
+            unreadMessages: 4
+          }),
+          '« Mixer la maquette » est en retard'
+        )
+      })
+
+      it("leaves out the late tasks of others, done ones, and the reader's own still on time", () => {
+        assert.equal(
+          sentence({
+            tasks: [
+              task('À Léa', { assignees: [LEA], dueDate: '2026-12-10' }),
+              task('À personne', { dueDate: '2026-12-10' }),
+              task('Finie', { ...mine, status: 'done', dueDate: '2026-12-10' }),
+              task("Pour aujourd'hui", { ...mine, dueDate: '2026-12-26' })
+            ]
+          }),
+          null
+        )
+      })
+
+      it('then the unread messages, then the next date', () => {
+        const dates = [allDay('Petit Bain', 28)]
+        assert.equal(sentence({ dates, unreadMessages: 4 }), '4 messages non lus')
+        assert.equal(sentence({ dates, unreadMessages: 1 }), '1 message non lu')
+        assert.equal(sentence({ dates }), 'Prochaine date dans 2 jours : Petit Bain')
+      })
+
+      it('says nothing when nothing is true', () => {
+        assert.equal(sentence({}), null)
+      })
+    })
+  })
+}
 
 describe('announces for a member', () => {
   it('searches bands looking for the first instrument of the profile', () => {

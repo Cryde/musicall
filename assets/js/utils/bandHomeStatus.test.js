@@ -97,6 +97,15 @@ for (const timeZone of TIME_ZONES) {
 
         assert.deepEqual(upcomingDates([today, yesterday], now), [today])
       })
+
+      it('keeps one that runs over several days until its last day is over', () => {
+        const residency = {
+          ...allDayDate('Résidence', '2026-10-25'),
+          end_datetime: '2026-10-27T00:00:00+00:00'
+        }
+        assert.deepEqual(upcomingDates([residency], new Date(2026, 9, 27, 22, 0)), [residency])
+        assert.deepEqual(upcomingDates([residency], new Date(2026, 9, 28, 0, 1)), [])
+      })
     })
 
     describe('lastPastDate', () => {
