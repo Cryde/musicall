@@ -149,7 +149,7 @@ import { useSendMessage } from '../../composables/useSendMessage.js'
 import { displayName } from '../../helper/user/displayName.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { getAvatarStyle } from '../../utils/avatar.js'
-import { unsentMessages } from '../../utils/unsentMessages.js'
+import { unsentMessages } from '../../utils/unsentDrafts.js'
 
 const props = defineProps({
   selectedRecipient: {

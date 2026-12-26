@@ -13,12 +13,15 @@
         <router-link
           :to="{ name: 'app_band_dashboard', params: { id: space.id } }"
           :aria-label="t('home.member.band_space.open')"
-          class="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+          class="-my-3 inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           {{ t('home.member.band_space.open_short') }}
           <i class="pi pi-arrow-right text-xs" aria-hidden="true" />
         </router-link>
       </div>
+      <p v-if="deletionText" :class="DELETION_NOTE">
+        <i class="pi pi-exclamation-triangle mt-0.5" aria-hidden="true" />{{ deletionText }}
+      </p>
       <ul class="m-0 p-0 list-none overflow-hidden rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 divide-y divide-surface-200 dark:divide-surface-700">
         <li>
           <button
@@ -72,21 +75,23 @@
           <div class="flex flex-col min-w-0">
             <span class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.eyebrow') }}</span>
             <!-- The name is the switcher: that is where the eye already is, and it does not repeat it. -->
-            <h2 :id="TITLE_ID" tabindex="-1" class="m-0 min-w-0 text-xl font-semibold text-surface-900 dark:text-surface-0">
+            <h2 :id="TITLE_ID" tabindex="-1" class="m-0 min-w-0 text-xl lg:text-2xl font-semibold text-surface-900 dark:text-surface-0">
               <button
                 v-if="hasSeveralSpaces"
                 type="button"
                 class="-mx-2 inline-flex max-w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-0.5 cursor-pointer transition-colors duration-150 hover:bg-surface-100 dark:hover:bg-surface-800"
                 aria-haspopup="menu"
                 :aria-expanded="isSwitcherOpen"
+                :aria-describedby="SWITCH_HINT_ID"
                 @click="switcherMenu.toggle($event)"
               >
                 <span class="truncate">{{ space.name }}</span>
-                <span class="sr-only">, {{ t('home.member.band_space.switch') }}</span>
                 <i class="pi pi-chevron-down text-sm text-surface-500 dark:text-surface-400" aria-hidden="true" />
               </button>
               <span v-else class="block truncate">{{ space.name }}</span>
             </h2>
+            <!-- Outside the heading, which would be read as part of the band's name. -->
+            <span v-if="hasSeveralSpaces" :id="SWITCH_HINT_ID" hidden>{{ t('home.member.band_space.switch') }}</span>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -99,6 +104,10 @@
           />
         </div>
       </div>
+
+      <p v-if="deletionText" :class="DELETION_NOTE">
+        <i class="pi pi-exclamation-triangle mt-0.5" aria-hidden="true" />{{ deletionText }}
+      </p>
 
       <div class="grid md:grid-cols-3 gap-3">
         <HomeMemberBandTile
@@ -137,7 +146,7 @@
               <div class="flex min-w-0 flex-col">
                 <router-link
                   :to="taskLink(task)"
-                  class="truncate text-sm text-surface-900 dark:text-surface-0 hover:underline focus-visible:underline"
+                  class="line-clamp-2 [overflow-wrap:anywhere] text-sm text-surface-900 dark:text-surface-0 hover:underline focus-visible:underline"
                 >
                   {{ task.title }}
                 </router-link>
@@ -158,8 +167,8 @@
           :empty="setlistEmpty"
         >
           <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ setlist.setlist.name }}</span>
-          <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ setlistSize }}</span>
-          <span class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.modified', { date: relativeDate(setlist.changedAt, { showHours: false }) }) }}</span>
+          <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ setlistSize(setlist) }}</span>
+          <span class="text-sm text-surface-600 dark:text-surface-300">{{ setlistModified }}</span>
         </HomeMemberBandTile>
       </div>
 
@@ -179,7 +188,7 @@
     </template>
 
     <!-- PrimeVue's popup does not tell its button whether it is open, so the state is kept here. -->
-    <Menu ref="switcherMenu" :model="switcherItems" popup @show="isSwitcherOpen = true" @hide="isSwitcherOpen = false" />
+    <Menu ref="switcherMenu" :model="switcherItems" popup :pt="switcherPt" @show="isSwitcherOpen = true" @hide="isSwitcherOpen = false" />
   </section>
 </template>
 
@@ -198,7 +207,7 @@ import { useBandSpaceNavigation } from '../../../composables/useBandSpaceNavigat
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
-import relativeDate from '../../../helper/date/relative-date.js'
+import relativeDate, { isToldAsDay } from '../../../helper/date/relative-date.js'
 import { dateFnsLocale, separator } from '../../../i18n/formatLocale.js'
 import { useBandSpaceStore } from '../../../store/bandSpace/bandSpace.js'
 import { useNotificationStore } from '../../../store/notification/notification.js'
@@ -206,6 +215,7 @@ import { useUserSecurityStore } from '../../../store/user/security.js'
 import { agendaItemLink, isAllDayItem } from '../../../utils/agendaItem.js'
 import { upcomingAgendaWindow } from '../../../utils/agendaRange.js'
 import { shownDate, upcomingDates, whenLabel } from '../../../utils/bandHomeStatus.js'
+import { formatDateLong } from '../../../utils/date.js'
 import { isLoneAdmin } from '../../../utils/inviteOffer.js'
 import {
   dailySentence,
@@ -213,10 +223,11 @@ import {
   HOME_AGENDA_DAYS,
   lastChangedSetlist,
   openTasks,
+  PHONE_MENU_PT,
   pickBandSpace,
+  setlistSize,
   taskDetail
 } from '../../../utils/memberHome.js'
-import { formatDuration } from '../../../utils/setlistDuration.js'
 import HomeLoadError from '../HomeLoadError.vue'
 import HomeMemberBandTile from './HomeMemberBandTile.vue'
 
@@ -230,7 +241,11 @@ const emit = defineEmits([
 ])
 
 const TITLE_ID = 'home-member-band-space-title'
+const SWITCH_HINT_ID = 'home-member-band-space-switch'
 const TASKS_SHOWN = 3
+// As on every screen of a space pending deletion (AppBandLayout).
+const DELETION_NOTE =
+  'm-0 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300'
 const LATE = 'font-semibold text-red-700 dark:text-red-400'
 const PHONE_ROW =
   'flex items-center gap-3 px-4 py-2.5 hover:bg-surface-50 dark:hover:bg-surface-800/60'
@@ -340,13 +355,17 @@ const openTasksLabel = computed(() => {
   const label = t('home.member.band_space.open_tasks')
   return allOpenTasks.value.length > 0 ? joined(label, allOpenTasks.value.length) : label
 })
-const setlistSize = computed(() =>
-  t(
-    'home.member.band_space.setlist_meta',
-    { duration: formatDuration(setlist.value.setlist.total_duration_seconds) },
-    setlist.value.songCount
-  )
-)
+const setlistModified = computed(() => {
+  const { changedAt } = setlist.value
+  const date = relativeDate(changedAt, { showHours: false })
+  return isToldAsDay(changedAt)
+    ? t('home.member.band_space.modified_on', { date })
+    : t('home.member.band_space.modified', { date })
+})
+const deletionText = computed(() => {
+  const date = space.value.deletion_scheduled_datetime
+  return date ? t('home.member.band_space.pending_deletion', { date: formatDateLong(date) }) : null
+})
 
 // Nothing is « empty » before its read says so: neither loading nor failed.
 function hasAnswered(resource) {
@@ -436,7 +455,7 @@ function setlistRow() {
     ...row,
     to: setlistLink.value,
     title: setlist.value.setlist.name,
-    detail: joined(label, setlistSize.value)
+    detail: joined(label, setlistSize(setlist.value))
   }
 }
 
@@ -459,12 +478,24 @@ const switcherMenu = useTemplateRef('switcherMenu')
 const isSwitcherOpen = ref(false)
 // The blank fixed-width icon keeps every name on the same column as the ticked one.
 const switcherItems = computed(() =>
-  bandSpaceStore.spaces.map((bandSpace) => ({
-    label: bandSpace.name,
-    icon: bandSpace.id === space.value?.id ? 'pi pi-fw pi-check' : 'pi pi-fw',
-    command: () => switchTo(bandSpace.id)
-  }))
+  bandSpaceStore.spaces.map((bandSpace) => {
+    const isCurrent = bandSpace.id === space.value?.id
+    return {
+      label: bandSpace.name,
+      isCurrent,
+      icon: isCurrent ? 'pi pi-fw pi-check' : 'pi pi-fw',
+      command: () => switchTo(bandSpace.id)
+    }
+  })
 )
+// The tick, for who does not see it.
+const switcherPt = {
+  ...PHONE_MENU_PT,
+  item: ({ context }) => ({
+    role: 'menuitemradio',
+    'aria-checked': String(context.item.isCurrent)
+  })
+}
 
 function switchTo(id) {
   space.value = bandSpaceStore.getById(id) ?? space.value

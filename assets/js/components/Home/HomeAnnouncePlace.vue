@@ -1,6 +1,6 @@
 <template>
   <span v-if="distanceLabel" class="flex min-w-0 flex-wrap gap-x-1">
-    <span class="line-clamp-2">{{ `${place} ${separator()}` }}</span>
+    <span class="line-clamp-2">{{ `${place}\u00a0${separator()}` }}</span>
     <span>{{ distanceLabel }}</span>
   </span>
   <span v-else class="line-clamp-2">{{ place }}</span>

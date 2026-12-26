@@ -8,7 +8,7 @@
       :aria-expanded="isPopoverOpen"
       @click="toggle"
     >
-      <OverlayBadge v-if="store.unreadCount > 0" :value="badgeValue" severity="danger" size="small">
+      <OverlayBadge v-if="store.unreadCount > 0" :value="badgeValue" severity="danger" size="small" :pt="HEADER_BADGE_PT">
         <i class="pi pi-bell text-xl text-surface-600 dark:text-surface-300" aria-hidden="true" />
       </OverlayBadge>
       <i v-else class="pi pi-bell text-xl text-surface-600 dark:text-surface-300" aria-hidden="true" />
@@ -94,6 +94,7 @@ import Popover from 'primevue/popover'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import { HEADER_BADGE_PT } from '../../constants/headerBadge.js'
 import { useNotificationStore } from '../../store/notification/notification.js'
 import { useUserNotificationStore } from '../../store/notification/userNotification.js'
 import NotificationItem from './NotificationItem.vue'

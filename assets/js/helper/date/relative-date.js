@@ -5,17 +5,23 @@ import { dateFnsLocale } from '../../i18n/formatLocale.js'
 
 export default relativeDate
 
+const DEFAULT_DIFFERENCE_LIMIT = 2
+
+/** Whether `relativeDate` names the day rather than says how long ago it was: « 5 mai », « il y a 2 jours ». */
+export function isToldAsDay(value, differenceLimit = DEFAULT_DIFFERENCE_LIMIT) {
+  return differenceInDays(new Date(), parseISO(value)) > differenceLimit
+}
+
 function relativeDate(value, options = {}) {
-  const { differenceLimit = 2, showHours = true } = options
+  const { differenceLimit = DEFAULT_DIFFERENCE_LIMIT, showHours = true } = options
   const parsedDate = parseISO(value)
-  const difference = differenceInDays(new Date(), parsedDate)
   const locale = dateFnsLocale()
 
-  if (difference > differenceLimit) {
+  if (isToldAsDay(value, differenceLimit)) {
     if (isThisYear(parsedDate)) {
-      return format(parsedDate, `dd MMMM ${showHours ? 'HH:mm' : ''}`, { locale })
+      return format(parsedDate, `d MMMM${showHours ? ' HH:mm' : ''}`, { locale })
     }
-    return format(parsedDate, `dd MMMM yyyy${showHours ? ', HH:mm' : ''}`, { locale })
+    return format(parsedDate, `d MMMM yyyy${showHours ? ', HH:mm' : ''}`, { locale })
   }
 
   return distanceInWordsToNow(parsedDate, { locale, addSuffix: true })

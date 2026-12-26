@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, format } from 'date-fns'
 import { BAND_SPACE_ROUTES } from '../constants/bandSpace.js'
 import { TYPES_ANNOUNCE_MUSICIAN } from '../constants/types.js'
-import { intlLocale } from '../i18n/formatLocale.js'
+import { intlLocale, separator } from '../i18n/formatLocale.js'
 import { i18n } from '../i18n/index.js'
 import { isAllDayItem } from './agendaItem.js'
 import { splitByDistance } from './announceDistance.js'
@@ -19,6 +19,9 @@ export const MEMBER_LAYOUT_SEARCH = 'search'
 
 /** The page's own heading, which takes the focus when the block that held it goes away. */
 export const MEMBER_HOME_TITLE_ID = 'home-member-title'
+
+/** The rows of a popup menu as tall as a finger needs on a phone, over PrimeVue's own padding. */
+export const PHONE_MENU_PT = { itemLink: { class: 'max-sm:!py-3' } }
 
 /** The heading of the ads, which takes it when the questions they answer go away. */
 export const MEMBER_ANNOUNCES_TITLE_ID = 'home-member-announces-title'
@@ -49,6 +52,14 @@ export function lastChangedSetlist(setlists) {
     changedAt: changedAt(latest),
     songCount: (latest.items ?? []).filter((item) => item.type === 'song').length
   }
+}
+
+/** « 5 titres · 21 min », without the minutes when no song says how long it lasts. */
+export function setlistSize({ setlist, songCount }) {
+  const songs = i18n.global.t('home.member.band_space.setlist_songs', songCount)
+  const minutes = Math.round((setlist.total_duration_seconds ?? 0) / 60)
+  if (minutes === 0) return songs
+  return `${songs} ${separator()} ${i18n.global.t('home.member.band_space.setlist_minutes', { minutes })}`
 }
 
 function isAssignedTo(task, userId) {

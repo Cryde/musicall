@@ -42,6 +42,14 @@ const MusicAllPreset = definePreset(Aura, {
         }
       }
     },
+    // As the danger button: white on red-500 was 3.76, red-600 is 4.83.
+    badge: {
+      colorScheme: {
+        light: {
+          danger: { background: '{red.600}' }
+        }
+      }
+    },
     button: {
       colorScheme: {
         light: {

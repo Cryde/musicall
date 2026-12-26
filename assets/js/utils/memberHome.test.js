@@ -14,6 +14,7 @@ import {
   openTasks,
   pickBandSpace,
   searchResultAsAnnounce,
+  setlistSize,
   taskDetail
 } from './memberHome.js'
 
@@ -120,6 +121,21 @@ describe('openTasks', () => {
       titles(['Zoom', 'Écrire le set', 'enregistrer', 'Appeler'].map((title) => task(title))),
       ['Appeler', 'Écrire le set', 'enregistrer', 'Zoom']
     )
+  })
+})
+
+describe('setlistSize', () => {
+  const sizeOf = (songCount, seconds) =>
+    setlistSize({ songCount, setlist: { total_duration_seconds: seconds } })
+
+  it('counts the songs and the minutes they last', () => {
+    assert.equal(sizeOf(5, 1235), '5 titres · 21 min')
+    assert.equal(sizeOf(1, 5850), '1 titre · 98 min')
+  })
+
+  it('says nothing of a length nobody entered', () => {
+    assert.equal(sizeOf(5, 0), '5 titres')
+    assert.equal(sizeOf(0, null), '0 titre')
   })
 })
 

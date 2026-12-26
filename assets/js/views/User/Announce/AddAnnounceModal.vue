@@ -3,6 +3,7 @@
     v-model:visible="visible"
     modal
     :closable="!userAnnounceStore.isSaving"
+    :close-on-escape="!userAnnounceStore.isSaving"
     :style="dialogStyle"
     :pt="dialogPt"
     @hide="reset"
@@ -44,7 +45,8 @@
           />
         </div>
       </div>
-      <StepList v-else>
+      <!-- Closer together on a tablet, where the sixth step was cut off. -->
+      <StepList v-else class="max-lg:[&_.p-step]:!gap-2 max-lg:[&_.p-step]:!px-1">
         <Step value="1">{{ t('profile.announce.add.step_type') }}</Step>
         <Step value="2">{{ t('profile.announce.add.step_instrument') }}</Step>
         <Step value="3">{{ t('profile.announce.add.step_styles') }}</Step>
@@ -337,6 +339,7 @@ import {
   languageOptions
 } from '../../../utils/announceLanguages.js'
 import { sameCity } from '../../../utils/cityPick.js'
+import { unsentAnnounces } from '../../../utils/unsentDrafts.js'
 
 const props = defineProps({
   initialType: { type: String, default: null },
@@ -389,7 +392,7 @@ const isBelowMd = useIsBelowMd()
 const dialogStyle = computed(() =>
   isBelowMd.value
     ? { width: '100vw', height: '100dvh', maxHeight: '100dvh' }
-    : { width: '95vw', maxWidth: '750px' }
+    : { width: '95vw', maxWidth: '800px' }
 )
 const dialogPt = computed(() => ({
   root: { class: isBelowMd.value ? '!m-0 !max-w-full !rounded-none' : '' },
@@ -446,12 +449,54 @@ watch(currentStep, async (step) => {
   document.getElementById(questionId(step))?.focus()
 })
 
-// Initialize from props when modal opens. Immediate, because the search page mounts it already open.
+// What the form was opened on, so an ad started from a search comes back for that search only. One resumed after signing
+// in comes back from the plain button: nothing opens the form on its values a second time.
+const unsentKey = computed(() => {
+  const opening = props.isResumed ? {} : props
+  return [
+    opening.initialType ?? null,
+    opening.initialInstrument?.id ?? null,
+    (opening.initialStyles ?? []).map(({ id }) => id),
+    opening.initialLocation?.latitude ?? null,
+    opening.initialLocation?.longitude ?? null,
+    opening.initialLanguages ?? []
+  ]
+})
+
+// Kept as it is filled in rather than on closing: some pages unmount the dialog at once, with no closing event.
+watch(
+  [
+    selectedType,
+    selectedInstrument,
+    selectedStyles,
+    selectedLocation,
+    note,
+    selectedLanguages,
+    currentStep
+  ],
+  () => {
+    if (!visible.value || isSuccess.value) return
+    unsentAnnounces.keep(unsentKey.value, {
+      type: selectedType.value,
+      instrument: selectedInstrument.value,
+      styles: selectedStyles.value,
+      location: selectedLocation.value,
+      note: note.value,
+      languages: selectedLanguages.value,
+      step: currentStep.value
+    })
+  }
+)
+
+// Initialize from what was left unsent, or from props, when modal opens. Immediate, because the search page mounts it already open.
 watch(
   visible,
   async (isVisible) => {
     if (isVisible) {
-      initializeFromProps()
+      userAnnounceStore.clearError()
+      const unsent = props.isResumed ? null : unsentAnnounces.read(unsentKey.value)
+      if (unsent) restoreUnsent(unsent)
+      else initializeFromProps()
       completePlaceName()
       if (isVisitor.value) return
       // Load user profile (404 means no profile, which is fine)
@@ -466,6 +511,16 @@ watch(
   },
   { immediate: true }
 )
+
+function restoreUnsent(unsent) {
+  selectedType.value = unsent.type
+  selectedInstrument.value = unsent.instrument
+  selectedStyles.value = unsent.styles
+  selectedLocation.value = unsent.location
+  note.value = unsent.note
+  selectedLanguages.value = unsent.languages
+  currentStep.value = unsent.step
+}
 
 function initializeFromProps() {
   // Set initial values from props
@@ -491,7 +546,8 @@ function initializeFromProps() {
 // A city taken from a profile or from a search's address comes with its short name only.
 async function completePlaceName() {
   const location = selectedLocation.value
-  if (!location || location.fullName) return
+  // No name either while a city is being typed.
+  if (!location?.name || location.fullName) return
   try {
     const city = sameCity(await geocodingApi.searchCities(location.name), location)
     if (city && selectedLocation.value === location) selectedLocation.value = city
@@ -557,6 +613,7 @@ async function save() {
 
   if (success) {
     trackUmamiEvent('announce-create', { type: selectedType.value })
+    unsentAnnounces.forget(unsentKey.value)
     isSuccess.value = true
     emit('created')
   }
@@ -571,7 +628,6 @@ function reset() {
   selectedLocation.value = null
   note.value = ''
   selectedLanguages.value = []
-  userAnnounceStore.clearError()
   musicianProfileStore.resetProfileStepCompleted()
 }
 </script>

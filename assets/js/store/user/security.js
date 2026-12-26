@@ -11,7 +11,7 @@ import { grantsAdmin, grantsTester } from '../../utils/roles.js'
 import { createSessionKeeper } from '../../utils/sessionKeeper.js'
 import { hasLiveToken } from '../../utils/sessionRefresh.js'
 import { routeReturningTo } from '../../utils/unauthenticatedRedirect.js'
-import { unsentMessages } from '../../utils/unsentMessages.js'
+import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
 
 export const useUserSecurityStore = defineStore('userSecurity', () => {
   const loginErrors = ref([])
@@ -40,7 +40,7 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
         userProfile.value = null
       },
       expired() {
-        unsentMessages.clear()
+        clearUnsentDrafts()
         authError.value = i18n.global.t('auth.session.expired')
       }
     }

@@ -7,17 +7,17 @@
     :closable="!videoStore.isLoadingAdd"
     :closeOnEscape="!videoStore.isLoadingAdd"
   >
-    <Message severity="success" :closable="false" class="mb-4">
-      {{ t('home.add_discover.intro_share') }}<br />
+    <p class="m-0 mb-5 text-surface-700 dark:text-surface-300">
+      {{ t('home.add_discover.intro_share') }}
       {{ t('home.add_discover.intro_youtube_only') }}
-    </Message>
+    </p>
 
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-1">
+        <label for="videoUrl" class="font-medium">{{ t('home.add_discover.url_label') }}</label>
         <InputText
           id="videoUrl"
           v-model="videoUrl"
-          :placeholder="t('home.add_discover.url_placeholder')"
           :disabled="videoStore.isLoadingPreview || videoStore.isLoadingAdd"
           class="w-full"
         />
@@ -45,10 +45,10 @@
       <template v-if="showPreview && !isExistingVideo">
         <div class="flex flex-col gap-4">
           <div class="flex flex-col gap-1">
+            <label for="videoTitle" class="font-medium">{{ t('home.add_discover.title_label') }}</label>
             <InputText
               id="videoTitle"
               v-model="videoTitle"
-              :placeholder="t('home.add_discover.title_placeholder')"
               :disabled="videoStore.isLoadingAdd"
               class="w-full"
             />
@@ -57,10 +57,10 @@
           </div>
 
           <div class="flex flex-col gap-1">
+            <label for="videoDescription" class="font-medium">{{ t('home.add_discover.description_label') }}</label>
             <Textarea
               id="videoDescription"
               v-model="videoDescription"
-              :placeholder="t('home.add_discover.description_placeholder')"
               :disabled="videoStore.isLoadingAdd"
               rows="4"
               class="w-full"

@@ -9,7 +9,7 @@
     <div v-if="discoveries.isLoading" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="i in shownCount" :key="i" class="h-16 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" />
     </div>
-    <ul v-else-if="shownDiscoveries.length > 0" class="m-0 p-0 list-none flex flex-col gap-2">
+    <ul v-else-if="shownDiscoveries.length > 0" class="m-0 -mx-2 p-0 list-none flex flex-col gap-2">
       <li v-for="discovery in shownDiscoveries" :key="discovery.id">
         <PublicationRow
           :to="{ name: 'app_publication_show', params: { slug: discovery.slug } }"
@@ -19,8 +19,10 @@
           class="rounded-xl p-2 hover:bg-surface-50 dark:hover:bg-surface-800/60"
         >
           <template #aside>
-            <span class="shrink-0 pr-1 text-sm tabular-nums text-surface-600 dark:text-surface-300" :aria-label="t('home.member.discoveries.upvotes', discovery.upvotes ?? 0)">
-              ▲ {{ discovery.upvotes ?? 0 }}
+            <span v-if="discovery.upvotes > 0" class="inline-flex shrink-0 items-center gap-1 text-sm tabular-nums text-surface-600 dark:text-surface-300">
+              <i class="pi pi-thumbs-up text-xs" aria-hidden="true" />
+              <span aria-hidden="true">{{ discovery.upvotes }}</span>
+              <span class="sr-only">{{ t('home.member.discoveries.upvotes', discovery.upvotes) }}</span>
             </span>
           </template>
         </PublicationRow>

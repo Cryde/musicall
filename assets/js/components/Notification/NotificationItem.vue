@@ -20,10 +20,13 @@
           {{ config.title }}
         </span>
         <div class="flex items-center gap-2 shrink-0">
-          <span class="text-xs text-surface-400 whitespace-nowrap">
+          <span class="text-xs text-surface-600 dark:text-surface-400 whitespace-nowrap">
             {{ relativeDate(notification.creation_datetime) }}
           </span>
-          <span v-if="isUnread" class="w-2 h-2 rounded-full bg-indigo-500" aria-hidden="true" />
+          <template v-if="isUnread">
+            <span class="w-2 h-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true" />
+            <span class="sr-only">{{ t('notification.item.unread') }}</span>
+          </template>
         </div>
       </div>
 
