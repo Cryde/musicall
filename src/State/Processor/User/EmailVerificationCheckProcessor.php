@@ -10,9 +10,11 @@ use App\ApiResource\User\EmailVerificationCheck;
 use App\Event\UserConfirmedEvent;
 use App\Exception\User\EmailVerificationException;
 use App\Repository\UserRepository;
+use App\Security\EmailConfirmation\ConfirmedEmailSignIn;
 use App\Service\Procedure\BandSpace\AcceptPendingInvitationsProcedure;
 use App\Service\User\EmailVerificationService;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -31,12 +33,14 @@ readonly class EmailVerificationCheckProcessor implements ProcessorInterface
         private RateLimiterFactoryInterface $emailVerificationCheckLimiter,
         private RequestStack $requestStack,
         private AcceptPendingInvitationsProcedure $acceptPendingInvitationsProcedure,
+        private ConfirmedEmailSignIn $confirmedEmailSignIn,
     ) {
     }
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        $ip = $this->requestStack->getCurrentRequest()?->getClientIp() ?? 'unknown';
+        $request = $this->requestStack->getCurrentRequest();
+        $ip = $request?->getClientIp() ?? 'unknown';
         $this->emailVerificationCheckLimiter->create($ip)->consume()->ensureAccepted();
 
         $user = $this->userRepository->findOneBy(['email' => $data->email]);
@@ -59,5 +63,8 @@ readonly class EmailVerificationCheckProcessor implements ProcessorInterface
         // invited email and join the band. The 201 lets BandSpaceChangeSignal publish at terminate.
         $this->acceptPendingInvitationsProcedure->process($user);
         $this->eventDispatcher->dispatch(new UserConfirmedEvent($user));
+        if ($request instanceof Request) {
+            $this->confirmedEmailSignIn->signIn($user, $request);
+        }
     }
 }

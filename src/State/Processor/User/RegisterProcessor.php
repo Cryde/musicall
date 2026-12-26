@@ -11,12 +11,15 @@ use App\Entity\User\UserNotificationPreference;
 use App\Entity\User\UserProfile;
 use App\Enum\User\RegistrationMethod;
 use App\Event\UserRegisteredEvent;
+use App\EventListener\QueuedCookiesListener;
 use App\Exception\User\UserAlreadyLoggedException;
+use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Service\User\RegistrationCampaign;
 use App\Service\User\RegistrationOriginRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -53,6 +56,7 @@ readonly class RegisterProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         private LocaleSwitcher $localeSwitcher,
         private RegistrationOriginRecorder $registrationOriginRecorder,
+        private EmailConfirmationCookie $emailConfirmationCookie,
     ) {
     }
 
@@ -67,7 +71,8 @@ readonly class RegisterProcessor implements ProcessorInterface
             throw new UserAlreadyLoggedException('user.register.already_logged_in');
         }
 
-        $ip = $this->requestStack->getCurrentRequest()?->getClientIp() ?? 'unknown';
+        $request = $this->requestStack->getCurrentRequest();
+        $ip = $request?->getClientIp() ?? 'unknown';
         // Every attempt, valid or not, before validation can answer whether an email is taken.
         $this->registrationAttemptLimiter->create($ip)->consume()->ensureAccepted();
         $this->validator->validate($data, $operation->getValidationContext() ?? []);
@@ -98,6 +103,9 @@ readonly class RegisterProcessor implements ProcessorInterface
         $this->entityManager->persist($user);
         $this->entityManager->flush();
         $this->eventDispatcher->dispatch(new UserRegisteredEvent($user));
+        if ($request instanceof Request) {
+            QueuedCookiesListener::queue($request, $this->emailConfirmationCookie->createFor($user));
+        }
     }
 
     /** Null when no email was chosen: without a row the defaults apply. */

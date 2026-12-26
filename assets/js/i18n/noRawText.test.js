@@ -16,6 +16,7 @@ const MIGRATED_PATHS = [
   'components/AppBaseLayout.vue',
   'components/AppNavbarUserCluster.vue',
   'components/Auth/AuthRequiredModal.vue',
+  'components/Auth/EmailVerificationStep.vue',
   'components/Auth/OtpInput.vue',
   'components/Auth/SignupEmailChoices.vue',
   'components/Auth/SignupOptions.vue',

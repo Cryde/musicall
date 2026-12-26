@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Api\User;
 
 use App\Entity\User;
+use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use App\Tests\SessionCookies;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -18,6 +20,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class UserLoginTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_login(): void
     {
@@ -72,12 +75,14 @@ class UserLoginTest extends ApiTestCase
             'code' => 401,
             'message' => 'Identifiants invalides.',
         ]);
+        $this->assertSame([], $this->client->getResponse()->headers->getCookies());
     }
 
     public function test_login_unverified_user_with_correct_password_returns_account_not_verified(): void
     {
         // Only the account owner (correct password) learns the unverified status and
         // the email, so the frontend can route them to the verification flow.
+        self::mockTime('2026-12-26 10:00:00');
         $user1 = UserFactory::new()->asBaseUser()->create(['confirmationDatetime' => null]);
 
         $this->client->jsonRequest('POST', '/api/login_check', [
@@ -90,6 +95,11 @@ class UserLoginTest extends ApiTestCase
             'message' => 'account_not_verified',
             'email' => $user1->email,
         ]);
+        // Confirming the email from this browser then logs them in (#1616).
+        $this->assertEquals(
+            [self::getContainer()->get(EmailConfirmationCookie::class)->createFor($user1)],
+            $this->client->getResponse()->headers->getCookies(),
+        );
     }
 
     public function test_login_of_a_suspended_account_is_refused(): void

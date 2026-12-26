@@ -140,6 +140,8 @@ class NativeLoginTest extends ApiTestCase
             'message' => 'account_not_verified',
             'email' => $user->email,
         ]);
+        // The web sets the cookie that logs them in once the email is confirmed (#1616).
+        $this->assertSame([], $this->client->getResponse()->headers->getCookies());
     }
 
     /**

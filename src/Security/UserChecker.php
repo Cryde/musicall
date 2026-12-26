@@ -36,7 +36,10 @@ class UserChecker implements UserCheckerInterface
         $this->suspensionChecker->checkPostAuth($user, $token);
 
         if (!$user->confirmationDatetime instanceof \DateTimeInterface) {
-            throw new CustomUserMessageAccountStatusException('account_not_verified', ['{{ email }}' => $user->email]);
+            $exception = new CustomUserMessageAccountStatusException('account_not_verified');
+            $exception->setUser($user);
+
+            throw $exception;
         }
     }
 }

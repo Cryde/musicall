@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Enum\BandSpace\Role;
 use App\Repository\User\EmailVerificationCodeRepository;
 use App\Repository\UserRepository;
+use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -17,6 +18,8 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -27,6 +30,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class UserRegisterTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_register(): void
     {
@@ -64,6 +68,22 @@ class UserRegisterTest extends ApiTestCase
         $this->assertMatchesRegularExpression('/^\d{6} : ton code de confirmation MusicAll 🎵$/', (string) $email->getSubject());
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'super_email@mail.com');
+    }
+
+    /** What lets confirming the email from this browser log them in (#1616), see EmailConfirmationSignInTest. */
+    public function test_a_sign_up_sets_the_email_confirmation_cookie(): void
+    {
+        self::mockTime('2026-12-26 10:00:00');
+
+        $this->register([]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $cookies = $this->client->getResponse()->headers->getCookies();
+        $this->assertSame(
+            [[EmailConfirmationCookie::NAME, '2027-01-02 10:00:00', '/', null, true, true, 'strict']],
+            array_map(static fn (Cookie $cookie): array => [$cookie->getName(), date('Y-m-d H:i:s', $cookie->getExpiresTime()), $cookie->getPath(), $cookie->getDomain(), $cookie->isSecure(), $cookie->isHttpOnly(), $cookie->getSameSite()], $cookies),
+        );
     }
 
     public function test_register_stores_the_locale_the_request_resolved(): void

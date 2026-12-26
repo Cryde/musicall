@@ -174,6 +174,7 @@
             <li><strong>jwt_hp</strong> et <strong>jwt_s</strong> : maintien de votre session de connexion (1 heure)</li>
             <li><strong>refresh_token</strong> : renouvellement de votre session sans nouvelle saisie de mot de passe (30 jours)</li>
             <li><strong>__Secure-mercure_access_token</strong> : réception des notifications en temps réel (1 heure)</li>
+            <li><strong>__Host-email_confirmation</strong> : connexion automatique lorsque vous confirmez votre adresse email depuis le même navigateur (7 jours, supprimé une fois la session ouverte)</li>
             <li><strong>PHPSESSID</strong> : session technique du serveur (durée de votre navigation)</li>
             <li><strong>is_dark_mode</strong> : mémorisation du thème clair ou sombre que vous avez choisi (1 an)</li>
           </ul>
@@ -245,5 +246,5 @@ import { useTitle } from '@vueuse/core'
 
 useTitle('Politique de confidentialité - MusicAll')
 
-const lastUpdate = '14 novembre 2026'
+const lastUpdate = '26 décembre 2026'
 </script>
