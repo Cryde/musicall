@@ -69,14 +69,16 @@
 </template>
 
 <script setup>
-import { useIntervalFn } from '@vueuse/core'
+import { useTimestamp } from '@vueuse/core'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import emailVerificationApi from '../../api/user/emailVerification.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
+import { secondsLeft } from '../../utils/emailVerificationVisit.js'
+import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { formatDuration } from '../../utils/setlistDuration.js'
 import { returnPathOf, signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 import OtpInput from './OtpInput.vue'
@@ -92,9 +94,10 @@ const OTP_ERROR_KEYS = {
 
 const props = defineProps({
   email: { type: String, required: true },
-  // Signing up has just sent one; coming back to confirm later needs a new one.
-  sendCodeOnMount: { type: Boolean, default: false }
+  // When this visit's last code went out, in milliseconds. Null asks for one: the visit has none yet.
+  codeSentAt: { type: Number, default: null }
 })
+const emit = defineEmits(['codeSent'])
 
 const { t } = useI18n()
 const route = useRoute()
@@ -107,24 +110,29 @@ const otpInputRef = ref(null)
 const otpError = ref('')
 const isVerifying = ref(false)
 const isResending = ref(false)
-const resendCountdown = ref(RESEND_DELAY_SECONDS)
-const expiryCountdown = ref(CODE_LIFETIME_SECONDS)
+const now = useTimestamp({ interval: 1000 })
+const sentAt = ref(props.codeSentAt ?? Date.now())
+const resendCountdown = computed(() => secondsLeft(sentAt.value, RESEND_DELAY_SECONDS, now.value))
+const expiryCountdown = computed(() => secondsLeft(sentAt.value, CODE_LIFETIME_SECONDS, now.value))
 
-useIntervalFn(() => {
-  resendCountdown.value = Math.max(0, resendCountdown.value - 1)
-  expiryCountdown.value = Math.max(0, expiryCountdown.value - 1)
-}, 1000)
+onMounted(() => otpInputRef.value?.focus({ preventScroll: true }))
 
 onMounted(async () => {
-  if (!props.sendCodeOnMount) {
+  if (props.codeSentAt !== null) {
     return
   }
   try {
-    await emailVerificationApi.sendCode(props.email)
+    await sendCode()
   } catch {
     // Too many requests, most likely: a code sent earlier may still work, and « Renvoyer le code » reports the next failure.
   }
 })
+
+async function sendCode() {
+  await emailVerificationApi.sendCode(props.email)
+  sentAt.value = Date.now()
+  emit('codeSent', sentAt.value)
+}
 
 async function handleOtpComplete(code) {
   otpError.value = ''
@@ -136,7 +144,7 @@ async function handleOtpComplete(code) {
     isEmailVerified.value = true
   } catch (error) {
     const errorKey = OTP_ERROR_KEYS[error.message]
-    otpError.value = errorKey ? t(errorKey) : t('auth.common.generic_error')
+    otpError.value = errorKey ? t(errorKey) : requestFailureMessage(error)
     otpInputRef.value?.clear()
   } finally {
     isVerifying.value = false
@@ -148,12 +156,10 @@ async function handleResendCode() {
   isResending.value = true
 
   try {
-    await emailVerificationApi.sendCode(props.email)
-    resendCountdown.value = RESEND_DELAY_SECONDS
-    expiryCountdown.value = CODE_LIFETIME_SECONDS
+    await sendCode()
     otpInputRef.value?.clear()
   } catch (error) {
-    otpError.value = error.message || t('auth.otp.resend_failed')
+    otpError.value = requestFailureMessage(error)
   } finally {
     isResending.value = false
   }

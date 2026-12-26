@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace App\Security;
 
 use App\Entity\User;
+use App\Locale\RequestLocaleResolver;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Security\Native\NativeSurface;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationFailureEvent;
+use Lexik\Bundle\JWTAuthenticationBundle\Response\JWTAuthenticationFailureResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 readonly class AuthenticationFailureHandler
 {
-    public function __construct(private EmailConfirmationCookie $emailConfirmationCookie)
-    {
+    public function __construct(
+        private EmailConfirmationCookie $emailConfirmationCookie,
+        private RequestLocaleResolver $localeResolver,
+        private TranslatorInterface $translator,
+    ) {
     }
 
     public function onAuthenticationFailure(AuthenticationFailureEvent $event): void
@@ -48,6 +54,26 @@ readonly class AuthenticationFailureHandler
             }
 
             $event->setResponse($response);
+
+            return;
         }
+
+        $this->translateForPage($event);
+    }
+
+    /**
+     * The firewall answers before RequestLocaleListener runs, so its refusals are in French on the English page.
+     * Only for the header the web sends: the mobile app keeps the sentence it has always had.
+     */
+    private function translateForPage(AuthenticationFailureEvent $event): void
+    {
+        $pageLocale = $this->localeResolver->enabledOrNull($event->getRequest()?->headers->get(RequestLocaleResolver::HEADER));
+        $response = $event->getResponse();
+        if ($pageLocale === null || !$response instanceof JWTAuthenticationFailureResponse) {
+            return;
+        }
+
+        $exception = $event->getException();
+        $response->setMessage($this->translator->trans($exception->getMessageKey(), $exception->getMessageData(), 'security', $pageLocale));
     }
 }

@@ -86,8 +86,8 @@ function clear() {
   nextTick(() => inputRefs.value[0]?.focus())
 }
 
-function focus() {
-  nextTick(() => inputRefs.value[0]?.focus())
+function focus(options) {
+  nextTick(() => inputRefs.value[0]?.focus(options))
 }
 
 defineExpose({ clear, focus })

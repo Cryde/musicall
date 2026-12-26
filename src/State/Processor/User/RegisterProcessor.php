@@ -13,6 +13,7 @@ use App\Enum\User\RegistrationMethod;
 use App\Event\UserRegisteredEvent;
 use App\EventListener\QueuedCookiesListener;
 use App\Exception\User\UserAlreadyLoggedException;
+use App\Http\RateLimitedAccess;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Service\User\RegistrationCampaign;
 use App\Service\User\RegistrationOriginRecorder;
@@ -74,9 +75,9 @@ readonly class RegisterProcessor implements ProcessorInterface
         $request = $this->requestStack->getCurrentRequest();
         $ip = $request?->getClientIp() ?? 'unknown';
         // Every attempt, valid or not, before validation can answer whether an email is taken.
-        $this->registrationAttemptLimiter->create($ip)->consume()->ensureAccepted();
+        RateLimitedAccess::consume($this->registrationAttemptLimiter, $ip);
         $this->validator->validate($data, $operation->getValidationContext() ?? []);
-        $this->registrationLimiter->create($ip)->consume()->ensureAccepted();
+        RateLimitedAccess::consume($this->registrationLimiter, $ip);
 
         $user = new User();
         $user->username = $data->username;

@@ -47,7 +47,7 @@
       "submit": "Mettre à jour le mot de passe",
       "current_required": "Le mot de passe actuel est requis",
       "new_required": "Le nouveau mot de passe est requis",
-      "too_short": "Le mot de passe doit contenir au moins 8 caractères",
+      "too_short": "Le mot de passe doit contenir au moins {min} caractères",
       "confirm_required": "Confirme le nouveau mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas",
       "success": "Ton mot de passe a été mis à jour avec succès",

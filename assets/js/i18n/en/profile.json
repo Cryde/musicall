@@ -47,7 +47,7 @@
       "submit": "Update password",
       "current_required": "Your current password is required",
       "new_required": "A new password is required",
-      "too_short": "The password must contain at least 8 characters",
+      "too_short": "The password must contain at least {min} characters",
       "confirm_required": "Please confirm your new password",
       "mismatch": "The passwords do not match",
       "success": "Your password has been updated",

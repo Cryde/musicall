@@ -7,6 +7,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\ApiResource\BandSpace\AgendaItem;
 use App\Entity\BandSpace\AgendaFeedToken;
 use App\Enum\BandSpace\MembershipStatus;
+use App\Http\RateLimitedAccess;
 use App\Repository\BandSpace\AgendaFeedTokenRepository;
 use App\Service\BandSpace\AgendaAggregator;
 use App\Service\BandSpace\IcalFeedBuilder;
@@ -19,7 +20,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 /**
@@ -142,22 +142,11 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
     }
 
     /**
-     * A 429 carrying Retry-After.
-     *
-     * The bare RateLimitExceededException maps to a 429 with no header, which is worse than usual
-     * here: a calendar client shows the user nothing and quietly stops refreshing, so a stale
-     * calendar is the only symptom. Telling it when to come back is the least we can do.
+     * Says when to come back: a calendar client shows the user nothing and quietly stops refreshing, so a
+     * stale calendar is the only symptom.
      */
     private function consume(RateLimiterFactoryInterface $limiterFactory, string $key): void
     {
-        $limit = $limiterFactory->create($key)->consume();
-        if ($limit->isAccepted()) {
-            return;
-        }
-
-        throw new TooManyRequestsHttpException(
-            max(1, $limit->getRetryAfter()->getTimestamp() - time()),
-            'band_space.agenda.feed.too_many_requests',
-        );
+        RateLimitedAccess::consume($limiterFactory, $key, 'band_space.agenda.feed.too_many_requests');
     }
 }

@@ -1,3 +1,7 @@
 {
-  "generic": "An error occurred"
+  "generic": "An error occurred",
+  "connection": "Can't reach MusicAll. Check your internet connection and try again.",
+  "server": "Something went wrong on our side. Try again in a few minutes.",
+  "too_many_attempts": "Too many attempts from this internet connection. Try again later.",
+  "too_many_attempts_retry": "Too many attempts from this internet connection. Try again in {minutes} minute. | Too many attempts from this internet connection. Try again in {minutes} minutes."
 }

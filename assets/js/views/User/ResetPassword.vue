@@ -86,7 +86,7 @@
               @input="clearFieldError('password')"
             />
             <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
-            <small v-else class="text-surface-500">{{ t('auth.common.password_hint') }}</small>
+            <small v-else class="text-surface-500">{{ t('auth.common.password_hint', { min: MIN_PASSWORD_LENGTH }) }}</small>
           </div>
 
           <div class="flex flex-col gap-2">
@@ -139,6 +139,7 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import securityApi from '../../api/user/security.js'
+import { MIN_PASSWORD_LENGTH } from '../../constants/password.js'
 import { signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 
 const { t } = useI18n()
@@ -171,8 +172,8 @@ function validatePassword() {
     errors.password = t('auth.common.password_required')
     return false
   }
-  if (form.password.length < 6) {
-    errors.password = t('auth.reset_password.password_too_short')
+  if (form.password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = t('auth.reset_password.password_too_short', { min: MIN_PASSWORD_LENGTH })
     return false
   }
   return true

@@ -10,10 +10,6 @@
         </p>
       </div>
 
-      <Message v-if="userSecurity.loginErrors.length > 0" severity="error" :closable="false" class="w-full">
-        <span v-for="(error, index) in userSecurity.loginErrors" :key="index">{{ error }}</span>
-      </Message>
-
       <Message v-if="oauthError" severity="error" :closable="false" class="w-full">
         {{ oauthErrorMessage }}
       </Message>
@@ -60,7 +56,6 @@
               class="p-3 shadow-sm dark:bg-surface-900! w-full"
               autocomplete="username"
               autofocus
-              @blur="validateEmail"
               @input="clearFieldError('email')"
             />
           </IconField>
@@ -82,7 +77,6 @@
             :pt="{ pcInputText: { root: { 'aria-expanded': undefined, 'aria-haspopup': undefined } } }"
             inputClass="w-full! dark:bg-surface-900!"
             autocomplete="current-password"
-            @blur="validatePassword"
             @input="clearFieldError('password')"
           />
           <small v-if="errors.password" id="password-error" role="alert" class="text-red-500">{{ errors.password }}</small>
@@ -96,6 +90,8 @@
             {{ t('auth.login.forgot_password') }}
           </RouterLink>
         </div>
+
+        <FormErrorMessage :message="loginError" />
 
         <Button
           type="submit"
@@ -132,6 +128,7 @@ import Password from 'primevue/password'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import FormErrorMessage from '../../components/Auth/FormErrorMessage.vue'
 import SocialSignInButtons from '../../components/Auth/SocialSignInButtons.vue'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { registerRouteFromLogin } from '../../utils/bandSpaceInvitation.js'
@@ -147,6 +144,7 @@ const userSecurity = useUserSecurityStore()
 const email = ref('')
 const password = ref('')
 const isLoginSubmitting = ref(false)
+const loginError = ref('')
 
 // Checked here once, so no link on this page hands an unsafe return on to the next step.
 const returnUrl = computed(() => returnPathOf(route))
@@ -198,13 +196,15 @@ function validateForm() {
 }
 
 async function sendLogin() {
+  loginError.value = ''
+
   if (!validateForm()) {
     return
   }
 
   isLoginSubmitting.value = true
   trackUmamiEvent('user-login')
-  await userSecurity.login(email.value, password.value, returnUrl.value)
+  loginError.value = await userSecurity.login(email.value, password.value, returnUrl.value)
   isLoginSubmitting.value = false
 }
 </script>

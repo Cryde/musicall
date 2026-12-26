@@ -78,6 +78,7 @@ import Message from 'primevue/message'
 import Password from 'primevue/password'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { MIN_PASSWORD_LENGTH } from '../../../constants/password.js'
 import { useUserSettingsStore } from '../../../store/user/settings.js'
 
 const userSettingsStore = useUserSettingsStore()
@@ -99,8 +100,10 @@ function validate() {
 
   if (!newPassword.value) {
     errors.value.newPassword = t('profile.settings.password.new_required')
-  } else if (newPassword.value.length < 8) {
-    errors.value.newPassword = t('profile.settings.password.too_short')
+  } else if (newPassword.value.length < MIN_PASSWORD_LENGTH) {
+    errors.value.newPassword = t('profile.settings.password.too_short', {
+      min: MIN_PASSWORD_LENGTH
+    })
   }
 
   if (!confirmPassword.value) {
