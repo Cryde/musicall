@@ -95,7 +95,17 @@ export function canContactAnnounceAuthor(announce, viewerId) {
   return !announce.author.deletion_datetime && viewerId !== announce.author.id
 }
 
-/** The line under an announce on a phone, who, where and when, leaving out what the announce does not say. */
+/**
+ * An announce's place, stored as « ville, département, région, pays », cut to what a card has room for: the city and
+ * what follows it, skipping a county that only repeats the city (« Mons, Mons, Hainaut »).
+ */
+export function shortPlace(locationName) {
+  const [city, ...context] = (locationName ?? '').split(', ')
+  const area = context.find((part) => part !== city)
+  return area ? `${city}, ${area}` : city
+}
+
+/** The line under an announce on a phone, leaving out what the announce does not say. */
 export function announceRowMeta(parts) {
   return parts.filter(Boolean).join(` ${separator()} `)
 }

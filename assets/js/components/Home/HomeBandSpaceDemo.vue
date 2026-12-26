@@ -50,12 +50,12 @@
       :key="module.key"
       role="tabpanel"
       :aria-labelledby="`home-demo-tab-${module.key}`"
-      class="flex flex-col gap-4 p-5"
+      class="flex flex-col gap-4 p-4 sm:p-5"
     >
-      <h3 class="m-0 text-base font-semibold text-surface-900 dark:text-surface-0">{{ demo[module.key].title }}</h3>
+      <h3 class="m-0 text-base font-semibold text-surface-900 dark:text-surface-0">{{ demo[module.key].title ?? module.label }}</h3>
 
       <template v-if="module.key === 'agenda'">
-        <div v-for="event in demo.agenda.events" :key="event.name" :class="TILE" class="flex items-center gap-4">
+        <div v-for="event in demo.agenda.events" :key="event.name" :class="TILE" class="flex items-center gap-2 sm:gap-4">
           <div class="flex flex-col items-center w-12 shrink-0">
             <span class="text-xs font-medium" :class="event.accent">{{ event.day }}</span>
             <span class="text-2xl font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ event.date }}</span>
@@ -151,7 +151,7 @@ import { adjacentTabKey } from '../../utils/tabNavigation.js'
  * real modules, since it sells the idea rather than documents the screens.
  */
 const TILE =
-  'rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 px-4 py-3'
+  'rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 px-3 sm:px-4 py-3'
 
 const { t } = useI18n()
 
@@ -192,7 +192,6 @@ const demo = computed(() => ({
     ]
   },
   chat: {
-    title: t('home.band_space.demo.chat.title'),
     messages: [
       { who: 'Léa', body: t('home.band_space.demo.chat.room') },
       { who: 'Tom', body: t('home.band_space.demo.chat.snare') },
@@ -200,7 +199,6 @@ const demo = computed(() => ({
     ]
   },
   taches: {
-    title: t('home.band_space.demo.tasks.title'),
     tasks: [
       { label: t('home.band_space.demo.tasks.send_rider'), who: 'Léa', done: false },
       { label: t('home.band_space.demo.tasks.book_room'), who: 'Tom', done: false },
@@ -209,7 +207,6 @@ const demo = computed(() => ({
     ]
   },
   notes: {
-    title: t('home.band_space.demo.notes.title'),
     name: t('home.band_space.demo.notes.name'),
     lines: [
       t('home.band_space.demo.notes.bridge'),
@@ -219,7 +216,6 @@ const demo = computed(() => ({
     edited: t('home.band_space.demo.notes.edited')
   },
   setlists: {
-    title: t('home.band_space.demo.setlists.title'),
     name: t('home.band_space.demo.setlists.name'),
     total: t('home.band_space.demo.setlists.total'),
     songs: [
@@ -231,7 +227,6 @@ const demo = computed(() => ({
     ]
   },
   files: {
-    title: t('home.band_space.demo.files.title'),
     files: [
       {
         name: t('home.band_space.demo.files.demo'),
@@ -256,7 +251,6 @@ const demo = computed(() => ({
     ]
   },
   finances: {
-    title: t('home.band_space.demo.finances.title'),
     balance: formatAmount(42000),
     entries: [
       {

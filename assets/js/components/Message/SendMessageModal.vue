@@ -81,7 +81,7 @@
         <Avatar
           v-else
           :label="displayName(selectedRecipient).charAt(0).toUpperCase()"
-          :style="getAvatarStyle(displayName(selectedRecipient))"
+          :style="getAvatarStyle(selectedRecipient.username)"
           shape="circle"
           size="large"
           role="img"

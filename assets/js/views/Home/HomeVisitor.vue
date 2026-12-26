@@ -10,6 +10,8 @@
       v-model:filter="announceFilter"
       :announces="musicianAnnounceStore.lastAnnounces"
       :is-loading="!hasLoadedAnnounces || musicianAnnounceStore.isLoadingLast"
+      :has-failed="musicianAnnounceStore.hasLastFailed"
+      @retry="loadAnnounces"
       @open-announce-modal="handleOpenAnnounceModal"
       @contact-announce="handleContactAnnounce"
     />
@@ -19,6 +21,8 @@
     <HomePublications
       :publications="publicationsStore.lastPublications"
       :is-loading="isLoadingPublications"
+      :has-failed="havePublicationsFailed"
+      @retry="loadPublications"
       @open-discover-modal="handleOpenDiscoverModal"
     />
 
@@ -35,7 +39,7 @@
           </template>
         </i18n-t>
       </h2>
-      <p class="m-0 max-w-md text-base sm:text-lg text-surface-600 dark:text-surface-300">
+      <p class="m-0 max-w-md text-balance text-base sm:text-lg text-surface-600 dark:text-surface-300">
         {{ t('home.visitor.cta.subtitle') }}
       </p>
       <!-- On a phone the large button with its icon wrapped its label under the icon: full width, no icon. -->
@@ -50,7 +54,7 @@
     </section>
 
     <!-- Modals -->
-    <AddDiscoverModal @published="handleDiscoverPublished" />
+    <AddDiscoverModal @published="loadPublications" />
     <SendMessageModal
       v-if="showMessageModal"
       v-model:visible="showMessageModal"
@@ -67,7 +71,7 @@
     <AddAnnounceModal
       v-if="showAnnounceModal"
       v-model:visible="showAnnounceModal"
-      @created="handleAnnounceCreated"
+      @created="loadAnnounces"
       @sign-in-required="handleAnnounceSignInRequired"
     />
   </div>
@@ -123,6 +127,7 @@ const isPhone = useIsPhone()
 const HERO_PREVIEW_COUNT = 3
 
 const isLoadingPublications = ref(true)
+const havePublicationsFailed = ref(false)
 const showAuthModal = ref(false)
 const showMessageModal = ref(false)
 const showAnnounceModal = ref(false)
@@ -132,34 +137,40 @@ const authModalMessage = ref('')
 // Where the sign-in prompt brings the visitor back, when not to this page.
 const authModalReturnPath = ref(null)
 const announceFilter = ref(ANNOUNCE_FILTER_ALL)
-// Taken from the first, unfiltered answer, so the hero keeps its glimpse while the list below is filtered.
+// Taken once, from an unfiltered answer, so the hero keeps its glimpse while the list below is filtered.
 const heroAnnounces = ref([])
 // The skeleton, rather than « Aucune annonce », until the first answer is in.
 const hasLoadedAnnounces = ref(false)
 const teachers = ref([])
 const frequentSearches = ref([])
 
-onMounted(async () => {
-  await Promise.all([
-    (async () => {
-      isLoadingPublications.value = true
-      await publicationsStore.loadLastPublications()
-      isLoadingPublications.value = false
-    })(),
-    (async () => {
-      await loadAnnounces()
-      hasLoadedAnnounces.value = true
-      heroAnnounces.value = musicianAnnounceStore.lastAnnounces
-        .slice(0, HERO_PREVIEW_COUNT)
-        .reverse()
-    })(),
-    loadTeachers(),
-    loadFrequentSearches()
-  ])
+onMounted(() => {
+  loadPublications()
+  loadAnnounces()
+  loadTeachers()
+  loadFrequentSearches()
 })
 
-function loadAnnounces() {
-  return musicianAnnounceStore.loadLastAnnounces(announceTypeForFilter(announceFilter.value))
+async function loadAnnounces() {
+  await musicianAnnounceStore.loadLastAnnounces(announceTypeForFilter(announceFilter.value))
+  hasLoadedAnnounces.value = true
+  // Still loading: this answer came after another filter was picked, and the store holds that one's list.
+  if (musicianAnnounceStore.isLoadingLast) return
+  if (heroAnnounces.value.length === 0 && announceFilter.value === ANNOUNCE_FILTER_ALL) {
+    heroAnnounces.value = musicianAnnounceStore.lastAnnounces.slice(0, HERO_PREVIEW_COUNT).reverse()
+  }
+}
+
+async function loadPublications() {
+  isLoadingPublications.value = true
+  havePublicationsFailed.value = false
+  try {
+    await publicationsStore.loadLastPublications()
+  } catch {
+    havePublicationsFailed.value = true
+  } finally {
+    isLoadingPublications.value = false
+  }
 }
 
 watch(announceFilter, loadAnnounces)
@@ -219,10 +230,6 @@ function handleAnnounceSignInRequired(values) {
   openAuthModal(isKept ? t('search.pending.announce_sign_in') : t('home.visitor.auth.announce'))
 }
 
-async function handleAnnounceCreated() {
-  await loadAnnounces()
-}
-
 // A visitor writes first (#1306): « Envoyer » asks them to sign in, and the member home gives the message back.
 function handleContactAnnounce(announce) {
   selectedRecipient.value = announce.author
@@ -242,12 +249,6 @@ function handleContactSignInRequired({ content }) {
       ? t('search.pending.contact_sign_in', { name: displayName(selectedRecipient.value) })
       : t('home.visitor.auth.contact')
   )
-}
-
-async function handleDiscoverPublished() {
-  isLoadingPublications.value = true
-  await publicationsStore.loadLastPublications()
-  isLoadingPublications.value = false
 }
 
 onUnmounted(() => {

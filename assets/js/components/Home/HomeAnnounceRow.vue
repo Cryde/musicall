@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-1 pr-2">
+  <div class="flex items-center gap-1 pr-1">
     <component
       :is="isDeleted ? 'div' : RouterLink"
       v-bind="isDeleted ? {} : { to: announceAuthorRoute(announce) }"
@@ -15,7 +15,12 @@
         <span class="line-clamp-2 text-[15px] leading-snug font-semibold text-surface-900 dark:text-surface-0">
           {{ announceHeadline(announce) }}
         </span>
-        <HomeAnnouncePlace :text="meta" :distance="announce.distance" class="text-[13px] text-surface-600 dark:text-surface-300" />
+        <span class="line-clamp-2 text-[13px] text-surface-600 dark:text-surface-300">{{ whoAndWhen }}</span>
+        <HomeAnnouncePlace
+          :location-name="announce.location_name"
+          :distance="announce.distance"
+          class="text-[13px] text-surface-600 dark:text-surface-300"
+        />
       </span>
     </component>
     <Button
@@ -24,6 +29,7 @@
       severity="secondary"
       text
       rounded
+      class="size-11!"
       :aria-label="t('home.announce_card.contact_author', { name: authorName })"
       @click="$emit('contact', announce)"
     />
@@ -48,8 +54,7 @@ import HomeAnnounceAvatar from './HomeAnnounceAvatar.vue'
 import HomeAnnouncePlace from './HomeAnnouncePlace.vue'
 
 /**
- * An announce as one line of the homepage list on a phone: what is sought, then who, where and when,
- * or how far when it was searched around a city, as the search gives no date.
+ * An announce as one entry of the homepage list on a phone: what is sought, who and when, then where.
  * The card's styles, note and report stay on the search page, one tap away through « Tout voir ».
  */
 const props = defineProps({
@@ -66,10 +71,9 @@ const isDeleted = computed(() => !!props.announce.author.deletion_datetime)
 const canContact = computed(() =>
   canContactAnnounceAuthor(props.announce, userSecurityStore.userProfile?.id)
 )
-const meta = computed(() =>
+const whoAndWhen = computed(() =>
   announceRowMeta([
     authorName.value,
-    props.announce.location_name,
     props.announce.creation_datetime
       ? relativeDate(props.announce.creation_datetime, { showHours: false })
       : null

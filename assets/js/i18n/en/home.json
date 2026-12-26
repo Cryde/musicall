@@ -1,5 +1,6 @@
 {
   "title": "MusicAll, the go-to website for musicians",
+  "retry": "Try again",
   "visitor": {
     "cta": {
       "title": "Join the {brand} community",
@@ -22,7 +23,7 @@
   },
   "search_form": {
     "aria_label": "Find a musician or a band",
-    "looking_for_aria_label": "What you're looking for",
+    "looking_for": "I'm looking for",
     "looking_for_musician": "I'm looking for a musician",
     "looking_for_band": "I'm looking for a band",
     "looking_for_musician_short": "A musician",
@@ -54,7 +55,8 @@
     "post": "Post an ad",
     "see_all": "See all ads",
     "see_all_short": "See all",
-    "empty": "No ads yet."
+    "empty": "No ads yet.",
+    "load_error": "Could not load the ads."
   },
   "announce_card": {
     "band_looking_for": "Band seeking {instrument}",
@@ -82,7 +84,7 @@
       "done": "(done)",
       "band_fund": "Band fund",
       "agenda": {
-        "title": "This week",
+        "title": "Coming up",
         "thu": "THU",
         "sat": "SAT",
         "tue": "TUE",
@@ -94,20 +96,17 @@
         "recording_detail": "14:00 - Studio"
       },
       "chat": {
-        "title": "Chat",
         "room": "The rehearsal room is booked for Thursday, 20:00.",
         "snare": "Great, I'll bring the second snare.",
         "demo": "The \"Sleepless Night\" demo is in the files."
       },
       "tasks": {
-        "title": "Tasks",
         "send_rider": "Send the tech rider",
         "book_room": "Book the rehearsal room",
         "chase_venue": "Chase up the venue",
         "pay_venue": "Pay the venue"
       },
       "notes": {
-        "title": "Notes",
         "name": "Rehearsal notes",
         "bridge": "The bridge in \"Sleepless Night\" is now 8 bars.",
         "cover": "We're keeping the cover for the encore.",
@@ -115,7 +114,6 @@
         "edited": "Edited by Léa yesterday"
       },
       "setlists": {
-        "title": "Setlists",
         "name": "Tour",
         "total": "5 songs - 21 min",
         "songs": {
@@ -127,14 +125,12 @@
         }
       },
       "files": {
-        "title": "Files",
         "demo": "demo-sleepless-night.mp3",
         "bass_score": "bass-score-concrete.pdf",
         "tech_rider": "tech-rider.pdf",
         "gig_photo": "gig-photo.jpg"
       },
       "finances": {
-        "title": "Finances",
         "gig_fee": "Gig fee",
         "room_rent": "Rehearsal room hire",
         "strings": "Strings and sticks"
@@ -147,7 +143,8 @@
     "post_discovery": "Post a discovery",
     "see_more_aria_label": "See more publications",
     "see_more": "See more",
-    "empty": "No publications yet."
+    "empty": "No publications yet.",
+    "load_error": "Could not load the publications."
   },
   "teachers": {
     "avatars_aria_label": "Some of our teachers",

@@ -14,7 +14,7 @@ import facebookLogoUrl from '../image/facebook-logo.jpg'
 import App from './App.vue'
 import { useDarkMode } from './composables/useDarkMode.js'
 import { rememberLandingAttribution } from './composables/useLandingAttribution.js'
-import { PRIME_VUE_CALENDAR_LOCALES } from './constants/primeVueLocale.js'
+import { PRIME_VUE_LOCALES } from './constants/primeVueLocale.js'
 import { DEFAULT_TITLE_KEY, refreshedDefaultTitle } from './i18n/defaultTitle.js'
 import { forActiveLocale } from './i18n/formatLocale.js'
 import { DEFAULT_LOCALE, i18n } from './i18n/index.js'
@@ -193,7 +193,7 @@ app.use(head)
 app.use(i18n)
 app.use(PrimeVue, {
   ripple: true,
-  locale: forActiveLocale(PRIME_VUE_CALENDAR_LOCALES),
+  locale: forActiveLocale(PRIME_VUE_LOCALES),
   theme: {
     preset: MusicAllPreset,
     options: {
@@ -203,10 +203,11 @@ app.use(PrimeVue, {
 })
 // PrimeVue merges its locale in once, at install, so a later switch has to be copied into its config.
 watch(i18n.global.locale, () => {
-  Object.assign(
-    app.config.globalProperties.$primevue.config.locale,
-    forActiveLocale(PRIME_VUE_CALENDAR_LOCALES)
-  )
+  const { aria, ...wording } = forActiveLocale(PRIME_VUE_LOCALES)
+  const { locale } = app.config.globalProperties.$primevue.config
+  Object.assign(locale, wording)
+  // Merged on its own: `aria` holds many more of PrimeVue's keys than ours.
+  Object.assign(locale.aria, aria)
   localeHead.patch(localeHeadInput())
 })
 

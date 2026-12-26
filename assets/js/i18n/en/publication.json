@@ -19,7 +19,7 @@
     "publications": "Publications",
     "like": "Like",
     "dislike": "Dislike",
-    "byline": "by {author} {date}",
+    "byline": "by {author} - {date}",
     "by": "by {author}",
     "sort_by": "Sort by",
     "sort_newest": "Newest",
