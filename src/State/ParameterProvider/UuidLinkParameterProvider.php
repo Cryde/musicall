@@ -36,7 +36,7 @@ final readonly class UuidLinkParameterProvider implements ParameterProviderInter
     ) {
     }
 
-    public function provide(Parameter $parameter, array $parameters = [], array $context = []): ?Operation
+    public function provide(Parameter $parameter, array $parameters = [], array $context = []): Operation|Parameter|null
     {
         $value = $parameter->getValue();
         if (!$value instanceof ParameterNotFound && $value !== null && !$this->isWellFormed($parameter, $value)) {
@@ -50,23 +50,27 @@ final readonly class UuidLinkParameterProvider implements ParameterProviderInter
 
         // A list parameter given once is still a list: the filter it feeds reads one.
         if (is_string($value) && ($parameter->getExtraProperties()['list'] ?? false)) {
-            $parameter->setValue([$value]);
+            $parameter = $parameter->withValue([$value]);
         }
 
         try {
-            $operation = $this->readLinkParameterProvider->provide($parameter, $parameters, $context);
+            $result = $this->readLinkParameterProvider->provide($parameter, $parameters, $context);
         } catch (NotFoundHttpException $exception) {
             // The lookup's own message is about link security, which says nothing to a client.
             throw new NotFoundHttpException($parameter->getExtraProperties()['not_found_message'] ?? 'common.not_found', $exception);
         }
 
-        // The lookup leaves a null for each id of a list it could not find; the filter wants only what exists.
-        $found = $parameter->getValue();
-        if (is_array($found)) {
-            $parameter->setValue(array_values(array_filter($found, static fn (mixed $entity): bool => $entity !== null)));
+        // The lookup never changes the parameter it is given: what it found is on the operation it returns.
+        $resolved = $result instanceof Operation
+            ? $result->getParameters()?->get((string) $parameter->getKey(), $parameter::class)
+            : $result;
+        $found = $resolved?->getValue();
+        if (!is_array($found)) {
+            return $result;
         }
 
-        return $operation;
+        // It leaves a null for each id of a list it could not find; the filter wants only what exists.
+        return $resolved->withValue(array_values(array_filter($found, static fn (mixed $entity): bool => $entity !== null)));
     }
 
     /**

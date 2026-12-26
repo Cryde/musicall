@@ -66,6 +66,19 @@ class MusicianSearchRecordingTest extends ApiTestCase
         $this->assertSame(64, strlen($log->visitorHash));
     }
 
+    public function test_an_unknown_style_of_a_list_is_left_out_of_the_criteria(): void
+    {
+        $rock = StyleFactory::new()->asRock()->create();
+
+        $this->client->request('GET', '/api/musicians/search?' . http_build_query([
+            'type' => '2',
+            'styles' => ['00000000-0000-4000-8000-000000000000', $rock->id],
+        ]));
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame([(string) $rock->id], $this->logs()[0]->styleIds);
+    }
+
     public function test_a_city_name_without_coordinates_is_not_kept(): void
     {
         $this->client->request('GET', '/api/musicians/search?type=1&location=Bruxelles');

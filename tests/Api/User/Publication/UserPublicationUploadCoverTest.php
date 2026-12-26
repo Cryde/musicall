@@ -241,11 +241,7 @@ class UserPublicationUploadCoverTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $cover = $this->onlyCover();
         $this->assertJsonEquals([
-            '@context' => [
-                '@vocab' => 'http://musicall.test/api/docs.jsonld#',
-                'hydra' => 'http://www.w3.org/ns/hydra/core#',
-                'uri' => 'UserPublicationUploadCoverOutput/uri',
-            ],
+            '@context' => '/api/contexts/UserPublicationUploadCoverOutput',
             '@id' => $this->getResponseAsArray()['@id'],
             '@type' => 'UserPublicationUploadCoverOutput',
             'uri' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/' . $cover->imageName,
@@ -296,11 +292,7 @@ class UserPublicationUploadCoverTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $cover = $this->onlyCover();
         $this->assertJsonEquals([
-            '@context' => [
-                '@vocab' => 'http://musicall.test/api/docs.jsonld#',
-                'hydra' => 'http://www.w3.org/ns/hydra/core#',
-                'uri' => 'UserPublicationUploadCoverOutput/uri',
-            ],
+            '@context' => '/api/contexts/UserPublicationUploadCoverOutput',
             '@id' => $this->getResponseAsArray()['@id'],
             '@type' => 'UserPublicationUploadCoverOutput',
             'uri' => 'http://musicall.test/media/cache/resolve/publication_cover_300x300/images/publication/cover/' . $cover->imageName,
