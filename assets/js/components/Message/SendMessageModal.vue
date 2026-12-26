@@ -89,6 +89,9 @@
         />
         <div class="flex-1">
           <div class="font-semibold text-surface-900 dark:text-surface-0">{{ displayName(selectedRecipient) }}</div>
+          <div v-if="announceSummary" class="text-sm text-surface-700 dark:text-surface-200">
+            {{ t('message.send_modal.about_announce', { announce: announceSummary }) }}
+          </div>
         </div>
         <i class="pi pi-check-circle text-primary-500 text-xl" />
       </div>
@@ -157,6 +160,11 @@ const props = defineProps({
   // `{ fromTeacherProfile: true }`. Only meaningful with a selectedRecipient, whose announce it is.
   contactOrigin: {
     type: Object,
+    default: null
+  },
+  /** The announce the message is about, in one line. */
+  announceSummary: {
+    type: String,
     default: null
   },
   /** A message written before signing in (#1306), back in the box when it opens. */

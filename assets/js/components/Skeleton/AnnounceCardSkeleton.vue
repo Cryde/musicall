@@ -13,6 +13,7 @@
       <Skeleton width="5rem" height="1.75rem" border-radius="9999px" />
       <Skeleton width="4rem" height="1.75rem" border-radius="9999px" />
     </div>
+    <Skeleton width="100%" height="2.5rem" />
     <div class="flex h-12 items-center justify-between border-t border-surface-200 dark:border-surface-700 pt-3">
       <Skeleton width="40%" height="1rem" />
       <Skeleton width="25%" height="1rem" />

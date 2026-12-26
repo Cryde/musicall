@@ -115,7 +115,7 @@
       @sign-in-required="handleContactSignInRequired"
     />
     <QuoteRequestDialog v-if="page && !isOwnPage" v-model:visible="showQuoteDialog" :page="page" :kind="SERVICE_KIND" />
-    <AuthRequiredModal v-model:visible="showAuthModal" :message="authModalMessage" />
+    <AuthRequiredModal v-model:visible="showAuthModal" variant="contact" :message="authModalMessage" />
   </div>
 </template>
 

@@ -49,7 +49,7 @@ export function useKeepContactDraft() {
 /**
  * Offers the kept message back on the calling page after sign-in, once the announce is checked to be still there.
  *
- * @param {(contact: { recipient: object, contactOrigin: object, content: string }) => void} open  opens the message box
+ * @param {(contact: { announce: object, recipient: object, contactOrigin: object, content: string }) => void} open  opens the message box
  */
 export function useContactDraftResumer(open) {
   const { t } = useI18n()
@@ -71,6 +71,7 @@ export function useContactDraftResumer(open) {
       label: t('search.pending.contact_label', { name: displayName(announce.author) }),
       resume: () =>
         open({
+          announce,
           recipient: announce.author,
           contactOrigin: { musicianAnnounceId: draft.announceId },
           content: draft.content

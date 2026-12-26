@@ -7,6 +7,7 @@ import {
   announceKindLabel,
   announceRowMeta,
   announceStyleTags,
+  announceSummary,
   announceTypeForFilter,
   canContactAnnounceAuthor,
   frequentSearchLink,
@@ -151,6 +152,19 @@ describe('announceRowMeta', () => {
 
   it('leaves out what the announce does not say', () => {
     assert.equal(announceRowMeta(['Aoife Ryan', null]), 'Aoife Ryan')
+  })
+})
+
+describe('announceSummary', () => {
+  it('says what is sought and where, on one line', () => {
+    assert.equal(
+      announceSummary({
+        type: 1,
+        instrument: { musician_name: 'Claviériste' },
+        location_name: 'Lyon, Rhône, Auvergne-Rhône-Alpes, France'
+      }),
+      'Groupe cherche un claviériste · Lyon, Rhône'
+    )
   })
 })
 

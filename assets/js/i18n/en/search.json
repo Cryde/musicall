@@ -169,9 +169,9 @@
     "levels_pair": "{first} and {second}"
   },
   "pending": {
-    "announce_sign_in": "Sign in to publish your ad, we keep what you wrote.",
+    "announce_sign_in": "We keep your ad: you will find it afterwards, ready to publish.",
     "announce_label": "Publish your ad",
-    "contact_sign_in": "Sign in to send your message to {name}, we keep what you wrote.",
+    "contact_sign_in": "We keep your message to {name}: you will find it afterwards, ready to send.",
     "contact_label": "Your message to {name}",
     "contact_announce_gone": "This ad is no longer online, your message was not sent.",
     "contact_recipient_deleted": "This account was deleted, your message was not sent.",

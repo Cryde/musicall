@@ -169,9 +169,9 @@
     "levels_pair": "{first} et {second}"
   },
   "pending": {
-    "announce_sign_in": "Connecte-toi pour publier ton annonce, on garde ce que tu as écrit.",
+    "announce_sign_in": "On garde ton annonce : tu la retrouveras après, prête à publier.",
     "announce_label": "Publier ton annonce",
-    "contact_sign_in": "Connecte-toi pour envoyer ton message à {name}, on garde ce que tu as écrit.",
+    "contact_sign_in": "On garde ton message à {name} : tu le retrouveras après, prêt à envoyer.",
     "contact_label": "Ton message à {name}",
     "contact_announce_gone": "Cette annonce n'est plus en ligne, ton message n'a pas été envoyé.",
     "contact_recipient_deleted": "Ce compte a été supprimé, ton message n'a pas été envoyé.",

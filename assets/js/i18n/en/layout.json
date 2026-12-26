@@ -118,7 +118,9 @@
     }
   },
   "auth_modal": {
-    "title": "Sign up required",
+    "title": "Create your account or log in",
+    "title_contact": "Create your account to send your message",
+    "title_post_announce": "Create your account to publish your ad",
     "see_more": "Sign up to see all results and contact musicians",
     "contact_musician": "Create your profile to contact {name}",
     "contact": "Create your profile to contact this musician",

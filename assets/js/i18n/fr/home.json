@@ -10,9 +10,7 @@
     },
     "auth": {
       "teacher_profile": "Tu dois te connecter pour créer ton profil professeur.",
-      "discover": "Si tu souhaites partager une vidéo avec la communauté, tu dois te connecter.",
-      "announce": "Si tu souhaites poster une annonce, tu dois te connecter.",
-      "contact": "Tu dois te connecter pour envoyer un message à cet utilisateur."
+      "discover": "Si tu souhaites partager une vidéo avec la communauté, tu dois te connecter."
     }
   },
   "hero": {
@@ -65,6 +63,10 @@
     "kind_musician": "Musicien·ne",
     "styles": "Styles",
     "more_styles": "Et aussi : {styles}",
+    "read_more": "Lire la suite",
+    "read_more_of": "Lire la suite de l'annonce de {name}",
+    "read_less": "Réduire",
+    "read_less_of": "Réduire l'annonce de {name}",
     "contact": "Contacter",
     "contact_author": "Contacter {name}",
     "report": "Signaler l'annonce de {name}"

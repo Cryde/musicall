@@ -58,16 +58,12 @@
     <SendMessageModal
       v-if="showMessageModal"
       v-model:visible="showMessageModal"
-      :selected-recipient="selectedRecipient"
-      :contact-origin="selectedContactOrigin"
+      :selected-recipient="contactedAnnounce.author"
+      :contact-origin="{ musicianAnnounceId: contactedAnnounce.id }"
+      :announce-summary="announceSummary(contactedAnnounce)"
       @sign-in-required="handleContactSignInRequired"
     />
-    <AuthRequiredModal
-      v-if="showAuthModal"
-      v-model:visible="showAuthModal"
-      :message="authModalMessage"
-      :return-path="authModalReturnPath"
-    />
+    <AuthRequiredModal v-if="showAuthModal" v-model:visible="showAuthModal" v-bind="authModalProps" />
     <AddAnnounceModal
       v-if="showAnnounceModal"
       v-model:visible="showAnnounceModal"
@@ -99,7 +95,11 @@ import { useMusicianAnnounceStore } from '../../store/announce/musician.js'
 import { usePublicationsStore } from '../../store/publication/publications.js'
 import { useVideoStore } from '../../store/publication/video.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
-import { ANNOUNCE_FILTER_ALL, announceTypeForFilter } from '../../utils/homeSearch.js'
+import {
+  ANNOUNCE_FILTER_ALL,
+  announceSummary,
+  announceTypeForFilter
+} from '../../utils/homeSearch.js'
 import { signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 
 // Heavy modals (message / announce / auth) only appear on a user action — load their
@@ -131,11 +131,8 @@ const havePublicationsFailed = ref(false)
 const showAuthModal = ref(false)
 const showMessageModal = ref(false)
 const showAnnounceModal = ref(false)
-const selectedRecipient = ref(null)
-const selectedContactOrigin = ref(null)
-const authModalMessage = ref('')
-// Where the sign-in prompt brings the visitor back, when not to this page.
-const authModalReturnPath = ref(null)
+const contactedAnnounce = ref(null)
+const authModalProps = ref({})
 const announceFilter = ref(ANNOUNCE_FILTER_ALL)
 // Taken once, from an unfiltered answer, so the hero keeps its glimpse while the list below is filtered.
 const heroAnnounces = ref([])
@@ -193,19 +190,18 @@ async function loadFrequentSearches() {
   }
 }
 
-function openAuthModal(message, returnPath = null) {
-  authModalMessage.value = message
-  authModalReturnPath.value = returnPath
+function openAuthModal(promptProps) {
+  authModalProps.value = promptProps
   showAuthModal.value = true
 }
 
 // Nothing to keep, only a destination: the visitor lands on the form after signing in (#1305).
 function handleCreateTeacherProfile() {
   if (!userSecurityStore.isAuthenticated) {
-    openAuthModal(
-      t('home.visitor.auth.teacher_profile'),
-      router.resolve({ name: 'app_user_services' }).fullPath
-    )
+    openAuthModal({
+      message: t('home.visitor.auth.teacher_profile'),
+      returnPath: router.resolve({ name: 'app_user_services' }).fullPath
+    })
     return
   }
   router.push({ name: 'app_user_services' })
@@ -213,7 +209,7 @@ function handleCreateTeacherProfile() {
 
 function handleOpenDiscoverModal() {
   if (!userSecurityStore.isAuthenticated) {
-    openAuthModal(t('home.visitor.auth.discover'))
+    openAuthModal({ message: t('home.visitor.auth.discover') })
     return
   }
   videoStore.openModal()
@@ -226,29 +222,28 @@ function handleOpenAnnounceModal() {
 
 function handleAnnounceSignInRequired(values) {
   const isKept = keepAnnounceDraft(values)
-  // Promised only when kept: a browser that blocks storage gets the usual prompt.
-  openAuthModal(isKept ? t('search.pending.announce_sign_in') : t('home.visitor.auth.announce'))
+  // Promised only when kept: a browser that blocks storage gets the variant's own sentence.
+  openAuthModal({
+    variant: 'post_announce',
+    message: isKept ? t('search.pending.announce_sign_in') : ''
+  })
 }
 
 // A visitor writes first (#1306): « Envoyer » asks them to sign in, and the member home gives the message back.
 function handleContactAnnounce(announce) {
-  selectedRecipient.value = announce.author
-  selectedContactOrigin.value = { musicianAnnounceId: announce.id }
+  contactedAnnounce.value = announce
   showMessageModal.value = true
 }
 
 function handleContactSignInRequired({ content }) {
-  const isKept = keepContactDraft({
-    announceId: selectedContactOrigin.value.musicianAnnounceId,
-    recipientId: selectedRecipient.value.id,
-    content
+  const { id, author } = contactedAnnounce.value
+  const isKept = keepContactDraft({ announceId: id, recipientId: author.id, content })
+  // Promised only when kept: a browser that blocks storage gets the variant's own sentence.
+  openAuthModal({
+    variant: 'contact',
+    musicianName: displayName(author),
+    message: isKept ? t('search.pending.contact_sign_in', { name: displayName(author) }) : ''
   })
-  // Promised only when kept: a browser that blocks storage gets the usual prompt.
-  openAuthModal(
-    isKept
-      ? t('search.pending.contact_sign_in', { name: displayName(selectedRecipient.value) })
-      : t('home.visitor.auth.contact')
-  )
 }
 
 onUnmounted(() => {

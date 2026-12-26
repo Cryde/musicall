@@ -131,6 +131,7 @@
     <!-- Modals -->
     <AuthRequiredModal
       v-model:visible="showAuthModal"
+      variant="post_announce"
       :message="authModalMessage"
       :return-path="authModalReturnPath"
     />
