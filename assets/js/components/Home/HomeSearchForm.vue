@@ -78,6 +78,7 @@
 </template>
 
 <script setup>
+import { whenever } from '@vueuse/core'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
@@ -94,6 +95,12 @@ import {
 import CityAutoComplete from '../Global/CityAutoComplete.vue'
 
 /** The homepage's way into the musician search (#1074): it only builds the search page's link. */
+const props = defineProps({
+  initialLookingFor: { type: String, default: LOOKING_FOR_MUSICIAN },
+  initialInstrumentId: { type: String, default: null },
+  initialCity: { type: Object, default: null }
+})
+
 const { t } = useI18n()
 
 // The short labels, so the two options fit on one line in a narrow column.
@@ -113,9 +120,9 @@ const lookingForOptions = computed(() => [
 const router = useRouter()
 const instrumentStore = useInstrumentStore()
 
-const lookingFor = ref(LOOKING_FOR_MUSICIAN)
+const lookingFor = ref(props.initialLookingFor)
 const instrument = ref(null)
-const city = ref(null)
+const city = ref(props.initialCity)
 const cityField = ref(null)
 const isCityLoading = ref(false)
 const isSubmitting = ref(false)
@@ -124,6 +131,23 @@ const cityError = ref(null)
 watch(city, () => {
   cityError.value = null
 })
+
+// The member home lets them change the city just below the form.
+watch(
+  () => props.initialCity,
+  (initialCity) => {
+    city.value = initialCity
+  }
+)
+
+// Only once: the list can be loaded again later, by the announce modal, over what was picked since.
+whenever(
+  () => instrumentStore.instruments.find(({ id }) => id === props.initialInstrumentId),
+  (initialInstrument) => {
+    instrument.value = initialInstrument
+  },
+  { immediate: true, once: true }
+)
 
 onMounted(() => {
   if (instrumentStore.instruments.length === 0) instrumentStore.loadInstruments()

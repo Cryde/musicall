@@ -158,6 +158,7 @@
   },
   "member": {
     "title": "Home",
+    "welcome": "Welcome!",
     "intro_search": "Find the musicians and bands that suit you.",
     "post_announce": "Post an ad",
     "post_discovery": "Post a discovery",
@@ -178,7 +179,6 @@
     "activity": {
       "title": "Activity",
       "link": "All notifications",
-      "empty": "Nothing new for now.",
       "load_error": "Could not load your notifications."
     },
     "messages": {
@@ -186,7 +186,7 @@
       "link": "All messages",
       "unread_count": "{count} unread | {count} unread",
       "unread": "Unread",
-      "empty": "No conversations yet.",
+      "empty": "Reply to an ad to start a conversation.",
       "load_error": "Could not load your messages.",
       "fallback_name": "Conversation"
     },
@@ -196,13 +196,6 @@
       "meta": "{forum} - {count} reply | {forum} - {count} replies",
       "empty": "The forum is quiet for now.",
       "load_error": "Could not load the forum topics."
-    },
-    "teacher": {
-      "title": "Teachers",
-      "intro": "Search for a teacher by instrument and city.",
-      "find_teacher": "Find a teacher",
-      "view_profile": "View my teacher profile",
-      "create_profile": "Create my teacher profile"
     },
     "discoveries": {
       "title": "Discoveries",
@@ -222,6 +215,30 @@
       "create": "Create your space",
       "discover": "Discover"
     },
+    "start": {
+      "title_instrument": "What instrument do you play?",
+      "title_city": "Where do you play?",
+      "promise": "You'll see the bands looking for you near home first.",
+      "promise_near": "You'll see the bands looking for you near {city} first.",
+      "instrument": "Instrument",
+      "instrument_placeholder": "Pick your instrument",
+      "instrument_missing": "Pick your instrument.",
+      "instruments_load_error": "Could not load the instruments.",
+      "level": "Level",
+      "level_placeholder": "Your level",
+      "level_missing": "Pick your level.",
+      "city": "City",
+      "city_placeholder": "Your city",
+      "submit": "See the bands",
+      "save_failed": "Could not save, please try again.",
+      "kept": "Shown on your profile, and you can change it at any time.",
+      "skip": "I'm looking for a musician instead"
+    },
+    "city_field": {
+      "missing": "Enter your city.",
+      "not_found": "City not found. Pick one from the list.",
+      "lookup_failed": "City search isn't responding. Please try again."
+    },
     "city_prompt": {
       "label": "Where do you play?",
       "intro": "Add your city to see ads near you first.",
@@ -236,6 +253,9 @@
       "title_near": "Ads near you",
       "title_latest": "Latest ads",
       "none_nearby": "No ads within {km} km of {city} yet",
+      "offer": "Post yours, so that bands seeking your instrument ({instrument}) can write to you. Your instrument and city are already filled in.",
+      "further": "Further away",
+      "just_saved": "Saved. Write to the first band you like.",
       "criteria_aria_label": "Bands seeking: {instrument}. Edit my musician profile",
       "criteria": "Bands seeking: {instrument} - Edit",
       "city_aria_label": "Around {city}. Change city",

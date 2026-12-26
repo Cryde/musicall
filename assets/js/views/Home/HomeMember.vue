@@ -2,13 +2,16 @@
   <div class="flex flex-col gap-7 sm:gap-10 lg:gap-14">
     <HomeMemberGreeting
       :intro="layout === MEMBER_LAYOUT_SEARCH ? t('home.member.intro_search') : (bandSentence ?? '')"
-      @post-announce="showAnnounceModal = true"
+      :is-welcome="questions !== null && questions.asksInstrument && questions.asksCity"
+      :is-posting-secondary="isStartShown || isOfferingToPost"
+      @post-announce="openAnnounceModal()"
       @post-discovery="videoStore.openModal()"
       @new-topic="showTopicModal = true"
     />
 
-    <!-- Nothing until the spaces are known, as the layout depends on them. -->
-    <div v-if="isWaiting" class="flex flex-col gap-5" aria-busy="true">
+    <!-- Nothing until the spaces are known, as the layout depends on them. As tall as the screen, or the
+         footer would show, then jump away. -->
+    <div v-if="isWaiting" class="flex flex-col gap-5 min-h-screen" aria-busy="true">
       <div class="h-72 rounded-2xl bg-surface-100 dark:bg-surface-900 animate-pulse" />
     </div>
 
@@ -25,42 +28,57 @@
         >
           <div class="h-12 rounded-lg bg-surface-100 dark:bg-surface-800 animate-pulse" aria-busy="true" />
         </HomeMemberPanel>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-5">
+        <!-- The messages alone take the row, as there is no activity block without a notification. -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 lg:[&>:only-child]:col-span-2 gap-7 sm:gap-5">
           <HomeMemberMessages />
           <HomeMemberActivity />
         </div>
       </div>
-      <HomeMemberAnnounces :key="announcesKey" @contact-announce="openMessageTo" />
+      <HomeMemberAnnounces :key="announcesKey" :member-profile="memberProfile" @contact-announce="openMessageTo" />
     </template>
 
-    <!-- No band yet: most likely still looking, so the search first and the Band Space as one line. -->
+    <!-- No band yet: most likely still looking, so the search first, once the home knows what for. -->
     <template v-else>
-      <HomeMemberSearch />
+      <div v-if="memberProfile.isLoading" class="h-56 rounded-2xl bg-surface-100 dark:bg-surface-900 animate-pulse" aria-busy="true" />
+      <HomeMemberStart
+        v-else-if="isStartShown"
+        :questions="questions"
+        :known-city="memberProfile.data.city"
+        :is-saving="memberProfile.isSaving"
+        :save-failed="hasStartFailed"
+        @answer="saveStart"
+        @skip="skipStart"
+      />
+      <HomeMemberSearch v-else :start="searchStart" />
       <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.55fr)] gap-7 sm:gap-5">
         <HomeMemberAnnounces
           :key="announcesKey"
+          :member-profile="memberProfile"
+          for-search
+          :has-posted="hasPosted"
+          :has-just-saved="hasJustSaved"
           :limit="SEARCH_LAYOUT_ANNOUNCES"
           :columns="2"
           @contact-announce="openMessageTo"
+          @post-announce="openAnnounceModal(offeredAnnounce())"
+          @offer="isOfferingToPost = $event"
         />
         <div class="flex flex-col gap-7 sm:gap-5">
           <HomeMemberMessages />
           <HomeMemberActivity />
+          <HomeMemberBandSpaceStrip v-if="!isPhone" />
         </div>
       </div>
-      <HomeMemberMyAnnounces :key="announcesKey" />
+      <HomeMemberMyAnnounces :announces="ownAnnounces.data ?? []" />
     </template>
 
     <!-- Below the fold: asked for once it comes into view, not with the rest of the page. -->
     <div v-if="!isWaiting" ref="lowerBlocks" class="flex flex-col gap-7 sm:gap-5 min-h-64">
       <div v-if="showLowerBlocks" class="grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-5">
         <HomeMemberDiscoveries :key="discoveriesKey" />
-        <div class="flex flex-col gap-7 sm:gap-5">
-          <HomeMemberForum />
-          <HomeMemberTeacher />
-        </div>
+        <HomeMemberForum />
       </div>
-      <HomeMemberBandSpaceStrip v-if="showLowerBlocks && layout === MEMBER_LAYOUT_SEARCH" />
+      <HomeMemberBandSpaceStrip v-if="showLowerBlocks && layout === MEMBER_LAYOUT_SEARCH && isPhone" />
     </div>
 
     <AddDiscoverModal @published="discoveriesKey++" />
@@ -75,18 +93,19 @@
     <AddAnnounceModal
       v-if="showAnnounceModal"
       v-model:visible="showAnnounceModal"
-      v-bind="resumedAnnounce ? { ...resumedAnnounce, isResumed: true } : {}"
-      @created="announcesKey++"
+      v-bind="announceProps"
+      @created="reloadAnnounces"
     />
     <AddTopicModal v-if="showTopicModal" v-model:visible="showTopicModal" @created="openTopic" />
   </div>
 </template>
 
 <script setup>
-import { useElementVisibility } from '@vueuse/core'
-import { defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useElementVisibility, useSessionStorage } from '@vueuse/core'
+import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import musicianAnnounceApi from '../../api/announce/musician.js'
 import HomeMemberActivity from '../../components/Home/Member/HomeMemberActivity.vue'
 import HomeMemberAnnounces from '../../components/Home/Member/HomeMemberAnnounces.vue'
 import HomeMemberBandSpace from '../../components/Home/Member/HomeMemberBandSpace.vue'
@@ -98,22 +117,30 @@ import HomeMemberMessages from '../../components/Home/Member/HomeMemberMessages.
 import HomeMemberMyAnnounces from '../../components/Home/Member/HomeMemberMyAnnounces.vue'
 import HomeMemberPanel from '../../components/Home/Member/HomeMemberPanel.vue'
 import HomeMemberSearch from '../../components/Home/Member/HomeMemberSearch.vue'
-import HomeMemberTeacher from '../../components/Home/Member/HomeMemberTeacher.vue'
+import HomeMemberStart from '../../components/Home/Member/HomeMemberStart.vue'
 import AddDiscoverModal from '../../components/Publication/AddDiscoverModal.vue'
 import { useAnnounceDraftResumer } from '../../composables/useAnnounceDraft.js'
 import { useContactDraftResumer } from '../../composables/useContactDraft.js'
+import { useIsPhone } from '../../composables/useIsPhone.js'
 import { useMemberLayout } from '../../composables/useMemberLayout.js'
+import { useMemberProfile } from '../../composables/useMemberProfile.js'
+import { useResource } from '../../composables/useResource.js'
+import { useInstrumentStore } from '../../store/attribute/instrument.js'
 import { useVideoStore } from '../../store/publication/video.js'
+import { useUserSecurityStore } from '../../store/user/security.js'
 import { announceSummary } from '../../utils/homeSearch.js'
+import { focusWhenLost } from '../../utils/lostFocus.js'
 import {
+  MEMBER_ANNOUNCES_TITLE_ID,
   MEMBER_HOME_TITLE_ID,
   MEMBER_LAYOUT_BAND,
   MEMBER_LAYOUT_SEARCH
 } from '../../utils/memberHome.js'
+import { hasPostedFor, searchStartFor, startQuestions } from '../../utils/memberStart.js'
 
 /**
  * The homepage as a logged in member sees it (#1078): their band first when they have one, the
- * search first when they do not yet.
+ * search first when they do not yet, or what it needs to know to search for them (#1608).
  */
 const SEARCH_LAYOUT_ANNOUNCES = 6
 
@@ -127,6 +154,9 @@ const AddTopicModal = defineAsyncComponent(() => import('../../components/Forum/
 const { t } = useI18n()
 const router = useRouter()
 const videoStore = useVideoStore()
+const instrumentStore = useInstrumentStore()
+const userSecurityStore = useUserSecurityStore()
+const isPhone = useIsPhone()
 const { layout, isWaiting, hasFailed, load: loadLayout } = useMemberLayout()
 
 // What the band block, which reads the band, has to say first (#1607).
@@ -135,15 +165,60 @@ const bandSentence = ref(null)
 // The panel goes away once the spaces are there, and the focus with it when it was still on its heading.
 async function retryLayout() {
   await loadLayout()
-  await nextTick()
-  if (document.activeElement === document.body) {
-    document.getElementById(MEMBER_HOME_TITLE_ID)?.focus({ preventScroll: true })
-  }
+  await focusWhenLost(MEMBER_HOME_TITLE_ID)
 }
 
+const memberProfile = useMemberProfile()
+const isSearchLayout = computed(() => layout.value === MEMBER_LAYOUT_SEARCH)
+const questions = computed(() =>
+  isSearchLayout.value && memberProfile.data ? startQuestions(memberProfile.data) : null
+)
+// For this visit only: nothing says the member will not look for a band another day.
+const isStartSkipped = useSessionStorage(
+  `home-start-skipped-${userSecurityStore.user?.username}`,
+  false
+)
+const isStartShown = computed(() => questions.value !== null && !isStartSkipped.value)
+const searchStart = computed(() =>
+  searchStartFor(memberProfile.data, {
+    isStartSkipped: questions.value !== null && isStartSkipped.value
+  })
+)
+
+const hasStartFailed = ref(false)
+const hasJustSaved = ref(false)
+
+async function saveStart(answers) {
+  hasStartFailed.value = false
+  if (!(await memberProfile.save(answers))) {
+    hasStartFailed.value = true
+    return
+  }
+  hasJustSaved.value = true
+  // The questions are gone: on to the ads they were about.
+  await nextTick()
+  document.getElementById(MEMBER_ANNOUNCES_TITLE_ID)?.focus()
+}
+
+async function skipStart() {
+  isStartSkipped.value = true
+  await focusWhenLost(MEMBER_HOME_TITLE_ID)
+}
+
+const ownAnnounces = useResource(
+  async () => (await musicianAnnounceApi.getByCurrentUser()).member,
+  { enabled: isSearchLayout }
+)
+const hasPosted = computed(() =>
+  ownAnnounces.data && memberProfile.data?.criteria
+    ? hasPostedFor(ownAnnounces.data, memberProfile.data.criteria)
+    : null
+)
+const isOfferingToPost = ref(false)
+
 const showAnnounceModal = ref(false)
-// The modal's props for an announce filled in on the visitor home, while it is open (#1305).
-const resumedAnnounce = ref(null)
+// What the announce form starts from while it is open.
+const announceProps = ref({})
 const showTopicModal = ref(false)
 const showMessageModal = ref(false)
 const contactedAnnounce = ref(null)
@@ -171,14 +246,35 @@ function openMessageTo(announce) {
   showMessageModal.value = true
 }
 
+function openAnnounceModal(initialProps = {}) {
+  announceProps.value = initialProps
+  showAnnounceModal.value = true
+}
+
+// The ad of a member no band is near: the home already knows what they play, and where.
+function offeredAnnounce() {
+  const { criteria, city } = memberProfile.data
+  return {
+    initialType: 'band',
+    initialInstrument:
+      instrumentStore.instruments.find(({ id }) => id === criteria.instrumentId) ?? null,
+    initialLocation: city
+  }
+}
+
+// The form has a step that fills in the musician profile, published or not.
 watch(showAnnounceModal, (isOpen) => {
-  if (!isOpen) resumedAnnounce.value = null
+  if (!isOpen) memberProfile.read({ quiet: true })
 })
+
+function reloadAnnounces() {
+  announcesKey.value++
+  ownAnnounces.read({ quiet: true })
+}
 
 // What a visitor wrote from the visitor home, given back after sign-in (#1306, #1305).
 useAnnounceDraftResumer((initialProps) => {
-  resumedAnnounce.value = initialProps
-  showAnnounceModal.value = true
+  openAnnounceModal({ ...initialProps, isResumed: true })
 })
 useContactDraftResumer(({ announce, content }) => {
   contactedAnnounce.value = announce

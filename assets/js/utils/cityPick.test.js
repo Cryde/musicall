@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { isUnresolvedCity, resolveTypedCity } from './cityPick.js'
+import { isUnresolvedCity, resolveTypedCity, sameCity } from './cityPick.js'
 
 /**
  * Typing « Lyon » and submitting before picking a suggestion ran the search with no location at
@@ -45,5 +45,27 @@ describe('isUnresolvedCity', () => {
     assert.equal(isUnresolvedCity(null), false)
     assert.equal(isUnresolvedCity(''), false)
     assert.equal(isUnresolvedCity('   '), false)
+  })
+})
+
+describe('sameCity', () => {
+  const VALENCE = { name: 'Valence', context: 'Drôme, France', latitude: 44.93, longitude: 4.89 }
+  const VALENCE_AGEN = {
+    name: 'Valence',
+    context: 'Tarn-et-Garonne',
+    latitude: 44.11,
+    longitude: 0.89
+  }
+
+  it('tells two towns of the same name apart by where they are', () => {
+    assert.equal(
+      sameCity([VALENCE, VALENCE_AGEN], { latitude: 44.108, longitude: 0.892 }),
+      VALENCE_AGEN
+    )
+  })
+
+  it('is null when none is there', () => {
+    assert.equal(sameCity([VALENCE], { latitude: 39.47, longitude: -0.38 }), null)
+    assert.equal(sameCity([], VALENCE), null)
   })
 })

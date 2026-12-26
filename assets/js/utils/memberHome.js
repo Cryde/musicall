@@ -20,6 +20,9 @@ export const MEMBER_LAYOUT_SEARCH = 'search'
 /** The page's own heading, which takes the focus when the block that held it goes away. */
 export const MEMBER_HOME_TITLE_ID = 'home-member-title'
 
+/** The heading of the ads, which takes it when the questions they answer go away. */
+export const MEMBER_ANNOUNCES_TITLE_ID = 'home-member-announces-title'
+
 /**
  * Which home a member gets: a member with a Band Space gets their band first, one without is most
  * likely still looking for musicians or a band, and gets the search first.

@@ -4,7 +4,7 @@
   <section class="flex flex-col gap-5 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-y-1.5">
     <div class="flex min-w-0 flex-col gap-1.5 lg:contents">
       <h1 :id="MEMBER_HOME_TITLE_ID" tabindex="-1" class="m-0 text-[1.75rem] sm:text-3xl lg:text-4xl font-semibold tracking-tight text-surface-900 dark:text-surface-0">
-        {{ t('home.member.title') }}
+        {{ isWelcome ? t('home.member.welcome') : t('home.member.title') }}
       </h1>
       <!-- Its height is kept while the sentence waits, so the page does not move when it comes. -->
       <p class="max-sm:hidden m-0 min-h-7 [overflow-wrap:anywhere] lg:col-span-2 lg:row-start-2 text-lg text-surface-600 dark:text-surface-300">{{ intro }}</p>
@@ -14,7 +14,8 @@
       <Button
         :label="t('home.member.publish')"
         icon="pi pi-plus"
-        severity="info"
+        :severity="isPostingSecondary ? 'secondary' : 'info'"
+        :outlined="isPostingSecondary"
         size="small"
         aria-haspopup="menu"
         :aria-expanded="isPublishMenuOpen"
@@ -25,7 +26,7 @@
       <Menu ref="publishMenu" :model="publishItems" popup @show="isPublishMenuOpen = true" @hide="isPublishMenuOpen = false" />
     </template>
     <div v-else class="flex flex-wrap gap-2.5 lg:col-start-2 lg:row-start-1">
-      <Button :label="t('home.member.post_announce')" icon="pi pi-plus" severity="info" @click="$emit('post-announce')" />
+      <Button :label="t('home.member.post_announce')" icon="pi pi-plus" :severity="isPostingSecondary ? 'secondary' : 'info'" :outlined="isPostingSecondary" @click="$emit('post-announce')" />
       <Button :label="t('home.member.post_discovery')" icon="pi pi-plus" severity="secondary" outlined @click="$emit('post-discovery')" />
       <Button :label="t('home.member.new_topic')" icon="pi pi-plus" severity="secondary" outlined @click="$emit('new-topic')" />
     </div>
@@ -42,7 +43,11 @@ import { MEMBER_HOME_TITLE_ID } from '../../../utils/memberHome.js'
 
 defineProps({
   /** The line under the title: empty until it is known, and when there is nothing to say. */
-  intro: { type: String, default: '' }
+  intro: { type: String, default: '' },
+  /** For a member who has told nothing about them yet. */
+  isWelcome: { type: Boolean, default: false },
+  /** While another block holds the page's main button, so that there is only one. */
+  isPostingSecondary: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['post-announce', 'post-discovery', 'new-topic'])

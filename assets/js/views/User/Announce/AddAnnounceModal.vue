@@ -176,7 +176,7 @@
 
             <div v-if="selectedLocation && typeof selectedLocation === 'object'" class="flex items-center gap-2 p-3 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
               <i class="pi pi-map-marker text-primary" />
-              <span class="text-surface-900 dark:text-surface-0">{{ selectedLocation.fullName }}</span>
+              <span class="text-surface-900 dark:text-surface-0">{{ placeName }}</span>
             </div>
 
             <Message severity="info" size="small">
@@ -267,7 +267,7 @@
                 </div>
                 <div class="flex justify-between">
                   <span class="text-surface-500 dark:text-surface-400">{{ t('profile.announce.add.summary_location') }}</span>
-                  <span class="text-surface-900 dark:text-surface-0">{{ selectedLocation?.fullName }}</span>
+                  <span class="text-surface-900 dark:text-surface-0">{{ placeName }}</span>
                 </div>
                 <div class="flex justify-between">
                   <span class="text-surface-500 dark:text-surface-400">{{ t('profile.announce.add.summary_languages') }}</span>
@@ -322,6 +322,7 @@ import Stepper from 'primevue/stepper'
 import Textarea from 'primevue/textarea'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import geocodingApi from '../../../api/geocoding.js'
 import CityAutoComplete from '../../../components/Global/CityAutoComplete.vue'
 import MusicianProfileStepContent from '../../../components/User/Announce/MusicianProfileStepContent.vue'
 import { useIsBelowMd } from '../../../composables/useIsPhone.js'
@@ -335,6 +336,7 @@ import {
   languageListLabel,
   languageOptions
 } from '../../../utils/announceLanguages.js'
+import { sameCity } from '../../../utils/cityPick.js'
 
 const props = defineProps({
   initialType: { type: String, default: null },
@@ -414,6 +416,8 @@ const selectedType = ref(null)
 const selectedInstrument = ref(null)
 const selectedStyles = ref([])
 const selectedLocation = ref(null)
+// What an announce is saved under: « ville, département, région, pays », or the city alone when nothing more is known.
+const placeName = computed(() => selectedLocation.value?.fullName ?? selectedLocation.value?.name)
 const note = ref('')
 const selectedLanguages = ref([])
 const languageChoices = computed(() => languageOptions())
@@ -448,6 +452,7 @@ watch(
   async (isVisible) => {
     if (isVisible) {
       initializeFromProps()
+      completePlaceName()
       if (isVisitor.value) return
       // Load user profile (404 means no profile, which is fine)
       try {
@@ -481,6 +486,18 @@ function initializeFromProps() {
 
   // Find the first step with missing data
   currentStep.value = getFirstMissingStep()
+}
+
+// A city taken from a profile or from a search's address comes with its short name only.
+async function completePlaceName() {
+  const location = selectedLocation.value
+  if (!location || location.fullName) return
+  try {
+    const city = sameCity(await geocodingApi.searchCities(location.name), location)
+    if (city && selectedLocation.value === location) selectedLocation.value = city
+  } catch {
+    // The short name will do.
+  }
 }
 
 function getFirstMissingStep() {
@@ -518,7 +535,7 @@ async function save() {
       type: selectedType.value,
       instrument: selectedInstrument.value,
       styles: selectedStyles.value,
-      location: selectedLocation.value,
+      location: { ...selectedLocation.value, fullName: placeName.value },
       note: note.value,
       languages: selectedLanguages.value
     })
@@ -530,7 +547,7 @@ async function save() {
     instrument: selectedInstrument.value,
     styles: selectedStyles.value,
     location: {
-      name: selectedLocation.value.fullName,
+      name: placeName.value,
       latitude: selectedLocation.value.latitude,
       longitude: selectedLocation.value.longitude
     },

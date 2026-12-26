@@ -36,7 +36,7 @@
         />
         <Select
           v-model="row.skillLevel"
-          :options="skillLevelOptions"
+          :options="levelOptions"
           optionLabel="label"
           optionValue="value"
           :placeholder="t('profile.musician.edit.level_placeholder')"
@@ -65,6 +65,7 @@ import Select from 'primevue/select'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useInstrumentStore } from '../../../../store/attribute/instrument.js'
+import { skillLevelOptions } from '../../../../utils/skillLevel.js'
 
 /** A musician's instruments with their level, one row each (#1317). The rows are edited in place. */
 defineProps({
@@ -75,10 +76,5 @@ const rows = defineModel({ type: Array, required: true })
 const { t } = useI18n()
 const instrumentStore = useInstrumentStore()
 
-const skillLevelOptions = computed(() => [
-  { value: 'beginner', label: t('profile.musician.skill_level.beginner') },
-  { value: 'intermediate', label: t('profile.musician.skill_level.intermediate') },
-  { value: 'advanced', label: t('profile.musician.skill_level.advanced') },
-  { value: 'professional', label: t('profile.musician.skill_level.professional') }
-])
+const levelOptions = computed(() => skillLevelOptions())
 </script>

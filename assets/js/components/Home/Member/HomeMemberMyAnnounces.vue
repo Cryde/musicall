@@ -26,9 +26,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import musicianAnnounceApi from '../../../api/announce/musician.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { separator } from '../../../i18n/formatLocale.js'
 import { announceHeadline } from '../../../utils/homeSearch.js'
@@ -39,17 +38,12 @@ import { announceHeadline } from '../../../utils/homeSearch.js'
  */
 const SHOWN = 2
 
+const props = defineProps({
+  announces: { type: Array, required: true }
+})
+
 const { t } = useI18n()
 const isPhone = useIsPhone()
-const announces = ref([])
 // One line on a phone, the « et N autres » after it says the rest.
-const shown = computed(() => announces.value.slice(0, isPhone.value ? 1 : SHOWN))
-
-onMounted(async () => {
-  try {
-    announces.value = (await musicianAnnounceApi.getByCurrentUser()).member
-  } catch {
-    announces.value = []
-  }
-})
+const shown = computed(() => props.announces.slice(0, isPhone.value ? 1 : SHOWN))
 </script>

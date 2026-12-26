@@ -2,7 +2,7 @@
   <HomeMemberPanel
     :title="t('home.member.messages.title')"
     :link-label="t('home.member.messages.link')"
-    :link-to="{ name: 'app_messages' }"
+    :link-to="threads.length > 0 ? { name: 'app_messages' } : null"
     :load-error="threads.length === 0 && messageStore.haveThreadsFailed ? t('home.member.messages.load_error') : null"
     @retry="messageStore.loadThreads()"
   >
