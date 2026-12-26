@@ -9,6 +9,7 @@ import { clearRequestDrafts, openRequestDraftStorage } from '../../utils/request
 import { isSafeReturnUrl } from '../../utils/returnUrl.js'
 import { grantsAdmin, grantsTester } from '../../utils/roles.js'
 import { createSessionKeeper } from '../../utils/sessionKeeper.js'
+import { hasLiveToken } from '../../utils/sessionRefresh.js'
 import { routeReturningTo } from '../../utils/unauthenticatedRedirect.js'
 import { unsentMessages } from '../../utils/unsentMessages.js'
 
@@ -51,16 +52,10 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
     try {
       await securityApi.login(login, password)
       await checkAuthInfo()
-      // Hard reload (rather than router.replace) to start from a clean Pinia
-      // state — prevents any stale data from a prior session (different user
-      // on the same browser, expired token) from surviving into the new one.
-      // `returnUrl` comes from the URL query string, so it must be validated as
-      // a same-origin relative path before redirecting (open-redirect guard).
-      if (returnUrl && isSafeReturnUrl(returnUrl)) {
-        window.location.href = returnUrl
-      } else {
-        window.location.href = router.resolve({ name: 'app_home' }).href
-      }
+      // Hard reload (rather than router.replace) to start from a clean Pinia state:
+      // prevents any stale data from a prior session (different user on the same browser,
+      // expired token) from surviving into the new one.
+      window.location.href = signedInUrl(returnUrl)
     } catch (e) {
       if (e?.response?.status === 401) {
         const data = e.response.data
@@ -77,6 +72,27 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
         ]
       }
     }
+  }
+
+  /** `returnUrl` comes from the query string: only a same-origin path is followed (open redirect). */
+  function signedInUrl(returnUrl) {
+    return isSafeReturnUrl(returnUrl) ? returnUrl : router.resolve({ name: 'app_home' }).href
+  }
+
+  /**
+   * The API answers the same whether or not confirming an email opened a session (#1616), so the
+   * cookie tells. Not checkAuthInfo(): it would load the profile into a page about to be replaced.
+   *
+   * @returns {boolean} whether they are signed in, and the page is about to be replaced
+   */
+  function enterOnceConfirmed(returnUrl) {
+    const isSignedIn = hasLiveToken()
+    if (isSignedIn) {
+      // The hard reload of login(), but replacing this page: Back would restore it, still « connexion en cours ».
+      window.location.replace(signedInUrl(returnUrl))
+    }
+
+    return isSignedIn
   }
 
   /**
@@ -173,6 +189,7 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
 
   return {
     login,
+    enterOnceConfirmed,
     checkAuthInfo,
     expireSession,
     logout,

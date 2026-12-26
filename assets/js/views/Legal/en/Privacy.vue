@@ -174,6 +174,7 @@
             <li><strong>jwt_hp</strong> and <strong>jwt_s</strong>: keep you logged in (1 hour)</li>
             <li><strong>refresh_token</strong>: renews your session without asking for your password again (30 days)</li>
             <li><strong>__Secure-mercure_access_token</strong>: receives notifications in real time (1 hour)</li>
+            <li><strong>__Host-email_confirmation</strong>: logs you in when you confirm your email address from the same browser (7 days, deleted once the session is open)</li>
             <li><strong>PHPSESSID</strong>: technical server session (for the length of your visit)</li>
             <li><strong>is_dark_mode</strong>: remembers the light or dark theme you chose (1 year)</li>
           </ul>
@@ -247,5 +248,5 @@ import { useTitle } from '@vueuse/core'
 
 useTitle('Privacy policy - MusicAll')
 
-const lastUpdate = '14 November 2026'
+const lastUpdate = '26 December 2026'
 </script>
