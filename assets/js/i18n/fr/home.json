@@ -158,6 +158,7 @@
   },
   "member": {
     "title": "Accueil",
+    "welcome": "Bienvenue !",
     "intro_search": "Trouve les musiciens et les groupes qui te correspondent.",
     "post_announce": "Poster une annonce",
     "post_discovery": "Poster une découverte",
@@ -178,7 +179,6 @@
     "activity": {
       "title": "Activité",
       "link": "Toutes les notifications",
-      "empty": "Rien de neuf pour le moment.",
       "load_error": "Impossible de charger tes notifications."
     },
     "messages": {
@@ -186,7 +186,7 @@
       "link": "Tous les messages",
       "unread_count": "{count} non lu | {count} non lus",
       "unread": "Non lu",
-      "empty": "Pas encore de conversation.",
+      "empty": "Réponds à une annonce pour lancer la discussion.",
       "load_error": "Impossible de charger tes messages.",
       "fallback_name": "Conversation"
     },
@@ -196,13 +196,6 @@
       "meta": "{forum} · {count} réponse | {forum} · {count} réponses",
       "empty": "Le forum est encore calme.",
       "load_error": "Impossible de charger les sujets du forum."
-    },
-    "teacher": {
-      "title": "Professeurs",
-      "intro": "Cherche un prof par instrument et par ville.",
-      "find_teacher": "Trouver un prof",
-      "view_profile": "Voir mon profil prof",
-      "create_profile": "Créer mon profil prof"
     },
     "discoveries": {
       "title": "Découvertes",
@@ -222,6 +215,30 @@
       "create": "Créer son espace",
       "discover": "Découvrir"
     },
+    "start": {
+      "title_instrument": "De quel instrument joues-tu ?",
+      "title_city": "Où joues-tu ?",
+      "promise": "Tu verras d'abord les groupes qui te cherchent près de chez toi.",
+      "promise_near": "Tu verras d'abord les groupes qui te cherchent près {city}.",
+      "instrument": "Instrument",
+      "instrument_placeholder": "Choisis ton instrument",
+      "instrument_missing": "Choisis ton instrument.",
+      "instruments_load_error": "Impossible de charger les instruments.",
+      "level": "Niveau",
+      "level_placeholder": "Ton niveau",
+      "level_missing": "Choisis ton niveau.",
+      "city": "Ville",
+      "city_placeholder": "Ta ville",
+      "submit": "Voir les groupes",
+      "save_failed": "Impossible d'enregistrer, réessaie.",
+      "kept": "Affiché sur ton profil, toujours modifiable.",
+      "skip": "Je cherche plutôt un musicien"
+    },
+    "city_field": {
+      "missing": "Indique ta ville.",
+      "not_found": "Ville introuvable. Choisis-en une dans la liste.",
+      "lookup_failed": "La recherche de ville ne répond pas. Réessaie."
+    },
     "city_prompt": {
       "label": "Où joues-tu ?",
       "intro": "Indique ta ville pour voir d'abord les annonces près de chez toi.",
@@ -236,6 +253,9 @@
       "title_near": "Annonces près de chez toi",
       "title_latest": "Dernières annonces",
       "none_nearby": "Pas encore d'annonce à moins de {km} km {city}",
+      "offer": "Poste la tienne : un groupe qui cherche un {instrument} pourra t'écrire. Ton instrument et ta ville sont déjà remplis.",
+      "further": "Plus loin",
+      "just_saved": "C'est enregistré. Écris au premier groupe qui te plaît.",
       "criteria_aria_label": "Groupes cherchant : {instrument}. Modifier mon profil musicien",
       "criteria": "Groupes cherchant : {instrument} · Modifier",
       "city_aria_label": "Autour de {city}. Changer de ville",

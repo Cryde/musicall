@@ -1,10 +1,10 @@
 <template>
-  <section class="flex flex-col gap-3 sm:gap-5" aria-labelledby="home-member-announces-title">
+  <section class="flex flex-col gap-3 sm:gap-5" :aria-labelledby="MEMBER_ANNOUNCES_TITLE_ID">
     <!-- On a phone the header becomes a grid: the title and its link on the first line, the filters on
          a second line that scrolls sideways. From sm the filters' wrapper dissolves back into the row. -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-y-2">
       <div class="flex flex-wrap items-center gap-3 max-sm:contents">
-        <h2 id="home-member-announces-title" tabindex="-1" class="m-0 text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1">
+        <h2 :id="MEMBER_ANNOUNCES_TITLE_ID" tabindex="-1" class="m-0 outline-none text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1">
           {{ title }}
         </h2>
         <div
@@ -24,7 +24,7 @@
             type="button"
             :class="[CHIP, 'cursor-pointer']"
             :aria-label="t('home.member.announces.city_aria_label', { city: city.name })"
-            @click="isChangingCity = true"
+            @click="changeCity"
           >
             <i class="pi pi-map-marker text-xs" aria-hidden="true" />
             {{ t('home.member.announces.city', { city: city.name }) }}
@@ -41,12 +41,14 @@
       v-if="asksCity"
       :current-city="isChangingCity ? city : null"
       :cancellable="isChangingCity"
-      @saved="handleCitySaved"
+      :is-saving="memberProfile.isSaving"
+      :save-failed="hasCityFailed"
+      @answer="saveCity"
       @cancel="isChangingCity = false"
     />
 
     <i18n-t
-      v-if="hasAnswered && !criteria"
+      v-if="!forSearch && hasAnswered && !criteria"
       keypath="home.member.announces.profile_nudge"
       tag="p"
       class="m-0 text-surface-700 dark:text-surface-300"
@@ -56,16 +58,33 @@
       </template>
     </i18n-t>
 
-    <p v-if="isNobodyNearby" class="m-0 font-semibold text-surface-900 dark:text-surface-0">
+    <template v-if="offersToPost">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-5">
+        <div class="flex flex-col gap-1">
+          <p class="m-0 font-semibold text-surface-900 dark:text-surface-0">{{ noAnnounceNearbyText(city.name) }}</p>
+          <p class="m-0 text-sm text-surface-700 dark:text-surface-300">
+            {{ t('home.member.announces.offer', { instrument: criteria.instrumentName.toLocaleLowerCase() }) }}
+          </p>
+        </div>
+        <Button :label="t('home.member.post_announce')" icon="pi pi-plus" severity="info" class="shrink-0" @click="$emit('post-announce')" />
+      </div>
+      <h3 v-if="announces.length > 0" class="m-0 text-base sm:text-lg font-semibold text-surface-900 dark:text-surface-0">
+        {{ t('home.member.announces.further') }}
+      </h3>
+    </template>
+    <p v-else-if="isNobodyNearby" class="m-0 font-semibold text-surface-900 dark:text-surface-0">
       {{ noAnnounceNearbyText(city.name) }}
     </p>
+    <p v-else-if="hasJustSaved && hasAnswered && announces.length > 0" role="status" class="m-0 text-surface-900 dark:text-surface-0">
+      <i class="pi pi-check-circle mr-2 text-teal-700 dark:text-teal-300" aria-hidden="true" />{{ t('home.member.announces.just_saved') }}
+    </p>
 
-    <HomeLoadError v-if="results.failed" :message="t('home.announces.load_error')" heading-id="home-member-announces-title" @retry="results.read()" />
+    <HomeLoadError v-if="hasFailed" :message="t('home.announces.load_error')" :heading-id="MEMBER_ANNOUNCES_TITLE_ID" @retry="retry" />
 
     <!-- A phone gets lines rather than cards, as on the visitor's homepage. -->
     <HomePhoneList
-      v-else-if="isPhone"
-      :is-loading="results.isLoading"
+      v-else-if="isPhone && isListShown"
+      :is-loading="isLoading"
       :is-empty="announces.length === 0"
       :placeholders="phoneCount"
       :empty-text="t('home.member.announces.empty')"
@@ -75,8 +94,8 @@
       </li>
     </HomePhoneList>
 
-    <div v-else :class="['grid grid-cols-1 md:grid-cols-2 gap-4', columns === 3 && 'lg:grid-cols-3']" :aria-busy="results.isLoading">
-      <template v-if="results.isLoading">
+    <div v-else-if="isListShown" :class="['grid grid-cols-1 md:grid-cols-2 gap-4', columns === 3 && 'lg:grid-cols-3']" :aria-busy="isLoading">
+      <template v-if="isLoading">
         <AnnounceCardSkeleton v-for="i in limit" :key="i" />
       </template>
       <template v-else-if="announces.length > 0">
@@ -95,25 +114,23 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import Button from 'primevue/button'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import musicianAnnounceApi from '../../../api/announce/musician.js'
 import searchApi from '../../../api/search/musician.js'
-import musicianProfileApi from '../../../api/user/musicianProfile.js'
-import profileApi from '../../../api/user/profile.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { useResource } from '../../../composables/useResource.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { areAllFar } from '../../../utils/announceDistance.js'
 import { LOOKING_FOR_BAND, musicianSearchRoute } from '../../../utils/homeSearch.js'
+import { focusWhenLost } from '../../../utils/lostFocus.js'
 import {
-  announceCriteriaFor,
   announcesToShow,
+  MEMBER_ANNOUNCES_TITLE_ID,
   memberAnnouncesTitle
 } from '../../../utils/memberHome.js'
 import { noAnnounceNearbyText } from '../../../utils/nobodyNearby.js'
-import { nullWhenMissing } from '../../../utils/nullWhenMissing.js'
-import { profileCity } from '../../../utils/profileLocation.js'
 import AnnounceCardSkeleton from '../../Skeleton/AnnounceCardSkeleton.vue'
 import HomeAnnounceCard from '../HomeAnnounceCard.vue'
 import HomeAnnounceRow from '../HomeAnnounceRow.vue'
@@ -123,8 +140,8 @@ import HomeMemberCityPrompt from './HomeMemberCityPrompt.vue'
 
 /**
  * « Annonces pour toi » (#1078): the bands looking for the member's instrument, the nearest first
- * when their profile has a city, which the block asks for otherwise (#1079). Without an instrument,
- * every announce near that city, or the latest ones, and a nudge to fill in a musician profile.
+ * when their profile has a city. Without an instrument, every announce near that city, or the latest
+ * ones. What is missing is asked for here (#1079), unless the page does it above (`forSearch`).
  */
 const CHIP =
   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-100 dark:bg-primary-400/15 px-3 py-1 text-sm text-primary-800 dark:text-primary-200 hover:underline'
@@ -133,30 +150,69 @@ const CHIP =
 const PHONE_ANNOUNCES = 5
 
 const props = defineProps({
+  /** The page's `useMemberProfile()`. */
+  memberProfile: { type: Object, required: true },
+  /**
+   * For a member without a band (#1608): the page asks for their instrument and city itself, and with
+   * nobody nearby the block offers to post an ad of their own.
+   */
+  forSearch: { type: Boolean, default: false },
+  /** Whether they already have an ad out for this instrument, null while that is not known. */
+  hasPosted: { type: Boolean, default: null },
+  /** Whether they just answered the page's questions, which these ads are the answer to. */
+  hasJustSaved: { type: Boolean, default: false },
   /** Three next to the band, more when the search is what the page is about. */
   limit: { type: Number, default: 3 },
   /** Per row on a wide screen: two when the block shares its row with the messages. */
   columns: { type: Number, default: 3 }
 })
 
-defineEmits(['contact-announce'])
+const emit = defineEmits(['contact-announce', 'post-announce', 'offer'])
 
 const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
 const isPhone = useIsPhone()
 
-const criteria = ref(null)
-const city = ref(null)
+const criteria = computed(() => props.memberProfile.data?.criteria ?? null)
+const city = computed(() => props.memberProfile.data?.city ?? null)
 const isChangingCity = ref(false)
-const results = useResource(loadAnnounces)
+const hasCityFailed = ref(false)
+
+const results = useResource(
+  () => (criteria.value || city.value ? loadMatching() : loadLatest()),
+  // Not before the profile, which says what to search for.
+  { enabled: () => props.memberProfile.data !== null }
+)
+watch(
+  () => props.memberProfile.data,
+  (profile, previous) => {
+    // The first one is what `enabled` waits for.
+    if (profile && previous) results.read()
+  }
+)
+
+const isLoading = computed(() => props.memberProfile.isLoading || results.isLoading)
+const hasFailed = computed(() => props.memberProfile.failed || results.failed)
 const announces = computed(() => results.data ?? [])
 // A failure asks nothing: the member may well have a city and an instrument.
-const hasAnswered = computed(() => !results.isLoading && !results.failed)
+const hasAnswered = computed(() => !isLoading.value && !hasFailed.value)
 // Never while the list loads: two cities saved in a row would answer in any order.
 const asksCity = computed(() =>
-  isChangingCity.value ? !results.isLoading : hasAnswered.value && !city.value
+  isChangingCity.value ? !isLoading.value : !props.forSearch && hasAnswered.value && !city.value
 )
 const isNobodyNearby = computed(() => areAllFar(announces.value))
+const offersToPost = computed(
+  () =>
+    props.forSearch &&
+    hasAnswered.value &&
+    criteria.value !== null &&
+    city.value !== null &&
+    (isNobodyNearby.value || announces.value.length === 0) &&
+    props.hasPosted === false
+)
+watch(offersToPost, (isOffering) => emit('offer', isOffering), { immediate: true })
+// The offer already says there is nothing, when there is nothing at all.
+const isListShown = computed(() => !offersToPost.value || announces.value.length > 0)
 
 const title = computed(() =>
   memberAnnouncesTitle({
@@ -190,21 +246,23 @@ const allAnnouncesRoute = computed(() => {
   }
 })
 
-async function loadAnnounces() {
-  const [musicianProfile, profile] = await Promise.all([
-    // None yet for a member who never filled it in.
-    nullWhenMissing(musicianProfileApi.getMyMusicianProfile()),
-    profileApi.getMyProfile()
-  ])
-  criteria.value = announceCriteriaFor(musicianProfile)
-  city.value = profileCity(profile)
-  return criteria.value || city.value ? loadMatching() : loadLatest()
+function retry() {
+  return props.memberProfile.failed ? props.memberProfile.read() : results.read()
 }
 
-function handleCitySaved(savedCity) {
-  city.value = savedCity
+function changeCity() {
+  hasCityFailed.value = false
+  isChangingCity.value = true
+}
+
+async function saveCity(pickedCity) {
+  hasCityFailed.value = false
+  if (!(await props.memberProfile.save({ city: pickedCity }))) {
+    hasCityFailed.value = true
+    return
+  }
   isChangingCity.value = false
-  return results.read()
+  await focusWhenLost(MEMBER_ANNOUNCES_TITLE_ID)
 }
 
 // Every kind of announce near the member when their musician profile names no instrument.

@@ -101,7 +101,7 @@
         <Select
           v-model="simplifiedSkillLevel"
           aria-labelledby="announce-profile-skill-level"
-          :options="skillLevelOptions"
+          :options="levelOptions"
           optionLabel="label"
           optionValue="value"
           :placeholder="t('profile.announce.profile_step.skill_level_placeholder')"
@@ -186,7 +186,7 @@
               />
               <Select
                 v-model="instrument.skillLevel"
-                :options="skillLevelOptions"
+                :options="levelOptions"
                 optionLabel="label"
                 optionValue="value"
                 :placeholder="t('profile.announce.profile_step.level_placeholder')"
@@ -264,6 +264,7 @@ import { useI18n } from 'vue-i18n'
 import { useInstrumentStore } from '../../../store/attribute/instrument.js'
 import { useStyleStore } from '../../../store/attribute/style.js'
 import { useMusicianProfileStore } from '../../../store/user/musicianProfile.js'
+import { skillLevelOptions } from '../../../utils/skillLevel.js'
 
 const props = defineProps({
   announcementType: {
@@ -321,12 +322,7 @@ const availabilityOptions = computed(() => [
   { value: 'not_available', label: t('profile.musician.availability.not_available') }
 ])
 
-const skillLevelOptions = computed(() => [
-  { value: 'beginner', label: t('profile.musician.skill_level.beginner') },
-  { value: 'intermediate', label: t('profile.musician.skill_level.intermediate') },
-  { value: 'advanced', label: t('profile.musician.skill_level.advanced') },
-  { value: 'professional', label: t('profile.musician.skill_level.professional') }
-])
+const levelOptions = computed(() => skillLevelOptions())
 
 const messages = computed(() => {
   if (props.announcementType === 'band') {
@@ -356,7 +352,7 @@ function getAvailabilityLabel(value) {
 }
 
 function getSkillLevelLabel(value) {
-  const option = skillLevelOptions.value.find((o) => o.value === value)
+  const option = levelOptions.value.find((o) => o.value === value)
   return option?.label || value
 }
 

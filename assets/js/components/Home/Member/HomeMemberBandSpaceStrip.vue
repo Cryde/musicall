@@ -1,15 +1,17 @@
 <template>
+  <!-- On a phone one tappable line to the create dialog, instead of two buttons. -->
   <section
-    class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-4 sm:p-5"
+    v-if="isPhone"
+    class="rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-4"
     aria-labelledby="home-member-band-strip-title"
   >
-    <!-- On a phone the whole strip is one tappable line to the create dialog, instead of two buttons. -->
-    <component
-      :is="isPhone ? RouterLink : 'div'"
-      v-bind="isPhone ? { to: { name: 'app_band_index' }, 'aria-labelledby': 'home-member-band-strip-title', onClick: openCreateDialogOnFollow } : {}"
+    <router-link
+      :to="{ name: 'app_band_index' }"
+      aria-labelledby="home-member-band-strip-title"
       class="flex items-center gap-3.5"
+      @click="openCreateDialogOnFollow"
     >
-      <span class="size-8 sm:size-10 shrink-0 rounded-lg sm:rounded-xl bg-primary-600 dark:bg-primary-400" aria-hidden="true" />
+      <span class="size-8 shrink-0 rounded-lg bg-primary-600 dark:bg-primary-400" aria-hidden="true" />
       <div class="flex flex-col gap-0.5">
         <h2 id="home-member-band-strip-title" class="m-0 text-base font-semibold text-surface-900 dark:text-surface-0">
           {{ t('home.member.band_space_strip.title') }}
@@ -18,9 +20,14 @@
           {{ t('home.member.band_space_strip.intro') }}
         </p>
       </div>
-      <i v-if="isPhone" class="pi pi-chevron-right ml-auto text-xs text-surface-500 dark:text-surface-400" aria-hidden="true" />
-    </component>
-    <div v-if="!isPhone" class="flex flex-wrap gap-2 shrink-0">
+      <i class="pi pi-chevron-right ml-auto text-xs text-surface-500 dark:text-surface-400" aria-hidden="true" />
+    </router-link>
+  </section>
+  <HomeMemberPanel v-else :title="t('home.member.band_space_strip.title')">
+    <p class="m-0 -mt-3 text-sm text-surface-600 dark:text-surface-300">
+      {{ t('home.member.band_space_strip.intro') }}
+    </p>
+    <div class="flex flex-wrap gap-2">
       <Button
         as="router-link"
         :to="{ name: 'app_band_index' }"
@@ -38,17 +45,20 @@
         size="small"
       />
     </div>
-  </section>
+  </HomeMemberPanel>
 </template>
 
 <script setup>
 import Button from 'primevue/button'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { useBandSpaceCreateLink } from '../../../composables/useStartBandSpaceCreate.js'
+import HomeMemberPanel from './HomeMemberPanel.vue'
 
-/** The Band Space for a member who has none yet (#1078): one line, rather than a big empty card. */
+/**
+ * The Band Space for a member who has none yet (#1078): a panel beside the ads, and one line at the end
+ * of the page on a phone, where the page places it (#1608).
+ */
 const { t } = useI18n()
 const isPhone = useIsPhone()
 const openCreateDialogOnFollow = useBandSpaceCreateLink()
