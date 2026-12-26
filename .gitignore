@@ -28,6 +28,9 @@ hosts.yml
 /public/band_space_files/
 /public/message_files/
 
+# The list of API routes the web app reads, written by `fos:js-routing:dump` on each deploy
+/public/js/
+
 # alphaTab's music font and the GeneralUser SoundFont split per instrument, written by `vite build`
 /public/alphatab/
 
