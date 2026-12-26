@@ -3,6 +3,8 @@
     v-model:visible="visibleModel"
     modal
     :header="t('forum.add_topic.title')"
+    :closable="!isSending"
+    :close-on-escape="!isSending"
     :style="{ width: '50rem' }"
     :breakpoints="{ '1199px': '75vw', '575px': '90vw' }"
   >
@@ -50,8 +52,8 @@
           <label class="font-medium">{{ t('forum.add_topic.message_label') }}</label>
           <MessageEditor
             ref="editorRef"
-            :previous-content="initialMessage"
-            :is-restored-draft="initialMessage !== ''"
+            :previous-content="startingMessage"
+            :is-restored-draft="startingMessage !== ''"
             @content-update="handleContentUpdate"
             @sign-in-required="emitSignInRequired('image')"
           />
@@ -75,7 +77,8 @@
           v-if="!isSent"
           :label="t('forum.common.cancel')"
           severity="secondary"
-          @click="visibleModel = false"
+          :disabled="isSending"
+          @click="forgetAndClose"
         />
         <Button
           v-if="isSent"
@@ -114,6 +117,7 @@ import { useI18n } from 'vue-i18n'
 import { useForumStore } from '../../store/forum/forum.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { forumPickerGroups } from '../../utils/forumPicker.js'
+import { unsentTopics } from '../../utils/unsentDrafts.js'
 import MessageEditor from './MessageEditor.vue'
 
 const MIN_TITLE_LENGTH = 5
@@ -149,6 +153,8 @@ const userSecurityStore = useUserSecurityStore()
 const toast = useToast()
 
 const title = ref('')
+// What the editor opens on.
+const startingMessage = ref('')
 const contentHtml = ref('')
 const contentText = ref('')
 const isSending = ref(false)
@@ -174,6 +180,23 @@ const canSubmit = computed(() => {
     contentText.value.trim().length >= MIN_MESSAGE_LENGTH
   )
 })
+
+const unsentKey = computed(() => [props.forumSlug])
+
+// Kept as it is typed rather than on closing: some pages unmount the dialog at once, with no closing event.
+watch([pickedForumSlug, title, contentHtml], () => {
+  if (!visibleModel.value || isSent.value) return
+  unsentTopics.keep(unsentKey.value, {
+    forumSlug: pickedForumSlug.value,
+    title: title.value,
+    html: contentHtml.value
+  })
+})
+
+function forgetAndClose() {
+  unsentTopics.forget(unsentKey.value)
+  visibleModel.value = false
+}
 
 function handleContentUpdate({ html, text }) {
   contentHtml.value = html
@@ -201,6 +224,7 @@ async function handleSubmit() {
     })
     trackUmamiEvent('forum-topic-create', { forum: targetForumSlug.value })
     createdTopic.value = topic
+    unsentTopics.forget(unsentKey.value)
     isSent.value = true
     emit('created', topic)
   } catch (error) {
@@ -237,11 +261,15 @@ watch(
   visibleModel,
   (newValue) => {
     if (newValue) {
-      title.value = props.initialTitle
+      const unsent = unsentTopics.read(unsentKey.value)
+      pickedForumSlug.value = unsent?.forumSlug ?? null
+      title.value = unsent?.title ?? props.initialTitle
+      startingMessage.value = unsent?.html ?? props.initialMessage
       return
     }
     pickedForumSlug.value = null
     title.value = ''
+    startingMessage.value = ''
     contentHtml.value = ''
     contentText.value = ''
     isSent.value = false

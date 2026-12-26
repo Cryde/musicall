@@ -16,7 +16,7 @@
           class="flex items-start justify-between gap-3 py-3 rounded-md hover:bg-surface-50 dark:hover:bg-surface-800/60"
         >
           <span class="flex flex-col gap-0.5 min-w-0">
-            <span class="text-sm font-semibold truncate text-surface-900 dark:text-surface-0">{{ topic.title }}</span>
+            <span class="text-sm font-semibold line-clamp-2 [overflow-wrap:anywhere] text-surface-900 dark:text-surface-0">{{ topic.title }}</span>
             <span class="text-sm text-surface-600 dark:text-surface-300">
               {{ t('home.member.forum.meta', { forum: topic.forum_title }, topic.replies) }}
             </span>

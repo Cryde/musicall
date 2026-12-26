@@ -38,6 +38,7 @@
           :options="instrumentStore.instruments"
           option-label="musician_name"
           filter
+          :filter-placeholder="t('home.search_form.instrument_filter')"
           show-clear
           :placeholder="t('home.search_form.instrument_placeholder')"
           aria-labelledby="home-search-instrument"

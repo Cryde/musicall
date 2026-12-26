@@ -25,6 +25,7 @@
             :options="instrumentStore.instruments"
             option-label="musician_name"
             filter
+            :filter-placeholder="t('home.search_form.instrument_filter')"
             :label-id="INSTRUMENT_ID"
             aria-labelledby="home-start-instrument-label"
             :placeholder="t('home.member.start.instrument_placeholder')"

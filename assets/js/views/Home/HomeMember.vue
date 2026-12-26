@@ -121,6 +121,7 @@ import HomeMemberStart from '../../components/Home/Member/HomeMemberStart.vue'
 import AddDiscoverModal from '../../components/Publication/AddDiscoverModal.vue'
 import { useAnnounceDraftResumer } from '../../composables/useAnnounceDraft.js'
 import { useContactDraftResumer } from '../../composables/useContactDraft.js'
+import { useFocusReturn } from '../../composables/useFocusReturn.js'
 import { useIsPhone } from '../../composables/useIsPhone.js'
 import { useMemberLayout } from '../../composables/useMemberLayout.js'
 import { useMemberProfile } from '../../composables/useMemberProfile.js'
@@ -223,6 +224,10 @@ const showTopicModal = ref(false)
 const showMessageModal = ref(false)
 const contactedAnnounce = ref(null)
 const initialMessage = ref('')
+useFocusReturn(
+  () => showAnnounceModal.value || showTopicModal.value || showMessageModal.value,
+  MEMBER_HOME_TITLE_ID
+)
 // Bumped to reload a block after the member posted to it.
 const announcesKey = ref(0)
 const discoveriesKey = ref(0)

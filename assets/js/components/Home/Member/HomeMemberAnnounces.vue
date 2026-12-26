@@ -4,12 +4,12 @@
          a second line that scrolls sideways. From sm the filters' wrapper dissolves back into the row. -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-y-2">
       <div class="flex flex-wrap items-center gap-3 max-sm:contents">
-        <h2 :id="MEMBER_ANNOUNCES_TITLE_ID" tabindex="-1" class="m-0 outline-none text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1">
+        <h2 :id="MEMBER_ANNOUNCES_TITLE_ID" tabindex="-1" :class="['m-0 outline-none text-[17px] sm:text-2xl font-semibold text-surface-900 dark:text-surface-0 max-sm:col-start-1 max-sm:row-start-1', !isTitleKnown && 'opacity-0']">
           {{ title }}
         </h2>
         <div
           v-if="criteria || (city && !isChangingCity)"
-          class="flex items-center gap-3 sm:contents max-sm:col-span-2 max-sm:row-start-2 max-sm:-mx-6 max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-6 max-sm:py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          class="flex items-center gap-3 sm:contents max-sm:col-span-2 max-sm:row-start-2 max-sm:-mx-6 max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-6 max-sm:-my-1 max-sm:py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <router-link
             v-if="criteria"
@@ -17,22 +17,23 @@
             :class="CHIP"
             :aria-label="t('home.member.announces.criteria_aria_label', { instrument: criteria.instrumentName })"
           >
-            {{ t('home.member.announces.criteria', { instrument: criteria.instrumentName }) }}
+            {{ isPhone ? t('home.member.announces.criteria_short', { instrument: criteria.instrumentName }) : t('home.member.announces.criteria', { instrument: criteria.instrumentName }) }}
           </router-link>
           <button
             v-if="city && !isChangingCity"
+            :id="CITY_CHIP_ID"
             type="button"
             :class="[CHIP, 'cursor-pointer']"
             :aria-label="t('home.member.announces.city_aria_label', { city: city.name })"
             @click="changeCity"
           >
             <i class="pi pi-map-marker text-xs" aria-hidden="true" />
-            {{ t('home.member.announces.city', { city: city.name }) }}
+            {{ isPhone ? t('home.member.announces.city_short', { city: city.name }) : t('home.member.announces.city', { city: city.name }) }}
           </button>
         </div>
       </div>
-      <router-link :to="allAnnouncesRoute" class="inline-flex shrink-0 items-center gap-1.5 font-semibold text-primary hover:underline max-sm:col-start-2 max-sm:row-start-1 max-sm:text-sm">
-        {{ t('home.member.announces.see_all') }}
+      <router-link :to="allAnnouncesRoute" :class="['inline-flex shrink-0 items-center gap-1.5 font-semibold text-primary hover:underline max-sm:col-start-2 max-sm:row-start-1 max-sm:-my-3 max-sm:min-h-11 max-sm:text-sm', !isTitleKnown && 'invisible']">
+        {{ criteria || city ? t('home.member.announces.see_more') : t('home.member.announces.see_all') }}
         <i class="pi pi-arrow-right text-sm max-sm:text-xs" aria-hidden="true" />
       </router-link>
     </div>
@@ -44,7 +45,7 @@
       :is-saving="memberProfile.isSaving"
       :save-failed="hasCityFailed"
       @answer="saveCity"
-      @cancel="isChangingCity = false"
+      @cancel="keepCity"
     />
 
     <i18n-t
@@ -58,26 +59,25 @@
       </template>
     </i18n-t>
 
-    <template v-if="offersToPost">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-5">
-        <div class="flex flex-col gap-1">
-          <p class="m-0 font-semibold text-surface-900 dark:text-surface-0">{{ noAnnounceNearbyText(city.name) }}</p>
-          <p class="m-0 text-sm text-surface-700 dark:text-surface-300">
-            {{ t('home.member.announces.offer', { instrument: criteria.instrumentName.toLocaleLowerCase() }) }}
-          </p>
-        </div>
-        <Button :label="t('home.member.post_announce')" icon="pi pi-plus" severity="info" class="shrink-0" @click="$emit('post-announce')" />
+    <div v-if="offersToPost" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-5">
+      <div class="flex flex-col gap-1">
+        <p class="m-0 font-semibold text-surface-900 dark:text-surface-0">{{ noAnnounceNearbyText(city.name) }}</p>
+        <p class="m-0 text-sm text-surface-700 dark:text-surface-300">
+          {{ t('home.member.announces.offer', { instrument: criteria.instrumentName.toLocaleLowerCase() }) }}
+        </p>
       </div>
-      <h3 v-if="announces.length > 0" class="m-0 text-base sm:text-lg font-semibold text-surface-900 dark:text-surface-0">
-        {{ t('home.member.announces.further') }}
-      </h3>
-    </template>
-    <p v-else-if="isNobodyNearby" class="m-0 font-semibold text-surface-900 dark:text-surface-0">
+      <Button :label="t('home.member.post_announce')" icon="pi pi-plus" severity="info" class="shrink-0" @click="$emit('post-announce')" />
+    </div>
+    <p v-else-if="isNobodyNearby" class="m-0 text-surface-900 dark:text-surface-0">
       {{ noAnnounceNearbyText(city.name) }}
     </p>
     <p v-else-if="hasJustSaved && hasAnswered && announces.length > 0" role="status" class="m-0 text-surface-900 dark:text-surface-0">
       <i class="pi pi-check-circle mr-2 text-teal-700 dark:text-teal-300" aria-hidden="true" />{{ t('home.member.announces.just_saved') }}
     </p>
+
+    <h3 v-if="isNobodyNearby" class="m-0 text-base sm:text-lg font-semibold text-surface-900 dark:text-surface-0">
+      {{ t('home.member.announces.further') }}
+    </h3>
 
     <HomeLoadError v-if="hasFailed" :message="t('home.announces.load_error')" :heading-id="MEMBER_ANNOUNCES_TITLE_ID" @retry="retry" />
 
@@ -143,8 +143,10 @@ import HomeMemberCityPrompt from './HomeMemberCityPrompt.vue'
  * when their profile has a city. Without an instrument, every announce near that city, or the latest
  * ones. What is missing is asked for here (#1079), unless the page does it above (`forSearch`).
  */
+const CITY_CHIP_ID = 'home-member-city-chip'
+// The part outside the chip only widens what a finger can press.
 const CHIP =
-  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-100 dark:bg-primary-400/15 px-3 py-1 text-sm text-primary-800 dark:text-primary-200 hover:underline'
+  'relative after:absolute after:inset-x-0 after:-inset-y-2 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-100 dark:bg-primary-400/15 px-3 py-1 text-sm text-primary-800 dark:text-primary-200 hover:underline'
 
 // Five lines at most on a phone, where the search layout's six cards were two screens tall.
 const PHONE_ANNOUNCES = 5
@@ -214,6 +216,9 @@ watch(offersToPost, (isOffering) => emit('offer', isOffering), { immediate: true
 // The offer already says there is nothing, when there is nothing at all.
 const isListShown = computed(() => !offersToPost.value || announces.value.length > 0)
 
+// Until the profile says what the ads are searched on, the title and its link could only change at once. The title is
+// transparent rather than hidden, as it takes the focus on a retry.
+const isTitleKnown = computed(() => props.memberProfile.data !== null || hasFailed.value)
 const title = computed(() =>
   memberAnnouncesTitle({
     criteria: criteria.value,
@@ -253,6 +258,11 @@ function retry() {
 function changeCity() {
   hasCityFailed.value = false
   isChangingCity.value = true
+}
+
+async function keepCity() {
+  isChangingCity.value = false
+  await focusWhenLost(CITY_CHIP_ID)
 }
 
 async function saveCity(pickedCity) {

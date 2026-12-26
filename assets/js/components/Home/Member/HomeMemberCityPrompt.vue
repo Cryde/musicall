@@ -36,7 +36,7 @@
 
 <script setup>
 import Button from 'primevue/button'
-import { nextTick, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRequiredCity } from '../../../composables/useRequiredCity.js'
 import CityAutoComplete from '../../Global/CityAutoComplete.vue'
@@ -60,6 +60,15 @@ const { t } = useI18n()
 const { city, cityField, cityError, resolveCity } = useRequiredCity(props.currentCity)
 const isChecking = ref(false)
 
+// Only when the member asked to change it: the page's own question must not take the focus as it loads.
+onMounted(() => {
+  if (props.cancellable) focusCity()
+})
+
+function focusCity() {
+  document.getElementById(CITY_ID)?.focus()
+}
+
 async function submit() {
   if (isChecking.value || props.isSaving) return
 
@@ -71,7 +80,7 @@ async function submit() {
     emit('answer', pickedCity)
   } else if (cityError.value) {
     await nextTick()
-    document.getElementById(CITY_ID)?.focus()
+    focusCity()
   }
 }
 </script>

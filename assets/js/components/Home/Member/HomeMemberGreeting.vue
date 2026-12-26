@@ -12,6 +12,7 @@
     <!-- On a phone the three actions wait behind one button, beside the title rather than three rows below it. -->
     <template v-if="isPhone">
       <Button
+        ref="publishButton"
         :label="t('home.member.publish')"
         icon="pi pi-plus"
         :severity="isPostingSecondary ? 'secondary' : 'info'"
@@ -19,16 +20,16 @@
         size="small"
         aria-haspopup="menu"
         :aria-expanded="isPublishMenuOpen"
-        class="shrink-0"
+        :class="['min-h-10 shrink-0', isPostingSecondary && VISIBLE_BORDER]"
         @click="publishMenu.toggle($event)"
       />
       <!-- PrimeVue's popup does not tell its button whether it is open, so the state is kept here. -->
-      <Menu ref="publishMenu" :model="publishItems" popup @show="isPublishMenuOpen = true" @hide="isPublishMenuOpen = false" />
+      <Menu ref="publishMenu" :model="publishItems" popup :pt="PHONE_MENU_PT" @show="isPublishMenuOpen = true" @hide="isPublishMenuOpen = false" />
     </template>
     <div v-else class="flex flex-wrap gap-2.5 lg:col-start-2 lg:row-start-1">
-      <Button :label="t('home.member.post_announce')" icon="pi pi-plus" :severity="isPostingSecondary ? 'secondary' : 'info'" :outlined="isPostingSecondary" @click="$emit('post-announce')" />
-      <Button :label="t('home.member.post_discovery')" icon="pi pi-plus" severity="secondary" outlined @click="$emit('post-discovery')" />
-      <Button :label="t('home.member.new_topic')" icon="pi pi-plus" severity="secondary" outlined @click="$emit('new-topic')" />
+      <Button :label="t('home.member.post_announce')" icon="pi pi-plus" :severity="isPostingSecondary ? 'secondary' : 'info'" :outlined="isPostingSecondary" :class="isPostingSecondary && VISIBLE_BORDER" @click="$emit('post-announce')" />
+      <Button :label="t('home.member.post_discovery')" icon="pi pi-plus" severity="secondary" outlined :class="VISIBLE_BORDER" @click="$emit('post-discovery')" />
+      <Button :label="t('home.member.new_topic')" icon="pi pi-plus" severity="secondary" outlined :class="VISIBLE_BORDER" @click="$emit('new-topic')" />
     </div>
   </section>
 </template>
@@ -39,7 +40,10 @@ import Menu from 'primevue/menu'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
-import { MEMBER_HOME_TITLE_ID } from '../../../utils/memberHome.js'
+import { MEMBER_HOME_TITLE_ID, PHONE_MENU_PT } from '../../../utils/memberHome.js'
+
+// The theme's border is the grey of the page behind these buttons, which left them without one.
+const VISIBLE_BORDER = '!border-surface-400 dark:!border-surface-500'
 
 defineProps({
   /** The line under the title: empty until it is known, and when there is nothing to say. */
@@ -55,23 +59,29 @@ const emit = defineEmits(['post-announce', 'post-discovery', 'new-topic'])
 const { t } = useI18n()
 const isPhone = useIsPhone()
 
+const publishButton = useTemplateRef('publishButton')
 const publishMenu = useTemplateRef('publishMenu')
 const isPublishMenuOpen = ref(false)
+// The menu goes away with its rows, so the button takes the focus, which the dialog gives back when it closes.
+function publish(event) {
+  publishButton.value.$el.focus()
+  emit(event)
+}
 const publishItems = computed(() => [
   {
     label: t('home.member.publish_menu.announce'),
     icon: 'pi pi-megaphone',
-    command: () => emit('post-announce')
+    command: () => publish('post-announce')
   },
   {
     label: t('home.member.publish_menu.discovery'),
     icon: 'pi pi-video',
-    command: () => emit('post-discovery')
+    command: () => publish('post-discovery')
   },
   {
     label: t('home.member.publish_menu.topic'),
     icon: 'pi pi-comments',
-    command: () => emit('new-topic')
+    command: () => publish('new-topic')
   }
 ])
 </script>

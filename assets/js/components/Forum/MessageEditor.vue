@@ -156,7 +156,8 @@ const props = defineProps({
     default: null
   },
   /**
-   * `previousContent` is a draft brought back after sign-in (#1305): announced on creation, so it can be sent as is.
+   * `previousContent` is a draft brought back, after sign-in (#1305) or once the dialog was closed: announced on
+   * creation, so it can be sent as is.
    * Not for editing a post, which stays unsavable until changed.
    */
   isRestoredDraft: {

@@ -14,6 +14,7 @@
       :value="notificationStore.unreadMessages > 99 ? '99+' : String(notificationStore.unreadMessages)"
       severity="danger"
       size="small"
+      :pt="HEADER_BADGE_PT"
     >
       <i class="pi pi-envelope text-xl text-surface-600 dark:text-surface-300" aria-hidden="true" />
     </OverlayBadge>
@@ -31,7 +32,7 @@
     class="flex max-sm:hidden items-center justify-center w-10 h-10 rounded-full hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
     :aria-label="t('user_menu.feedbacks_pending', { count: notificationStore.newFeedbacks })"
   >
-    <OverlayBadge :value="notificationStore.newFeedbacks" severity="warn" size="small">
+    <OverlayBadge :value="notificationStore.newFeedbacks" severity="warn" size="small" :pt="HEADER_BADGE_PT">
       <i class="pi pi-comment text-xl text-surface-600 dark:text-surface-300" aria-hidden="true" />
     </OverlayBadge>
   </RouterLink>
@@ -41,6 +42,7 @@
 import OverlayBadge from 'primevue/overlaybadge'
 import { defineAsyncComponent, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { HEADER_BADGE_PT } from '../../constants/headerBadge.js'
 import { useNotificationStore } from '../../store/notification/notification.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 

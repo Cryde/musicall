@@ -12,7 +12,7 @@
       <router-link
         v-else-if="linkTo"
         :to="linkTo"
-        class="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        class="-my-3 inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
       >
         {{ linkLabel }}
         <i class="pi pi-arrow-right text-xs" aria-hidden="true" />

@@ -17,6 +17,7 @@
   },
   "item": {
     "fallback_title": "Notification",
+    "unread": "Unread",
     "accept": "Accept",
     "decline": "Decline",
     "invitation_accepted": "Invitation accepted",

@@ -1,11 +1,11 @@
 <template>
   <section
     v-if="announces.length > 0"
-    class="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-4 sm:p-5"
+    class="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 p-4 sm:p-5 lg:p-6"
     aria-labelledby="home-member-my-announces-title"
   >
     <div class="flex flex-col gap-1 min-w-0">
-      <h2 id="home-member-my-announces-title" class="m-0 text-base font-semibold text-surface-900 dark:text-surface-0">
+      <h2 id="home-member-my-announces-title" class="m-0 text-[17px] sm:text-lg font-semibold text-surface-900 dark:text-surface-0">
         {{ t('home.member.my_announces.title', { count: announces.length }) }}
       </h2>
       <ul class="m-0 p-0 list-none flex flex-wrap gap-x-4 gap-y-1 text-sm text-surface-700 dark:text-surface-300">
@@ -17,7 +17,7 @@
     </div>
     <router-link
       :to="{ name: 'app_user_announces' }"
-      class="inline-flex items-center gap-1.5 shrink-0 text-sm font-semibold text-primary hover:underline"
+      class="max-sm:-my-2 max-sm:min-h-11 inline-flex items-center gap-1.5 shrink-0 text-sm font-semibold text-primary hover:underline"
     >
       {{ t('home.member.my_announces.manage') }}
       <i class="pi pi-arrow-right text-xs" aria-hidden="true" />
