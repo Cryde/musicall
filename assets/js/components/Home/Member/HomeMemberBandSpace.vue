@@ -41,64 +41,22 @@
             <span :class="[PHONE_TEXT, PHONE_TITLE]">{{ space.name }}</span>
           </div>
         </li>
-        <li>
-          <div v-if="agenda.failed" :class="PHONE_ROW">
-            <span :class="PHONE_ICON"><i class="pi pi-calendar" aria-hidden="true" /></span>
-            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.agenda_load_error')" :heading-id="TITLE_ID" @retry="agenda.read()" />
+        <li v-for="row in phoneRows" :key="row.key">
+          <div v-if="row.resource?.failed" :class="PHONE_ROW">
+            <span :class="PHONE_ICON"><i :class="['pi', row.icon]" aria-hidden="true" /></span>
+            <HomeLoadError inline class="flex-1" :message="row.loadError" :heading-id="TITLE_ID" @retry="row.resource.read()" />
           </div>
-          <router-link v-else :to="nextEventLink" :class="PHONE_ROW">
-            <span v-if="nextEvents.length > 0" class="flex w-9 shrink-0 flex-col items-center">
-              <span class="text-[11px] font-medium uppercase text-primary">{{ dayOf(nextEvents[0]) }}</span>
-              <span class="text-lg leading-tight font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ dateOf(nextEvents[0]) }}</span>
+          <router-link v-else :to="row.to" :class="PHONE_ROW">
+            <span v-if="row.date" class="flex w-9 shrink-0 flex-col items-center">
+              <span class="text-[11px] font-medium uppercase text-primary">{{ weekdayOf(row.date) }}</span>
+              <span class="text-lg leading-tight font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ format(row.date, 'dd') }}</span>
             </span>
-            <span v-else :class="PHONE_ICON"><i class="pi pi-calendar" aria-hidden="true" /></span>
+            <span v-else :class="PHONE_ICON"><i :class="['pi', row.icon]" aria-hidden="true" /></span>
             <span :class="PHONE_TEXT">
-              <span v-if="agenda.isLoading" :class="PHONE_PLACEHOLDER" />
-              <template v-else-if="nextEvents.length > 0">
-                <span :class="PHONE_TITLE">{{ nextEvents[0].title }}</span>
-                <span :class="PHONE_SUB">{{ nextEventDetail }}</span>
-              </template>
+              <span v-if="row.resource?.isLoading" :class="PHONE_PLACEHOLDER" />
               <template v-else>
-                <span :class="PHONE_TITLE">{{ t('home.member.band_space.next_event') }}</span>
-                <span :class="PHONE_SUB">{{ t('home.member.band_space.nothing_planned', { days: AGENDA_DAYS }) }}</span>
-              </template>
-            </span>
-            <i :class="PHONE_CHEVRON" aria-hidden="true" />
-          </router-link>
-        </li>
-        <li>
-          <div v-if="tasks.failed" :class="PHONE_ROW">
-            <span :class="PHONE_ICON"><i class="pi pi-check-square" aria-hidden="true" /></span>
-            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.tasks_load_error')" :heading-id="TITLE_ID" @retry="tasks.read()" />
-          </div>
-          <router-link v-else :to="{ name: 'app_band_tasks', params: { id: space.id } }" :class="PHONE_ROW">
-            <span :class="PHONE_ICON"><i class="pi pi-check-square" aria-hidden="true" /></span>
-            <span :class="PHONE_TEXT">
-              <span v-if="tasks.isLoading" :class="PHONE_PLACEHOLDER" />
-              <template v-else>
-                <span :class="PHONE_TITLE">{{ t('home.member.band_space.open_tasks') }}{{ ` ${separator()} ${openTaskCount}` }}</span>
-                <span :class="PHONE_SUB">{{ nextTasks.length > 0 ? taskTitles : t('home.member.band_space.no_open_task') }}</span>
-              </template>
-            </span>
-            <i :class="PHONE_CHEVRON" aria-hidden="true" />
-          </router-link>
-        </li>
-        <li>
-          <div v-if="lastSetlist.failed" :class="PHONE_ROW">
-            <span :class="PHONE_ICON"><i class="pi pi-list" aria-hidden="true" /></span>
-            <HomeLoadError inline class="flex-1" :message="t('home.member.band_space.setlists_load_error')" :heading-id="TITLE_ID" @retry="lastSetlist.read()" />
-          </div>
-          <router-link v-else :to="setlistLink" :class="PHONE_ROW">
-            <span :class="PHONE_ICON"><i class="pi pi-list" aria-hidden="true" /></span>
-            <span :class="PHONE_TEXT">
-              <span v-if="lastSetlist.isLoading" :class="PHONE_PLACEHOLDER" />
-              <template v-else-if="setlist">
-                <span :class="PHONE_TITLE">{{ setlist.setlist.name }}</span>
-                <span :class="PHONE_SUB">{{ setlistDetail }}</span>
-              </template>
-              <template v-else>
-                <span :class="PHONE_TITLE">{{ t('home.member.band_space.last_setlist') }}</span>
-                <span :class="PHONE_SUB">{{ t('home.member.band_space.no_setlist') }}</span>
+                <span :class="PHONE_TITLE">{{ row.title }}</span>
+                <span :class="PHONE_SUB"><template v-if="row.isLate"><span :class="LATE">{{ t('home.member.band_space.late') }}</span>{{ ` ${separator()} ` }}</template>{{ row.detail }}</span>
               </template>
             </span>
             <i :class="PHONE_CHEVRON" aria-hidden="true" />
@@ -143,74 +101,78 @@
       </div>
 
       <div class="grid md:grid-cols-3 gap-3">
-        <div v-if="agenda.failed" :class="TILE_FRAME">
-          <span :class="TILE_LABEL">{{ t('home.member.band_space.next_event') }}</span>
-          <HomeLoadError inline :message="t('home.member.band_space.agenda_load_error')" :heading-id="TITLE_ID" @retry="agenda.read()" />
-        </div>
-        <router-link v-else :to="nextEventLink" :class="TILE">
-          <span :class="TILE_LABEL">{{ t('home.member.band_space.next_event') }}</span>
-          <span v-if="agenda.isLoading" :class="PLACEHOLDER" />
-          <template v-else-if="nextEvents.length > 0">
-            <div class="flex items-center gap-3">
-              <div class="flex flex-col items-center w-11 shrink-0">
-                <span class="text-xs font-medium uppercase text-primary">{{ dayOf(nextEvents[0]) }}</span>
-                <span class="text-2xl font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ dateOf(nextEvents[0]) }}</span>
-              </div>
-              <div class="flex flex-col min-w-0">
-                <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ nextEvents[0].title }}</span>
-                <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ timeOf(nextEvents[0]) }}</span>
-              </div>
+        <HomeMemberBandTile
+          :label="t('home.member.band_space.next_event')"
+          :to="nextEventLink"
+          :resource="agenda"
+          :load-error="t('home.member.band_space.agenda_load_error')"
+          :heading-id="TITLE_ID"
+          :empty="agendaEmpty"
+        >
+          <div class="flex items-center gap-3">
+            <div class="flex flex-col items-center w-11 shrink-0">
+              <span class="text-xs font-medium uppercase text-primary">{{ weekdayOf(shownDate(nextEvent)) }}</span>
+              <span class="text-2xl font-semibold tabular-nums text-surface-900 dark:text-surface-0">{{ format(shownDate(nextEvent), 'dd') }}</span>
             </div>
-            <span v-if="nextEvents[1]" class="text-sm text-surface-600 dark:text-surface-300 truncate">
-              {{ t('home.member.band_space.then', { title: nextEvents[1].title, date: shortDateOf(nextEvents[1]) }) }}
-            </span>
-          </template>
-          <span v-else class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.nothing_planned', { days: AGENDA_DAYS }) }}</span>
-        </router-link>
+            <div class="flex flex-col min-w-0">
+              <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ nextEvent.title }}</span>
+              <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ nextEventWhen }}</span>
+            </div>
+          </div>
+          <span v-if="followingEvent" class="text-sm text-surface-600 dark:text-surface-300 truncate">{{ followingEvent }}</span>
+        </HomeMemberBandTile>
 
-        <!-- Not one link like its neighbours: each task opens itself, and links cannot nest. -->
-        <div :class="TILE_FRAME">
-          <router-link
-            :to="{ name: 'app_band_tasks', params: { id: space.id } }"
-            class="self-start hover:underline focus-visible:underline" :class="TILE_LABEL"
-          >
-            {{ t('home.member.band_space.open_tasks') }}<template v-if="tasks.data">{{ ` ${separator()} ${openTaskCount}` }}</template>
-          </router-link>
-          <span v-if="tasks.isLoading" :class="PLACEHOLDER" />
-          <HomeLoadError v-else-if="tasks.failed" inline :message="t('home.member.band_space.tasks_load_error')" :heading-id="TITLE_ID" @retry="tasks.read()" />
-          <ul v-else-if="nextTasks.length > 0" class="m-0 p-0 list-none flex flex-col gap-1.5">
-            <li v-for="task in nextTasks" :key="task.id" class="flex items-center gap-2 text-sm text-surface-900 dark:text-surface-0 min-w-0">
-              <span class="w-3.5 h-3.5 shrink-0 rounded border-2 border-surface-400 dark:border-surface-500" aria-hidden="true" />
-              <router-link
-                :to="{ name: 'app_band_tasks', params: { id: space.id }, query: { task: task.id } }"
-                class="truncate hover:underline focus-visible:underline"
-              >
-                {{ task.title }}
-              </router-link>
+        <HomeMemberBandTile
+          :label="openTasksLabel"
+          :to="moduleLink(BAND_SPACE_ROUTES.TASKS)"
+          :resource="tasks"
+          :load-error="t('home.member.band_space.tasks_load_error')"
+          :heading-id="TITLE_ID"
+          :empty="tasksEmpty"
+          has-links
+        >
+          <ul class="m-0 p-0 list-none flex flex-col gap-2">
+            <li v-for="{ task, due, isOverdue, owner } in nextTasks" :key="task.id" class="flex items-start gap-2.5 min-w-0">
+              <span class="mt-[7px] size-1.5 shrink-0 rounded-full bg-surface-400 dark:bg-surface-500" aria-hidden="true" />
+              <div class="flex min-w-0 flex-col">
+                <router-link
+                  :to="taskLink(task)"
+                  class="truncate text-sm text-surface-900 dark:text-surface-0 hover:underline focus-visible:underline"
+                >
+                  {{ task.title }}
+                </router-link>
+                <span class="truncate text-[13px] text-surface-600 dark:text-surface-300">
+                  <template v-if="due"><span :class="isOverdue && LATE">{{ due }}</span>{{ ` ${separator()} ` }}</template>{{ owner }}
+                </span>
+              </div>
             </li>
           </ul>
-          <span v-else class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.no_open_task') }}</span>
-        </div>
+        </HomeMemberBandTile>
 
-        <div v-if="lastSetlist.failed" :class="TILE_FRAME">
-          <span :class="TILE_LABEL">{{ t('home.member.band_space.last_setlist') }}</span>
-          <HomeLoadError inline :message="t('home.member.band_space.setlists_load_error')" :heading-id="TITLE_ID" @retry="lastSetlist.read()" />
-        </div>
-        <router-link v-else :to="setlistLink" :class="TILE">
-          <span :class="TILE_LABEL">{{ t('home.member.band_space.last_setlist') }}</span>
-          <span v-if="lastSetlist.isLoading" :class="PLACEHOLDER" />
-          <template v-else-if="setlist">
-            <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ setlist.setlist.name }}</span>
-            <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">
-              {{ t('home.member.band_space.setlist_meta', { duration: formatDuration(setlist.setlist.total_duration_seconds) }, setlist.songCount) }}
-            </span>
-            <span class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.modified', { date: relativeDate(setlist.changedAt, { showHours: false }) }) }}</span>
-          </template>
-          <span v-else class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.no_setlist') }}</span>
-        </router-link>
+        <HomeMemberBandTile
+          :label="t('home.member.band_space.last_setlist')"
+          :to="setlistLink"
+          :resource="lastSetlist"
+          :load-error="t('home.member.band_space.setlists_load_error')"
+          :heading-id="TITLE_ID"
+          :empty="setlistEmpty"
+        >
+          <span class="font-semibold truncate text-surface-900 dark:text-surface-0">{{ setlist.setlist.name }}</span>
+          <span class="text-sm tabular-nums text-surface-600 dark:text-surface-300">{{ setlistSize }}</span>
+          <span class="text-sm text-surface-600 dark:text-surface-300">{{ t('home.member.band_space.modified', { date: relativeDate(setlist.changedAt, { showHours: false }) }) }}</span>
+        </HomeMemberBandTile>
       </div>
 
-      <p class="m-0 flex items-center gap-2 text-sm text-surface-600 dark:text-surface-300">
+      <router-link
+        v-if="isAlone"
+        :to="membersLink"
+        class="inline-flex items-center gap-2 self-start text-sm font-semibold text-primary hover:underline focus-visible:underline"
+      >
+        <i class="pi pi-user-plus text-sm" aria-hidden="true" />
+        {{ t('home.member.band_space.invite') }}
+      </router-link>
+      <!-- Out of sight until the roster says it is not a member alone, whose line is the one above. -->
+      <p v-else :class="['m-0 flex items-center gap-2 text-sm text-surface-600 dark:text-surface-300', members.isLoading && 'invisible']">
         <i class="pi pi-lock text-xs" aria-hidden="true" />
         {{ t('home.member.band_space.private') }}
       </p>
@@ -222,41 +184,54 @@
 </template>
 
 <script setup>
-import { format, parseISO } from 'date-fns'
+import { useNow } from '@vueuse/core'
+import { format } from 'date-fns'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceAgendaApi from '../../../api/bandSpace/band-space-agenda.js'
 import bandSpaceSetlistsApi from '../../../api/bandSpace/band-space-setlists.js'
+import bandSpaceSettingsApi from '../../../api/bandSpace/band-space-settings.js'
 import bandSpaceTasksApi from '../../../api/bandSpace/band-space-tasks.js'
 import { useBandSpaceNavigation } from '../../../composables/useBandSpaceNavigation.js'
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
+import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
 import relativeDate from '../../../helper/date/relative-date.js'
 import { dateFnsLocale, separator } from '../../../i18n/formatLocale.js'
 import { useBandSpaceStore } from '../../../store/bandSpace/bandSpace.js'
-import { toAgendaDate } from '../../../utils/agendaDate.js'
+import { useNotificationStore } from '../../../store/notification/notification.js'
+import { useUserSecurityStore } from '../../../store/user/security.js'
 import { agendaItemLink, isAllDayItem } from '../../../utils/agendaItem.js'
 import { upcomingAgendaWindow } from '../../../utils/agendaRange.js'
-import { lastChangedSetlist, openTasks, pickBandSpace } from '../../../utils/memberHome.js'
+import { shownDate, upcomingDates, whenLabel } from '../../../utils/bandHomeStatus.js'
+import { isLoneAdmin } from '../../../utils/inviteOffer.js'
+import {
+  dailySentence,
+  emptyTile,
+  HOME_AGENDA_DAYS,
+  lastChangedSetlist,
+  openTasks,
+  pickBandSpace,
+  taskDetail
+} from '../../../utils/memberHome.js'
 import { formatDuration } from '../../../utils/setlistDuration.js'
 import HomeLoadError from '../HomeLoadError.vue'
+import HomeMemberBandTile from './HomeMemberBandTile.vue'
 
 /**
- * « Mon Band Space » on the logged in home (#1078): what is next for the band, at a glance. Only
- * shown to a member with a space; one without gets HomeMemberBandSpaceStrip instead.
+ * « Mon Band Space » on the logged in home (#1078): what matters today for the band, at a glance
+ * (#1607). Only shown to a member with a space; one without gets HomeMemberBandSpaceStrip instead.
  */
+const emit = defineEmits([
+  /** The page's sentence of the day, null while it is unknown and when there is nothing to say. */
+  'sentence'
+])
+
 const TITLE_ID = 'home-member-band-space-title'
-const AGENDA_DAYS = 30
-const EVENTS_SHOWN = 2
 const TASKS_SHOWN = 3
-const TILE_FRAME =
-  'flex flex-col gap-2.5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-950 p-4 min-w-0'
-// A whole tile is a link; the tasks tile is not, so it keeps the frame without the hover.
-const TILE = `${TILE_FRAME} hover:border-surface-300 dark:hover:border-surface-500 transition-colors duration-150`
-const TILE_LABEL = 'text-sm font-medium text-surface-600 dark:text-surface-300'
-const PLACEHOLDER = 'h-10 rounded-md bg-surface-100 dark:bg-surface-800 animate-pulse'
+const LATE = 'font-semibold text-red-700 dark:text-red-400'
 const PHONE_ROW =
   'flex items-center gap-3 px-4 py-2.5 hover:bg-surface-50 dark:hover:bg-surface-800/60'
 const PHONE_ICON =
@@ -270,74 +245,215 @@ const PHONE_PLACEHOLDER = 'h-9 rounded-md bg-surface-100 dark:bg-surface-800 ani
 const { t } = useI18n()
 const isPhone = useIsPhone()
 const bandSpaceStore = useBandSpaceStore()
+const notificationStore = useNotificationStore()
+const userSecurityStore = useUserSecurityStore()
 const { getLastSpaceId, setLastSpaceId } = useBandSpaceNavigation()
+
+// A page left open still drops a date once it has started, and turns « Demain » into « Aujourd'hui ».
+const now = useNow({ interval: 60 * 1000 })
 
 // The page loaded the spaces to choose this layout, so there is at least one to pick from.
 const space = ref(pickBandSpace(bandSpaceStore.spaces, getLastSpaceId()))
 const spaceId = () => space.value.id
+const hasSeveralSpaces = computed(() => bandSpaceStore.spaces.length > 1)
 
 // Each tile reads for itself, so that one failing says nothing false about the others.
-// The agenda feed carries task due dates and finance entries too (#1157).
 const agenda = useBandSpaceResource({
   bandSpaceId: spaceId,
-  modules: ['agenda', 'task', 'finance'],
-  load: loadNextEvents
+  modules: ['agenda'],
+  load: (id) => bandSpaceAgendaApi.getAgenda(id, upcomingAgendaWindow(new Date(), HOME_AGENDA_DAYS))
 })
-const tasks = useBandSpaceResource({
-  bandSpaceId: spaceId,
-  modules: ['task'],
-  load: loadOpenTasks
-})
+const tasks = useBandSpaceResource({ bandSpaceId: spaceId, modules: ['task'], load: loadTasks })
 const lastSetlist = useBandSpaceResource({
   bandSpaceId: spaceId,
   modules: ['setlist'],
   load: async (id) => lastChangedSetlist(await bandSpaceSetlistsApi.getSetlists(id))
 })
-const nextEvents = computed(() => agenda.data ?? [])
-const nextTasks = computed(() => tasks.data?.next ?? [])
-const openTaskCount = computed(() => tasks.data?.count ?? 0)
+const members = useBandSpaceResource({
+  bandSpaceId: spaceId,
+  modules: ['settings'],
+  load: loadInviterRoster
+})
+
+const userId = computed(() => userSecurityStore.userProfile?.id ?? null)
+const nextEvents = computed(() => upcomingDates(agenda.data ?? [], now.value))
+const nextEvent = computed(() => nextEvents.value[0] ?? null)
+const allOpenTasks = computed(() => openTasks(tasks.data?.list ?? [], userId.value))
+const nextTasks = computed(() =>
+  allOpenTasks.value
+    .slice(0, TASKS_SHOWN)
+    .map((task) => ({ task, ...taskDetail(task, userId.value, now.value) }))
+)
 const setlist = computed(() => lastSetlist.data)
+const isAlone = computed(() => isLoneAdmin(members.data))
+
+const sentence = computed(() => {
+  // The first true one wins, so a read still on its way could take the place of what is shown.
+  if (agenda.isLoading || tasks.isLoading) return null
+  return dailySentence({
+    space: space.value,
+    dates: nextEvents.value,
+    tasks: allOpenTasks.value,
+    userId: userId.value,
+    unreadMessages: notificationStore.unreadMessages,
+    now: now.value
+  })
+})
+watch(sentence, (value) => emit('sentence', value), { immediate: true })
 
 // The tiles open what they show (#1159), and the module when they show nothing.
+function moduleLink(routeName, query = {}) {
+  return { name: routeName, params: { id: space.value.id }, query }
+}
+
+function taskLink(task) {
+  return moduleLink(BAND_SPACE_ROUTES.TASKS, { task: task.id })
+}
+
 const nextEventLink = computed(
   () =>
-    (nextEvents.value[0] && agendaItemLink(nextEvents.value[0], space.value.id)) || {
-      name: 'app_band_agenda',
-      params: { id: space.value.id }
+    (nextEvent.value && agendaItemLink(nextEvent.value, space.value.id)) ||
+    moduleLink(BAND_SPACE_ROUTES.AGENDA)
+)
+const setlistLink = computed(() =>
+  moduleLink(BAND_SPACE_ROUTES.SETLIST, setlist.value ? { setlist: setlist.value.setlist.id } : {})
+)
+const membersLink = computed(() => moduleLink(BAND_SPACE_ROUTES.PARAMETERS, { section: 'members' }))
+
+const nextEventWhen = computed(() =>
+  joined(
+    whenLabel(shownDate(nextEvent.value), now.value),
+    isAllDayItem(nextEvent.value)
+      ? t('home.member.band_space.all_day')
+      : format(shownDate(nextEvent.value), 'HH:mm')
+  )
+)
+const followingEvent = computed(() => {
+  const following = nextEvents.value[1]
+  if (!following) return null
+  return t('home.member.band_space.then', {
+    title: following.title,
+    date: format(shownDate(following), 'EEE d', { locale: dateFnsLocale() })
+  })
+})
+const openTasksLabel = computed(() => {
+  const label = t('home.member.band_space.open_tasks')
+  return allOpenTasks.value.length > 0 ? joined(label, allOpenTasks.value.length) : label
+})
+const setlistSize = computed(() =>
+  t(
+    'home.member.band_space.setlist_meta',
+    { duration: formatDuration(setlist.value.setlist.total_duration_seconds) },
+    setlist.value.songCount
+  )
+)
+
+// Nothing is « empty » before its read says so: neither loading nor failed.
+function hasAnswered(resource) {
+  return !resource.isLoading && !resource.failed
+}
+
+const agendaEmpty = computed(() =>
+  hasAnswered(agenda) && !nextEvent.value ? emptyTile(BAND_SPACE_ROUTES.AGENDA, space.value) : null
+)
+const tasksEmpty = computed(() =>
+  hasAnswered(tasks) && allOpenTasks.value.length === 0
+    ? emptyTile(BAND_SPACE_ROUTES.TASKS, space.value, { isAllDone: tasks.data.hasHadTasks })
+    : null
+)
+const setlistEmpty = computed(() =>
+  hasAnswered(lastSetlist) && !setlist.value
+    ? emptyTile(BAND_SPACE_ROUTES.SETLIST, space.value)
+    : null
+)
+
+// On a phone, one line per module: what a tile shows over three, or the action that fills it.
+const phoneRows = computed(() =>
+  [agendaRow(), tasksRow(), setlistRow(), isAlone.value ? inviteRow() : null].filter(Boolean)
+)
+
+function agendaRow() {
+  const row = {
+    key: 'agenda',
+    icon: 'pi-calendar',
+    resource: agenda,
+    loadError: t('home.member.band_space.agenda_load_error')
+  }
+  if (!nextEvent.value) {
+    return {
+      ...row,
+      ...emptyRow(agendaEmpty.value, t('home.member.band_space.next_event'), nextEventLink.value)
     }
-)
-const hasSeveralSpaces = computed(() => bandSpaceStore.spaces.length > 1)
+  }
+  return {
+    ...row,
+    date: shownDate(nextEvent.value),
+    to: nextEventLink.value,
+    title: nextEvent.value.title,
+    detail: joined(nextEventWhen.value, followingEvent.value)
+  }
+}
 
-// A phone line says in one sentence what a tile shows over three.
-const nextEventDetail = computed(() =>
-  [
-    timeOf(nextEvents.value[0]),
-    nextEvents.value[1] &&
-      t('home.member.band_space.then', {
-        title: nextEvents.value[1].title,
-        date: shortDateOf(nextEvents.value[1])
-      })
-  ]
-    .filter(Boolean)
-    .join(` ${separator()} `)
-)
-const taskTitles = computed(() => nextTasks.value.map((task) => task.title).join(', '))
-const setlistDetail = computed(() =>
-  [
-    t('home.member.band_space.last_setlist'),
-    t(
-      'home.member.band_space.setlist_meta',
-      { duration: formatDuration(setlist.value.setlist.total_duration_seconds) },
-      setlist.value.songCount
+function tasksRow() {
+  const row = {
+    key: 'tasks',
+    icon: 'pi-check-square',
+    resource: tasks,
+    loadError: t('home.member.band_space.tasks_load_error')
+  }
+  if (nextTasks.value.length === 0) {
+    return {
+      ...row,
+      ...emptyRow(tasksEmpty.value, openTasksLabel.value, moduleLink(BAND_SPACE_ROUTES.TASKS))
+    }
+  }
+  const [{ task, due, isOverdue, owner }] = nextTasks.value
+  return {
+    ...row,
+    to: taskLink(task),
+    title: task.title,
+    isLate: isOverdue,
+    detail: joined(
+      isOverdue ? null : due,
+      owner,
+      t('home.member.band_space.open_tasks_count', { count: allOpenTasks.value.length })
     )
-  ].join(` ${separator()} `)
-)
+  }
+}
 
-const setlistLink = computed(() => ({
-  name: 'app_band_setlist',
-  params: { id: space.value.id },
-  query: setlist.value ? { setlist: setlist.value.setlist.id } : {}
-}))
+function setlistRow() {
+  const row = {
+    key: 'setlist',
+    icon: 'pi-list',
+    resource: lastSetlist,
+    loadError: t('home.member.band_space.setlists_load_error')
+  }
+  const label = t('home.member.band_space.last_setlist')
+  if (!setlist.value) {
+    return { ...row, ...emptyRow(setlistEmpty.value, label, setlistLink.value) }
+  }
+  return {
+    ...row,
+    to: setlistLink.value,
+    title: setlist.value.setlist.name,
+    detail: joined(label, setlistSize.value)
+  }
+}
+
+function inviteRow() {
+  return {
+    key: 'invite',
+    icon: 'pi-user-plus',
+    to: membersLink.value,
+    title: t('home.member.band_space.invite'),
+    detail: t('band_space.alone.text')
+  }
+}
+
+/** `empty` is null while the row loads, when it only leads to its module. */
+function emptyRow(empty, label, to) {
+  return { to: empty?.step?.to ?? to, title: empty?.step?.label ?? label, detail: empty?.text }
+}
 
 const switcherMenu = useTemplateRef('switcherMenu')
 const isSwitcherOpen = ref(false)
@@ -353,47 +469,28 @@ const switcherItems = computed(() =>
 function switchTo(id) {
   space.value = bandSpaceStore.getById(id) ?? space.value
   setLastSpaceId(id)
-  for (const tile of [agenda, tasks, lastSetlist]) tile.read()
+  for (const resource of [agenda, tasks, lastSetlist, members]) resource.read()
 }
 
-async function loadNextEvents(id) {
-  const items = await bandSpaceAgendaApi.getAgenda(
-    id,
-    upcomingAgendaWindow(new Date(), AGENDA_DAYS)
-  )
-  return [...items].sort((a, b) => a.datetime.localeCompare(b.datetime)).slice(0, EVENTS_SHOWN)
+// A band that archives what it finishes has an empty board too, and « première tâche » would be wrong.
+async function loadTasks(id) {
+  const list = await bandSpaceTasksApi.getTasks(id, { archived: false })
+  const hasHadTasks =
+    list.length > 0 || (await bandSpaceTasksApi.getTasks(id, { archived: true })).length > 0
+  return { list, hasHadTasks }
 }
 
-async function loadOpenTasks(id) {
-  const [taskList, stats] = await Promise.all([
-    bandSpaceTasksApi.getTasks(id, { archived: false }),
-    bandSpaceTasksApi.getStats(id)
-  ])
-  return { next: openTasks(taskList, TASKS_SHOWN), count: stats.todo + stats.in_progress }
+// Only somebody who may invite needs to know they are alone: an admin, in a space that stays.
+async function loadInviterRoster(id) {
+  const canInvite = space.value.role === 'admin' && !space.value.deletion_scheduled_datetime
+  return canInvite ? bandSpaceSettingsApi.getMembers(id) : null
 }
 
-function dateOfItem(item) {
-  return toAgendaDate(item.datetime, isAllDayItem(item))
+function joined(...parts) {
+  return parts.filter(Boolean).join(` ${separator()} `)
 }
 
-function dayOf(item) {
-  const date = dateOfItem(item)
-  return date ? format(date, 'EEE', { locale: dateFnsLocale() }).replace('.', '') : ''
-}
-
-function dateOf(item) {
-  const date = dateOfItem(item)
-  return date ? format(date, 'dd') : ''
-}
-
-function shortDateOf(item) {
-  const date = dateOfItem(item)
-  return date ? format(date, 'EEE d', { locale: dateFnsLocale() }) : ''
-}
-
-function timeOf(item) {
-  return isAllDayItem(item)
-    ? t('home.member.band_space.all_day')
-    : format(parseISO(item.datetime), 'HH:mm')
+function weekdayOf(date) {
+  return format(date, 'EEE', { locale: dateFnsLocale() }).replace('.', '')
 }
 </script>

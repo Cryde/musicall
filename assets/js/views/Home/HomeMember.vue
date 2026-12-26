@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-7 sm:gap-10 lg:gap-14">
     <HomeMemberGreeting
-      :has-band="layout === null ? null : layout === MEMBER_LAYOUT_BAND"
+      :intro="layout === MEMBER_LAYOUT_SEARCH ? t('home.member.intro_search') : (bandSentence ?? '')"
       @post-announce="showAnnounceModal = true"
       @post-discovery="videoStore.openModal()"
       @new-topic="showTopicModal = true"
@@ -16,7 +16,7 @@
          only the band block is missing then. -->
     <template v-else-if="layout !== MEMBER_LAYOUT_SEARCH">
       <div class="flex flex-col gap-7 sm:gap-5">
-        <HomeMemberBandSpace v-if="layout === MEMBER_LAYOUT_BAND" />
+        <HomeMemberBandSpace v-if="layout === MEMBER_LAYOUT_BAND" @sentence="bandSentence = $event" />
         <HomeMemberPanel
           v-else
           :title="t('home.member.band_space.eyebrow')"
@@ -128,6 +128,9 @@ const { t } = useI18n()
 const router = useRouter()
 const videoStore = useVideoStore()
 const { layout, isWaiting, hasFailed, load: loadLayout } = useMemberLayout()
+
+// What the band block, which reads the band, has to say first (#1607).
+const bandSentence = ref(null)
 
 // The panel goes away once the spaces are there, and the focus with it when it was still on its heading.
 async function retryLayout() {

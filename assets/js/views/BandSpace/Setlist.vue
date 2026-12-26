@@ -292,6 +292,12 @@ function handleSetlistDuplicated(newId) {
 onMounted(() => {
   syncFromQuery()
   loadAll()
+
+  // « Créer une setlist » on the logged in home: straight to the form.
+  if (route.query.new) {
+    newSetlistDialogOpen.value = true
+    router.replace({ query: { ...route.query, new: undefined } })
+  }
 })
 
 onUnmounted(() => {

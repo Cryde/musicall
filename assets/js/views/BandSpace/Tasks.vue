@@ -364,6 +364,12 @@ onMounted(() => {
   tasksStore.fetchTasks(bandSpaceId)
   tasksStore.fetchCategories(bandSpaceId)
   tasksStore.fetchMembers(bandSpaceId)
+
+  // « Ajouter une première tâche » on the logged in home: straight to the form.
+  if (route.query.new) {
+    createFormVisible.value = true
+    router.replace({ query: { ...route.query, new: undefined } })
+  }
 })
 
 onUnmounted(() => {
