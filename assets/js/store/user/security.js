@@ -4,6 +4,7 @@ import { computed, readonly, ref } from 'vue'
 import securityApi from '../../api/user/security.js'
 import { i18n } from '../../i18n/index.js'
 import router from '../../router/index.js'
+import { verifyEmailRoute } from '../../utils/emailVerificationVisit.js'
 import { clearPendingAction, openPendingActionStorage } from '../../utils/pendingAction.js'
 import { clearRequestDrafts, openRequestDraftStorage } from '../../utils/requestDraft.js'
 import { requestFailureMessage } from '../../utils/requestFailure.js'
@@ -11,7 +12,6 @@ import { isSafeReturnUrl } from '../../utils/returnUrl.js'
 import { grantsAdmin, grantsTester } from '../../utils/roles.js'
 import { createSessionKeeper } from '../../utils/sessionKeeper.js'
 import { hasLiveToken } from '../../utils/sessionRefresh.js'
-import { routeReturningTo } from '../../utils/unauthenticatedRedirect.js'
 import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
 
 export const useUserSecurityStore = defineStore('userSecurity', () => {
@@ -64,7 +64,7 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
 
       const data = e.response.data
       if (data.message === 'account_not_verified' && data.email) {
-        await router.replace(routeReturningTo('app_verify_email', returnUrl, { email: data.email }))
+        await router.replace(verifyEmailRoute(data.email, returnUrl))
         return ''
       }
       return data.message === 'account_suspended'

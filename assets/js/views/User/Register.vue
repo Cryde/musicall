@@ -194,7 +194,7 @@ import { useLandingAttribution } from '../../composables/useLandingAttribution.j
 import { MIN_PASSWORD_LENGTH } from '../../constants/password.js'
 import { browserTimers } from '../../utils/browserTimers.js'
 import { createChecksAfterPress } from '../../utils/checksAfterPress.js'
-import { verifyEmailRouteAfterSignUp } from '../../utils/emailVerificationVisit.js'
+import { verifyEmailRoute } from '../../utils/emailVerificationVisit.js'
 import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { revealField } from '../../utils/revealField.js'
 import { defaultEmailChoices, emailChoicesSummary } from '../../utils/signupEmailChoices.js'
@@ -382,6 +382,6 @@ async function handleSubmit() {
 
   trackUmamiEvent('user-register', { emails: emailChoicesSummary(emailChoices.value).kind })
   // In place of the form, which would refuse their own username and email if they came back to it.
-  await router.replace(verifyEmailRouteAfterSignUp(email, returnUrl.value, Date.now()))
+  await router.replace(verifyEmailRoute(email, returnUrl.value, Date.now()))
 }
 </script>

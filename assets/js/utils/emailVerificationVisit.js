@@ -1,14 +1,14 @@
 import { routeReturningTo } from './unauthenticatedRedirect.js'
 
 /**
- * Where a sign-up goes on: the code step, told that a code has just gone out. The email rides in the
- * history state, which a reload keeps, and not in the address, which the statistics may record (#1622).
+ * The code step, where a sign-up and a refused login go on. The email rides in the history state, which
+ * a reload keeps, and not in the address, which the statistics may record (#1622).
  *
  * @param {string} email
  * @param {unknown} returnPath where they came from
- * @param {number} codeSentAt in milliseconds
+ * @param {number|null} [codeSentAt] in milliseconds, null when no code has just gone out: the step asks for one
  */
-export function verifyEmailRouteAfterSignUp(email, returnPath, codeSentAt) {
+export function verifyEmailRoute(email, returnPath, codeSentAt = null) {
   return { ...routeReturningTo('app_verify_email', returnPath), state: { email, codeSentAt } }
 }
 
@@ -16,8 +16,8 @@ export function verifyEmailRouteAfterSignUp(email, returnPath, codeSentAt) {
  * Whose email the code step confirms, and when their last code went out: null when this visit has sent
  * none yet. A new code cancels the previous one, so a reload must not ask for another.
  *
- * @param {{email?: string}} query set by a refused login and by the reminder email
- * @param {{email?: string, codeSentAt?: number}|null} historyState
+ * @param {{email?: string}} query set by the reminder email
+ * @param {{email?: string, codeSentAt?: number|null}|null} historyState
  * @returns {{email: string, codeSentAt: number|null}}
  */
 export function emailVerificationVisit(query, historyState) {

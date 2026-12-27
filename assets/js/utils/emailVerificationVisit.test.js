@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import {
-  emailVerificationVisit,
-  secondsLeft,
-  verifyEmailRouteAfterSignUp
-} from './emailVerificationVisit.js'
+import { emailVerificationVisit, secondsLeft, verifyEmailRoute } from './emailVerificationVisit.js'
 
 const SENT_AT = 1_798_000_000_000
 
-describe('verifyEmailRouteAfterSignUp', () => {
+describe('verifyEmailRoute', () => {
   it('keeps the way back in the address, and the email out of it', () => {
-    assert.deepEqual(verifyEmailRouteAfterSignUp('lea@example.com', '/forum/topic', SENT_AT), {
+    assert.deepEqual(verifyEmailRoute('lea@example.com', '/forum/topic', SENT_AT), {
       name: 'app_verify_email',
       query: { return_url: '/forum/topic' },
       state: { email: 'lea@example.com', codeSentAt: SENT_AT }
@@ -18,16 +14,24 @@ describe('verifyEmailRouteAfterSignUp', () => {
   })
 
   it('drops an unsafe way back', () => {
-    assert.deepEqual(verifyEmailRouteAfterSignUp('lea@example.com', '//evil.example', SENT_AT), {
+    assert.deepEqual(verifyEmailRoute('lea@example.com', '//evil.example', SENT_AT), {
       name: 'app_verify_email',
       state: { email: 'lea@example.com', codeSentAt: SENT_AT }
+    })
+  })
+
+  it('says that no code has gone out yet after a refused login', () => {
+    assert.deepEqual(verifyEmailRoute('lea@example.com', '/forum/topic'), {
+      name: 'app_verify_email',
+      query: { return_url: '/forum/topic' },
+      state: { email: 'lea@example.com', codeSentAt: null }
     })
   })
 })
 
 describe('emailVerificationVisit', () => {
   it('knows the code of the sign-up that led here, reloaded or not', () => {
-    const { state } = verifyEmailRouteAfterSignUp('lea@example.com', null, SENT_AT)
+    const { state } = verifyEmailRoute('lea@example.com', null, SENT_AT)
 
     assert.deepEqual(emailVerificationVisit({}, state), {
       email: 'lea@example.com',
@@ -36,8 +40,10 @@ describe('emailVerificationVisit', () => {
   })
 
   it('has no code yet after a refused login or from the reminder email', () => {
+    const { state } = verifyEmailRoute('lea@example.com', null)
     const expected = { email: 'lea@example.com', codeSentAt: null }
 
+    assert.deepEqual(emailVerificationVisit({}, state), expected)
     assert.deepEqual(emailVerificationVisit({ email: 'lea@example.com' }, null), expected)
     assert.deepEqual(
       emailVerificationVisit({ email: 'lea@example.com' }, { back: '/login', position: 3 }),
