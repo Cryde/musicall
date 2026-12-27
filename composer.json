@@ -43,6 +43,7 @@
         "symfony/asset": "8.2.*",
         "symfony/brevo-mailer": "8.2.*",
         "symfony/cache": "8.2.*",
+        "symfony/clock": "8.2.*",
         "symfony/console": "8.2.*",
         "symfony/doctrine-messenger": "8.2.*",
         "symfony/dotenv": "8.2.*",

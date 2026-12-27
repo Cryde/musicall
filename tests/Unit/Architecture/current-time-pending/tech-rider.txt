@@ -1,0 +1,9 @@
+Entity/BandSpace/TechRider.php
+Entity/BandSpace/TechRiderItem.php
+Procedure/BandSpace/TechRiderBacklineReplaceProcedure.php
+Procedure/BandSpace/TechRiderPatchListReplaceProcedure.php
+Service/BandSpace/TechRider/TechRiderPdfRenderer.php
+State/Processor/BandSpace/TechRider/TechRiderDeleteProcessor.php
+State/Processor/BandSpace/TechRider/TechRiderItemUpdateProcessor.php
+State/Processor/BandSpace/TechRider/TechRiderStagePlotUpdateProcessor.php
+State/Processor/BandSpace/TechRider/TechRiderUpdateProcessor.php

@@ -1,0 +1,9 @@
+Entity/BandSpace/Task.php
+Entity/BandSpace/TaskCategory.php
+Entity/BandSpace/TaskComment.php
+Procedure/BandSpace/TaskCreateProcedure.php
+Procedure/BandSpace/TaskMoveProcedure.php
+Procedure/BandSpace/TaskUpdateProcedure.php
+Repository/BandSpace/TaskRepository.php
+State/Processor/BandSpace/TaskCategoryUpdateProcessor.php
+State/Processor/BandSpace/TaskCommentUpdateProcessor.php
