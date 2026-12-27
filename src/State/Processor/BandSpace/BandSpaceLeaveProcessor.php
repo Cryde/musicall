@@ -17,8 +17,8 @@ use App\Repository\BandSpace\BandSpaceRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\PersonalRecurrenceDeactivator;
 use App\Service\BandSpace\TaskAssignmentRevoker;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -41,6 +41,7 @@ readonly class BandSpaceLeaveProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -69,7 +70,7 @@ readonly class BandSpaceLeaveProcessor implements ProcessorInterface
         // entries gone, their attachments orphaned and the member still in the band.
         $this->entityManager->wrapInTransaction(function () use ($bandSpace, $membership, $user): void {
             $membership->status = MembershipStatus::Left;
-            $membership->leftDatetime = new DateTime();
+            $membership->leftDatetime = $this->clock->now();
 
             $this->personalRecurrenceDeactivator->deactivateForMember($membership, $user);
             $this->taskAssignmentRevoker->revokeForMember($membership, $user);

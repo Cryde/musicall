@@ -33,6 +33,7 @@ use App\Tests\Factory\BandSpace\FinanceRecurrenceFactory;
 use App\Tests\Factory\BandSpace\TaskFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\Common\Collections\ArrayCollection;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -45,6 +46,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class DeleteAccountBandSpaceTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array HEADERS = [
         'CONTENT_TYPE' => 'application/ld+json',
@@ -53,6 +55,7 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
 
     public function test_sole_member_leaves_the_space_scheduled_for_deletion(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create(['name' => 'Mon groupe']);
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user, 'role' => Role::Admin])->create();
@@ -64,11 +67,7 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
 
         $reloaded = self::getContainer()->get(BandSpaceRepository::class)->findOneByIdWithMemberships($bandSpaceId);
         $this->assertInstanceOf(BandSpace::class, $reloaded);
-        $this->assertNotNull($reloaded->deletionScheduledDatetime);
-        $this->assertSame(
-            (new \DateTimeImmutable('+30 days'))->format('Y-m-d'),
-            $reloaded->deletionScheduledDatetime->format('Y-m-d'),
-        );
+        $this->assertSame('2026-07-15 10:00:00', $reloaded->deletionScheduledDatetime?->format('Y-m-d H:i:s'));
 
         $membershipRepository = self::getContainer()->get(BandSpaceMembershipRepository::class);
         $this->assertSame(0, $membershipRepository->countActiveMembers($reloaded));
@@ -77,7 +76,7 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
         $membership = $membershipRepository->findMembershipIncludingInactive($reloaded, $user);
         $this->assertNotNull($membership);
         $this->assertSame(MembershipStatus::Left, $membership->status);
-        $this->assertNotNull($membership->leftDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $membership->leftDatetime?->format('Y-m-d H:i:s'));
 
         $activityRepository = self::getContainer()->get(BandSpaceActivityRepository::class);
         $scheduleActivities = $activityRepository->findForResource($reloaded, BandSpaceModule::Settings, $bandSpaceId);
@@ -134,19 +133,19 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $owner,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $earlyMember,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $lateMember,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-03-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-03-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -185,13 +184,13 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $owner,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $successor,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -339,13 +338,13 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'bandSpace' => $ledSpace,
             'user' => $leaver,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $ledSpace,
             'user' => $bandMate,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $guestSpace = BandSpaceFactory::new()->create(['name' => 'Groupe invité']);
@@ -400,19 +399,19 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $owner,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $successor,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
         $thirdMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $thirdMember,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-03-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-03-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;

@@ -10,6 +10,7 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Enum\BandSpace\BandSpaceSettingsActivityType;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * Puts a space on the deletion clock: stores the due date app:band-space:purge reads and logs the entry
@@ -30,12 +31,13 @@ readonly class BandSpaceDeletionScheduler
 
     public function __construct(
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
     public function schedule(BandSpace $bandSpace, User $actor): DateTimeImmutable
     {
-        $scheduledFor = new DateTimeImmutable(sprintf('+%d days', self::GRACE_PERIOD_DAYS));
+        $scheduledFor = $this->clock->now()->modify(sprintf('+%d days', self::GRACE_PERIOD_DAYS));
         $bandSpace->deletionScheduledDatetime = $scheduledFor;
 
         $this->bandSpaceActivityRecorder->record(

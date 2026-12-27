@@ -15,6 +15,7 @@ use App\Repository\BandSpace\BandSpaceFileVersionRepository;
 use App\Repository\BandSpace\BandSpaceRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\BandSpace\File\BandSpaceFileQuotaService;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements ProviderInterface<AdminBandSpaceOverview>
@@ -30,6 +31,7 @@ readonly class AdminBandSpaceOverviewProvider implements ProviderInterface
         private BandSpaceFileVersionRepository $bandSpaceFileVersionRepository,
         private MessageRepository $messageRepository,
         private BandSpaceFileQuotaService $quotaService,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -48,7 +50,7 @@ readonly class AdminBandSpaceOverviewProvider implements ProviderInterface
         $overview->pendingDeletionSpaces = $this->bandSpaceRepository->countPendingDeletion();
         $overview->activeWindowDays = self::ACTIVE_WINDOW_DAYS;
         $overview->activeSpaces = $this->bandSpaceRepository->countLiveActiveSince(
-            new \DateTimeImmutable(\sprintf('-%d days', self::ACTIVE_WINDOW_DAYS)),
+            $this->clock->now()->modify(\sprintf('-%d days', self::ACTIVE_WINDOW_DAYS)),
         );
         $overview->dormantSpaces = $overview->spaces - $overview->activeSpaces;
 

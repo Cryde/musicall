@@ -14,8 +14,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\BandSpaceNoteBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -36,6 +36,7 @@ readonly class BandSpaceNoteUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -83,7 +84,7 @@ readonly class BandSpaceNoteUpdateProcessor implements ProcessorInterface
             $note->position = $data->position;
         }
 
-        $note->updateDatetime = new DateTime();
+        $note->updateDatetime = $this->clock->now();
 
         // A rename and an emoji pick are deliberate single acts, made by leaving a field or by
         // choosing in a picker, so they are recorded every time. Only the body is written by a

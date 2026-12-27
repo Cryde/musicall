@@ -8,8 +8,8 @@ use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
 use BackedEnum;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 readonly class BandSpaceActivityRecorder
 {
@@ -30,6 +30,7 @@ readonly class BandSpaceActivityRecorder
         private EntityManagerInterface $entityManager,
         private BandSpaceActivityRepository $activityRepository,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -93,7 +94,7 @@ readonly class BandSpaceActivityRecorder
             $actor,
         );
 
-        $window = new DateTime(sprintf('-%d minutes', self::COALESCE_WINDOW_MINUTES));
+        $window = $this->clock->now()->modify(sprintf('-%d minutes', self::COALESCE_WINDOW_MINUTES));
         if ($latest instanceof BandSpaceActivity && $latest->creationDatetime >= $window) {
             // Folded out of the feed, but the resource did change, so the other members still hear it.
             $this->changeSignal->changed($bandSpace, $module);

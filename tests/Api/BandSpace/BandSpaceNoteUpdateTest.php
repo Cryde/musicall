@@ -41,7 +41,7 @@ class BandSpaceNoteUpdateTest extends ApiTestCase
             'title' => 'Tournée',
             'position' => 0,
             'createdBy' => $author,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -88,7 +88,7 @@ class BandSpaceNoteUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'title' => 'Old Title',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -143,7 +143,7 @@ class BandSpaceNoteUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'title' => 'My Note',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $content = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Updated content']]]]];

@@ -878,7 +878,7 @@ class ChatMessageReactionTest extends ApiTestCase
             'bandSpace' => $space,
             'user' => $gone,
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2026-09-11 09:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
             'stageName' => 'Le Parti',
         ])->create();
         $message = $this->messageIn($this->channelOf($space), $viewer);

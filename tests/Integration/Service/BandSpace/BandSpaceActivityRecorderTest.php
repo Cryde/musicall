@@ -16,9 +16,12 @@ use App\Tests\Factory\BandSpace\BandSpaceActivityFactory;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Uid\Uuid;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -26,6 +29,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class BandSpaceActivityRecorderTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     protected function setUp(): void
     {
         self::bootKernel();
@@ -170,7 +175,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $resourceId = Uuid::v7()->toRfc4122();
-        $this->seedActivity($bandSpace, $resourceId, $user, new DateTime('-2 minutes'));
+        $this->seedActivity($bandSpace, $resourceId, $user, new DateTimeImmutable('-2 minutes'));
 
         $activity = $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -208,7 +213,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $resourceId = Uuid::v7()->toRfc4122();
-        $this->seedActivity($bandSpace, $resourceId, $user, new DateTime('-2 minutes'));
+        $this->seedActivity($bandSpace, $resourceId, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -231,7 +236,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $resourceId = Uuid::v7()->toRfc4122();
-        $this->seedActivity($bandSpace, $resourceId, $user, new DateTime('-16 minutes'));
+        $this->seedActivity($bandSpace, $resourceId, $user, new DateTimeImmutable('-16 minutes'));
 
         $activity = $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -246,6 +251,36 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $this->assertCount(2, $this->getRepository()->findForResource($bandSpace, BandSpaceModule::Notes, $resourceId));
     }
 
+    #[DataProvider('earlierSavesAroundTheWindow')]
+    public function test_the_window_covers_the_last_fifteen_minutes(string $earlierSave, int $activityCount): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        $resourceId = Uuid::v7()->toRfc4122();
+        $this->seedActivity($bandSpace, $resourceId, $user, new DateTimeImmutable($earlierSave));
+
+        $this->getRecorder()->recordCoalesced(
+            bandSpace: $bandSpace,
+            module: BandSpaceModule::Notes,
+            type: 'note_content_updated',
+            resourceId: $resourceId,
+            actor: $user,
+        );
+        $this->getEntityManager()->flush();
+
+        $activities = $this->getRepository()->findForResource($bandSpace, BandSpaceModule::Notes, $resourceId);
+        $this->assertCount($activityCount, $activities);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function earlierSavesAroundTheWindow(): iterable
+    {
+        yield 'a second inside' => ['2026-06-15 09:45:01', 1];
+        yield 'exactly fifteen minutes ago' => ['2026-06-15 09:45:00', 1];
+        yield 'a second past' => ['2026-06-15 09:44:59', 2];
+    }
+
     /** Two people writing in the same note are two facts, and folding them would hide who did what. */
     public function test_record_coalesced_records_for_another_actor_inside_the_window(): void
     {
@@ -253,7 +288,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $other = UserFactory::new()->create(['username' => 'second_member', 'email' => 'second@test.com']);
         $bandSpace = BandSpaceFactory::new()->create();
         $resourceId = Uuid::v7()->toRfc4122();
-        $this->seedActivity($bandSpace, $resourceId, $other, new DateTime('-2 minutes'));
+        $this->seedActivity($bandSpace, $resourceId, $other, new DateTimeImmutable('-2 minutes'));
 
         $activity = $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -273,7 +308,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $resourceId = Uuid::v7()->toRfc4122();
-        $this->seedActivity($bandSpace, $resourceId, $user, new DateTime('-2 minutes'));
+        $this->seedActivity($bandSpace, $resourceId, $user, new DateTimeImmutable('-2 minutes'));
 
         $activity = $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -291,7 +326,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
     {
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
-        $this->seedActivity($bandSpace, Uuid::v7()->toRfc4122(), $user, new DateTime('-2 minutes'));
+        $this->seedActivity($bandSpace, Uuid::v7()->toRfc4122(), $user, new DateTimeImmutable('-2 minutes'));
 
         $activity = $this->getRecorder()->recordCoalesced(
             bandSpace: $bandSpace,
@@ -309,7 +344,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
         BandSpace $bandSpace,
         string $resourceId,
         User $actor,
-        DateTime $when,
+        DateTimeImmutable $when,
     ): void {
         BandSpaceActivityFactory::new([
             'bandSpace' => $bandSpace,
@@ -327,6 +362,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
             $this->getEntityManager(),
             $this->getRepository(),
             self::getContainer()->get(BandSpaceChangeSignal::class),
+            self::getContainer()->get(ClockInterface::class),
         );
     }
 

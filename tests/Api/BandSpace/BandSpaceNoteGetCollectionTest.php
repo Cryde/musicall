@@ -40,14 +40,14 @@ class BandSpaceNoteGetCollectionTest extends ApiTestCase
             'title' => 'First Note',
             'position' => 0,
             'createdBy' => $user,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $note2 = BandSpaceNoteFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Second Note',
             'position' => 1,
             'createdBy' => $departed,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -175,7 +175,7 @@ class BandSpaceNoteGetCollectionTest extends ApiTestCase
             'title' => 'Note with content',
             'content' => ['type' => 'doc', 'content' => [['type' => 'paragraph']]],
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

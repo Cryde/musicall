@@ -389,7 +389,7 @@ class ChatMessageReadReceiptTest extends ApiTestCase
             'user' => $user,
             'status' => $status,
             'stageName' => $stageName,
-            'creationDatetime' => new \DateTime('2026-09-01 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 09:00:00'),
         ])->create();
 
         return $user;

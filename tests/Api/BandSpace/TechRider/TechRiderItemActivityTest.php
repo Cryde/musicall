@@ -15,7 +15,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -51,7 +51,7 @@ class TechRiderItemActivityTest extends ApiTestCase
     public function test_a_second_content_save_inside_the_window_records_nothing_new(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seedRider();
-        $this->seedContentActivity($bandSpace, $item, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $item, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $rider, $item, ['content' => $this->doc('Deuxième jet')]);
 
@@ -65,7 +65,7 @@ class TechRiderItemActivityTest extends ApiTestCase
     public function test_a_content_save_after_the_window_records_a_new_activity(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seedRider();
-        $this->seedContentActivity($bandSpace, $item, $user, new DateTime('-1 hour'));
+        $this->seedContentActivity($bandSpace, $item, $user, new DateTimeImmutable('-1 hour'));
 
         $this->patchAs($user, $bandSpace, $rider, $item, ['content' => $this->doc('Repris plus tard')]);
 
@@ -82,7 +82,7 @@ class TechRiderItemActivityTest extends ApiTestCase
 
         $other = UserFactory::new()->create(['username' => 'second_member', 'email' => 'second@test.com']);
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $other])->create();
-        $this->seedContentActivity($bandSpace, $item, $other, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $item, $other, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $rider, $item, ['content' => $this->doc('Par quelqu\'un d\'autre')]);
 
@@ -95,7 +95,7 @@ class TechRiderItemActivityTest extends ApiTestCase
     public function test_a_rename_is_recorded_even_when_the_content_change_is_coalesced(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seedRider();
-        $this->seedContentActivity($bandSpace, $item, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $item, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $rider, $item, [
             'title' => 'Sonorisation et retours',
@@ -168,7 +168,7 @@ class TechRiderItemActivityTest extends ApiTestCase
         BandSpace $bandSpace,
         TechRiderItem $item,
         User $actor,
-        DateTime $when,
+        DateTimeImmutable $when,
     ): void {
         BandSpaceActivityFactory::new([
             'bandSpace' => $bandSpace,

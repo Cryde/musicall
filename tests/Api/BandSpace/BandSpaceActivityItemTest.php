@@ -36,7 +36,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'type' => 'status_changed',
             'actor' => $admin,
             'payload' => ['from' => 'todo', 'to' => 'done'],
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         // A second row in the same space: the response must not carry it.
@@ -46,7 +46,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'type' => 'entry_created',
             'actor' => $admin,
             'payload' => ['label' => 'Studio'],
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -92,7 +92,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'resourceId' => '0199a000-0000-7000-8000-000000000001',
             'type' => 'task_archived',
             'actor' => null,
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -138,7 +138,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'type' => 'invitation_sent',
             'actor' => $admin,
             'payload' => ['email' => 'john.doe@gmail.com', 'invited_user_id' => null, 'invited_username' => null],
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -190,7 +190,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'type' => 'invitation_sent',
             'actor' => $user,
             'payload' => ['email' => 'john.doe@gmail.com', 'invited_user_id' => null, 'invited_username' => null],
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -280,7 +280,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'module' => BandSpaceModule::Task,
             'type' => 'status_changed',
             'actor' => $owner,
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($stranger);
@@ -315,7 +315,7 @@ class BandSpaceActivityItemTest extends ApiTestCase
             'module' => BandSpaceModule::Task,
             'type' => 'status_changed',
             'actor' => $owner,
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->jsonRequest(

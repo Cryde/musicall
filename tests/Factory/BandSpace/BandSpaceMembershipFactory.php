@@ -20,7 +20,7 @@ final class BandSpaceMembershipFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'user' => UserFactory::new(),
             'role' => Role::User,
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

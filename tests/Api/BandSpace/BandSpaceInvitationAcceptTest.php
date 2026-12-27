@@ -39,7 +39,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -88,7 +88,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => null,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -126,7 +126,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -164,7 +164,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($wrongUser);
@@ -202,7 +202,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -239,7 +239,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -279,7 +279,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'user' => $formerAdmin,
             'role' => Role::Admin,
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2026-01-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'),
         ])->create();
 
         // A pending invitation outlives the membership that sent it, so by the time it is answered
@@ -289,7 +289,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $formerAdmin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -321,7 +321,7 @@ class BandSpaceInvitationAcceptTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         // A notification failure must never roll back or 500 the accept (epic #689 contract item 1).

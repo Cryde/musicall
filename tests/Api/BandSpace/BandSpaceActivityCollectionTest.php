@@ -39,7 +39,7 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
             'type' => 'status_changed',
             'actor' => $admin,
             'payload' => ['from' => 'todo', 'to' => 'done'],
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         BandSpaceActivityFactory::new([
@@ -48,7 +48,7 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
             'type' => 'entry_created',
             'actor' => $admin,
             'payload' => ['label' => 'Studio'],
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -153,9 +153,9 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
 
-        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
-        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTime('2026-03-15 10:00:00')])->create();
-        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTime('2026-06-01 10:00:00')])->create();
+        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
+        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTimeImmutable('2026-03-15 10:00:00')])->create();
+        BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'type' => 'status_changed', 'actor' => $admin, 'creationDatetime' => new \DateTimeImmutable('2026-06-01 10:00:00')])->create();
 
         $this->client->loginUser($admin);
         $this->client->jsonRequest(
@@ -365,7 +365,7 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
             'type' => 'invitation_sent',
             'actor' => $admin,
             'payload' => ['email' => 'john.doe@gmail.com', 'invited_user_id' => null, 'invited_username' => null],
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -427,12 +427,12 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
         $deletedTaskId = '0199a000-0000-7000-8000-000000000001';
         $deletedNoteId = '0199a000-0000-7000-8000-000000000002';
 
-        $openTask = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $task->id, 'type' => 'status_changed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-06 10:00:00')])->create();
-        $goneTask = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $deletedTaskId, 'type' => 'task_archived', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-05 10:00:00')])->create();
-        $deletion = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $deletedTaskId, 'type' => 'task_deleted', 'actor' => null, 'payload' => ['title' => 'Ancienne tâche'], 'creationDatetime' => new \DateTime('2026-04-04 10:00:00')])->create();
-        $openNote = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $note->id, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-03 10:00:00')])->create();
-        $goneNote = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $deletedNoteId, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-02 10:00:00')])->create();
-        $rename = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Settings, 'type' => 'band_renamed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-01 10:00:00')])->create();
+        $openTask = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $task->id, 'type' => 'status_changed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-06 10:00:00')])->create();
+        $goneTask = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $deletedTaskId, 'type' => 'task_archived', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-05 10:00:00')])->create();
+        $deletion = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $deletedTaskId, 'type' => 'task_deleted', 'actor' => null, 'payload' => ['title' => 'Ancienne tâche'], 'creationDatetime' => new \DateTimeImmutable('2026-04-04 10:00:00')])->create();
+        $openNote = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $note->id, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-03 10:00:00')])->create();
+        $goneNote = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $deletedNoteId, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00')])->create();
+        $rename = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Settings, 'type' => 'band_renamed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00')])->create();
 
         $this->client->loginUser($member);
         $this->client->enableProfiler();
@@ -561,11 +561,11 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
         $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Location'])->create();
         $personalEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Cotisation', 'scope' => FinanceEntryScope::Personal, 'member' => $otherMembership])->create();
 
-        $openFile = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::File, 'resourceId' => $liveFile->id, 'type' => 'uploaded', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-05 10:00:00')])->create();
-        $binnedFile = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::File, 'resourceId' => $trashedFile->id, 'type' => 'renamed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-04 10:00:00')])->create();
-        $openEntry = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $bandEntry->id, 'type' => 'entry_created', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-03 10:00:00')])->create();
-        $hiddenEntry = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $personalEntry->id, 'type' => 'entry_created', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-02 10:00:00')])->create();
-        $categoryLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $category->id, 'type' => 'category_created', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-01 10:00:00')])->create();
+        $openFile = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::File, 'resourceId' => $liveFile->id, 'type' => 'uploaded', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-05 10:00:00')])->create();
+        $binnedFile = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::File, 'resourceId' => $trashedFile->id, 'type' => 'renamed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-04 10:00:00')])->create();
+        $openEntry = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $bandEntry->id, 'type' => 'entry_created', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-03 10:00:00')])->create();
+        $hiddenEntry = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $personalEntry->id, 'type' => 'entry_created', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00')])->create();
+        $categoryLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Finance, 'resourceId' => $category->id, 'type' => 'category_created', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00')])->create();
 
         $this->client->loginUser($member);
         $this->client->jsonRequest(
@@ -664,8 +664,8 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
         $foreignTask = TaskFactory::new(['bandSpace' => $otherBandSpace, 'title' => 'Ailleurs'])->create();
         $foreignNote = BandSpaceNoteFactory::new(['bandSpace' => $otherBandSpace, 'title' => 'Ailleurs'])->create();
 
-        $taskLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $foreignTask->id, 'type' => 'status_changed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-02 10:00:00')])->create();
-        $noteLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $foreignNote->id, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTime('2026-04-01 10:00:00')])->create();
+        $taskLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Task, 'resourceId' => $foreignTask->id, 'type' => 'status_changed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00')])->create();
+        $noteLine = BandSpaceActivityFactory::new(['bandSpace' => $bandSpace, 'module' => BandSpaceModule::Notes, 'resourceId' => $foreignNote->id, 'type' => 'note_renamed', 'actor' => null, 'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00')])->create();
 
         $this->client->loginUser($member);
         $this->client->jsonRequest(
@@ -742,7 +742,7 @@ class BandSpaceActivityCollectionTest extends ApiTestCase
                 'module' => BandSpaceModule::Task,
                 'type' => 'status_changed',
                 'actor' => $admin,
-                'creationDatetime' => new \DateTime(sprintf('2026-01-%02d 10:00:00', ($i % 28) + 1)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-01-%02d 10:00:00', ($i % 28) + 1)),
             ])->create();
         }
 

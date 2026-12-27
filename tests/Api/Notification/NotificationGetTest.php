@@ -129,7 +129,7 @@ class NotificationGetTest extends ApiTestCase
             BandSpaceMembershipFactory::new([
                 'bandSpace' => $space,
                 'user' => $user,
-                'creationDatetime' => new \DateTime('2026-09-01 09:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-09-01 09:00:00'),
             ])->create();
         }
 

@@ -29,7 +29,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
             'invitedByUsername' => true,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
 
         $this->client->loginUser($caller);
@@ -67,7 +67,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'drummer@example.com',
             'existingUser' => null,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
 
         $this->client->loginUser($caller);
@@ -104,14 +104,14 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $louise,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
         $newer = BandSpaceInvitationFactory::new()->create([
             'bandSpace' => BandSpaceFactory::new(['name' => 'Newer Band']),
             'invitedBy' => $marc,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-03 09:30:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-03 09:30:00'),
         ]);
 
         $this->client->loginUser($caller);
@@ -162,7 +162,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
         BandSpaceInvitationFactory::new()->create([
             'invitedBy' => $inviter,
@@ -213,7 +213,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
         foreach ([InvitationStatus::Accepted, InvitationStatus::Declined, InvitationStatus::Revoked, InvitationStatus::Expired] as $status) {
             BandSpaceInvitationFactory::new()->create([
@@ -228,7 +228,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'expirationDatetime' => (new \DateTime())->modify('-1 minute'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 minute'),
         ]);
 
         $this->client->loginUser($caller);
@@ -265,7 +265,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
         BandSpaceInvitationFactory::new()->create([
             'bandSpace' => BandSpaceFactory::new(['deletionScheduledDatetime' => new \DateTimeImmutable('+30 days')]),
@@ -318,7 +318,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $inviter,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
 
         $this->client->loginUser($caller);
@@ -359,7 +359,7 @@ class UserBandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $closedAccount,
             'email' => 'base_user@email.com',
             'existingUser' => $caller,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
         ]);
 
         $this->client->loginUser($caller);

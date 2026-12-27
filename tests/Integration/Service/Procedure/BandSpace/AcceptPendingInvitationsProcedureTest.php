@@ -35,7 +35,7 @@ class AcceptPendingInvitationsProcedureTest extends KernelTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -73,13 +73,13 @@ class AcceptPendingInvitationsProcedureTest extends KernelTestCase
             'bandSpace' => $bandSpace1,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
         BandSpaceInvitationFactory::new([
             'bandSpace' => $bandSpace2,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -114,7 +114,7 @@ class AcceptPendingInvitationsProcedureTest extends KernelTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -153,13 +153,13 @@ class AcceptPendingInvitationsProcedureTest extends KernelTestCase
             'bandSpace' => $condemned,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
         BandSpaceInvitationFactory::new([
             'bandSpace' => $healthy,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $em = self::getContainer()->get(EntityManagerInterface::class);
@@ -218,7 +218,7 @@ class AcceptPendingInvitationsProcedureTest extends KernelTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'newuser@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $em = self::getContainer()->get(EntityManagerInterface::class);

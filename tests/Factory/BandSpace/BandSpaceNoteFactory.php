@@ -18,7 +18,7 @@ final class BandSpaceNoteFactory extends PersistentObjectFactory
             'createdBy' => UserFactory::new(),
             'title' => self::faker()->sentence(3),
             'position' => 0,
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

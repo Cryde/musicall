@@ -12,7 +12,6 @@ use App\Repository\BandSpace\BandSpaceActivityRepository;
 use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
-use DateTime;
 use App\Tests\Factory\BandSpace\BandSpaceActivityFactory;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
@@ -1785,7 +1784,7 @@ class TechRiderStagePlotTest extends ApiTestCase
             'type' => 'rider_stage_plot_updated',
             'resourceId' => (string) $item->id,
             'actor' => $user,
-            'creationDatetime' => new DateTime('-1 minute'),
+            'creationDatetime' => new DateTimeImmutable('-1 minute'),
         ])->create();
 
         $this->put($user, $bandSpace, $rider, $item, ['plot' => ['version' => 1, 'elements' => []]]);

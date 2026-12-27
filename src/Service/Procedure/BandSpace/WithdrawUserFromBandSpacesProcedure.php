@@ -18,7 +18,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceDeletionScheduler;
 use App\Service\BandSpace\PersonalRecurrenceDeactivator;
 use App\Service\BandSpace\TaskAssignmentRevoker;
-use DateTime;
+use Psr\Clock\ClockInterface;
 
 /**
  * Takes a user out of every band space they still belong to, when they delete their MusicAll account.
@@ -69,6 +69,7 @@ readonly class WithdrawUserFromBandSpacesProcedure
         private AgendaFeedTokenRepository $agendaFeedTokenRepository,
         private BandSpaceOpenedItemRepository $openedItemRepository,
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -104,7 +105,7 @@ readonly class WithdrawUserFromBandSpacesProcedure
             - ($membership->role === Role::Admin ? 1 : 0);
 
         $membership->status = MembershipStatus::Left;
-        $membership->leftDatetime = new DateTime();
+        $membership->leftDatetime = $this->clock->now();
 
         $this->personalRecurrenceDeactivator->deactivateForMember($membership, $user);
         $this->taskAssignmentRevoker->revokeForMember($membership, $user);

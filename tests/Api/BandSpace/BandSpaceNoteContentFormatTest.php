@@ -144,7 +144,7 @@ class BandSpaceNoteContentFormatTest extends ApiTestCase
             'title' => 'Setlist',
             'position' => 0,
             'content' => self::STORED_CONTENT,
-            'creationDatetime' => new \DateTime('2026-10-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-01 10:00:00'),
         ])->create();
 
         return [$user, $bandSpace, $note];

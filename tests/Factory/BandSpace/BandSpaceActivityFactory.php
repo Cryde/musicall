@@ -19,7 +19,7 @@ final class BandSpaceActivityFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'module' => BandSpaceModule::File,
             'type' => 'uploaded',
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

@@ -39,7 +39,7 @@ class BandSpaceMembershipNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -101,7 +101,7 @@ class BandSpaceMembershipNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin2,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -299,7 +299,7 @@ class BandSpaceMembershipNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin1,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
         // A second admin so the self-demotion is allowed (the sole-admin guard does not trigger).
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin2, 'role' => Role::Admin])->create();
@@ -349,7 +349,7 @@ class BandSpaceMembershipNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -396,7 +396,7 @@ class BandSpaceMembershipNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
         $memberMembershipId = $memberMembership->id;
         $bandSpaceId = (string) $bandSpace->id;

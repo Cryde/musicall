@@ -33,7 +33,7 @@ class TaskActivityGetCollectionTest extends ApiTestCase
             'actor' => $user,
             'type' => 'status_changed',
             'payload' => ['from' => 'todo', 'to' => 'in_progress'],
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

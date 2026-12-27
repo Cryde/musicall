@@ -29,13 +29,13 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $memberMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -101,13 +101,13 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $memberMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -173,20 +173,20 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $memberMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $former,
             'role' => Role::User,
             'status' => MembershipStatus::Left,
-            'creationDatetime' => new \DateTime('2024-01-03 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-03 10:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -255,20 +255,20 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $memberMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $member,
             'role' => Role::User,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
         $formerMembership = BandSpaceMembershipFactory::new([
             'bandSpace' => $bandSpace,
             'user' => $former,
             'role' => Role::User,
             'status' => MembershipStatus::Left,
-            'creationDatetime' => new \DateTime('2024-01-03 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-03 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -366,7 +366,7 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $admin,
             'role' => Role::Admin,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         // DeleteAccountProcedure leaves the stage name in place, and the label must win over it.
         $goneMembership = BandSpaceMembershipFactory::new([
@@ -375,7 +375,7 @@ class BandSpaceMemberGetCollectionTest extends ApiTestCase
             'role' => Role::User,
             'stageName' => 'Alex',
             'status' => MembershipStatus::Left,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);

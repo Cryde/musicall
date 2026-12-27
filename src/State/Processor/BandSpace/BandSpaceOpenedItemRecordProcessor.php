@@ -9,7 +9,7 @@ use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\BandSpace\BandSpaceOpenedItemRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -32,6 +32,7 @@ readonly class BandSpaceOpenedItemRecordProcessor implements ProcessorInterface
         private BandSpaceMemberChecker $memberChecker,
         private BandSpaceOpenedItemRepository $openedItemRepository,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -51,7 +52,7 @@ readonly class BandSpaceOpenedItemRecordProcessor implements ProcessorInterface
             $membership,
             BandSpaceSearchResultType::from((string) $data->type),
             mb_strtolower((string) $data->resourceId),
-            new DateTimeImmutable(),
+            $this->clock->now(),
         );
         $this->openedItemRepository->pruneBeyond($membership, self::HISTORY_SIZE);
 

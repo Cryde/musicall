@@ -16,7 +16,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\BandSpaceNoteFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -57,7 +57,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
     public function test_a_second_content_save_inside_the_window_records_nothing_new(): void
     {
         [$user, $bandSpace, $note] = $this->seedNote();
-        $this->seedContentActivity($bandSpace, $note, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $note, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'content' => $this->doc('Deuxième jet'),
@@ -74,7 +74,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
     public function test_a_content_save_after_the_window_records_a_new_activity(): void
     {
         [$user, $bandSpace, $note] = $this->seedNote();
-        $this->seedContentActivity($bandSpace, $note, $user, new DateTime('-1 hour'));
+        $this->seedContentActivity($bandSpace, $note, $user, new DateTimeImmutable('-1 hour'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'content' => $this->doc('Repris plus tard'),
@@ -94,7 +94,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
 
         $other = UserFactory::new()->create(['username' => 'second_member', 'email' => 'second@test.com']);
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $other])->create();
-        $this->seedContentActivity($bandSpace, $note, $other, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $note, $other, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'content' => $this->doc('Par quelqu\'un d\'autre'),
@@ -111,7 +111,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
     public function test_a_coalesced_content_save_still_bumps_the_revision(): void
     {
         [$user, $bandSpace, $note] = $this->seedNote();
-        $this->seedContentActivity($bandSpace, $note, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $note, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'content' => $this->doc('Deuxième jet'),
@@ -127,7 +127,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
     public function test_a_rename_is_recorded_even_when_the_content_change_is_coalesced(): void
     {
         [$user, $bandSpace, $note] = $this->seedNote();
-        $this->seedContentActivity($bandSpace, $note, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $note, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'title' => 'Répétition du 12',
@@ -145,7 +145,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
     public function test_an_emoji_change_is_recorded_even_when_the_content_change_is_coalesced(): void
     {
         [$user, $bandSpace, $note] = $this->seedNote();
-        $this->seedContentActivity($bandSpace, $note, $user, new DateTime('-2 minutes'));
+        $this->seedContentActivity($bandSpace, $note, $user, new DateTimeImmutable('-2 minutes'));
 
         $this->patchAs($user, $bandSpace, $note, [
             'emoji' => '🎵',
@@ -171,7 +171,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'title' => 'Répétition',
             'position' => 0,
-            'creationDatetime' => new DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         return [$user, $bandSpace, $note];
@@ -181,7 +181,7 @@ class BandSpaceNoteActivityTest extends ApiTestCase
         BandSpace $bandSpace,
         BandSpaceNote $note,
         User $actor,
-        DateTime $when,
+        DateTimeImmutable $when,
     ): void {
         BandSpaceActivityFactory::new([
             'bandSpace' => $bandSpace,

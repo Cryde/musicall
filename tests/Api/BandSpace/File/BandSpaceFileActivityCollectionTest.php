@@ -35,7 +35,7 @@ class BandSpaceFileActivityCollectionTest extends ApiTestCase
             'resourceId' => (string) $file->id,
             'actor' => $user,
             'payload' => ['original_name' => 'test.pdf', 'size' => 1024, 'mime_type' => 'application/pdf'],
-            'creationDatetime' => new \DateTime('2026-05-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01 10:00:00'),
         ])->create();
 
         BandSpaceActivityFactory::new([
@@ -45,7 +45,7 @@ class BandSpaceFileActivityCollectionTest extends ApiTestCase
             'resourceId' => (string) $file->id,
             'actor' => $user,
             'payload' => ['from' => 'a.pdf', 'to' => 'b.pdf'],
-            'creationDatetime' => new \DateTime('2026-05-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-02 10:00:00'),
         ])->create();
 
         // Activity for OTHER file — must not appear
@@ -55,7 +55,7 @@ class BandSpaceFileActivityCollectionTest extends ApiTestCase
             'type' => 'uploaded',
             'resourceId' => (string) $otherFile->id,
             'actor' => $user,
-            'creationDatetime' => new \DateTime('2026-05-03 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-03 10:00:00'),
         ])->create();
 
         $bandSpaceId = $bandSpace->id;
