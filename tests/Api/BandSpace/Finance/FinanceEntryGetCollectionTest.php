@@ -35,7 +35,7 @@ class FinanceEntryGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -45,8 +45,8 @@ class FinanceEntryGetCollectionTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -97,7 +97,7 @@ class FinanceEntryGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -107,15 +107,15 @@ class FinanceEntryGetCollectionTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 10000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         FinanceEntrySplitFactory::new([
             'entry' => $entry,
             'member' => $membership,
             'amount' => 5000,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

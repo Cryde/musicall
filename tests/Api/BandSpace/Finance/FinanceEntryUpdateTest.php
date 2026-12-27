@@ -46,7 +46,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -56,8 +56,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -116,7 +116,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -126,8 +126,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -186,7 +186,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -196,8 +196,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -287,7 +287,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -418,7 +418,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Paid,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -478,7 +478,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Paid,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -550,7 +550,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -561,7 +561,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'amount' => 80000,
             'member' => $ownerMembership,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($owner);
@@ -593,7 +593,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Paid,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -635,7 +635,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Paid,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -667,7 +667,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Planned,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -695,8 +695,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
     }
 
@@ -877,7 +877,7 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'amount' => null,
             'amountMin' => 30000,
             'amountMax' => null,
-            'date' => new \DateTime('2026-05-01'),
+            'date' => new \DateTimeImmutable('2026-05-01'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -1132,8 +1132,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'amount' => 50000,
             'member' => $membership,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -1174,8 +1174,8 @@ class FinanceEntryUpdateTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'amount' => 50000,
             'member' => $membership,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
         FinanceEntrySplitFactory::new(['entry' => $entry, 'member' => $otherMembership, 'amount' => 25000])->create();
 

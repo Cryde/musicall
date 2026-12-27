@@ -10,6 +10,7 @@ use App\Enum\BandSpace\FinanceEntryScope;
 use App\Repository\BandSpace\FinanceEntryRepository;
 use App\Repository\BandSpace\FinanceEntrySplitRepository;
 use App\Repository\BandSpace\FinanceRecurrenceRepository;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -32,6 +33,7 @@ class PersonalScopeWithoutSplitsValidator extends ConstraintValidator
         private readonly FinanceEntryRepository $entryRepository,
         private readonly FinanceRecurrenceRepository $recurrenceRepository,
         private readonly FinanceEntrySplitRepository $splitRepository,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -84,7 +86,7 @@ class PersonalScopeWithoutSplitsValidator extends ConstraintValidator
 
         // Exactly the forecasts FinanceRecurrenceUpdateProcessor::syncFutureForecasts() would rewrite:
         // a split sitting on an occurrence the edit leaves alone is no reason to refuse the edit.
-        $forecasts = $this->entryRepository->findPlannedByRecurrenceAfter($recurrence, new \DateTime());
+        $forecasts = $this->entryRepository->findPlannedByRecurrenceAfter($recurrence, $this->clock->now());
 
         if ($this->splitRepository->countByEntries($forecasts) > 0) {
             $this->addViolation($constraint->recurrenceMessage);

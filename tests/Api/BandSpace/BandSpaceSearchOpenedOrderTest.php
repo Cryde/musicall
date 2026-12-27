@@ -306,9 +306,9 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
 
         $other = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => UserFactory::new()->asBaseUser()->create(['username' => 'bassiste', 'email' => 'bassiste@test.com'])])->create();
         $category = FinanceCategoryFactory::new(['bandSpace' => $bandSpace])->create();
-        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Location du local', 'date' => new \DateTime('2026-09-01'), 'scope' => FinanceEntryScope::Band, 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Location du local', 'date' => new \DateTimeImmutable('2026-09-01'), 'scope' => FinanceEntryScope::Band, 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
         // Opened while it was a band entry, moved to the bassist's personal scope since.
-        $theirs = FinanceEntryFactory::new(['category' => $category, 'label' => 'Cordes perso', 'date' => new \DateTime('2026-09-02'), 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'creationDatetime' => new \DateTime('2026-09-02 10:00:00')])->create();
+        $theirs = FinanceEntryFactory::new(['category' => $category, 'label' => 'Cordes perso', 'date' => new \DateTimeImmutable('2026-09-02'), 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
         $this->opened($membership, BandSpaceSearchResultType::Finance, $theirs->id, '2026-10-01 09:00:00');
 
         $this->client->loginUser($user);

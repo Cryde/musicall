@@ -85,7 +85,7 @@ class FinanceSummaryTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-03-10'),
+            'date' => new \DateTimeImmutable('2024-03-10'),
         ])->create();
 
         FinanceEntryFactory::new([
@@ -95,7 +95,7 @@ class FinanceSummaryTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 15000,
-            'date' => new \DateTime('2024-06-20'),
+            'date' => new \DateTimeImmutable('2024-06-20'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -165,7 +165,7 @@ class FinanceSummaryTest extends ApiTestCase
             'status' => FinanceEntryStatus::Committed,
             'scope' => FinanceEntryScope::Band,
             'amount' => 12000,
-            'date' => \DateTime::createFromImmutable($date->setTime(0, 0)),
+            'date' => $date->setTime(0, 0),
         ])->create();
 
         $this->client->loginUser($user);
@@ -242,7 +242,7 @@ class FinanceSummaryTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $membership,
             'amount' => 30000,
-            'date' => new \DateTime('2024-03-10'),
+            'date' => new \DateTimeImmutable('2024-03-10'),
         ])->create();
         FinanceEntryFactory::new([
             'category' => $category,
@@ -252,7 +252,7 @@ class FinanceSummaryTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $membership,
             'amount' => 50000,
-            'date' => new \DateTime('2024-06-20'),
+            'date' => new \DateTimeImmutable('2024-06-20'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -313,7 +313,7 @@ class FinanceSummaryTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-03-10'),
+            'date' => new \DateTimeImmutable('2024-03-10'),
         ])->create();
         FinanceEntrySplitFactory::new(['entry' => $entry, 'member' => $membership, 'amount' => 30000])->create();
         FinanceEntrySplitFactory::new(['entry' => $entry, 'member' => $otherMembership, 'amount' => 20000])->create();
@@ -374,7 +374,7 @@ class FinanceSummaryTest extends ApiTestCase
             'amount' => null,
             'amountMin' => 40000,
             'amountMax' => 60000,
-            'date' => new \DateTime('2024-09-01'),
+            'date' => new \DateTimeImmutable('2024-09-01'),
         ])->create();
 
         FinanceEntryFactory::new([
@@ -384,7 +384,7 @@ class FinanceSummaryTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 30000,
-            'date' => new \DateTime('2024-02-15'),
+            'date' => new \DateTimeImmutable('2024-02-15'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -498,7 +498,7 @@ class FinanceSummaryTest extends ApiTestCase
             'amount' => null,
             'amountMin' => 40000,
             'amountMax' => null,
-            'date' => new \DateTime('2024-09-01'),
+            'date' => new \DateTimeImmutable('2024-09-01'),
         ])->create();
 
         FinanceEntryFactory::new([
@@ -510,7 +510,7 @@ class FinanceSummaryTest extends ApiTestCase
             'amount' => null,
             'amountMin' => null,
             'amountMax' => 25000,
-            'date' => new \DateTime('2024-09-02'),
+            'date' => new \DateTimeImmutable('2024-09-02'),
         ])->create();
 
         $this->client->loginUser($user);

@@ -18,7 +18,7 @@ readonly class RecurrenceEntryGenerator
     public function generateEntries(FinanceRecurrence $recurrence, ?BandSpaceMembership $member = null): array
     {
         return array_map(
-            fn (\DateTimeInterface $date): FinanceEntry => $this->buildEntry($recurrence, $member, $date),
+            fn (\DateTimeImmutable $date): FinanceEntry => $this->buildEntry($recurrence, $member, $date),
             $this->occurrenceDates($recurrence),
         );
     }
@@ -36,7 +36,7 @@ readonly class RecurrenceEntryGenerator
     public function generateMissingEntriesAfter(
         FinanceRecurrence $recurrence,
         ?BandSpaceMembership $member,
-        \DateTimeInterface $after,
+        \DateTimeImmutable $after,
         array $takenDates,
     ): array {
         $entries = [];
@@ -57,7 +57,7 @@ readonly class RecurrenceEntryGenerator
      * end date. Every entry a recurrence ever materialises sits on this grid, which is why the start date
      * and the interval are frozen once the first entries exist.
      *
-     * @return \DateTimeInterface[]
+     * @return \DateTimeImmutable[]
      */
     private function occurrenceDates(FinanceRecurrence $recurrence): array
     {
@@ -65,14 +65,14 @@ readonly class RecurrenceEntryGenerator
         $current = $recurrence->startDate;
 
         while ($current <= $recurrence->endDate) {
-            $dates[] = clone $current;
+            $dates[] = $current;
             $current = $this->nextDate($current, $recurrence->interval);
         }
 
         return $dates;
     }
 
-    private function buildEntry(FinanceRecurrence $recurrence, ?BandSpaceMembership $member, \DateTimeInterface $date): FinanceEntry
+    private function buildEntry(FinanceRecurrence $recurrence, ?BandSpaceMembership $member, \DateTimeImmutable $date): FinanceEntry
     {
         $entry = new FinanceEntry();
         $entry->category = $recurrence->category;
@@ -81,35 +81,28 @@ readonly class RecurrenceEntryGenerator
         $entry->amount = $recurrence->amount;
         $entry->scope = $recurrence->scope;
         $entry->status = FinanceEntryStatus::Planned;
-        $entry->date = clone $date;
+        $entry->date = $date;
         $entry->recurrence = $recurrence;
         $entry->member = $member;
 
         return $entry;
     }
 
-    private function nextDate(\DateTimeInterface $date, RecurrenceInterval $interval): \DateTimeInterface
+    private function nextDate(\DateTimeImmutable $date, RecurrenceInterval $interval): \DateTimeImmutable
     {
-        $next = \DateTime::createFromInterface($date);
-
         return match ($interval) {
-            RecurrenceInterval::Weekly => $next->modify('+7 days'),
-            RecurrenceInterval::Monthly => $this->addMonths($next, 1),
-            RecurrenceInterval::Quarterly => $this->addMonths($next, 3),
-            RecurrenceInterval::Yearly => $this->addMonths($next, 12),
+            RecurrenceInterval::Weekly => $date->modify('+7 days'),
+            RecurrenceInterval::Monthly => $this->addMonths($date, 1),
+            RecurrenceInterval::Quarterly => $this->addMonths($date, 3),
+            RecurrenceInterval::Yearly => $this->addMonths($date, 12),
         };
     }
 
-    private function addMonths(\DateTime $date, int $months): \DateTime
+    private function addMonths(\DateTimeImmutable $date, int $months): \DateTimeImmutable
     {
-        $day = (int) $date->format('j');
-        $date->modify("+{$months} months");
+        $next = $date->modify("+{$months} months");
 
         // Cap to end of month if the day overflowed (e.g. Jan 31 + 1 month = Feb 28)
-        if ((int) $date->format('j') !== $day) {
-            $date->modify('last day of previous month');
-        }
-
-        return $date;
+        return $next->format('j') === $date->format('j') ? $next : $next->modify('last day of previous month');
     }
 }

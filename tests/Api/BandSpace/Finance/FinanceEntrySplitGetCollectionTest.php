@@ -44,13 +44,13 @@ class FinanceEntrySplitGetCollectionTest extends ApiTestCase
             'entry' => $entry,
             'member' => $adminMembership,
             'amount' => 100000,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $memberSplit = FinanceEntrySplitFactory::new([
             'entry' => $entry,
             'member' => $memberMembership,
             'amount' => 200000,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         // A plain (non-admin) member must get the splits, with member_id matching the membership ids.

@@ -59,7 +59,7 @@ class AgendaGetCollectionTest extends ApiTestCase
         $finance = FinanceEntryFactory::new([
             'category' => $financeCategory,
             'label' => 'Location salle',
-            'date' => new \DateTime('2026-06-25', new \DateTimeZone('UTC')),
+            'date' => new \DateTimeImmutable('2026-06-25', new \DateTimeZone('UTC')),
         ])->create();
 
         $this->client->loginUser($user);

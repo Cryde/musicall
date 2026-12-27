@@ -16,7 +16,7 @@ final class FinanceEntrySplitFactory extends PersistentObjectFactory
             'entry' => FinanceEntryFactory::new(),
             'member' => BandSpaceMembershipFactory::new(),
             'amount' => self::faker()->numberBetween(100, 10000),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

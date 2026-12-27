@@ -34,7 +34,7 @@ class FinanceRecurrenceGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrence1 = FinanceRecurrenceFactory::new([
@@ -44,10 +44,10 @@ class FinanceRecurrenceGetCollectionTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 50000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrence2 = FinanceRecurrenceFactory::new([
@@ -57,10 +57,10 @@ class FinanceRecurrenceGetCollectionTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Yearly,
             'amount' => 120000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2026-12-31'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2026-12-31'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

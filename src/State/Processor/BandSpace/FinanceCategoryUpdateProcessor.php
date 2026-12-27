@@ -14,8 +14,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\FinanceCategoryBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -36,6 +36,7 @@ readonly class FinanceCategoryUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -84,7 +85,7 @@ readonly class FinanceCategoryUpdateProcessor implements ProcessorInterface
             }
         }
 
-        $category->updateDatetime = new DateTime();
+        $category->updateDatetime = $this->clock->now();
 
         if ($oldName !== $category->name) {
             $this->bandSpaceActivityRecorder->record(

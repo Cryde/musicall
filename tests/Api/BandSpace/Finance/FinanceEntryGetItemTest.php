@@ -43,8 +43,8 @@ class FinanceEntryGetItemTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-01-15 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-15 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -92,8 +92,8 @@ class FinanceEntryGetItemTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $membership,
             'amount' => 2500,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-01-15 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-15 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

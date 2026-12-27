@@ -88,7 +88,7 @@ class BandSpaceSearchTest extends ApiTestCase
         $financeEntry = FinanceEntryFactory::new([
             'category' => $financeCategory,
             'label' => 'Séance de mixage',
-            'date' => new \DateTime('2026-05-04 00:00:00'),
+            'date' => new \DateTimeImmutable('2026-05-04 00:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -488,14 +488,14 @@ class BandSpaceSearchTest extends ApiTestCase
             'category' => $category,
             'label' => 'Mixage du groupe',
             'scope' => FinanceEntryScope::Band,
-            'date' => new \DateTime('2026-05-04 00:00:00'),
+            'date' => new \DateTimeImmutable('2026-05-04 00:00:00'),
         ])->create();
         FinanceEntryFactory::new([
             'category' => $category,
             'label' => 'Mixage perso',
             'scope' => FinanceEntryScope::Personal,
             'member' => $otherMembership,
-            'date' => new \DateTime('2026-05-06 00:00:00'),
+            'date' => new \DateTimeImmutable('2026-05-06 00:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -1006,8 +1006,8 @@ class BandSpaceSearchTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $other = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => UserFactory::new()->asBaseUser()->create(['username' => 'bassiste', 'email' => 'bassiste@test.com'])])->create();
         $category = FinanceCategoryFactory::new(['bandSpace' => $bandSpace])->create();
-        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Location du local', 'date' => new \DateTime('2026-09-01'), 'scope' => FinanceEntryScope::Band, 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
-        FinanceEntryFactory::new(['category' => $category, 'label' => 'Cordes perso', 'date' => new \DateTime('2026-09-02'), 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'creationDatetime' => new \DateTime('2026-09-02 10:00:00')])->create();
+        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Location du local', 'date' => new \DateTimeImmutable('2026-09-01'), 'scope' => FinanceEntryScope::Band, 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
+        FinanceEntryFactory::new(['category' => $category, 'label' => 'Cordes perso', 'date' => new \DateTimeImmutable('2026-09-02'), 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
 
         $this->client->loginUser($user);
         $this->client->jsonRequest(
@@ -1063,15 +1063,15 @@ class BandSpaceSearchTest extends ApiTestCase
 
         $category = FinanceCategoryFactory::new(['bandSpace' => $bandSpace])->create();
         $recurrence = FinanceRecurrenceFactory::new(['category' => $category, 'label' => 'Loyer'])->create();
-        $regeneratedAt = new \DateTime('2026-09-20 10:00:00');
+        $regeneratedAt = new \DateTimeImmutable('2026-09-20 10:00:00');
         $entries = [];
         foreach (range(1, 6) as $month) {
             $entries[] = FinanceEntryFactory::new([
                 'category' => $category,
                 'label' => 'Loyer',
                 'recurrence' => $recurrence,
-                'date' => new \DateTime(sprintf('2026-%02d-01', $month)),
-                'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+                'date' => new \DateTimeImmutable(sprintf('2026-%02d-01', $month)),
+                'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
                 'updateDatetime' => $regeneratedAt,
             ])->create();
         }
@@ -1108,8 +1108,8 @@ class BandSpaceSearchTest extends ApiTestCase
 
         $category = FinanceCategoryFactory::new(['bandSpace' => $bandSpace])->create();
         $recurrence = FinanceRecurrenceFactory::new(['category' => $category, 'label' => 'Loyer'])->create();
-        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Loyer', 'recurrence' => $recurrence, 'scope' => FinanceEntryScope::Band, 'date' => new \DateTime('2026-08-01'), 'creationDatetime' => new \DateTime('2026-08-01 10:00:00')])->create();
-        FinanceEntryFactory::new(['category' => $category, 'label' => 'Loyer perso', 'recurrence' => $recurrence, 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'date' => new \DateTime('2026-09-01'), 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $bandEntry = FinanceEntryFactory::new(['category' => $category, 'label' => 'Loyer', 'recurrence' => $recurrence, 'scope' => FinanceEntryScope::Band, 'date' => new \DateTimeImmutable('2026-08-01'), 'creationDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')])->create();
+        FinanceEntryFactory::new(['category' => $category, 'label' => 'Loyer perso', 'recurrence' => $recurrence, 'scope' => FinanceEntryScope::Personal, 'member' => $other, 'date' => new \DateTimeImmutable('2026-09-01'), 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
 
         $this->client->loginUser($user);
         $this->client->jsonRequest(

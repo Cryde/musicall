@@ -482,7 +482,7 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'status' => FinanceEntryStatus::Planned,
             'label' => 'past contribution',
-            'date' => new \DateTime('-1 year'),
+            'date' => new \DateTimeImmutable('-1 year'),
         ])->create();
         FinanceEntryFactory::new([
             'category' => $category,
@@ -491,7 +491,7 @@ class DeleteAccountBandSpaceTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'status' => FinanceEntryStatus::Planned,
             'label' => 'future contribution',
-            'date' => new \DateTime('+1 year'),
+            'date' => new \DateTimeImmutable('+1 year'),
         ])->create();
 
         $recurrenceId = (string) $recurrence->id;

@@ -42,7 +42,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -52,7 +52,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
         $entryId = (string) $entry->id;
 
@@ -189,7 +189,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -199,7 +199,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($otherUser);
@@ -224,7 +224,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -234,7 +234,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -292,7 +292,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $entry = FinanceEntryFactory::new([
@@ -303,7 +303,7 @@ class FinanceEntryDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'amount' => 80000,
             'member' => $ownerMembership,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($otherUser);

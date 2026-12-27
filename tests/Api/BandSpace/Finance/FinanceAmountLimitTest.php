@@ -62,7 +62,7 @@ class FinanceAmountLimitTest extends ApiTestCase
             'bandSpace' => $this->bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
     }
 
@@ -471,7 +471,7 @@ class FinanceAmountLimitTest extends ApiTestCase
             'type' => FinanceEntryType::Income,
             'amount' => self::CAP,
             'status' => FinanceEntryStatus::Paid,
-            'date' => new \DateTime('2024-02-20'),
+            'date' => new \DateTimeImmutable('2024-02-20'),
         ]);
         $this->createEntry([
             'label' => 'Clip',
@@ -479,11 +479,11 @@ class FinanceAmountLimitTest extends ApiTestCase
             'amountMin' => self::CAP,
             'amountMax' => self::CAP,
             'status' => FinanceEntryStatus::Planned,
-            'date' => new \DateTime('2024-03-10'),
+            'date' => new \DateTimeImmutable('2024-03-10'),
         ]);
         FinanceEntrySplitFactory::new(['entry' => $tour, 'member' => $membership, 'amount' => self::CAP])->create();
         FinanceEntrySplitFactory::new([
-            'entry' => $this->createEntry(['label' => 'Van', 'amount' => self::CAP, 'status' => FinanceEntryStatus::Committed, 'date' => new \DateTime('2024-01-20')]),
+            'entry' => $this->createEntry(['label' => 'Van', 'amount' => self::CAP, 'status' => FinanceEntryStatus::Committed, 'date' => new \DateTimeImmutable('2024-01-20')]),
             'member' => $membership,
             'amount' => self::CAP,
         ])->create();
@@ -561,8 +561,8 @@ class FinanceAmountLimitTest extends ApiTestCase
             'type' => FinanceEntryType::Expense,
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
-            'date' => new \DateTime('2024-01-15'),
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
             ...$fields,
         ])->create();
     }
@@ -576,10 +576,10 @@ class FinanceAmountLimitTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 30000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
     }
 

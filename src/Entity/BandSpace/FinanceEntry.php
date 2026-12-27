@@ -6,13 +6,13 @@ use App\Enum\BandSpace\FinanceEntryScope;
 use App\Enum\BandSpace\FinanceEntryStatus;
 use App\Enum\BandSpace\FinanceEntryType;
 use App\Repository\BandSpace\FinanceEntryRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: FinanceEntryRepository::class)]
 #[ORM\Table(name: 'finance_entry')]
@@ -47,8 +47,8 @@ class FinanceEntry
     #[ORM\Column(type: Types::BIGINT, nullable: true)]
     public ?int $amountMax = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
-    public DateTimeInterface $date;
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+    public DateTimeImmutable $date;
 
     #[ORM\Column(type: Types::STRING, nullable: false, enumType: FinanceEntryScope::class)]
     public FinanceEntryScope $scope;
@@ -61,11 +61,11 @@ class FinanceEntry
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
     public ?FinanceRecurrence $recurrence = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     /** @var Collection<int, FinanceEntrySplit> */
     #[ORM\OneToMany(targetEntity: FinanceEntrySplit::class, mappedBy: 'entry', cascade: ['persist', 'remove'], orphanRemoval: true)]
@@ -73,7 +73,7 @@ class FinanceEntry
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->splits = new ArrayCollection();
     }
 

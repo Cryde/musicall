@@ -44,7 +44,7 @@ class FinanceEntrySplitGetItemTest extends ApiTestCase
             'entry' => $entry,
             'member' => $membership,
             'amount' => 25000,
-            'creationDatetime' => new \DateTime('2024-02-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-02-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

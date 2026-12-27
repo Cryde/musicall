@@ -63,7 +63,7 @@ readonly class FinanceEntryCreateProcessor implements ProcessorInterface
         $entry->amountMax = $data->amountMax;
         $entry->scope = FinanceEntryScope::from($data->scope);
 
-        $entry->date = new \DateTime($data->date);
+        $entry->date = new \DateTimeImmutable($data->date);
 
         if ($entry->scope === FinanceEntryScope::Personal) {
             $entry->member = $currentMembership;

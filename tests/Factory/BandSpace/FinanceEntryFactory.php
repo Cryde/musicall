@@ -22,8 +22,8 @@ final class FinanceEntryFactory extends PersistentObjectFactory
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => self::faker()->numberBetween(1000, 100000),
-            'date' => self::faker()->dateTime(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'date' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

@@ -12,13 +12,14 @@ use App\Enum\BandSpace\FinanceEntryStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<FinanceEntry>
  */
 class FinanceEntryRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly ClockInterface $clock)
     {
         parent::__construct($registry, FinanceEntry::class);
     }
@@ -282,7 +283,7 @@ class FinanceEntryRepository extends ServiceEntityRepository
         ?\DateTimeImmutable $to = null,
         int $limit = 5,
     ): array {
-        $now = new \DateTimeImmutable();
+        $now = $this->clock->now();
         $effectiveFrom = $from instanceof \DateTimeImmutable && $from > $now ? $from : $now;
 
         $qb = $this->createQueryBuilder('e')
