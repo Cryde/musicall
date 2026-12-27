@@ -13,6 +13,7 @@ use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -147,14 +148,26 @@ class UserActivityListenerTest extends KernelTestCase
         $this->assertSame([['2026-11-11', 'web', null]], $this->rowsOf($user));
     }
 
-    public function test_nothing_is_written_inside_the_throttle_window(): void
+    public function test_nothing_is_written_up_to_59_seconds_after_the_last_write(): void
     {
-        $user = UserFactory::createOne(['lastActivityDatetime' => new DateTimeImmutable('2026-11-11 09:59:30'), 'lastPlatform' => ClientPlatform::Web]);
+        $user = UserFactory::createOne(['lastActivityDatetime' => new DateTimeImmutable('2026-11-11 09:59:01'), 'lastPlatform' => ClientPlatform::Web]);
 
         $this->invokeListener($user, server: self::IOS_APP);
 
-        $this->assertSame(['2026-11-11 09:59:30', ClientPlatform::Web, null], $this->accountStateOf($user));
+        $this->assertSame(['2026-11-11 09:59:01', ClientPlatform::Web, null], $this->accountStateOf($user));
         $this->assertSame([], $this->rowsOf($user));
+    }
+
+    #[TestWith(['2026-11-11 09:59:00'], '60 seconds')]
+    #[TestWith(['2026-11-11 09:58:59'], '61 seconds')]
+    public function test_a_request_is_written_from_60_seconds_after_the_last_write(string $lastWrite): void
+    {
+        $user = UserFactory::createOne(['lastActivityDatetime' => new DateTimeImmutable($lastWrite), 'lastPlatform' => ClientPlatform::Web]);
+
+        $this->invokeListener($user, server: self::IOS_APP);
+
+        $this->assertSame([self::NOW, ClientPlatform::Ios, '1.14.0'], $this->accountStateOf($user));
+        $this->assertSame([['2026-11-11', 'ios', '1.14.0']], $this->rowsOf($user));
     }
 
     /** The member's request goes on and their presence (#712) is still stamped; the next write records the day. */

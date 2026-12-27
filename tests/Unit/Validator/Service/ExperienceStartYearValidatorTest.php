@@ -8,6 +8,7 @@ use App\Service\Service\YearsOfExperience;
 use App\Validator\Service\ExperienceStartYear;
 use App\Validator\Service\ExperienceStartYearValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Validator\Constraints\Range;
@@ -55,9 +56,23 @@ class ExperienceStartYearValidatorTest extends TestCase
         ], iterator_to_array($violations)));
     }
 
+    #[TestWith(['2026-12-31 23:59:59', 1], 'just before the new year')]
+    #[TestWith(['2026-12-31 23:30:00', 1], 'already the new year in Paris')]
+    #[TestWith(['2027-01-01 00:00:00', 0], 'at the new year')]
+    #[TestWith(['2027-01-01 00:00:01', 0], 'just after the new year')]
+    public function test_a_year_is_accepted_from_its_first_second_in_utc(string $now, int $violationCount): void
+    {
+        $this->assertCount($violationCount, $this->validatorAt($now)->validate(2027, new ExperienceStartYear()));
+    }
+
     private function validatorIn2026(): ValidatorInterface
     {
-        $validator = new ExperienceStartYearValidator(new YearsOfExperience(new MockClock('2026-06-15 10:00:00')));
+        return $this->validatorAt('2026-06-15 10:00:00');
+    }
+
+    private function validatorAt(string $now): ValidatorInterface
+    {
+        $validator = new ExperienceStartYearValidator(new YearsOfExperience(new MockClock($now, 'UTC')));
 
         return Validation::createValidatorBuilder()
             ->setConstraintValidatorFactory(new ConstraintValidatorFactory([ExperienceStartYearValidator::class => $validator]))

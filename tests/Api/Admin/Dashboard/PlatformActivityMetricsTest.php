@@ -65,6 +65,35 @@ class PlatformActivityMetricsTest extends ApiTestCase
         ]);
     }
 
+    /** Half past midnight in Paris: the day before in UTC, which the days are recorded in. */
+    public function test_a_version_counts_for_30_days_today_included(): void
+    {
+        self::mockTime('2026-11-11 23:30:00 UTC');
+        $member = UserFactory::new()->create(['registrationPlatform' => ClientPlatform::Android]);
+        UserDailyActivityFactory::new()->create(['user' => $member, 'day' => new \DateTimeImmutable('2026-10-12'), 'platform' => ClientPlatform::Android, 'appVersion' => '1.7.0']);
+        UserDailyActivityFactory::new()->create(['user' => $member, 'day' => new \DateTimeImmutable('2026-10-13'), 'platform' => ClientPlatform::Android, 'appVersion' => '1.8.0']);
+        UserDailyActivityFactory::new()->create(['user' => $member, 'day' => new \DateTimeImmutable('2026-10-14'), 'platform' => ClientPlatform::Android, 'appVersion' => '1.9.0']);
+
+        $this->client->loginUser(UserFactory::new()->asAdminUser()->create());
+        $this->client->request('GET', '/api/admin/dashboard/platform-activity?from=2026-11-01&to=2026-11-10');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/PlatformActivityMetrics',
+            '@id' => '/api/admin/dashboard/platform-activity',
+            '@type' => 'PlatformActivityMetrics',
+            'active_members' => 0,
+            'daily_active_members' => [],
+            'active_members_by_platform' => ['web' => 0, 'ios' => 0, 'android' => 0, 'unknown_app' => 0],
+            'multi_platform_members' => 0,
+            'active_members_by_registration_platform' => ['web' => 0, 'ios' => 0, 'android' => 0, 'unknown_app' => 0],
+            'app_versions' => [
+                ['platform' => 'android', 'version' => '1.9.0', 'members' => 1],
+                ['platform' => 'android', 'version' => '1.8.0', 'members' => 1],
+            ],
+        ]);
+    }
+
     public function test_it_needs_to_be_logged_in(): void
     {
         $this->client->request('GET', '/api/admin/dashboard/platform-activity?from=2026-11-01&to=2026-11-10');

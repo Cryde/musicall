@@ -23,8 +23,7 @@ class MessageRepositoryTest extends KernelTestCase
         self::bootKernel();
         $author = UserFactory::new()->asBaseUser()->create();
         MessageFactory::new(['author' => $author, 'creationDatetime' => new \DateTimeImmutable('2026-06-10 10:00:00')])->create();
-        $registration = \DateTimeImmutable::createFromInterface($author->creationDatetime);
-        self::mockTime($registration->modify($sinceTheRegistration));
+        self::mockTime($author->creationDatetime->modify($sinceTheRegistration));
 
         $topMessagers = self::getContainer()->get(MessageRepository::class)
             ->findTopMessagers(new \DateTimeImmutable('2026-06-01'), new \DateTimeImmutable('2026-07-01'));
@@ -34,7 +33,6 @@ class MessageRepositoryTest extends KernelTestCase
             'username' => 'base_admin',
             'message_count' => 1,
             'account_age_days' => $expectedDays,
-            'creation_datetime' => $registration,
         ]], $topMessagers);
     }
 

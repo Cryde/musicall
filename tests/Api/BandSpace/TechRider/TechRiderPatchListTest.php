@@ -22,7 +22,6 @@ use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\BandSpace\TechRiderPatchRowFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\BandSpace\TechRider\TechRiderPatchRows;
-use DateTime;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
