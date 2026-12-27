@@ -42,6 +42,7 @@ class ChatPollOptionPostTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($chanteuse)],
             'not_answered' => [$this->expectedMember($batteur)],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertResultsAreLeftOut($this->responseBody()['poll']);
         $this->assertSame(['Nuit blanche' => ['chanteuse'], 'Le phare' => [], 'Marée basse' => []], $this->votesInDatabase($poll));
@@ -81,6 +82,7 @@ class ChatPollOptionPostTest extends ChatPollTestCase
             'answered' => [],
             'not_answered' => [$this->expectedMember($chanteuse), $this->expectedMember($batteur)],
             'closed_datetime' => null,
+            'can_close' => true,
         ]));
     }
 

@@ -34,6 +34,16 @@ export function pollWith(options, overrides = {}) {
     answered: [MAX, LEA, NINA].filter((member) => voters.has(member)),
     not_answered: [MAX, LEA, NINA].filter((member) => !voters.has(member)),
     closed_datetime: null,
+    can_close: true,
     ...overrides
   }
+}
+
+/** The same poll once closed (#1645). */
+export function closedPollWith(options, overrides = {}) {
+  return pollWith(options, {
+    closed_datetime: '2026-12-27T12:00:00+00:00',
+    can_close: false,
+    ...overrides
+  })
 }

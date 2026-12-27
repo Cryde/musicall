@@ -95,6 +95,26 @@ class ChatSendPathTest extends ApiTestCase
         );
     }
 
+    /** A plain read before them would fix the snapshot, and a send at the same moment then fails this one (#1645). */
+    public function test_the_locks_are_the_first_thing_the_send_transaction_does(): void
+    {
+        [$space, , $sender] = $this->band();
+
+        $this->client->loginUser($sender);
+        $this->client->enableProfiler();
+        $this->post($space, 'on répète mardi');
+        $this->assertResponseIsSuccessful();
+
+        $profile = $this->client->getProfile();
+        $this->assertNotFalse($profile, 'The profiler must be enabled to inspect the queries.');
+        $queries = array_column($profile->getCollector('db')->getQueries()['default'], 'sql');
+        $threadLock = $this->firstIndexMatching($queries, 'FROM message_thread t0 WHERE t0.id = ? FOR UPDATE');
+        $this->assertNotNull($threadLock);
+        $this->assertStringContainsString('FROM fos_user', $queries[$threadLock - 1]);
+        $this->assertStringEndsWith('FOR UPDATE', $queries[$threadLock - 1]);
+        $this->assertSame('"START TRANSACTION"', $queries[$threadLock - 2]);
+    }
+
     /**
      * @return array{0: BandSpace, 1: MessageThread, 2: User, 3: User[], 4: User}
      */

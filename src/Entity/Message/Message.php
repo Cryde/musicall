@@ -98,6 +98,13 @@ class Message
     #[ORM\Column(type: Types::JSON, nullable: true)]
     public ?array $voiceNotePeaks = null;
 
+    /**
+     * Whether this message gives the result of the poll it answers (#1645). Kept here rather than told by
+     * the poll, because the result stays, and stays uneditable, once its poll is deleted.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $isPollResult = false;
+
     public function __construct()
     {
         $this->creationDatetime = new DatePoint();

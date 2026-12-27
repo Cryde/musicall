@@ -95,6 +95,19 @@ abstract class ChatPollTestCase extends ApiTestCase
         return $poll;
     }
 
+    /**
+     * The `$votes` of poll() when only their number matters: each answer is chosen by the first of the members.
+     *
+     * @param list<BandSpaceMembership> $members
+     * @param array<int, int>           $voteCounts option position => how many chose it
+     *
+     * @return array<int, list<BandSpaceMembership>>
+     */
+    protected static function votesOf(array $members, array $voteCounts): array
+    {
+        return array_map(static fn (int $count): array => array_slice($members, 0, $count), $voteCounts);
+    }
+
     protected function url(BandSpace $space, Message $message, string $path = ''): string
     {
         return '/api/band_spaces/' . $space->id . '/chat/messages/' . $message->id . $path;
@@ -197,10 +210,11 @@ abstract class ChatPollTestCase extends ApiTestCase
 
     /**
      * @param array<string, mixed>|null $poll
+     * @param array<string, mixed>|null $pollResult
      *
      * @return array<string, mixed>
      */
-    protected function expectedMessage(Message $message, BandSpace $space, ?array $poll): array
+    protected function expectedMessage(Message $message, BandSpace $space, ?array $poll, ?array $pollResult = null): array
     {
         return [
             '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
@@ -220,6 +234,7 @@ abstract class ChatPollTestCase extends ApiTestCase
             'voice_note' => null,
             'reply_to' => null,
             'poll' => $poll,
+            'poll_result' => $pollResult,
             'update_datetime' => null,
             'editable_content' => null,
             'is_deleted' => false,
@@ -231,5 +246,17 @@ abstract class ChatPollTestCase extends ApiTestCase
             'read_by_display_names' => [],
             'read_count' => 0,
         ];
+    }
+
+    /** @return list<string> the reads whose main table is this one */
+    protected function queriesReading(string $table): array
+    {
+        $profile = $this->client->getProfile();
+        $this->assertNotFalse($profile, 'The profiler must be enabled to inspect the queries.');
+
+        return array_values(array_filter(
+            array_column($profile->getCollector('db')->getQueries()['default'] ?? [], 'sql'),
+            static fn (string $sql): bool => preg_match('/\bFROM ' . $table . '\b/', $sql) === 1,
+        ));
     }
 }

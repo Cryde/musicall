@@ -548,6 +548,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'image' => null,
             'voice_note' => null,
             'poll' => null,
+            'poll_result' => null,
             'is_deleted' => $isDeleted,
             'update_datetime' => null,
             // Null on the tombstone, and that is the point: a deleted message offers its own author no

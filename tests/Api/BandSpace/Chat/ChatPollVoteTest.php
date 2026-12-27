@@ -47,6 +47,7 @@ class ChatPollVoteTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($chanteuse), $this->expectedMember($batteur)],
             'not_answered' => [],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertSame(['Nuit blanche' => ['chanteuse'], 'Le phare' => ['batteur']], $this->votesInDatabase($poll));
 
@@ -91,6 +92,7 @@ class ChatPollVoteTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($batteur)],
             'not_answered' => [$this->expectedMember($chanteuse)],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertSame(['Nuit blanche' => ['batteur'], 'Le phare' => ['batteur']], $this->votesInDatabase($poll));
         $this->assertSame([], $hub->updates);
@@ -124,6 +126,7 @@ class ChatPollVoteTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($chanteuse), $this->expectedMember($batteur)],
             'not_answered' => [['id' => $body['poll']['not_answered'][0]['id'], 'display_name' => 'bassiste', 'profile_picture_url' => null]],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertNull(self::getContainer()->get(ChatPollRepository::class)->find($poll->id)?->resultsShownDatetime);
     }
@@ -155,6 +158,7 @@ class ChatPollVoteTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($chanteuse), $this->expectedMember($batteur)],
             'not_answered' => [],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertEquals(
             new \DateTimeImmutable('2026-09-12 09:00:00'),
@@ -193,6 +197,7 @@ class ChatPollVoteTest extends ChatPollTestCase
             'answered' => [$this->expectedMember($chanteuse)],
             'not_answered' => [$this->expectedMember($batteur), $this->expectedMember($nouveau)],
             'closed_datetime' => null,
+            'can_close' => false,
         ]));
         $this->assertSame(['Nuit blanche' => ['chanteuse'], 'Le phare' => []], $this->votesInDatabase($poll));
     }

@@ -87,8 +87,8 @@ class ChatPollRepository extends ServiceEntityRepository
     }
 
     /**
-     * These messages' polls, locked until the transaction ends, of which it has to be the first read: an
-     * earlier one fixes the snapshot, and a vote committed while the lock was awaited is then missed, or
+     * These messages' polls, locked until the transaction ends. Only other locks may come before it there: a
+     * plain read fixes the snapshot, and a vote committed while the lock was awaited is then missed, or
      * fails the transaction (error 1020).
      *
      * The poll rows alone are locked: every write to a poll takes its row first, so that is enough to run

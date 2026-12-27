@@ -66,6 +66,15 @@ class ChatPoll
     #[ORM\JoinColumn(nullable: true)]
     public ?User $closedBy = null;
 
+    /**
+     * Who made up the band as it closed, null until then. Written down because a membership forgets it: a member
+     * who comes back is the same row, with no trace of the time away.
+     *
+     * @var list<string>|null
+     */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    public ?array $askedMembershipIds = null;
+
     /** @var Collection<int, ChatPollOption> */
     #[ORM\OneToMany(targetEntity: ChatPollOption::class, mappedBy: 'poll', cascade: ['persist', 'remove'])]
     #[ORM\OrderBy(['position' => SortDirection::Ascending])]
@@ -81,6 +90,18 @@ class ChatPoll
     public function isClosed(): bool
     {
         return $this->closedDatetime instanceof DateTimeImmutable;
+    }
+
+    /**
+     * For good: nothing opens a poll again.
+     *
+     * @param list<string> $askedMembershipIds
+     */
+    public function close(User $closedBy, array $askedMembershipIds, DateTimeImmutable $now): void
+    {
+        $this->closedBy = $closedBy;
+        $this->askedMembershipIds = $askedMembershipIds;
+        $this->closedDatetime = $now;
     }
 
     public function areResultsHidden(): bool
@@ -104,6 +125,30 @@ class ChatPoll
     public function optionLabels(): array
     {
         return $this->options->map(static fn (ChatPollOption $option): string => $option->label)->getValues();
+    }
+
+    /** @return list<ChatPollOption> the most chosen first, the poll's own order between two that are level */
+    public function optionsByVotes(): array
+    {
+        $options = $this->options->getValues();
+        usort($options, static fn (ChatPollOption $a, ChatPollOption $b): int => $b->votes->count() <=> $a->votes->count());
+
+        return $options;
+    }
+
+    /** @return list<string> */
+    public function winningLabels(): array
+    {
+        return array_map(static fn (ChatPollOption $option): string => $option->label, $this->winningOptions());
+    }
+
+    /** @return list<ChatPollOption> every answer at the top, none when nobody voted */
+    public function winningOptions(): array
+    {
+        $options = $this->optionsByVotes();
+        $most = max(1, $options[0]->votes->count());
+
+        return array_values(array_filter($options, static fn (ChatPollOption $option): bool => $option->votes->count() === $most));
     }
 
     /**

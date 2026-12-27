@@ -498,6 +498,27 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   /**
+   * Closes a poll for good (#1645): its card folds from the answer, and the result, a message of its own, is
+   * read without waiting for its signal. A refusal is rethrown for the card to word, and the poll re-read:
+   * somebody else may have closed it first.
+   */
+  async function closePoll(bandSpaceId, messageId) {
+    let poll
+    try {
+      poll = (await bandSpaceChatApi.postPollClose(bandSpaceId, messageId)).poll
+    } catch (e) {
+      handleMessageChanged({ bandSpaceId, messageId })
+      throw e
+    }
+    applyCardChange(`poll-close:${messageId}`, (list) =>
+      withPollChanged(list, messageId, () => poll)
+    )
+    if (bandSpaceId === openBandSpaceId.value) {
+      await loadMessages(bandSpaceId, { silent: true })
+    }
+  }
+
+  /**
    * Rewrites one message the member already sent (#966).
    *
    * Merged rather than spliced: the helper matches on `@id` and keeps the position, so the copy the
@@ -525,7 +546,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     const tombstones = []
     messages.value = messages.value.map((message) => {
       if (message.id !== messageId) return message
-      const tombstone = { ...message, content: '', poll: null, is_deleted: true }
+      const tombstone = { ...message, content: '', poll: null, poll_result: null, is_deleted: true }
       tombstones.push(tombstone)
       return tombstone
     })
@@ -929,6 +950,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     sendPoll,
     votePoll,
     addPollOption,
+    closePoll,
     startReply,
     cancelReply,
     toggleReaction,
