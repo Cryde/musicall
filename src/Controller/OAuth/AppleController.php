@@ -55,6 +55,7 @@ final class AppleController extends AbstractController
         private readonly string $clientId,
         private readonly CacheItemPoolInterface $cache,
         private readonly RequestLocaleResolver $requestLocaleResolver,
+        private readonly AppleUserDataMapper $userDataMapper,
     ) {
     }
 
@@ -131,7 +132,7 @@ final class AppleController extends AbstractController
                 throw new InvalidAppleIdentityTokenException('The identity token belongs to another attempt');
             }
             [$givenName, $familyName] = self::nameOf(self::stringOf($form, 'user'));
-            $userData = AppleUserDataMapper::fromClaims($claims, $givenName, $familyName);
+            $userData = $this->userDataMapper->fromClaims($claims, $givenName, $familyName);
             $result = $this->oAuthUserService->findOrCreateUser(
                 $userData,
                 SocialAccount::PROVIDER_APPLE,

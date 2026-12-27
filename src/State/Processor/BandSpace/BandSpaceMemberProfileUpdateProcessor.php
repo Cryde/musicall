@@ -78,7 +78,7 @@ readonly class BandSpaceMemberProfileUpdateProcessor implements ProcessorInterfa
         $changed = false;
 
         if (array_key_exists('stage_name', $payload)) {
-            // Already normalized by the input, blank included (see BandSpaceMemberProfile).
+            // Already normalized, blank included (see DisplayNameDenormalizer).
             if ($membership->stageName !== $data->stageName) {
                 $membership->stageName = $data->stageName;
                 $changed = true;

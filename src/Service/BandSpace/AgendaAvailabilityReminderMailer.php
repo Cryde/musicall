@@ -22,6 +22,7 @@ readonly class AgendaAvailabilityReminderMailer
         private UserNotificationPreferenceChecker $preferenceChecker,
         private RouterInterface $router,
         private LoggerInterface $logger,
+        private AgendaOccurrenceLabel $occurrenceLabel,
     ) {
     }
 
@@ -52,7 +53,7 @@ readonly class AgendaAvailabilityReminderMailer
                     $actor->username,
                     $bandSpace->name,
                     $entry->title,
-                    AgendaOccurrenceLabel::format($occurrenceStart, $entry->isAllDay, $recipient->locale),
+                    $this->occurrenceLabel->format($occurrenceStart, $entry->isAllDay, $recipient->locale),
                     $agendaUrl,
                     $recipient->locale,
                 );

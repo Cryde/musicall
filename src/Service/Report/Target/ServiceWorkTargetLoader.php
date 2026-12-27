@@ -9,12 +9,15 @@ use App\Entity\User;
 use App\Enum\Report\ReportTargetType;
 use App\Repository\Service\ServiceWorkRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** One of a service's « Réalisations » (#1407): reportable by whoever can read the service's page. */
 readonly class ServiceWorkTargetLoader implements ReportTargetLoaderInterface
 {
-    public function __construct(private ServiceWorkRepository $serviceWorkRepository)
-    {
+    public function __construct(
+        private ServiceWorkRepository $serviceWorkRepository,
+        private ReportTargetText $targetText,
+    ) {
     }
 
     public function type(): ReportTargetType
@@ -54,7 +57,7 @@ readonly class ServiceWorkTargetLoader implements ReportTargetLoaderInterface
 
         return new ReportTarget(
             $owner,
-            ReportTarget::text($work->title, (string) $work->credit, (string) $work->year, (string) $work->linkUrl, (string) $work->mediaUrl),
+            $this->targetText->of($work->title, (string) $work->credit, (string) $work->year, (string) $work->linkUrl, (string) $work->mediaUrl),
             ['username' => $owner->username, 'kind' => $work->service->kind->value, 'image_count' => $work->images->count()],
         );
     }

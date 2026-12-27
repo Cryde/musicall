@@ -21,6 +21,11 @@ class TechRiderBacklineRowsValidator extends ConstraintValidator
         'suggestion' => TechRiderBacklineRows::MAX_SUGGESTION_LENGTH,
     ];
 
+    public function __construct(
+        private readonly TechRiderRowTextFields $rowTextFields,
+    ) {
+    }
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof TechRiderBacklineRows) {
@@ -48,7 +53,7 @@ class TechRiderBacklineRowsValidator extends ConstraintValidator
                 continue;
             }
 
-            TechRiderRowTextFields::validate($this->context, $row, $path, self::TEXT_FIELD_LIMITS, TechRiderBacklineRows::ERROR_CODE);
+            $this->rowTextFields->validate($this->context, $row, $path, self::TEXT_FIELD_LIMITS, TechRiderBacklineRows::ERROR_CODE);
             $this->validateName($row, $path, $constraint);
             $this->validateQuantity($row, $path, $constraint);
             $this->validateProvider($row, $path, $constraint);

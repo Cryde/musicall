@@ -26,6 +26,7 @@ readonly class MessageChangedListener
         #[Target('realtime')]
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -41,7 +42,7 @@ readonly class MessageChangedListener
             foreach ($this->threadMemberResolver->activeMembersOf($message->thread) as $participant) {
                 // A direct thread keeps a deleted account among its participants, and nobody reads for it.
                 if (!$participant->isDeleted()) {
-                    $topics[] = MercureTopic::userNotifications((string) $participant->id);
+                    $topics[] = $this->mercureTopic->userNotifications((string) $participant->id);
                 }
             }
 

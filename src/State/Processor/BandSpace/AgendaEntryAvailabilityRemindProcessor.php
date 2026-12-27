@@ -10,6 +10,7 @@ use App\Enum\BandSpace\Role;
 use App\Enum\Notification\NotificationType;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\AgendaAvailabilityReminderMailer;
+use App\Service\BandSpace\AgendaDateRules;
 use App\Service\BandSpace\AgendaOccurrenceLocator;
 use App\Service\Builder\BandSpace\AgendaEntryAvailabilityBuilder;
 use App\Service\Notification\NotificationCreator;
@@ -39,6 +40,7 @@ readonly class AgendaEntryAvailabilityRemindProcessor implements ProcessorInterf
         private AgendaAvailabilityReminderMailer $reminderMailer,
         private RateLimiterFactoryInterface $agendaAvailabilityReminderLimiter,
         private Security $security,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -59,7 +61,7 @@ readonly class AgendaEntryAvailabilityRemindProcessor implements ProcessorInterf
             throw new AccessDeniedHttpException('band_space.availability.remind_forbidden');
         }
 
-        if (AgendaOccurrenceLocator::isPast($occurrenceDate)) {
+        if ($this->dateRules->isPast($occurrenceDate)) {
             throw new UnprocessableEntityHttpException('band_space.availability.date_past');
         }
 

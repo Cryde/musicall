@@ -9,6 +9,7 @@ use ApiPlatform\State\ProviderInterface;
 use App\ApiResource\User\Profile\UserProfileEdit;
 use App\Entity\User;
 use App\Entity\User\UserProfile;
+use App\Service\User\DisplayNameRules;
 use Liip\ImagineBundle\Imagine\Cache\CacheManager;
 use Symfony\Bundle\SecurityBundle\Security;
 use Vich\UploaderBundle\Templating\Helper\UploaderHelper;
@@ -22,6 +23,7 @@ readonly class UserProfileEditProvider implements ProviderInterface
         private Security $security,
         private UploaderHelper $uploaderHelper,
         private CacheManager $cacheManager,
+        private DisplayNameRules $displayNameRules,
     ) {
     }
 
@@ -38,7 +40,8 @@ readonly class UserProfileEditProvider implements ProviderInterface
     {
         $dto = new UserProfileEdit();
 
-        $dto->displayName = $profile->displayName;
+        // As a save would store it: a name from before the rules (#1118) may not be normalized.
+        $dto->displayName = $this->displayNameRules->normalize($profile->displayName);
         $dto->bio = $profile->bio;
         $dto->location = $profile->location;
         $dto->latitude = $profile->latitude;

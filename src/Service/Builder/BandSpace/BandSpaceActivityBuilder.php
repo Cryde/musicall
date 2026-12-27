@@ -13,6 +13,7 @@ readonly class BandSpaceActivityBuilder
     public function __construct(
         private UserProfilePictureUrlBuilder $profilePictureUrlBuilder,
         private BandSpaceMemberNames $memberNames,
+        private ActivityPayloadMask $payloadMask,
     ) {
     }
 
@@ -33,7 +34,7 @@ readonly class BandSpaceActivityBuilder
         $dto->module = $entity->module->value;
         $dto->resourceId = $entity->resourceId;
         $dto->type = $entity->type;
-        $dto->payload = ActivityPayloadMask::mask($entity->payload);
+        $dto->payload = $this->payloadMask->mask($entity->payload);
         $dto->actor = $entity->actor instanceof \App\Entity\User ? [
             'id' => (string) $entity->actor->id,
             'username' => $entity->actor->username,

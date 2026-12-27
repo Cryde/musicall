@@ -7,12 +7,12 @@ namespace App\Service\BandSpace\Song\ChordPro;
  * agree without storing anything. Dark enough to carry white text; the tint behind the words is the
  * same colour, faded. Mirrors SINGER_PALETTE in chordpro.js.
  */
-final class SingerPalette
+readonly class SingerPalette
 {
     public const array SINGERS = ['#4f46e5', '#b45309', '#047857', '#e11d48', '#0369a1', '#7c3aed', '#4d7c0f', '#c2410c'];
     public const string ALL = '#64748b';
 
-    public static function forIndex(int $index): string
+    public function forIndex(int $index): string
     {
         return self::SINGERS[$index % count(self::SINGERS)];
     }

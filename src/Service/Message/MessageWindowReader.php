@@ -15,7 +15,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * - `before`: up to 50 messages older than the anchor
  * - `after`: up to 50 messages newer than the anchor
  */
-final class MessageWindowReader
+readonly class MessageWindowReader
 {
     public const int AROUND_EACH_SIDE = 25;
 
@@ -31,7 +31,7 @@ final class MessageWindowReader
      *
      * @return array{0: string, 1: string}
      */
-    public static function anchorOf(array $filters, string $refusalMessage): array
+    public function anchorOf(array $filters, string $refusalMessage): array
     {
         $given = array_filter(
             array_intersect_key($filters, array_flip(self::DIRECTIONS)),
@@ -58,7 +58,7 @@ final class MessageWindowReader
      *
      * @return array{messages: list<T>, hasOlder: bool, hasNewer: bool} oldest first
      */
-    public static function read(string $direction, \Closure $older, \Closure $newer): array
+    public function read(string $direction, \Closure $older, \Closure $newer): array
     {
         [$olderCount, $newerCount, $includeAnchor] = match ($direction) {
             'before' => [self::PAGE_SIZE, 0, false],

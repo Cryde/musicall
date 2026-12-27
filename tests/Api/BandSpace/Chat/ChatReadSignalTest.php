@@ -8,7 +8,6 @@ use App\Entity\BandSpace\BandSpace;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
-use App\Mercure\MercureTopic;
 use App\Repository\Message\MessageRepository;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -49,13 +48,13 @@ class ChatReadSignalTest extends ApiTestCase
 
         // The absences by name first, so a leak reads as "the kicked member" rather than as a uuid.
         foreach ([$reader, $left, $kicked, $elsewhere] as $excluded) {
-            $this->assertNotContains(MercureTopic::userNotifications((string) $excluded->id), $hub->publishedTopics());
+            $this->assertNotContains('/users/' . $excluded->id . '/notifications', $hub->publishedTopics());
         }
         $this->assertCount(1, $hub->updates);
         $this->assertSame(
             [
-                MercureTopic::userNotifications((string) $writer->id),
-                MercureTopic::userNotifications((string) $third->id),
+                '/users/' . $writer->id . '/notifications',
+                '/users/' . $third->id . '/notifications',
             ],
             $hub->updates[0]->getTopics(),
         );

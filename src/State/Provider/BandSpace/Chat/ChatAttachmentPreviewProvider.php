@@ -45,7 +45,7 @@ readonly class ChatAttachmentPreviewProvider implements ProviderInterface
 
         $preview = new ChatAttachmentPreview();
         // The date only when it will be stored, so the draft holds what the message will carry (#1547).
-        $preview->id = MessageAttachmentResolver::identifierOf($target['type'], $target['targetId'], $target['occurrenceDate']);
+        $preview->id = $this->messageAttachmentResolver->identifierOf($target['type'], $target['targetId'], $target['occurrenceDate']);
         $preview->bandSpaceId = $bandSpaceId;
         $preview->type = $target['type']->value;
         $preview->resourceId = $target['targetId'];

@@ -5,7 +5,6 @@ namespace App\ApiResource\BandSpace\Chat;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Link;
-use ApiPlatform\Metadata\Operation as MetadataOperation;
 use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
@@ -73,14 +72,6 @@ class ChatPresence
     /** A tab's id, minted by the page it identifies; one member can have the chat open in several. */
     public const string TAB_PATTERN = '/^[A-Za-z0-9-]{8,64}\z/';
     public const string TAB_MESSAGE = 'band_space.chat.tab_id_invalid';
-
-    /** The already validated `tab`; a client that sends none counts as a single tab. */
-    public static function tabOf(MetadataOperation $operation): string
-    {
-        $tab = $operation->getParameters()?->get('tab')?->getValue();
-
-        return is_string($tab) && $tab !== '' ? $tab : 'default';
-    }
 
     #[ApiProperty(identifier: true)]
     public string $bandSpaceId;

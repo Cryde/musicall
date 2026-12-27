@@ -13,27 +13,27 @@ class DisplayNameRulesTest extends TestCase
 {
     public function test_normalize_collapses_whitespace_and_trims(): void
     {
-        $this->assertSame('Jean Dupont', DisplayNameRules::normalize("  Jean \t  Dupont\n "));
+        $this->assertSame('Jean Dupont', new DisplayNameRules()->normalize("  Jean \t  Dupont\n "));
     }
 
     public function test_normalize_turns_blank_into_no_name(): void
     {
-        $this->assertNull(DisplayNameRules::normalize('   '));
-        $this->assertNull(DisplayNameRules::normalize(null));
+        $this->assertNull(new DisplayNameRules()->normalize('   '));
+        $this->assertNull(new DisplayNameRules()->normalize(null));
     }
 
     public function test_normalize_composes_accents(): void
     {
         // « e » followed by a combining acute becomes the single « é ».
-        $this->assertSame("Andr\u{00E9}", DisplayNameRules::normalize("Andre\u{0301}"));
+        $this->assertSame("Andr\u{00E9}", new DisplayNameRules()->normalize("Andre\u{0301}"));
     }
 
     public function test_invalid_utf8_is_kept_and_then_refused(): void
     {
-        $name = DisplayNameRules::normalize("Alex\xC3\x28");
+        $name = new DisplayNameRules()->normalize("Alex\xC3\x28");
 
         $this->assertSame("Alex\xC3\x28", $name);
-        $this->assertSame(DisplayNameRules::FORBIDDEN_CHARACTER, DisplayNameRules::violation((string) $name));
+        $this->assertSame(DisplayNameRules::FORBIDDEN_CHARACTER, new DisplayNameRules()->violation((string) $name));
     }
 
     /** @return iterable<string, array{string}> */
@@ -51,7 +51,7 @@ class DisplayNameRulesTest extends TestCase
     #[DataProvider('acceptedNames')]
     public function test_a_real_name_is_accepted(string $name): void
     {
-        $this->assertNull(DisplayNameRules::violation($name));
+        $this->assertNull(new DisplayNameRules()->violation($name));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -78,7 +78,7 @@ class DisplayNameRulesTest extends TestCase
     #[DataProvider('refusedNames')]
     public function test_a_harmful_name_is_refused(string $name, string $rule): void
     {
-        $this->assertSame($rule, DisplayNameRules::violation($name));
+        $this->assertSame($rule, new DisplayNameRules()->violation($name));
     }
 
     /** @return iterable<string, array{string}> */
@@ -94,6 +94,6 @@ class DisplayNameRulesTest extends TestCase
     {
         $label = CatalogueTranslator::in($locale)->trans('user.deleted_display_name');
 
-        $this->assertSame(DisplayNameRules::RESERVED, DisplayNameRules::violation($label));
+        $this->assertSame(DisplayNameRules::RESERVED, new DisplayNameRules()->violation($label));
     }
 }

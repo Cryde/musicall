@@ -11,7 +11,7 @@ use App\Enum\Service\BeforeAfterSide;
 use App\Service\File\StoredFileRemover;
 use App\Service\File\StoredFileReplacer;
 use App\Service\Service\ServiceAudioConverter;
-use App\Service\Service\ServiceWriter;
+use App\Service\Text\OptionalText;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\File;
 
@@ -23,6 +23,7 @@ readonly class ServiceAudioProcedure
         private EntityManagerInterface $entityManager,
         private StoredFileReplacer $storedFileReplacer,
         private StoredFileRemover $storedFileRemover,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -39,8 +40,8 @@ readonly class ServiceAudioProcedure
         try {
             $audio = new ServiceAudio();
             $audio->side = $side;
-            $audio->title = ServiceWriter::blankToNull($input->title);
-            $audio->credit = ServiceWriter::blankToNull($input->credit);
+            $audio->title = $this->optionalText->trimToNull($input->title);
+            $audio->credit = $this->optionalText->trimToNull($input->credit);
             $audio->durationSeconds = $converted->durationSeconds;
             $audio->peaks = $converted->peaks;
             $audio->uploadedFile = $converted->file;

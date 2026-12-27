@@ -10,6 +10,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\Profile\ProfilePostRepository;
 use App\Repository\User\Relation\UserBlockRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** A post on a member's wall (#1316): reportable only by who can read it. */
 readonly class ProfilePostTargetLoader implements ReportTargetLoaderInterface
@@ -17,6 +18,7 @@ readonly class ProfilePostTargetLoader implements ReportTargetLoaderInterface
     public function __construct(
         private ProfilePostRepository $profilePostRepository,
         private UserBlockRepository $userBlockRepository,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -54,7 +56,7 @@ readonly class ProfilePostTargetLoader implements ReportTargetLoaderInterface
     {
         return new ReportTarget(
             $post->author,
-            ReportTarget::text((string) $post->content, (string) $post->mediaUrl),
+            $this->targetText->of((string) $post->content, (string) $post->mediaUrl),
             ['username' => $post->author->username, 'photo_count' => $post->images->count()],
         );
     }

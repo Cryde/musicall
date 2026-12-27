@@ -31,6 +31,7 @@ class DisplayNameValidator extends ConstraintValidator
         private readonly RequestStack $requestStack,
         private readonly UserRepository $userRepository,
         private readonly BandSpaceMembershipRepository $membershipRepository,
+        private readonly DisplayNameRules $rules,
     ) {
     }
 
@@ -49,11 +50,11 @@ class DisplayNameValidator extends ConstraintValidator
         [$owner, $storedName] = $this->ownerAndStoredName($constraint);
         // A PATCH validates the whole resource, so a saved name must not block an unrelated edit,
         // even one that a later username registration has made clash.
-        if ($storedName !== null && DisplayNameRules::normalize($storedName) === $value) {
+        if ($storedName !== null && $this->rules->normalize($storedName) === $value) {
             return;
         }
 
-        [$message, $code] = match (DisplayNameRules::violation($value)) {
+        [$message, $code] = match ($this->rules->violation($value)) {
             DisplayNameRules::FORBIDDEN_CHARACTER => [$constraint->forbiddenCharacterMessage, self::FORBIDDEN_CHARACTER_ERROR],
             DisplayNameRules::EMOJI => [$constraint->emojiMessage, self::EMOJI_ERROR],
             DisplayNameRules::STACKED_MARKS => [$constraint->stackedMarksMessage, self::STACKED_MARKS_ERROR],

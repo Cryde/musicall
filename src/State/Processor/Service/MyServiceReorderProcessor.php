@@ -24,6 +24,7 @@ readonly class MyServiceReorderProcessor implements ProcessorInterface
         private Security $security,
         private ServiceRepository $serviceRepository,
         private EntityManagerInterface $entityManager,
+        private PositionOrder $positionOrder,
     ) {
     }
 
@@ -31,7 +32,7 @@ readonly class MyServiceReorderProcessor implements ProcessorInterface
     {
         /** @var User $user */
         $user = $this->security->getUser();
-        PositionOrder::apply($this->serviceRepository->findByUser($user), array_values($data->ids));
+        $this->positionOrder->apply($this->serviceRepository->findByUser($user), array_values($data->ids));
         $this->entityManager->flush();
 
         return null;

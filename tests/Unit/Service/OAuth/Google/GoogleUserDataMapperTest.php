@@ -12,7 +12,7 @@ class GoogleUserDataMapperTest extends TestCase
 {
     public function test_maps_the_claims_both_sign_in_paths_receive(): void
     {
-        $data = GoogleUserDataMapper::fromClaims([
+        $data = new GoogleUserDataMapper()->fromClaims([
             'sub' => '42',
             'email' => 'alice@example.com',
             'email_verified' => true,
@@ -29,14 +29,14 @@ class GoogleUserDataMapperTest extends TestCase
 
     public function test_an_email_is_untrusted_unless_google_says_it_is_verified(): void
     {
-        $this->assertFalse(GoogleUserDataMapper::fromClaims(['sub' => '42', 'email' => 'a@example.com'])->emailVerified);
-        $this->assertFalse(GoogleUserDataMapper::fromClaims(['sub' => '42', 'email' => 'a@example.com', 'email_verified' => 'false'])->emailVerified);
-        $this->assertTrue(GoogleUserDataMapper::fromClaims(['sub' => '42', 'email' => 'a@example.com', 'email_verified' => 'true'])->emailVerified);
+        $this->assertFalse(new GoogleUserDataMapper()->fromClaims(['sub' => '42', 'email' => 'a@example.com'])->emailVerified);
+        $this->assertFalse(new GoogleUserDataMapper()->fromClaims(['sub' => '42', 'email' => 'a@example.com', 'email_verified' => 'false'])->emailVerified);
+        $this->assertTrue(new GoogleUserDataMapper()->fromClaims(['sub' => '42', 'email' => 'a@example.com', 'email_verified' => 'true'])->emailVerified);
     }
 
     public function test_without_a_name_the_email_stands_in(): void
     {
-        $data = GoogleUserDataMapper::fromClaims(['sub' => '42', 'email' => 'alice@example.com']);
+        $data = new GoogleUserDataMapper()->fromClaims(['sub' => '42', 'email' => 'alice@example.com']);
 
         $this->assertSame('alice@example.com', $data->username);
         $this->assertNull($data->pictureUrl);
@@ -46,6 +46,6 @@ class GoogleUserDataMapperTest extends TestCase
     {
         $this->expectException(InvalidGoogleIdTokenException::class);
 
-        GoogleUserDataMapper::fromClaims(['sub' => '42']);
+        new GoogleUserDataMapper()->fromClaims(['sub' => '42']);
     }
 }

@@ -9,7 +9,7 @@ use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\Message\MessageThreadRepository;
-use App\Service\BandSpace\AgendaAggregator;
+use App\Service\BandSpace\AgendaDateRules;
 use App\Service\Procedure\Message\MessageSenderProcedure;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,6 +25,7 @@ readonly class AgendaEntryChatPoster
         private MessageSenderProcedure $messageSenderProcedure,
         private EntityManagerInterface $entityManager,
         private LoggerInterface $logger,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -56,7 +57,7 @@ readonly class AgendaEntryChatPoster
                         BandSpaceSearchResultType::Agenda,
                         (string) $entry->id,
                         $entry->title,
-                        self::firstOccurrenceDateOf($entry),
+                        $this->firstOccurrenceDateOf($entry),
                     ));
                 },
                 pushesRecipients: false,
@@ -70,10 +71,10 @@ readonly class AgendaEntryChatPoster
     }
 
     /** A series' card names its first date, as the chat picker would; a one-off's date is read live. */
-    private static function firstOccurrenceDateOf(AgendaEntry $entry): ?DateTimeImmutable
+    private function firstOccurrenceDateOf(AgendaEntry $entry): ?DateTimeImmutable
     {
         return $entry->recurrenceFrequency !== null
-            ? new DateTimeImmutable(AgendaAggregator::occurrenceDateOf($entry->eventDatetime))
+            ? new DateTimeImmutable($this->dateRules->occurrenceDateOf($entry->eventDatetime))
             : null;
     }
 }

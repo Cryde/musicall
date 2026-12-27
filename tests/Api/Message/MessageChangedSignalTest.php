@@ -7,7 +7,6 @@ namespace App\Tests\Api\Message;
 use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
-use App\Mercure\MercureTopic;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -47,7 +46,7 @@ class MessageChangedSignalTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         $this->assertCount(1, $hub->updates);
         $this->assertEqualsCanonicalizing(
-            [MercureTopic::userNotifications((string) $author->id), MercureTopic::userNotifications((string) $other->id)],
+            ['/users/' . $author->id . '/notifications', '/users/' . $other->id . '/notifications'],
             $hub->updates[0]->getTopics(),
         );
         $this->assertTrue($hub->updates[0]->isPrivate());
@@ -133,7 +132,7 @@ class MessageChangedSignalTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->assertSame('', $this->client->getResponse()->getContent());
         $this->assertCount(1, $hub->updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $author->id)], $hub->updates[0]->getTopics());
+        $this->assertSame(['/users/' . $author->id . '/notifications'], $hub->updates[0]->getTopics());
     }
 
     public function test_a_hub_that_is_down_costs_the_edit_nothing(): void

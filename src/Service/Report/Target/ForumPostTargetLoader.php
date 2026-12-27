@@ -8,12 +8,15 @@ use App\Entity\User;
 use App\Enum\Report\ReportTargetType;
 use App\Repository\Forum\ForumPostRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** The forum is public, so any existing post can be reported. Replaces #903. */
 readonly class ForumPostTargetLoader implements ReportTargetLoaderInterface
 {
-    public function __construct(private ForumPostRepository $postRepository)
-    {
+    public function __construct(
+        private ForumPostRepository $postRepository,
+        private ReportTargetText $targetText,
+    ) {
     }
 
     public function type(): ReportTargetType
@@ -33,7 +36,7 @@ readonly class ForumPostTargetLoader implements ReportTargetLoaderInterface
             return null;
         }
 
-        return new ReportTarget($post->creator, ReportTarget::text($post->content), [
+        return new ReportTarget($post->creator, $this->targetText->of($post->content), [
             'topic_slug' => $post->topic->slug,
             'topic_title' => $post->topic->title,
             // Where the post sits, since a topic is paginated: the moderator's link lands on it.

@@ -8,7 +8,6 @@ use App\ApiResource\Admin\User\AdminUserSuspend;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\Procedure\Moderation\AccountSuspensionProcedure;
-use App\Service\Procedure\Moderation\ReportResolutionProcedure;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -35,7 +34,7 @@ readonly class AdminUserSuspendProcessor implements ProcessorInterface
         if (!$account instanceof User || $account->isDeleted()) {
             throw new NotFoundHttpException('Utilisateur introuvable');
         }
-        ReportResolutionProcedure::assertSuspendable($account, $moderator);
+        $this->accountSuspension->assertSuspendable($account, $moderator);
 
         if (!$account->isSuspended()) {
             $this->accountSuspension->suspend($account, trim($data->reason), $moderator);

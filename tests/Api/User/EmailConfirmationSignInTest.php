@@ -7,7 +7,6 @@ namespace App\Tests\Api\User;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\User;
 use App\Enum\BandSpace\Role;
-use App\Mercure\MercureTopic;
 use App\Repository\UserRepository;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Tests\ApiTestAssertionsTrait;
@@ -217,8 +216,8 @@ class EmailConfirmationSignInTest extends ApiTestCase
             static fn (Update $update): bool => str_contains($update->getData(), '"band_space_changed"'),
         );
         $this->assertEqualsCanonicalizing([
-            MercureTopic::userNotifications($admin->id),
-            MercureTopic::userNotifications($user->id),
+            '/users/' . $admin->id . '/notifications',
+            '/users/' . $user->id . '/notifications',
         ], array_merge(...array_map(static fn (Update $update): array => $update->getTopics(), array_values($signals))));
     }
 

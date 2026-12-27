@@ -48,6 +48,7 @@ final class GoogleIdTokenAuthenticator extends AbstractAuthenticator
         #[Autowire(service: 'lexik_jwt_authentication.handler.authentication_failure')]
         private readonly AuthenticationFailureHandlerInterface $failureHandler,
         private readonly NativeOAuthAttemptLimiter $attemptLimiter,
+        private readonly GoogleUserDataMapper $userDataMapper,
     ) {
     }
 
@@ -62,7 +63,7 @@ final class GoogleIdTokenAuthenticator extends AbstractAuthenticator
 
         try {
             $claims = $this->verifier->verify(self::idTokenOf($request));
-            $result = $this->oAuthUserService->findOrCreateUser(GoogleUserDataMapper::fromClaims($claims), SocialAccount::PROVIDER_GOOGLE, platformWithoutHeader: ClientPlatform::UnknownApp);
+            $result = $this->oAuthUserService->findOrCreateUser($this->userDataMapper->fromClaims($claims), SocialAccount::PROVIDER_GOOGLE, platformWithoutHeader: ClientPlatform::UnknownApp);
         } catch (InvalidGoogleIdTokenException) {
             throw new CustomUserMessageAuthenticationException('invalid_id_token');
         } catch (GoogleIdTokenUnverifiableException $exception) {

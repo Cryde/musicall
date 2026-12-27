@@ -7,7 +7,6 @@ namespace App\Tests\Api\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
-use App\Mercure\MercureTopic;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -43,7 +42,7 @@ class MessageThreadTypingTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->assertSame('', $this->client->getResponse()->getContent());
         $this->assertCount(1, $hub->updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $other->id)], $hub->updates[0]->getTopics());
+        $this->assertSame(['/users/' . $other->id . '/notifications'], $hub->updates[0]->getTopics());
         $this->assertTrue($hub->updates[0]->isPrivate());
         $this->assertSame(
             json_encode([

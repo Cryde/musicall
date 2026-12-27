@@ -4,10 +4,10 @@ namespace App\State\Processor\Message;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\ApiResource\BandSpace\Chat\ChatPresence;
 use App\ApiResource\Message\MessageThreadPresence;
 use App\Entity\User;
 use App\Security\Message\DirectThreadChecker;
+use App\Service\Message\ChatPresenceTab;
 use App\Service\Message\ChatPresenceTracker;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -25,6 +25,7 @@ readonly class MessageThreadPresenceProcessor implements ProcessorInterface
         private Security $security,
         #[Target('chat_presence')]
         private RateLimiterFactoryInterface $presenceLimiter,
+        private ChatPresenceTab $presenceTab,
     ) {
     }
 
@@ -43,7 +44,7 @@ readonly class MessageThreadPresenceProcessor implements ProcessorInterface
 
         $presence = new MessageThreadPresence();
         $presence->threadId = $threadId;
-        $presence->onlineUserIds = $this->presenceTracker->beat($thread, $user, ChatPresence::tabOf($operation));
+        $presence->onlineUserIds = $this->presenceTracker->beat($thread, $user, $this->presenceTab->of($operation));
 
         return $presence;
     }

@@ -12,7 +12,7 @@ use App\Enum\BandSpace\TechRiderPatchDirection;
 use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Repository\BandSpace\TechRiderPatchRowRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use App\Service\BandSpace\TechRider\TechRiderGridCell;
+use App\Service\Text\OptionalText;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -24,6 +24,7 @@ readonly class TechRiderPatchListReplaceProcedure
         private TechRiderPatchRowRepository $patchRowRepository,
         private TechRiderItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -118,15 +119,15 @@ readonly class TechRiderPatchListReplaceProcedure
             $row->direction = $direction;
             $row->channel = $payloadRow['channel'];
             $row->stereo = $payloadRow['stereo'] ?? false;
-            $row->name = TechRiderGridCell::trimToNull($payloadRow['name'] ?? null);
-            $row->microphone = TechRiderGridCell::trimToNull($payloadRow['microphone'] ?? null);
-            $row->routing = TechRiderGridCell::trimToNull($payloadRow['routing'] ?? null);
+            $row->name = $this->optionalText->trimToNull($payloadRow['name'] ?? null);
+            $row->microphone = $this->optionalText->trimToNull($payloadRow['microphone'] ?? null);
+            $row->routing = $this->optionalText->trimToNull($payloadRow['routing'] ?? null);
             $row->colour = isset($payloadRow['colour']) ? TechRiderColour::from($payloadRow['colour']) : null;
-            $row->elementId = TechRiderGridCell::trimToNull($payloadRow['element_id'] ?? null);
-            $row->suggestion = TechRiderGridCell::trimToNull($payloadRow['suggestion'] ?? null);
-            $row->stand = TechRiderGridCell::trimToNull($payloadRow['stand'] ?? null);
+            $row->elementId = $this->optionalText->trimToNull($payloadRow['element_id'] ?? null);
+            $row->suggestion = $this->optionalText->trimToNull($payloadRow['suggestion'] ?? null);
+            $row->stand = $this->optionalText->trimToNull($payloadRow['stand'] ?? null);
             $row->phantomPower = $payloadRow['phantom_power'] ?? false;
-            $row->monitorType = TechRiderGridCell::trimToNull($payloadRow['monitor_type'] ?? null);
+            $row->monitorType = $this->optionalText->trimToNull($payloadRow['monitor_type'] ?? null);
             $row->position = $position;
 
             $rows[] = $row;

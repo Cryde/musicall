@@ -14,7 +14,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * @implements ProviderInterface<StreamedResponse>
@@ -26,7 +25,7 @@ readonly class ProfilePostPhotoProvider implements ProviderInterface
     public function __construct(
         private ProfileWallAccess $wallAccess,
         private EntityManagerInterface $entityManager,
-        private StorageInterface $vichStorage,
+        private StoredFileResponse $storedFileResponse,
         private Security $security,
     ) {
     }
@@ -40,8 +39,7 @@ readonly class ProfilePostPhotoProvider implements ProviderInterface
             throw new NotFoundHttpException('profile.wall.photo_not_found');
         }
 
-        $response = StoredFileResponse::stream(
-            $this->vichStorage,
+        $response = $this->storedFileResponse->stream(
             $image,
             'uploadedFile',
             $image->mimeType,

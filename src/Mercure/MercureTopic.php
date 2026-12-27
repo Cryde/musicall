@@ -21,7 +21,7 @@ namespace App\Mercure;
  * selectors for private updates, so a public update on a user's topic reaches anybody holding any
  * valid token who asks for it.
  */
-final class MercureTopic
+readonly class MercureTopic
 {
     /**
      * Everything addressed to one user: the notification bell first, and whatever else later wants
@@ -31,7 +31,7 @@ final class MercureTopic
      * a per-space topic would have to be named in the subscriber token, so the token would need
      * reissuing every time a roster changed. See MessagePostedListener (#963).
      */
-    public static function userNotifications(string $userId): string
+    public function userNotifications(string $userId): string
     {
         return '/users/' . $userId . '/notifications';
     }

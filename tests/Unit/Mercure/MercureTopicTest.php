@@ -18,7 +18,7 @@ class MercureTopicTest extends TestCase
     {
         $this->assertSame(
             '/users/d1be73fc-b0c4-4530-a30a-d41f43e6ebea/notifications',
-            MercureTopic::userNotifications('d1be73fc-b0c4-4530-a30a-d41f43e6ebea')
+            new MercureTopic()->userNotifications('d1be73fc-b0c4-4530-a30a-d41f43e6ebea')
         );
     }
 }

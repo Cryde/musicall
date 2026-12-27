@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Security\EmailConfirmation;
 
 use App\Entity\User;
-use App\EventListener\QueuedCookiesListener;
+use App\Http\QueuedCookies;
 use App\Security\UserChecker;
 use Lexik\Bundle\JWTAuthenticationBundle\Security\Http\Authentication\AuthenticationSuccessHandler;
 use Psr\Log\LoggerInterface;
@@ -23,6 +23,7 @@ readonly class ConfirmedEmailSignIn
         #[Autowire(service: 'lexik_jwt_authentication.handler.authentication_success')]
         private AuthenticationSuccessHandler $loginSuccessHandler,
         private LoggerInterface $logger,
+        private QueuedCookies $queuedCookies,
     ) {
     }
 
@@ -48,6 +49,6 @@ readonly class ConfirmedEmailSignIn
             return;
         }
 
-        QueuedCookiesListener::queue($request, $this->emailConfirmationCookie->createCleared(), ...$sessionCookies);
+        $this->queuedCookies->queue($request, $this->emailConfirmationCookie->createCleared(), ...$sessionCookies);
     }
 }

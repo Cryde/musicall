@@ -17,6 +17,7 @@ use App\Tests\Factory\User\UserFactory;
 use App\Validator\User\DisplayNameValidator;
 use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Validator\Constraints\Type;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -140,6 +141,25 @@ class BandSpaceMemberProfileTest extends ApiTestCase
         // reader has to test for two.
         $this->assertNull($reloaded?->stageName);
         $this->assertSame('kenny_login', $reloaded?->displayName(User::DELETED_DISPLAY_NAME));
+    }
+
+    /** The rules check the name that will be stored: spaces nobody will see do not make it too long. */
+    public function test_a_stage_name_is_measured_and_stored_once_normalized(): void
+    {
+        [$user, $bandSpace, $membership] = $this->seedSelf();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PATCH',
+            $this->profileUrl($bandSpace->id, $membership->id),
+            ['stage_name' => '  Kenny ' . str_repeat(' ', 60) . ' G '],
+            self::HEADERS,
+        );
+
+        $this->assertResponseIsSuccessful();
+        $reloaded = self::getContainer()->get(BandSpaceMembershipRepository::class)
+            ->findOneByIdAndBandSpace((string) $membership->id, $bandSpace);
+        $this->assertSame('Kenny G', $reloaded?->stageName);
     }
 
     public function test_an_admin_edits_another_member(): void
@@ -373,6 +393,37 @@ class BandSpaceMemberProfileTest extends ApiTestCase
             'type' => '/validation_errors/d94b19cc-114f-4f44-9cc4-4138e80a87b9',
             'title' => 'An error occurred',
             'description' => 'stage_name: Le nom de scène ne peut pas dépasser 60 caractères',
+        ]);
+    }
+
+    /** Every wrong type of the body is reported at once, the name's among them. */
+    public function test_wrong_types_are_refused_together(): void
+    {
+        [$user, $bandSpace, $membership] = $this->seedSelf();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'PATCH',
+            $this->profileUrl($bandSpace->id, $membership->id),
+            ['stage_name' => ['Kenny'], 'instrument_ids' => 'guitar'],
+            self::HEADERS,
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $errorIds = '0=' . Type::INVALID_TYPE_ERROR . ';1=' . Type::INVALID_TYPE_ERROR;
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/' . $errorIds,
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                ['propertyPath' => 'stage_name', 'message' => 'Cette valeur doit être de type null|string.', 'code' => Type::INVALID_TYPE_ERROR],
+                ['propertyPath' => 'instrument_ids', 'message' => 'Cette valeur doit être de type array.', 'code' => Type::INVALID_TYPE_ERROR],
+            ],
+            'detail' => "stage_name: Cette valeur doit être de type null|string.\ninstrument_ids: Cette valeur doit être de type array.",
+            'description' => "stage_name: Cette valeur doit être de type null|string.\ninstrument_ids: Cette valeur doit être de type array.",
+            'type' => '/validation_errors/' . $errorIds,
+            'title' => 'An error occurred',
         ]);
     }
 

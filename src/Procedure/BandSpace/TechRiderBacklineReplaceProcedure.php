@@ -11,7 +11,7 @@ use App\Enum\BandSpace\TechRiderBacklineProvider;
 use App\Repository\BandSpace\TechRiderBacklineRowRepository;
 use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use App\Service\BandSpace\TechRider\TechRiderGridCell;
+use App\Service\Text\OptionalText;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -23,6 +23,7 @@ readonly class TechRiderBacklineReplaceProcedure
         private TechRiderBacklineRowRepository $backlineRowRepository,
         private TechRiderItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -89,9 +90,9 @@ readonly class TechRiderBacklineReplaceProcedure
             $row->name = trim($payloadRow['name']);
             $row->quantity = $payloadRow['quantity'] ?? 1;
             $row->providedBy = TechRiderBacklineProvider::tryFrom($payloadRow['provided_by'] ?? '') ?? TechRiderBacklineProvider::Venue;
-            $row->note = TechRiderGridCell::trimToNull($payloadRow['note'] ?? null);
-            $row->elementId = TechRiderGridCell::trimToNull($payloadRow['element_id'] ?? null);
-            $row->suggestion = TechRiderGridCell::trimToNull($payloadRow['suggestion'] ?? null);
+            $row->note = $this->optionalText->trimToNull($payloadRow['note'] ?? null);
+            $row->elementId = $this->optionalText->trimToNull($payloadRow['element_id'] ?? null);
+            $row->suggestion = $this->optionalText->trimToNull($payloadRow['suggestion'] ?? null);
             $row->position = $position;
 
             $rows[] = $row;

@@ -18,6 +18,7 @@ readonly class UserNotificationPreferenceEditProvider implements ProviderInterfa
 {
     public function __construct(
         private Security $security,
+        private UserNotificationPreferenceMapper $preferenceMapper,
     ) {
     }
 
@@ -31,6 +32,6 @@ readonly class UserNotificationPreferenceEditProvider implements ProviderInterfa
             return new UserNotificationPreferenceEdit();
         }
 
-        return UserNotificationPreferenceMapper::toResource($preference);
+        return $this->preferenceMapper->toResource($preference);
     }
 }

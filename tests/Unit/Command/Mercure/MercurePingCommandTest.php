@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Command\Mercure;
 
 use App\Command\Mercure\MercurePingCommand;
 use App\Entity\User;
+use App\Mercure\MercureTopic;
 use App\Repository\UserRepository;
 use App\Tests\Double\RecordingHub;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,6 @@ class MercurePingCommandTest extends TestCase
         $userRepository = $this->createStub(UserRepository::class);
         $userRepository->method('findOneBy')->willReturn($user);
 
-        return new MercurePingCommand($hub, $userRepository);
+        return new MercurePingCommand($hub, $userRepository, new MercureTopic());
     }
 }

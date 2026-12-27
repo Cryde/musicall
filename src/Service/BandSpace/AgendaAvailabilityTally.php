@@ -10,7 +10,7 @@ use App\Entity\BandSpace\MemberAbsence;
  * disagree. Only active members count. An explicit answer wins; without one, a declared absence
  * covering the date counts as `absent`; otherwise the member has not answered yet.
  */
-final class AgendaAvailabilityTally
+readonly class AgendaAvailabilityTally
 {
     public const string ABSENT = 'absent';
 
@@ -21,7 +21,7 @@ final class AgendaAvailabilityTally
      *
      * @return array<string, string|null> membership id => 'yes' | 'no' | 'absent' | null
      */
-    public static function resolve(array $activeMembershipIds, array $answers, array $absences, string $occurrenceDate): array
+    public function resolve(array $activeMembershipIds, array $answers, array $absences, string $occurrenceDate): array
     {
         $answerByMember = [];
         foreach ($answers as $answer) {
@@ -48,7 +48,7 @@ final class AgendaAvailabilityTally
      *
      * @return array{yes: int, no: int, absent: int, pending: int}
      */
-    public static function totals(array $resolved): array
+    public function totals(array $resolved): array
     {
         $counts = array_count_values(array_map(static fn (?string $answer): string => $answer ?? 'pending', $resolved));
 

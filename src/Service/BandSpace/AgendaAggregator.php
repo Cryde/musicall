@@ -4,7 +4,6 @@ namespace App\Service\BandSpace;
 
 use App\ApiResource\BandSpace\AgendaItem;
 use App\Entity\BandSpace\AgendaEntry;
-use App\Entity\BandSpace\AgendaEntryException;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\BandSpace\FinanceEntry;
@@ -29,12 +28,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 readonly class AgendaAggregator
 {
-    /**
-     * The civil timezone a band reads its agenda in. France and Belgium share it, which covers the
-     * whole audience, and a per band space timezone would replace this single constant.
-     */
-    private const string CIVIL_TIMEZONE = 'Europe/Paris';
-
     public function __construct(
         private AgendaEntryRepository $agendaEntryRepository,
         private TaskRepository $taskRepository,
@@ -46,6 +39,8 @@ readonly class AgendaAggregator
         private BandSpaceMembershipRepository $membershipRepository,
         private TranslatorInterface $translator,
         private DisplayNameTranslator $displayNames,
+        private AgendaAvailabilityTally $availabilityTally,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -72,6 +67,7 @@ readonly class AgendaAggregator
                 ),
                 $absences,
                 (string) $viewer->id,
+                $this->availabilityTally,
             )
             : null;
 
@@ -111,7 +107,7 @@ readonly class AgendaAggregator
         ?AgendaAvailabilityContext $availability,
     ): AgendaItem {
         $isRecurringOccurrence = $entry->recurrenceFrequency !== null;
-        $occurrenceDate = self::occurrenceDateOf($occurrenceStart);
+        $occurrenceDate = $this->dateRules->occurrenceDateOf($occurrenceStart);
         $occurrenceKey = $occurrenceStart->format('Ymd-Hi');
         $occurrenceAvailability = $entry->askAvailability ? $availability?->forOccurrence($entry, $occurrenceDate) : null;
 
@@ -178,7 +174,7 @@ readonly class AgendaAggregator
      */
     public function occurrenceStartOn(AgendaEntry $entry, string $occurrenceDate): ?DateTimeImmutable
     {
-        return self::isCancelledOn($entry, $occurrenceDate) ? null : $this->ruleStartOn($entry, $occurrenceDate);
+        return $this->dateRules->isCancelledOn($entry, $occurrenceDate) ? null : $this->ruleStartOn($entry, $occurrenceDate);
     }
 
     /**
@@ -188,7 +184,7 @@ readonly class AgendaAggregator
     public function ruleStartOn(AgendaEntry $entry, string $occurrenceDate): ?DateTimeImmutable
     {
         if ($entry->recurrenceFrequency === null) {
-            return self::occurrenceDateOf($entry->eventDatetime) === $occurrenceDate ? $entry->eventDatetime : null;
+            return $this->dateRules->occurrenceDateOf($entry->eventDatetime) === $occurrenceDate ? $entry->eventDatetime : null;
         }
 
         $utc = new DateTimeZone('UTC');
@@ -198,14 +194,6 @@ readonly class AgendaAggregator
             new DateTimeImmutable($occurrenceDate . ' 00:00:00', $utc),
             new DateTimeImmutable($occurrenceDate . ' 23:59:59', $utc),
         )[0] ?? null;
-    }
-
-    /** Whether this date of a recurring entry has been removed. A one-off is never cancelled, only deleted. */
-    public static function isCancelledOn(AgendaEntry $entry, string $occurrenceDate): bool
-    {
-        return $entry->recurrenceFrequency !== null && $entry->exceptions->exists(
-            static fn (int $key, AgendaEntryException $exception): bool => $exception->occurrenceDate->format('Y-m-d') === $occurrenceDate,
-        );
     }
 
     /** The end of one occurrence: the entry's own duration, measured from that occurrence's start. */
@@ -220,18 +208,13 @@ readonly class AgendaAggregator
         return $occurrenceStart->modify('+' . $durationSeconds . ' seconds');
     }
 
-    public static function occurrenceDateOf(DateTimeImmutable $occurrenceStart): string
-    {
-        return $occurrenceStart->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d');
-    }
-
     /**
      * The day members see an occurrence on, on the calendar its series is stepped in. For a timed
-     * date between midnight and 2 a.m. in Paris it is the day after occurrenceDateOf().
+     * date between midnight and 2 a.m. in Paris it is the day after AgendaDateRules::occurrenceDateOf().
      */
     public function civilDateOf(AgendaEntry $entry, DateTimeImmutable $occurrenceStart): string
     {
-        return $occurrenceStart->setTimezone(self::timezoneFor($entry->isAllDay))->format('Y-m-d');
+        return $occurrenceStart->setTimezone($this->dateRules->timezoneFor($entry->isAllDay))->format('Y-m-d');
     }
 
     /**
@@ -282,7 +265,7 @@ readonly class AgendaAggregator
             return [];
         }
 
-        $timezone = self::timezoneFor($entry->isAllDay);
+        $timezone = $this->dateRules->timezoneFor($entry->isAllDay);
         $anchor = $entry->eventDatetime->setTimezone($timezone);
 
         // The horizon is a calendar date, so the series runs to the end of that civil day and an
@@ -308,20 +291,6 @@ readonly class AgendaAggregator
             static fn(DateTimeImmutable $occurrence): DateTimeImmutable => $occurrence->setTimezone($utc),
             $occurrences,
         );
-    }
-
-    /**
-     * The timezone an entry's dates are stepped and read in.
-     *
-     * A timed entry stores a real instant, so it is stepped in the civil timezone the band reads
-     * its agenda in. An all-day entry stores no instant at all: it is a calendar date pinned at UTC
-     * midnight by the create and update processors. Reading that marker in Paris and writing it
-     * back would land it on 23:00 the day before every winter, which is the off-by-one #819 fixed
-     * on the front end, so an all-day series keeps being stepped in UTC.
-     */
-    public static function timezoneFor(bool $isAllDay): DateTimeZone
-    {
-        return new DateTimeZone($isAllDay ? 'UTC' : self::CIVIL_TIMEZONE);
     }
 
     /**

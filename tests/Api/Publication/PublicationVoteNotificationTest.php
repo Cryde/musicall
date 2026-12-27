@@ -8,7 +8,6 @@ use App\Entity\Publication;
 use App\Entity\User;
 use App\Entity\User\UserNotificationPreference;
 use App\Enum\Notification\NotificationType;
-use App\Mercure\MercureTopic;
 use App\Repository\Notification\NotificationRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -129,7 +128,7 @@ class PublicationVoteNotificationTest extends ApiTestCase
         $this->assertSame(['publication_id' => '999999', 'vote_count' => 4], $notifications[1]->payload);
 
         $hub = self::getContainer()->get(RecordingHub::class);
-        $this->assertSame([MercureTopic::userNotifications($author->id)], $hub->publishedTopics());
+        $this->assertSame(['/users/' . $author->id . '/notifications'], $hub->publishedTopics());
     }
 
     public function test_an_up_vote_after_the_author_read_the_previous_one_starts_a_new_row(): void

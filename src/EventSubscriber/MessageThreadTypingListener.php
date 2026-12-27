@@ -23,6 +23,7 @@ readonly class MessageThreadTypingListener
         private HubInterface $hub,
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -33,7 +34,7 @@ readonly class MessageThreadTypingListener
         foreach ($this->threadMemberResolver->activeMembersOf($event->thread) as $participant) {
             // A direct thread keeps a deleted account among its participants, and nobody reads for it.
             if ((string) $participant->id !== $typistId && !$participant->isDeleted()) {
-                $topics[] = MercureTopic::userNotifications((string) $participant->id);
+                $topics[] = $this->mercureTopic->userNotifications((string) $participant->id);
             }
         }
 

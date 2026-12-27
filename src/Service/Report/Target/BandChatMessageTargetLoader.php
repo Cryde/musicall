@@ -10,6 +10,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** A band chat message, reportable only by an active member of that band. */
 readonly class BandChatMessageTargetLoader implements ReportTargetLoaderInterface
@@ -17,6 +18,7 @@ readonly class BandChatMessageTargetLoader implements ReportTargetLoaderInterfac
     public function __construct(
         private MessageRepository $messageRepository,
         private BandSpaceMembershipRepository $membershipRepository,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -56,7 +58,7 @@ readonly class BandChatMessageTargetLoader implements ReportTargetLoaderInterfac
     {
         return new ReportTarget(
             $message->author,
-            ReportTarget::text($message->content),
+            $this->targetText->of($message->content),
             ['band_space_id' => (string) $bandSpace->id, 'band_space_name' => $bandSpace->name],
         );
     }

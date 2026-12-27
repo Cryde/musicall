@@ -12,7 +12,7 @@ class ContentDispositionTest extends TestCase
         // Already-safe names keep their exact filename and emit no filename*.
         self::assertSame(
             'attachment; filename=doc.txt',
-            ContentDisposition::attachment('doc.txt'),
+            new ContentDisposition()->attachment('doc.txt'),
         );
     }
 
@@ -20,7 +20,7 @@ class ContentDispositionTest extends TestCase
     {
         self::assertSame(
             "attachment; filename=Repetition.pdf; filename*=utf-8''R%C3%A9p%C3%A9tition.pdf",
-            ContentDisposition::attachment('Répétition.pdf'),
+            new ContentDisposition()->attachment('Répétition.pdf'),
         );
     }
 
@@ -28,7 +28,7 @@ class ContentDispositionTest extends TestCase
     {
         self::assertSame(
             'attachment; filename=Rock-Metal.pdf',
-            ContentDisposition::attachment('Rock/Metal.pdf'),
+            new ContentDisposition()->attachment('Rock/Metal.pdf'),
         );
     }
 
@@ -36,7 +36,7 @@ class ContentDispositionTest extends TestCase
     {
         self::assertSame(
             "attachment; filename=Live-2026.pdf; filename*=utf-8''Live%202026.pdf",
-            ContentDisposition::attachment('Live 2026.pdf'),
+            new ContentDisposition()->attachment('Live 2026.pdf'),
         );
     }
 
@@ -44,7 +44,7 @@ class ContentDispositionTest extends TestCase
     {
         self::assertSame(
             'attachment; filename=my.file.v2.txt',
-            ContentDisposition::attachment('my.file.v2.txt'),
+            new ContentDisposition()->attachment('my.file.v2.txt'),
         );
     }
 
@@ -52,7 +52,7 @@ class ContentDispositionTest extends TestCase
     {
         self::assertSame(
             "attachment; filename=file; filename*=utf-8''%21%21%21",
-            ContentDisposition::attachment('!!!'),
+            new ContentDisposition()->attachment('!!!'),
         );
     }
 }

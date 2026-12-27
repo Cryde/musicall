@@ -15,7 +15,7 @@ class TechRiderStagePlotStackingTest extends TestCase
 {
     public function test_a_floor_element_prints_first_and_anything_on_nothing_above_it(): void
     {
-        self::assertSame([0 => 1, 1 => 0], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 1, 1 => 0], new TechRiderStagePlotStacking()->levels([
             self::element(),
             self::riser(),
         ]));
@@ -23,7 +23,7 @@ class TechRiderStagePlotStackingTest extends TestCase
 
     public function test_a_laptop_placed_before_its_table_prints_over_it(): void
     {
-        self::assertSame([0 => 2, 1 => 1], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 2, 1 => 1], new TechRiderStagePlotStacking()->levels([
             self::element(),
             self::table(),
         ]));
@@ -31,7 +31,7 @@ class TechRiderStagePlotStackingTest extends TestCase
 
     public function test_each_step_of_a_pile_prints_over_the_one_under_it(): void
     {
-        self::assertSame([0 => 3, 1 => 2, 2 => 1, 3 => 0], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 3, 1 => 2, 2 => 1, 3 => 0], new TechRiderStagePlotStacking()->levels([
             self::element(['x' => 4.1]),
             self::table(['width' => 0.56, 'depth' => 0.52]),
             self::table(),
@@ -41,7 +41,7 @@ class TechRiderStagePlotStackingTest extends TestCase
 
     public function test_an_element_bigger_than_the_table_or_with_its_centre_off_it_keeps_its_level(): void
     {
-        self::assertSame([0 => 1, 1 => 1, 2 => 1], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 1, 1 => 1, 2 => 1], new TechRiderStagePlotStacking()->levels([
             self::element(['width' => 2.0, 'depth' => 1.8]),
             self::element(['x' => 4.7]),
             self::table(),
@@ -50,11 +50,11 @@ class TechRiderStagePlotStackingTest extends TestCase
 
     public function test_a_turned_table_carries_along_its_turned_length(): void
     {
-        self::assertSame([0 => 1, 1 => 2], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 1, 1 => 2], new TechRiderStagePlotStacking()->levels([
             self::table(['rotation' => 90]),
             self::element(['y' => 2.05]),
         ]));
-        self::assertSame([0 => 1, 1 => 1], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 1, 1 => 1], new TechRiderStagePlotStacking()->levels([
             self::table(['rotation' => 90]),
             self::element(['x' => 4.5]),
         ]));
@@ -62,7 +62,7 @@ class TechRiderStagePlotStackingTest extends TestCase
 
     public function test_two_alike_never_stand_on_each_other(): void
     {
-        self::assertSame([0 => 1, 1 => 1], TechRiderStagePlotStacking::levels([
+        self::assertSame([0 => 1, 1 => 1], new TechRiderStagePlotStacking()->levels([
             self::table(),
             self::table(['x' => 4.3]),
         ]));

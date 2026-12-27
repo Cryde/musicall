@@ -10,7 +10,8 @@ use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\BandSpace\MemberAbsenceRepository;
 use App\Service\BandSpace\AgendaAggregator;
 use App\Service\BandSpace\AgendaAvailabilityContext;
-use App\Service\BandSpace\AgendaOccurrenceLocator;
+use App\Service\BandSpace\AgendaAvailabilityTally;
+use App\Service\BandSpace\AgendaDateRules;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -34,11 +35,13 @@ readonly class ChatAgendaCardBuilder
         private BandSpaceMembershipRepository $membershipRepository,
         private AgendaEntryAvailabilityRepository $availabilityRepository,
         private MemberAbsenceRepository $memberAbsenceRepository,
+        private AgendaAvailabilityTally $availabilityTally,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
     /** Takes the lowercased entry id. */
-    public static function key(string $entryId, ?string $storedDate): string
+    public function key(string $entryId, ?string $storedDate): string
     {
         return $entryId . '|' . $storedDate;
     }
@@ -88,7 +91,7 @@ readonly class ChatAgendaCardBuilder
             $entry = $entries[$card['entryId']] ?? null;
             $occurrence = $entry instanceof AgendaEntry ? $this->occurrenceOf($entry, $card['storedDate']) : null;
             if ($occurrence !== null) {
-                $occurrences[self::key($card['entryId'], $card['storedDate'])] = $occurrence;
+                $occurrences[$this->key($card['entryId'], $card['storedDate'])] = $occurrence;
             }
         }
 
@@ -100,7 +103,7 @@ readonly class ChatAgendaCardBuilder
             $entry = $occurrence['entry'];
             $status = match (true) {
                 $occurrence['isCancelled'] => self::CANCELLED,
-                AgendaOccurrenceLocator::isPast($occurrence['date']) => self::PAST,
+                $this->dateRules->isPast($occurrence['date']) => self::PAST,
                 default => self::UPCOMING,
             };
             $tally = $occurrence['showsTally'] ? $availability?->forOccurrence($entry, $occurrence['date']) : null;
@@ -145,7 +148,7 @@ readonly class ChatAgendaCardBuilder
      */
     private function occurrenceOf(AgendaEntry $entry, ?string $storedDate): ?array
     {
-        $date = $storedDate ?? ($entry->recurrenceFrequency === null ? AgendaAggregator::occurrenceDateOf($entry->eventDatetime) : null);
+        $date = $storedDate ?? ($entry->recurrenceFrequency === null ? $this->dateRules->occurrenceDateOf($entry->eventDatetime) : null);
         if ($date === null) {
             return null;
         }
@@ -153,7 +156,7 @@ readonly class ChatAgendaCardBuilder
         if (!$start instanceof DateTimeImmutable) {
             return null;
         }
-        $isCancelled = AgendaAggregator::isCancelledOn($entry, $date);
+        $isCancelled = $this->dateRules->isCancelledOn($entry, $date);
 
         // A cancelled date and an entry that stopped asking show no tally: the answers are kept, not shown.
         return ['entry' => $entry, 'date' => $date, 'start' => $start, 'isCancelled' => $isCancelled, 'showsTally' => $entry->askAvailability && !$isCancelled];
@@ -184,6 +187,7 @@ readonly class ChatAgendaCardBuilder
             $this->availabilityRepository->findForEntriesOn(array_values($entries), array_values(array_unique($dates))),
             $this->memberAbsenceRepository->findOverlappingForBand($viewer->bandSpace, $from, $to),
             (string) $viewer->id,
+            $this->availabilityTally,
         );
     }
 

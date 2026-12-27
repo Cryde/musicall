@@ -13,7 +13,6 @@ use App\Security\Service\ServiceVisibilityChecker;
 use App\Service\Audio\AudioTranscoder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * The player fetches the whole sound into a blob, as a voice note's does.
@@ -27,7 +26,7 @@ readonly class ServiceAudioStreamProvider implements ProviderInterface
 
     public function __construct(
         private ServiceVisibilityChecker $visibilityChecker,
-        private StorageInterface $vichStorage,
+        private StoredFileResponse $storedFileResponse,
     ) {
     }
 
@@ -40,7 +39,7 @@ readonly class ServiceAudioStreamProvider implements ProviderInterface
             throw new NotFoundHttpException('service.audio.not_found');
         }
 
-        $response = StoredFileResponse::stream($this->vichStorage, $audio, 'uploadedFile', AudioTranscoder::OUTPUT_MIME_TYPE, $audio->side->value . '.m4a', $audio->size, inline: true);
+        $response = $this->storedFileResponse->stream($audio, 'uploadedFile', AudioTranscoder::OUTPUT_MIME_TYPE, $audio->side->value . '.m4a', $audio->size, inline: true);
         // Never in a shared cache: a draft, or a private profile, is its owner's alone.
         $response->setPrivate();
         $response->setMaxAge(self::CACHE_MAX_AGE_SECONDS);

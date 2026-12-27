@@ -44,6 +44,7 @@ final readonly class NativeCredentialsInBodyListener
     public function __construct(
         private RequestStack $requestStack,
         private LoggerInterface $logger,
+        private NativeSurface $nativeSurface,
     ) {
     }
 
@@ -51,7 +52,7 @@ final readonly class NativeCredentialsInBodyListener
     {
         // The event carries no request, so the surface is read off the stack, as
         // MercureSubscriberCookieListener already does for the same reason.
-        if (!NativeSurface::covers($this->requestStack->getCurrentRequest())) {
+        if (!$this->nativeSurface->covers($this->requestStack->getCurrentRequest())) {
             return;
         }
 

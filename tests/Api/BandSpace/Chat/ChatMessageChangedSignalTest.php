@@ -10,7 +10,6 @@ use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Enum\Message\MessageReactionEmoji;
-use App\Mercure\MercureTopic;
 use App\Repository\Message\MessageReactionRepository;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -42,12 +41,12 @@ class ChatMessageChangedSignalTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         foreach ([$left, $kicked, $elsewhere] as $excluded) {
-            $this->assertNotContains(MercureTopic::userNotifications((string) $excluded->id), $hub->publishedTopics());
+            $this->assertNotContains('/users/' . $excluded->id . '/notifications', $hub->publishedTopics());
         }
         $this->assertCount(1, $hub->updates);
         // The actor too, so their other devices follow.
         $this->assertEqualsCanonicalizing(
-            [MercureTopic::userNotifications((string) $actor->id), MercureTopic::userNotifications((string) $author->id)],
+            ['/users/' . $actor->id . '/notifications', '/users/' . $author->id . '/notifications'],
             $hub->updates[0]->getTopics(),
         );
         $this->assertTrue($hub->updates[0]->isPrivate());

@@ -8,12 +8,14 @@ use App\ApiResource\Musician\MusicianProfileBand;
 use App\Entity\Attribute\Style;
 use App\Entity\Musician\MusicianProfile;
 use App\Repository\Attribute\StyleRepository;
+use App\Service\Text\OptionalText;
 
 /** Stores the bands of a musician profile (#1313) as the create and the edit processor receive them. */
 readonly class MusicianBandWriter
 {
     public function __construct(
         private StyleRepository $styleRepository,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -39,9 +41,9 @@ readonly class MusicianBandWriter
             $stored[] = [
                 'name' => $name,
                 'style_id' => $this->knownStyleId($band->styleId),
-                'role' => $this->blankToNull($band->role),
+                'role' => $this->optionalText->trimToNull($band->role),
                 'current' => $band->current,
-                'url' => $this->blankToNull($band->url),
+                'url' => $this->optionalText->trimToNull($band->url),
             ];
         }
         $profile->bands = $stored;
@@ -54,12 +56,5 @@ readonly class MusicianBandWriter
         }
 
         return $this->styleRepository->find($styleId) instanceof Style ? $styleId : null;
-    }
-
-    private function blankToNull(?string $value): ?string
-    {
-        $value = trim((string) $value);
-
-        return $value === '' ? null : $value;
     }
 }

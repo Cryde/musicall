@@ -8,6 +8,7 @@ use App\Entity\BandSpace\TechRiderItem;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderLanguage;
 use App\Service\BandSpace\TechRider\TechRiderCopyTranslator;
+use App\Service\Text\OptionalText;
 use App\Tests\Double\CatalogueTranslator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +63,7 @@ class TechRiderCopyTranslatorTitlesTest extends TestCase
             return $item;
         };
         $copy = $itemIn($to);
-        new TechRiderCopyTranslator(CatalogueTranslator::in('fr'))->translate($itemIn($from), $copy, new RiderTranslations());
+        new TechRiderCopyTranslator(CatalogueTranslator::in('fr'), new OptionalText())->translate($itemIn($from), $copy, new RiderTranslations());
 
         return $copy->title;
     }

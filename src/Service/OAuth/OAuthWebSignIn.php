@@ -40,12 +40,13 @@ readonly class OAuthWebSignIn
         private string $refreshTokenCookieName,
         #[Autowire(param: 'gesdinet_jwt_refresh_token.cookie')]
         private array $refreshTokenCookie,
+        private ReturnUrl $returnUrlCheck,
     ) {
     }
 
     public function isSafeReturnUrl(string $url): bool
     {
-        return ReturnUrl::isSafe($url, $this->frontendUrl);
+        return $this->returnUrlCheck->isSafe($url, $this->frontendUrl);
     }
 
     /** Where to land after signing in: the page the visitor came from when it is safe, the home page otherwise. */
@@ -102,7 +103,7 @@ readonly class OAuthWebSignIn
     public function fail(string $error, ?string $returnUrl = null): RedirectResponse
     {
         $query = ['oauth_error' => $error];
-        if ($returnUrl !== null && ReturnUrl::isSafePath($returnUrl)) {
+        if ($returnUrl !== null && $this->returnUrlCheck->isSafePath($returnUrl)) {
             $query['return_url'] = $returnUrl;
         }
 

@@ -6,7 +6,7 @@ namespace App\Service\BandSpace\File;
  * Guitar Pro 3 to 6 files have no MIME type of their own (finfo says application/octet-stream),
  * so they are recognised by their extension and the signature their format starts with.
  */
-final class GuitarProSignature
+readonly class GuitarProSignature
 {
     private const int HEAD_LENGTH = 32;
 
@@ -20,17 +20,17 @@ final class GuitarProSignature
         'gpx' => '/^BCF[ZS]/',
     ];
 
-    public static function matchesFile(string $fileName, string $path): bool
+    public function matchesFile(string $fileName, string $path): bool
     {
         if (self::patternFor($fileName) === null) {
             return false;
         }
         $head = file_get_contents($path, false, null, 0, self::HEAD_LENGTH);
 
-        return $head !== false && self::matches($fileName, $head);
+        return $head !== false && $this->matches($fileName, $head);
     }
 
-    public static function matches(string $fileName, string $head): bool
+    public function matches(string $fileName, string $head): bool
     {
         $pattern = self::patternFor($fileName);
 

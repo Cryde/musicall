@@ -47,7 +47,7 @@ class BandSpaceChangeSignalTest extends KernelTestCase
 
         $updates = self::getContainer()->get(RecordingHub::class)->updates;
         $this->assertCount(1, $updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $member->id)], $updates[0]->getTopics());
+        $this->assertSame(['/users/' . $member->id . '/notifications'], $updates[0]->getTopics());
         $this->assertSame(
             json_encode(['type' => 'band_space_changed', 'band_space_id' => (string) $space->id, 'module' => 'file']),
             $updates[0]->getData(),
@@ -68,7 +68,7 @@ class BandSpaceChangeSignalTest extends KernelTestCase
                 && $context['module'] === 'task'
                 && $context['exception'] instanceof \RuntimeException),
         );
-        $signal = new BandSpaceChangeSignal(new ThrowingHub(), $logger, self::getContainer()->get(BandSpaceMembershipRepository::class));
+        $signal = new BandSpaceChangeSignal(new ThrowingHub(), $logger, self::getContainer()->get(BandSpaceMembershipRepository::class), new MercureTopic());
 
         $signal->changed($space, BandSpaceModule::Task);
         $signal->publish();

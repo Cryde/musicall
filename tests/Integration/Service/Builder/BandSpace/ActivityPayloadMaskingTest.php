@@ -9,6 +9,8 @@ use App\Entity\BandSpace\Task;
 use App\Entity\User;
 use App\Entity\User\UserProfile;
 use App\Enum\BandSpace\BandSpaceModule;
+use App\Privacy\ActivityPayloadMask;
+use App\Privacy\EmailMask;
 use App\Service\Builder\BandSpace\BandSpaceActivityBuilder;
 use App\Service\Builder\BandSpace\File\BandSpaceFileActivityBuilder;
 use App\Service\Builder\BandSpace\TaskActivityBuilder;
@@ -60,17 +62,18 @@ class ActivityPayloadMaskingTest extends KernelTestCase
         $file = new BandSpaceFile();
         $file->bandSpace = $bandSpace;
 
+        $payloadMask = new ActivityPayloadMask(new EmailMask());
         self::assertSame(
             self::MASKED_PAYLOAD,
-            (new BandSpaceActivityBuilder($profilePictureUrlBuilder, $memberNames))->buildItem($activity)->payload,
+            (new BandSpaceActivityBuilder($profilePictureUrlBuilder, $memberNames, $payloadMask))->buildItem($activity)->payload,
         );
         self::assertSame(
             self::MASKED_PAYLOAD,
-            (new TaskActivityBuilder($profilePictureUrlBuilder, $memberNames))->buildItem($task, $activity)->payload,
+            (new TaskActivityBuilder($profilePictureUrlBuilder, $memberNames, $payloadMask))->buildItem($task, $activity)->payload,
         );
         self::assertSame(
             self::MASKED_PAYLOAD,
-            (new BandSpaceFileActivityBuilder($profilePictureUrlBuilder, $memberNames))->buildItem($file, $activity)->payload,
+            (new BandSpaceFileActivityBuilder($profilePictureUrlBuilder, $memberNames, $payloadMask))->buildItem($file, $activity)->payload,
         );
     }
 }

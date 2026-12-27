@@ -28,6 +28,7 @@ readonly class ChatMessageWindowProvider implements ProviderInterface
         private MessageRepository $messageRepository,
         private ChatMessageBuilder $chatMessageBuilder,
         private Security $security,
+        private MessageWindowReader $windowReader,
     ) {
     }
 
@@ -46,13 +47,13 @@ readonly class ChatMessageWindowProvider implements ProviderInterface
             throw new NotFoundHttpException('band_space.chat.no_conversation');
         }
 
-        [$direction, $anchorId] = MessageWindowReader::anchorOf($context['filters'] ?? [], 'band_space.chat.window_single_reference');
+        [$direction, $anchorId] = $this->windowReader->anchorOf($context['filters'] ?? [], 'band_space.chat.window_single_reference');
         $anchor = $this->messageRepository->findOneInThread($anchorId, $channel);
         if (!$anchor instanceof Message) {
             throw new NotFoundHttpException('band_space.chat.message_not_found');
         }
 
-        $read = MessageWindowReader::read(
+        $read = $this->windowReader->read(
             $direction,
             fn (int $limit, bool $inclusive): array => $this->messageRepository->findOlderInThread($channel, $anchor, $limit, $inclusive),
             fn (int $limit): array => $this->messageRepository->findNewerInThread($channel, $anchor, $limit),

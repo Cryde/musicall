@@ -44,6 +44,7 @@ readonly class BandSpaceNoteFileAttachProcessor implements ProcessorInterface
         private BandSpaceFileBuilder $fileBuilder,
         private Security $security,
         private RequestStack $requestStack,
+        private BandSpaceFileMimeAllowlist $mimeAllowlist,
     ) {
     }
 
@@ -68,7 +69,7 @@ readonly class BandSpaceNoteFileAttachProcessor implements ProcessorInterface
         }
 
         $mimeType = $upload->getMimeType() ?? 'application/octet-stream';
-        if (!BandSpaceFileMimeAllowlist::isImage($mimeType)) {
+        if (!$this->mimeAllowlist->isImage($mimeType)) {
             throw new TranslatableHttpException(
                 Response::HTTP_UNSUPPORTED_MEDIA_TYPE,
                 'band_space.file.image_type_not_allowed',

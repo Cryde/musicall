@@ -40,6 +40,26 @@ class UserProfileGetTest extends ApiTestCase
         ]);
     }
 
+    /** Saved before the name rules (#1118): the form opens on the name a save would store. */
+    public function test_get_own_profile_with_a_name_saved_before_the_rules(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'legacyname', 'email' => 'legacyname@test.com']);
+        $user->profile->displayName = '  Mötley   Crüe ';
+        \Zenstruck\Foundry\Persistence\save($user);
+
+        $this->client->loginUser($user);
+        $this->client->request('GET', '/api/user/profile');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/UserProfileEdit',
+            '@id' => '/api/user/profile',
+            '@type' => 'UserProfileEdit',
+            'display_name' => 'Mötley Crüe',
+            'is_public' => true,
+        ]);
+    }
+
     public function test_get_own_profile_with_private_setting(): void
     {
         $user = UserFactory::new()->asBaseUser()->create([

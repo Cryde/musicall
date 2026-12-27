@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\User\Profile;
 
+use App\Entity\User;
 use App\Entity\User\UserProfile;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\User\DisplayNameValidator;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Length;
@@ -258,6 +260,29 @@ class UserProfilePatchTest extends ApiTestCase
             'display_name' => 'Mötley Crüe',
             'is_public' => true,
         ]);
+    }
+
+    /** The rules check the name that will be stored: spaces nobody will see do not make it too long. */
+    public function test_patch_profile_display_name_is_measured_once_normalized(): void
+    {
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'longuser', 'email' => 'longuser@test.com']);
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('PATCH', '/api/user/profile', [
+            'display_name' => '   ' . str_repeat('é', 100) . '   ',
+        ], ['CONTENT_TYPE' => 'application/merge-patch+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/UserProfileEdit',
+            '@id' => '/api/user/profile',
+            '@type' => 'UserProfileEdit',
+            'display_name' => str_repeat('é', 100),
+            'is_public' => true,
+        ]);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $this->assertSame(str_repeat('é', 100), $entityManager->find(User::class, $user->id)?->profile->displayName);
     }
 
     public function test_patch_profile_display_name_may_be_ones_own_username(): void

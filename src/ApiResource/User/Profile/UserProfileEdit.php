@@ -8,7 +8,6 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Service\User\DisplayNameRules;
 use App\State\Processor\User\Profile\UserProfileEditProcessor;
 use App\State\Provider\User\Profile\UserProfileEditProvider;
 use App\Validator\User\DisplayName;
@@ -39,13 +38,10 @@ use Symfony\Component\Validator\Constraints as Assert;
 class UserProfileEdit
 {
     /** Normalized on the way in, so the rules check what will be stored (#1118). */
+    // Normalized by DisplayNameDenormalizer.
     #[Assert\Length(max: 100, maxMessage: 'profile.display_name.too_long')]
     #[DisplayName]
-    public ?string $displayName = null {
-        set(?string $value) {
-            $this->displayName = DisplayNameRules::normalize($value);
-        }
-    }
+    public ?string $displayName = null;
 
     #[Assert\Length(max: 2000, maxMessage: 'profile.bio.too_long')]
     public ?string $bio = null;

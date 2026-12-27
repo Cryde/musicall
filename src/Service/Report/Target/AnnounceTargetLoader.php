@@ -7,11 +7,14 @@ use App\Entity\User;
 use App\Enum\Report\ReportTargetType;
 use App\Repository\Musician\MusicianAnnounceRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 readonly class AnnounceTargetLoader implements ReportTargetLoaderInterface
 {
-    public function __construct(private MusicianAnnounceRepository $announceRepository)
-    {
+    public function __construct(
+        private MusicianAnnounceRepository $announceRepository,
+        private ReportTargetText $targetText,
+    ) {
     }
 
     public function type(): ReportTargetType
@@ -34,7 +37,7 @@ readonly class AnnounceTargetLoader implements ReportTargetLoaderInterface
         // The instrument by slug (#1212), so it is named in whichever language reads the report.
         return new ReportTarget(
             $announce->author,
-            ReportTarget::text((string) $announce->note),
+            $this->targetText->of((string) $announce->note),
             ['instrument' => $announce->instrument->slug, 'location' => $announce->locationName, 'username' => $announce->author->username],
         );
     }

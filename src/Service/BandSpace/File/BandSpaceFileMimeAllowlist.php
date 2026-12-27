@@ -2,7 +2,7 @@
 
 namespace App\Service\BandSpace\File;
 
-final class BandSpaceFileMimeAllowlist
+readonly class BandSpaceFileMimeAllowlist
 {
     /**
      * Served to the browser by BandSpaceFileQuotaProvider so the upload dialog can refuse an oversize
@@ -54,7 +54,7 @@ final class BandSpaceFileMimeAllowlist
         'video/quicktime',
     ];
 
-    public static function isAllowed(string $mimeType): bool
+    public function isAllowed(string $mimeType): bool
     {
         return in_array($mimeType, self::ALLOWED, true);
     }
@@ -63,7 +63,7 @@ final class BandSpaceFileMimeAllowlist
      * Whether the MIME type is an image suitable for embedding in a note.
      * SVG is excluded — embedded scripts inside SVG are an XSS vector.
      */
-    public static function isImage(string $mimeType): bool
+    public function isImage(string $mimeType): bool
     {
         return in_array($mimeType, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true);
     }
@@ -72,8 +72,8 @@ final class BandSpaceFileMimeAllowlist
      * Whether the file can stand as a page of a generated document. Images render directly
      * and PDF pages can be embedded; anything else has no visual form to place on a page.
      */
-    public static function isRenderableAsPage(string $mimeType): bool
+    public function isRenderableAsPage(string $mimeType): bool
     {
-        return self::isImage($mimeType) || $mimeType === 'application/pdf';
+        return $this->isImage($mimeType) || $mimeType === 'application/pdf';
     }
 }

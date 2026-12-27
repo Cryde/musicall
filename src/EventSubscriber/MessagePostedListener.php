@@ -51,6 +51,7 @@ readonly class MessagePostedListener
         private PushContentBuilder $pushContentBuilder,
         private PushQueue $pushQueue,
         private UserNotificationPreferenceChecker $preferenceChecker,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -65,7 +66,7 @@ readonly class MessagePostedListener
         foreach ($this->threadMemberResolver->activeMembersOf($message->thread) as $member) {
             // The sender included, so a send from their laptop still updates their phone. Their own
             // tab pays one idempotent refetch for that.
-            $topics[] = MercureTopic::userNotifications((string) $member->id);
+            $topics[] = $this->mercureTopic->userNotifications((string) $member->id);
             $members[] = $member;
         }
 

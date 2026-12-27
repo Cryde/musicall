@@ -85,7 +85,7 @@ readonly class SongLyricsUpdateProcessor implements ProcessorInterface
                 $this->entityManager->flush();
             } catch (UniqueConstraintViolationException) {
                 // Another member's first save of these lyrics landed between our read and our insert.
-                throw LyricsWriteGuard::conflict();
+                throw $this->lyricsWriteGuard->conflict();
             }
         }
 

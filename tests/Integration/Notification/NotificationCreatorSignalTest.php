@@ -32,7 +32,7 @@ class NotificationCreatorSignalTest extends KernelTestCase
 
         self::assertCount(1, $hub->updates);
         $update = $hub->updates[0];
-        self::assertSame([MercureTopic::userNotifications($recipient->id)], $update->getTopics());
+        self::assertSame(['/users/' . $recipient->id . '/notifications'], $update->getTopics());
 
         // Without this the hub stops consulting subscriber topic selectors and hands the signal to
         // every connected browser, whatever their token says.
@@ -59,7 +59,7 @@ class NotificationCreatorSignalTest extends KernelTestCase
         );
 
         self::assertSame(
-            [MercureTopic::userNotifications($first->id), MercureTopic::userNotifications($second->id)],
+            ['/users/' . $first->id . '/notifications', '/users/' . $second->id . '/notifications'],
             $hub->publishedTopics()
         );
     }
@@ -87,6 +87,7 @@ class NotificationCreatorSignalTest extends KernelTestCase
             new NullLogger(),
             self::getContainer()->get(PushContentBuilder::class),
             self::getContainer()->get(PushQueue::class),
+            new MercureTopic(),
         );
 
         $recipient = UserFactory::new()->asBaseUser()->create();

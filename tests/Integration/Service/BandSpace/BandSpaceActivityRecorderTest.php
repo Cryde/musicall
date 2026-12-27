@@ -9,7 +9,6 @@ use App\Entity\BandSpace\BandSpaceActivity;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\BandSpaceActivityRepository;
-use App\Mercure\MercureTopic;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Tests\Double\RecordingHub;
@@ -340,7 +339,7 @@ class BandSpaceActivityRecorderTest extends KernelTestCase
     {
         $updates = $this->getHub()->updates;
         $this->assertCount(1, $updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $member->id)], $updates[0]->getTopics());
+        $this->assertSame(['/users/' . $member->id . '/notifications'], $updates[0]->getTopics());
         $this->assertTrue($updates[0]->isPrivate());
         $this->assertSame(
             json_encode(['type' => 'band_space_changed', 'band_space_id' => (string) $bandSpace->id, 'module' => $module]),

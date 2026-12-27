@@ -12,7 +12,6 @@ use App\Repository\Service\ServiceWorkImageRepository;
 use App\Security\Service\ServiceVisibilityChecker;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * @implements ProviderInterface<object>
@@ -25,7 +24,7 @@ readonly class ServiceWorkImageStreamProvider implements ProviderInterface
     public function __construct(
         private ServiceVisibilityChecker $visibilityChecker,
         private ServiceWorkImageRepository $imageRepository,
-        private StorageInterface $vichStorage,
+        private StoredFileResponse $storedFileResponse,
     ) {
     }
 
@@ -37,7 +36,7 @@ readonly class ServiceWorkImageStreamProvider implements ProviderInterface
             throw new NotFoundHttpException('service.work.image_not_found');
         }
 
-        $response = StoredFileResponse::stream($this->vichStorage, $image, 'uploadedFile', $image->mimeType, $image->originalName, $image->size, inline: true);
+        $response = $this->storedFileResponse->stream($image, 'uploadedFile', $image->mimeType, $image->originalName, $image->size, inline: true);
         // Never in a shared cache: a draft, or a private profile, is its owner's alone.
         $response->setPrivate();
         $response->setMaxAge(self::CACHE_MAX_AGE_SECONDS);

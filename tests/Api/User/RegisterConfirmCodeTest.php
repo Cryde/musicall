@@ -9,7 +9,6 @@ use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\User;
 use App\Enum\BandSpace\Role;
 use App\Enum\Notification\NotificationType;
-use App\Mercure\MercureTopic;
 use App\Repository\Notification\NotificationRepository;
 use App\Repository\User\EmailVerificationCodeRepository;
 use App\Repository\UserRepository;
@@ -112,8 +111,8 @@ class RegisterConfirmCodeTest extends ApiTestCase
             'invitation' => ['accepted', 'nouveau'],
         ], $this->bandOf((string) $invitation->id));
         $this->assertEqualsCanonicalizing([
-            MercureTopic::userNotifications((string) $admin->id),
-            MercureTopic::userNotifications((string) $user->id),
+            '/users/' . $admin->id . '/notifications',
+            '/users/' . $user->id . '/notifications',
         ], $this->changeSignalTopics(), 'The band hears that its members changed');
     }
 

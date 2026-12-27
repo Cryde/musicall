@@ -8,7 +8,7 @@ namespace App\Service\BandSpace\TechRider;
  *
  * @phpstan-type StackedElement array{x: float, y: float, width: float, depth: float, rotation: int, floor: bool, carries: bool}
  */
-final class TechRiderStagePlotStacking
+readonly class TechRiderStagePlotStacking
 {
     /**
      * The level each element prints at, by its key, as drawingLevels() in stagePlotStacking.js.
@@ -17,7 +17,7 @@ final class TechRiderStagePlotStacking
      *
      * @return array<int, int>
      */
-    public static function levels(array $elements): array
+    public function levels(array $elements): array
     {
         // Largest first: whatever carries an element is larger than it, so its level is known by then.
         $keys = array_keys($elements);

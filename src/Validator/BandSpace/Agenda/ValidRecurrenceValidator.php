@@ -14,6 +14,11 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 class ValidRecurrenceValidator extends ConstraintValidator
 {
+    public function __construct(
+        private readonly CalendarDay $calendarDay,
+    ) {
+    }
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof ValidRecurrence) {
@@ -51,7 +56,7 @@ class ValidRecurrenceValidator extends ConstraintValidator
             // Assert\Date on the property owns the format, so an unparseable horizon already has its
             // own violation and only has to be left alone here: ordering and the horizon cap are
             // questions about a date, and this is not one.
-            $until = CalendarDay::parse($untilRaw);
+            $until = $this->calendarDay->parse($untilRaw);
 
             if ($until instanceof DateTimeImmutable && $eventDatetime instanceof DateTimeImmutable) {
                 $eventDate = new DateTimeImmutable($eventDatetime->format('Y-m-d'));

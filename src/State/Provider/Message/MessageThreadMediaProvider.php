@@ -16,7 +16,6 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * As in the band chat, the voice note player fetches the whole note into a blob.
@@ -31,7 +30,7 @@ readonly class MessageThreadMediaProvider implements ProviderInterface
     public function __construct(
         private DirectThreadChecker $directThreadChecker,
         private MessageFileRepository $messageFileRepository,
-        private StorageInterface $vichStorage,
+        private StoredFileResponse $storedFileResponse,
         private Security $security,
     ) {
     }
@@ -56,7 +55,7 @@ readonly class MessageThreadMediaProvider implements ProviderInterface
             throw new NotFoundHttpException($notFoundKey);
         }
 
-        $response = StoredFileResponse::stream($this->vichStorage, $file, 'uploadedFile', $file->mimeType, $file->originalName, $file->size, inline: true);
+        $response = $this->storedFileResponse->stream($file, 'uploadedFile', $file->mimeType, $file->originalName, $file->size, inline: true);
         $response->setPrivate();
         $response->setMaxAge(self::CACHE_MAX_AGE_SECONDS);
 

@@ -6,11 +6,14 @@ use App\Entity\User;
 use App\Enum\Report\ReportTargetType;
 use App\Repository\UserRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 readonly class UserTargetLoader implements ReportTargetLoaderInterface
 {
-    public function __construct(private UserRepository $userRepository)
-    {
+    public function __construct(
+        private UserRepository $userRepository,
+        private ReportTargetText $targetText,
+    ) {
     }
 
     public function type(): ReportTargetType
@@ -32,7 +35,7 @@ readonly class UserTargetLoader implements ReportTargetLoaderInterface
 
         return new ReportTarget(
             $user,
-            ReportTarget::text((string) $user->profile->displayName, (string) $user->profile->bio),
+            $this->targetText->of((string) $user->profile->displayName, (string) $user->profile->bio),
             ['username' => $user->username],
         );
     }

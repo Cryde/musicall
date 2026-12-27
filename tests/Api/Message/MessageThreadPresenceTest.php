@@ -7,7 +7,6 @@ namespace App\Tests\Api\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Entity\User\UserNotificationPreference;
-use App\Mercure\MercureTopic;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -63,7 +62,7 @@ class MessageThreadPresenceTest extends ApiTestCase
         $this->assertTrue($this->isOnline($thread, $me));
         // To the other person only, and with nobody in the tag.
         $this->assertCount(1, $hub->updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $other->id)], $hub->updates[0]->getTopics());
+        $this->assertSame(['/users/' . $other->id . '/notifications'], $hub->updates[0]->getTopics());
         $this->assertTrue($hub->updates[0]->isPrivate());
         $this->assertSame('{"type":"message_presence","thread_id":"' . $thread->id . '"}', $hub->updates[0]->getData());
     }
@@ -206,7 +205,7 @@ class MessageThreadPresenceTest extends ApiTestCase
         $this->assertSame('', $this->client->getResponse()->getContent());
         $this->assertFalse($this->isOnline($thread, $me));
         $this->assertCount(1, $hub->updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $other->id)], $hub->updates[0]->getTopics());
+        $this->assertSame(['/users/' . $other->id . '/notifications'], $hub->updates[0]->getTopics());
         $this->assertSame('{"type":"message_presence","thread_id":"' . $thread->id . '"}', $hub->updates[0]->getData());
     }
 

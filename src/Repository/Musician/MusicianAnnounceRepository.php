@@ -5,8 +5,8 @@ namespace App\Repository\Musician;
 use App\Entity\Musician\MusicianAnnounce;
 use App\Entity\User;
 use App\Model\Search\MusicianSearch;
-use App\Repository\User\Relation\UserBlockRepository;
-use App\Repository\UserRepository;
+use App\Repository\User\Relation\UserBlockCondition;
+use App\Repository\User\UserVisibilityCondition;
 use App\Service\Profile\Wall\WallCursor;
 use App\Service\Profile\Wall\WallItemKind;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -21,8 +21,11 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
     /** Metres between the searched point and an announce. */
     private const string DISTANCE = 'ST_Distance_Sphere(ST_GeomFromText(:point), ST_POINT(musician_announce.longitude, musician_announce.latitude))';
 
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly UserVisibilityCondition $visibility,
+        private readonly UserBlockCondition $blocks,
+    ) {
         parent::__construct($registry, MusicianAnnounce::class);
     }
 
@@ -47,14 +50,14 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
             ->addSelect('instrument')
             ->leftJoin('announce.instrument', 'instrument')
             ->innerJoin('announce.author', 'announce_author')
-            ->andWhere(UserRepository::publiclyVisible('announce_author'))
+            ->andWhere($this->visibility->publiclyVisible('announce_author'))
             ->orderBy('announce.creationDatetime', 'DESC')
             ->setMaxResults($limit);
         if ($type !== null) {
             $queryBuilder->andWhere('announce.type = :type')->setParameter('type', $type);
         }
         if ($viewer instanceof User) {
-            $queryBuilder->andWhere(UserBlockRepository::notBlockedEitherWay('announce_author', 'viewer'))
+            $queryBuilder->andWhere($this->blocks->notBlockedEitherWay('announce_author', 'viewer'))
                 ->setParameter('viewer', $viewer);
         }
         $announces = $queryBuilder->getQuery()->getResult();
@@ -292,7 +295,7 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
     private function applyCriteria(QueryBuilder $qb, MusicianSearch $musician, ?User $currentUser): void
     {
         // Closed and suspended accounts are not found (#1116).
-        $qb->andWhere(UserRepository::publiclyVisible('author'));
+        $qb->andWhere($this->visibility->publiclyVisible('author'));
 
         if ($musician->type !== null) {
             $qb->andWhere('musician_announce.type = :type')
@@ -306,7 +309,7 @@ class MusicianAnnounceRepository extends ServiceEntityRepository
 
         if ($currentUser instanceof \App\Entity\User) {
             $qb->andWhere('musician_announce.author != :current_user')
-                ->andWhere(UserBlockRepository::notBlockedEitherWay('author', 'current_user'))
+                ->andWhere($this->blocks->notBlockedEitherWay('author', 'current_user'))
                 ->setParameter('current_user', $currentUser);
         }
 

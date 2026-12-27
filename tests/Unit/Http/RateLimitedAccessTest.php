@@ -19,11 +19,11 @@ class RateLimitedAccessTest extends TestCase
     {
         ClockMock::withClockMock(strtotime('2026-12-27 10:00:00'));
         $limiterFactory = $this->limiterFactory();
-        RateLimitedAccess::consume($limiterFactory, 'someone');
+        new RateLimitedAccess()->consume($limiterFactory, 'someone');
         ClockMock::sleep(600);
 
         try {
-            RateLimitedAccess::consume($limiterFactory, 'someone', 'too_many');
+            new RateLimitedAccess()->consume($limiterFactory, 'someone', 'too_many');
             $this->fail('The second hit of the hour is refused.');
         } catch (TooManyRequestsHttpException $refusal) {
             $this->assertSame(429, $refusal->getStatusCode());
@@ -35,10 +35,10 @@ class RateLimitedAccessTest extends TestCase
     public function test_each_key_has_its_own_budget(): void
     {
         $limiterFactory = $this->limiterFactory();
-        RateLimitedAccess::consume($limiterFactory, 'someone');
+        new RateLimitedAccess()->consume($limiterFactory, 'someone');
 
         $this->expectNotToPerformAssertions();
-        RateLimitedAccess::consume($limiterFactory, 'somebody else');
+        new RateLimitedAccess()->consume($limiterFactory, 'somebody else');
     }
 
     private function limiterFactory(): RateLimiterFactory

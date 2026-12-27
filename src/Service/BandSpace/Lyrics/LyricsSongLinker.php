@@ -40,7 +40,7 @@ readonly class LyricsSongLinker
         }
         $this->songWriteGuard->assertWritable($song);
         if ($this->lyricsRepository->findOneBySong($song) instanceof Lyrics) {
-            throw self::songHasLyrics();
+            throw $this->songHasLyrics();
         }
 
         $lyrics->song = $song;
@@ -49,7 +49,7 @@ readonly class LyricsSongLinker
     }
 
     /** Also the answer when another member's link to the same song lands first, on the unique index. */
-    public static function songHasLyrics(): ConflictHttpException
+    public function songHasLyrics(): ConflictHttpException
     {
         return new ConflictHttpException('band_space.lyrics.song_has_lyrics');
     }

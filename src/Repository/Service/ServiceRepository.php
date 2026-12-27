@@ -22,8 +22,8 @@ use App\Enum\Teacher\StudentLevel;
 use App\Model\Search\ServiceSearch;
 use App\Model\Search\SpecialitySearch;
 use App\Model\Search\TeachingSearch;
-use App\Repository\User\Relation\UserBlockRepository;
-use App\Repository\UserRepository;
+use App\Repository\User\Relation\UserBlockCondition;
+use App\Repository\User\UserVisibilityCondition;
 use App\Service\Profile\Wall\WallCursor;
 use App\Service\Profile\Wall\WallItemKind;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -44,15 +44,13 @@ class ServiceRepository extends ServiceEntityRepository
     /** The member's own order (#1415), the oldest first among equal positions. */
     private const array MEMBER_ORDER = ['position' => 'ASC', 'creationDatetime' => 'ASC'];
 
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ServiceStatusCondition $status,
+        private readonly UserVisibilityCondition $visibility,
+        private readonly UserBlockCondition $blocks,
+    ) {
         parent::__construct($registry, Service::class);
-    }
-
-    /** The DQL twin of Service::isPublished(), for every query a visitor reads: a draft is its owner's only (#1406). */
-    public static function published(string $alias): string
-    {
-        return sprintf("%s.status = '%s'", $alias, ServiceStatus::Published->value);
     }
 
     public function findOneByUserAndKind(User $user, ServiceKind $kind): ?Service
@@ -88,7 +86,7 @@ class ServiceRepository extends ServiceEntityRepository
             ->where('service.user = :user')
             ->setParameter('user', $user);
         if (!$withDrafts) {
-            $query->andWhere(self::published('service'));
+            $query->andWhere($this->status->published('service'));
         }
         foreach (self::MEMBER_ORDER as $field => $direction) {
             $query->addOrderBy('service.' . $field, $direction);
@@ -124,7 +122,7 @@ class ServiceRepository extends ServiceEntityRepository
     {
         $query = $this->withOffers()
             ->where('service.user = :owner')
-            ->andWhere(self::published('service'))
+            ->andWhere($this->status->published('service'))
             ->andWhere('service.firstPublicationDatetime IS NOT NULL')
             ->setParameter('owner', $owner)
             ->orderBy('service.firstPublicationDatetime', 'DESC')
@@ -143,7 +141,7 @@ class ServiceRepository extends ServiceEntityRepository
             ->innerJoin('service.user', 'u')
             ->where('u.username = :username')
             ->andWhere('service.kind = :kind')
-            ->andWhere(self::published('service'))
+            ->andWhere($this->status->published('service'))
             ->setParameter('username', $username)
             ->setParameter('kind', $kind)
             ->getQuery()
@@ -183,12 +181,12 @@ class ServiceRepository extends ServiceEntityRepository
             ->leftJoin('i.instrument', 'instr')
             ->addSelect('instr')
             ->where('service.kind = :kind')
-            ->andWhere(self::published('service'))
-            ->andWhere(UserRepository::publiclyVisible('u'))
+            ->andWhere($this->status->published('service'))
+            ->andWhere($this->visibility->publiclyVisible('u'))
             ->setParameter('kind', $kind)
             ->orderBy('service.creationDatetime', 'ASC');
         if ($viewer instanceof User) {
-            $queryBuilder->andWhere(UserBlockRepository::notBlockedEitherWay('u', 'viewer'))
+            $queryBuilder->andWhere($this->blocks->notBlockedEitherWay('u', 'viewer'))
                 ->setParameter('viewer', $viewer);
         }
 
@@ -500,7 +498,7 @@ class ServiceRepository extends ServiceEntityRepository
             ->innerJoin('u.profile', 'profile');
         $this->listed($queryBuilder);
         if ($viewer instanceof User) {
-            $queryBuilder->andWhere(UserBlockRepository::notBlockedEitherWay('u', 'viewer'))
+            $queryBuilder->andWhere($this->blocks->notBlockedEitherWay('u', 'viewer'))
                 ->setParameter('viewer', $viewer);
         }
 
@@ -513,8 +511,8 @@ class ServiceRepository extends ServiceEntityRepository
      */
     private function listed(QueryBuilder $queryBuilder): void
     {
-        $queryBuilder->andWhere(self::published('service'))
-            ->andWhere(UserRepository::publiclyVisible('u'))
+        $queryBuilder->andWhere($this->status->published('service'))
+            ->andWhere($this->visibility->publiclyVisible('u'))
             // A private profile keeps itself out of every listing.
             ->andWhere('profile.isPublic = true');
     }

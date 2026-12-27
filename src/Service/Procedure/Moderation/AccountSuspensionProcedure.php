@@ -9,6 +9,7 @@ use App\Enum\Moderation\ModerationActionType;
 use App\Repository\RefreshTokenRepository;
 use App\Repository\User\DeviceTokenRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /** Suspending an account and lifting it, each recorded (#1116). */
 readonly class AccountSuspensionProcedure
@@ -18,6 +19,14 @@ readonly class AccountSuspensionProcedure
         private RefreshTokenRepository $refreshTokenRepository,
         private DeviceTokenRepository $deviceTokenRepository,
     ) {
+    }
+
+    /** No moderator suspends themselves or another administrator. */
+    public function assertSuspendable(User $account, User $moderator): void
+    {
+        if ($account->id === $moderator->id || in_array('ROLE_ADMIN', $account->getRoles(), true)) {
+            throw new AccessDeniedHttpException('Un administrateur ne peut pas être suspendu');
+        }
     }
 
     public function suspend(User $account, string $reason, User $moderator, ?Report $report = null): void

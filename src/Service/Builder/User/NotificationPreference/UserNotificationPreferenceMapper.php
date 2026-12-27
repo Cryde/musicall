@@ -8,7 +8,7 @@ use App\ApiResource\User\NotificationPreference\UserNotificationPreferenceEdit;
 use App\Entity\User\UserNotificationPreference;
 
 /** One list of the switches, read and written the same way by the GET and the PATCH. */
-final class UserNotificationPreferenceMapper
+readonly class UserNotificationPreferenceMapper
 {
     private const array FIELDS = [
         'siteNews',
@@ -35,7 +35,7 @@ final class UserNotificationPreferenceMapper
         'pushBandMembership',
     ];
 
-    public static function toResource(UserNotificationPreference $preference): UserNotificationPreferenceEdit
+    public function toResource(UserNotificationPreference $preference): UserNotificationPreferenceEdit
     {
         $resource = new UserNotificationPreferenceEdit();
         foreach (self::FIELDS as $field) {
@@ -45,7 +45,7 @@ final class UserNotificationPreferenceMapper
         return $resource;
     }
 
-    public static function apply(UserNotificationPreferenceEdit $resource, UserNotificationPreference $preference): void
+    public function apply(UserNotificationPreferenceEdit $resource, UserNotificationPreference $preference): void
     {
         foreach (self::FIELDS as $field) {
             $preference->{$field} = $resource->{$field};

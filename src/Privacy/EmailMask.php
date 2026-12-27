@@ -10,11 +10,11 @@ namespace App\Privacy;
  * leak how long the local part was. Anything that is not a plain "local@domain" pair is replaced
  * whole, because a value we cannot parse is a value we cannot safely show a fragment of.
  */
-final class EmailMask
+readonly class EmailMask
 {
     private const string MASK = '***';
 
-    public static function mask(string $email): string
+    public function mask(string $email): string
     {
         // Last "@" wins: it is the one separating the domain, so a local part that itself contains
         // an "@" stays entirely hidden instead of spilling into the visible half.

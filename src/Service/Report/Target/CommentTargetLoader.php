@@ -9,6 +9,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\Comment\CommentRepository;
 use App\Repository\PublicationRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** A comment under an online publication. */
 readonly class CommentTargetLoader implements ReportTargetLoaderInterface
@@ -16,6 +17,7 @@ readonly class CommentTargetLoader implements ReportTargetLoaderInterface
     public function __construct(
         private CommentRepository $commentRepository,
         private PublicationRepository $publicationRepository,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -40,7 +42,7 @@ readonly class CommentTargetLoader implements ReportTargetLoaderInterface
             return null;
         }
 
-        return new ReportTarget($comment->author, ReportTarget::text($comment->content), [
+        return new ReportTarget($comment->author, $this->targetText->of($comment->content), [
             'publication_slug' => $publication->slug,
             'publication_title' => $publication->title,
             'is_course' => $publication->subCategory->getIsCourse(),

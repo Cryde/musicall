@@ -15,7 +15,8 @@ readonly class ResetPassword
         private UserRepository     $userRepository,
         private UserTokenGenerator $userTokenGenerator,
         private ResetPasswordEmail $resetPasswordEmail,
-        private RouterInterface    $router
+        private RouterInterface    $router,
+        private ReturnUrl $returnUrlCheck,
     ) {
     }
 
@@ -35,7 +36,7 @@ readonly class ResetPassword
         $baseUrl = $this->router->generate('app_homepage', [], UrlGeneratorInterface::ABSOLUTE_URL);
         $link = $baseUrl . 'lost-password/' . $user->token;
         // The link opens a new page, often in another tab, so the return can only travel inside it.
-        if ($returnUrl !== null && ReturnUrl::isSafePath($returnUrl)) {
+        if ($returnUrl !== null && $this->returnUrlCheck->isSafePath($returnUrl)) {
             $link .= '?' . http_build_query(['return_url' => $returnUrl]);
         }
         $this->resetPasswordEmail->send($user->email, $user->username, $link, $user->locale);

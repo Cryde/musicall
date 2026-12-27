@@ -39,6 +39,7 @@ readonly class TechRiderAttachmentReader
     public function __construct(
         private StorageInterface $vichStorage,
         private TranslatorInterface $translator,
+        private BandSpaceFileMimeAllowlist $mimeAllowlist,
     ) {
     }
 
@@ -65,7 +66,7 @@ readonly class TechRiderAttachmentReader
 
         // Re-checked here on purpose: the type is validated when the file is attached, and a later
         // version upload can replace it with something that has no visual form at all.
-        if (!BandSpaceFileMimeAllowlist::isRenderableAsPage($version->mimeType)) {
+        if (!$this->mimeAllowlist->isRenderableAsPage($version->mimeType)) {
             return $this->reference($name, TechRiderAttachmentRefusal::UnusableType);
         }
 

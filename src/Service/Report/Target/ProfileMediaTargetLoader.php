@@ -9,6 +9,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\Musician\MusicianProfileMediaRepository;
 use App\Repository\Service\ServiceMediaRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** A media on a musician or a teacher profile; both are public and their ids never collide. */
 readonly class ProfileMediaTargetLoader implements ReportTargetLoaderInterface
@@ -16,6 +17,7 @@ readonly class ProfileMediaTargetLoader implements ReportTargetLoaderInterface
     public function __construct(
         private MusicianProfileMediaRepository $musicianMediaRepository,
         private ServiceMediaRepository $teacherMediaRepository,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -44,7 +46,7 @@ readonly class ProfileMediaTargetLoader implements ReportTargetLoaderInterface
 
         return new ReportTarget(
             $owner,
-            ReportTarget::text((string) $media->title, $media->url),
+            $this->targetText->of((string) $media->title, $media->url),
             ['profile' => $profile, 'username' => $owner->username, 'platform' => $media->platform->value],
         );
     }

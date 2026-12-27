@@ -93,7 +93,7 @@ readonly class PushContentBuilder
         return new PushContent(
             $bandName !== '' ? $bandName : $this->translator->trans('title.default', [], self::DOMAIN, $locale),
             // Trimmed for a notification without an actor, which leaves the sentence starting with a space.
-            self::shorten(trim($sentence)),
+            $this->shorten(trim($sentence)),
             self::data($type->value, $this->routeFor($type, $payload)),
             $conversationKey,
         );
@@ -114,7 +114,7 @@ readonly class PushContentBuilder
         if ($bandSpace === null) {
             return new PushContent(
                 $authorName,
-                self::shorten($preview),
+                $this->shorten($preview),
                 self::data('message', sprintf('/messages/%s', $thread->id)),
                 sprintf(self::THREAD_KEY, $thread->id),
             );
@@ -122,7 +122,7 @@ readonly class PushContentBuilder
 
         return new PushContent(
             $bandSpace->name,
-            self::shorten($this->translator->trans('message.band_channel_body', ['author' => $authorName, 'preview' => $preview], self::DOMAIN, $locale)),
+            $this->shorten($this->translator->trans('message.band_channel_body', ['author' => $authorName, 'preview' => $preview], self::DOMAIN, $locale)),
             self::data('band_space_message', sprintf('/band/%s/chat?message=%s', $bandSpace->id, $message->id)),
             sprintf(self::BAND_CHAT_KEY, $bandSpace->id),
         );
@@ -178,9 +178,9 @@ readonly class PushContentBuilder
         return $this->previewText->oneLine($message->content, $mentionUsernamesById, $isChannel, $locale);
     }
 
-    private static function shorten(string $text): string
+    private function shorten(string $text): string
     {
-        return MessagePreviewText::shorten($text, self::BODY_MAX_LENGTH);
+        return $this->previewText->shorten($text, self::BODY_MAX_LENGTH);
     }
 
     /**

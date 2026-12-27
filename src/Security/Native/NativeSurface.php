@@ -14,15 +14,12 @@ use Symfony\Component\HttpFoundation\Request;
  * response (NativeCredentialsInBodyListener). Both are only correct while the prefix here, the
  * firewall patterns in config/packages/security.yaml and the routes in config/routes/native.yaml all
  * agree, so a new native endpoint goes under this prefix or it goes without the guard.
- *
- * Static rather than a service, like App\Http\ReturnUrl and App\Date\CalendarDay: the answer depends
- * on nothing but the request.
  */
-final class NativeSurface
+readonly class NativeSurface
 {
     public const string PREFIX = '/api/native/';
 
-    public static function covers(?Request $request): bool
+    public function covers(?Request $request): bool
     {
         return $request instanceof Request && str_starts_with($request->getPathInfo(), self::PREFIX);
     }

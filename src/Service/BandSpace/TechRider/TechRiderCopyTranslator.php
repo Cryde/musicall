@@ -11,6 +11,7 @@ use App\Entity\BandSpace\TechRiderPatchRow;
 use App\Enum\BandSpace\TechRiderDefaultItem;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderLanguage;
+use App\Service\Text\OptionalText;
 use Doctrine\Common\Collections\Collection;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -23,6 +24,7 @@ readonly class TechRiderCopyTranslator
 {
     public function __construct(
         private TranslatorInterface $translator,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -70,10 +72,10 @@ readonly class TechRiderCopyTranslator
                 continue;
             }
 
-            $row->name = TechRiderGridCell::trimToNull($translation->name) ?? $row->name;
-            $row->microphone = TechRiderGridCell::trimToNull($translation->microphone) ?? $row->microphone;
-            $row->stand = TechRiderGridCell::trimToNull($translation->stand) ?? $row->stand;
-            $row->monitorType = TechRiderGridCell::trimToNull($translation->monitorType) ?? $row->monitorType;
+            $row->name = $this->optionalText->trimToNull($translation->name) ?? $row->name;
+            $row->microphone = $this->optionalText->trimToNull($translation->microphone) ?? $row->microphone;
+            $row->stand = $this->optionalText->trimToNull($translation->stand) ?? $row->stand;
+            $row->monitorType = $this->optionalText->trimToNull($translation->monitorType) ?? $row->monitorType;
         }
 
         $backlineRows = array_combine(self::rowIds($source->backlineRows), $copy->backlineRows->getValues());

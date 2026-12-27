@@ -25,7 +25,7 @@ class GuitarProSignatureTest extends TestCase
     #[DataProvider('matchingFiles')]
     public function test_a_file_with_its_format_signature_matches(string $fileName, string $head): void
     {
-        $this->assertTrue(GuitarProSignature::matches($fileName, $head));
+        $this->assertTrue(new GuitarProSignature()->matches($fileName, $head));
     }
 
     /**
@@ -46,6 +46,6 @@ class GuitarProSignatureTest extends TestCase
     #[DataProvider('refusedFiles')]
     public function test_a_file_without_its_format_signature_does_not_match(string $fileName, string $head): void
     {
-        $this->assertFalse(GuitarProSignature::matches($fileName, $head));
+        $this->assertFalse(new GuitarProSignature()->matches($fileName, $head));
     }
 }

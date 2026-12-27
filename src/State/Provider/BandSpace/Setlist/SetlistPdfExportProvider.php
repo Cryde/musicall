@@ -33,6 +33,7 @@ readonly class SetlistPdfExportProvider implements ProviderInterface
         private RequestStack $requestStack,
         #[Target('setlist_pdf')]
         private RateLimiterFactoryInterface $pdfLimiter,
+        private ContentDisposition $contentDisposition,
     ) {
     }
 
@@ -63,7 +64,7 @@ readonly class SetlistPdfExportProvider implements ProviderInterface
 
         $response = new Response($pdfBinary);
         $response->headers->set('Content-Type', 'application/pdf');
-        $response->headers->set('Content-Disposition', ContentDisposition::attachment($setlist->name . '.pdf'));
+        $response->headers->set('Content-Disposition', $this->contentDisposition->attachment($setlist->name . '.pdf'));
 
         return $response;
     }

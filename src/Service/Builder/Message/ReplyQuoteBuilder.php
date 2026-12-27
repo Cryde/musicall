@@ -53,7 +53,7 @@ readonly class ReplyQuoteBuilder
         $isDeleted = $answered['isDeleted'];
         $excerpt = $isDeleted || $answered['content'] === ''
             ? ''
-            : MessagePreviewText::shorten(
+            : $this->previewText->shorten(
                 $this->previewText->oneLine($answered['content'], $mentionUsernamesById, $isChannel),
                 self::EXCERPT_MAX_LENGTH,
             );

@@ -28,6 +28,7 @@ readonly class MessageWindowProvider implements ProviderInterface
         private MessageRepository $messageRepository,
         private ThreadAccess $threadAccess,
         private MessageBuilder $messageBuilder,
+        private MessageWindowReader $windowReader,
     ) {
     }
 
@@ -44,13 +45,13 @@ readonly class MessageWindowProvider implements ProviderInterface
             throw new NotFoundHttpException('message.thread.not_found');
         }
 
-        [$direction, $anchorId] = MessageWindowReader::anchorOf($context['filters'] ?? [], 'message.window.single_reference');
+        [$direction, $anchorId] = $this->windowReader->anchorOf($context['filters'] ?? [], 'message.window.single_reference');
         $anchor = $this->messageRepository->findOneInThread($anchorId, $thread);
         if (!$anchor instanceof Message) {
             throw new NotFoundHttpException('message.message.not_found');
         }
 
-        $read = MessageWindowReader::read(
+        $read = $this->windowReader->read(
             $direction,
             fn (int $limit, bool $inclusive): array => $this->messageRepository->findOlderInConversation($thread, $anchor, $limit, $inclusive),
             fn (int $limit): array => $this->messageRepository->findNewerInConversation($thread, $anchor, $limit),
