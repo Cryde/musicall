@@ -6,6 +6,7 @@ namespace App\Command\Mercure;
 
 use App\Mercure\MercureTopic;
 use App\Repository\UserRepository;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -33,6 +34,7 @@ class MercurePingCommand extends Command
         private readonly HubInterface $hub,
         private readonly UserRepository $userRepository,
         private readonly MercureTopic $mercureTopic,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct();
     }
@@ -60,7 +62,7 @@ class MercurePingCommand extends Command
         // subscriber token who thought to ask for it.
         $this->hub->publish(new Update(
             $topic,
-            (string) json_encode(['type' => 'ping', 'sent_at' => (new \DateTimeImmutable())->format(\DateTimeInterface::ATOM)]),
+            (string) json_encode(['type' => 'ping', 'sent_at' => $this->clock->now()->format(\DateTimeInterface::ATOM)]),
             private: true,
         ));
 

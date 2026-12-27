@@ -14,7 +14,7 @@ final class VoteCacheFactory extends PersistentObjectFactory
         return [
             'upvoteCount' => 0,
             'downvoteCount' => 0,
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

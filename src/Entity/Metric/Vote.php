@@ -6,10 +6,10 @@ namespace App\Entity\Metric;
 
 use App\Entity\User;
 use App\Repository\Metric\VoteRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: VoteRepository::class)]
 #[ORM\Index(name: 'idx_vote_entity', columns: ['entity_type', 'entity_id'])]
@@ -40,11 +40,11 @@ class Vote
     #[ORM\Column(type: Types::STRING, length: 36, nullable: true)]
     public ?string $entityId = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

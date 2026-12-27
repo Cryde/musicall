@@ -16,6 +16,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -88,6 +89,7 @@ class NotificationCreatorSignalTest extends KernelTestCase
             self::getContainer()->get(PushContentBuilder::class),
             self::getContainer()->get(PushQueue::class),
             new MercureTopic(),
+            new MockClock(),
         );
 
         $recipient = UserFactory::new()->asBaseUser()->create();

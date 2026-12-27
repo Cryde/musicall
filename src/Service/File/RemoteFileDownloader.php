@@ -50,7 +50,7 @@ class RemoteFileDownloader
         try {
             $this->filesystem->copy($path, $tmpFilePath);
 
-            $filename = sha1(uniqid(time() . '', true)) . '.'. (new File($tmpFilePath))->guessExtension();
+            $filename = bin2hex(random_bytes(20)) . '.'. (new File($tmpFilePath))->guessExtension();
             $storedPath = $destinationDir . DIRECTORY_SEPARATOR . $filename;
             $contents = file_get_contents($tmpFilePath);
             if ($contents === false) {

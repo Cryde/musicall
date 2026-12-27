@@ -10,6 +10,7 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use App\Tests\JwtPayload;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -25,6 +26,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class NativeLoginTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_it_returns_the_whole_session_in_the_body_and_sets_no_cookies(): void
     {
@@ -71,7 +73,8 @@ class NativeLoginTest extends ApiTestCase
     /** A real login still advances it, unlike a token refresh (#1024, NativeTokenRefreshTest). */
     public function test_a_login_stamps_the_last_login(): void
     {
-        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTime('2026-08-01 10:00:00')]);
+        self::mockTime('2026-08-02 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')]);
 
         $this->client->jsonRequest('POST', '/api/native/login_check', [
             'username' => $user->username,
@@ -81,7 +84,7 @@ class NativeLoginTest extends ApiTestCase
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
-        $this->assertGreaterThan(new \DateTime('-1 minute'), $entityManager->find(User::class, $user->id)->lastLoginDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-08-02 10:00:00'), $entityManager->find(User::class, $user->id)->lastLoginDatetime);
     }
 
     /**

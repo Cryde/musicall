@@ -6,7 +6,6 @@ use App\Entity\User;
 use App\Entity\User\UserProfile;
 use App\Enum\User\ClientPlatform;
 use App\Enum\User\RegistrationMethod;
-use DateTime;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
@@ -19,9 +18,9 @@ final class UserFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'email' => self::faker()->text(180),
-            'lastLoginDatetime' => new DateTime(),
+            'lastLoginDatetime' => new \DateTimeImmutable(),
             'password' => self::faker()->text(),
             'roles' => [],
             'username' => self::faker()->userName(),
@@ -38,9 +37,7 @@ final class UserFactory extends PersistentObjectFactory
             $reflection = new \ReflectionProperty($user, 'profile');
             if (!$reflection->isInitialized($user)) {
                 $profile = new UserProfile();
-                $profile->creationDatetime = $user->creationDatetime
-                    ? \DateTimeImmutable::createFromMutable($user->creationDatetime)
-                    : new \DateTimeImmutable();
+                $profile->creationDatetime = $user->creationDatetime;
                 $user->profile = $profile;
             }
         });
@@ -49,24 +46,24 @@ final class UserFactory extends PersistentObjectFactory
     public function asAdminUser(): static
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'email' => 'admin@email.com',
             'password' => self::DEFAULT_PASSWORD,
             'roles' => ['ROLE_ADMIN'],
             'username' => 'user_admin',
-            'confirmationDatetime' => new DateTime('1990-01-02T02:03:04+00:00')
+            'confirmationDatetime' => new \DateTimeImmutable('1990-01-02T02:03:04+00:00')
         ]);
     }
 
     public function asBaseUser(): static
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'email' => 'base_user@email.com',
             'password' => self::DEFAULT_PASSWORD,
             'roles' => [],
             'username' => 'base_admin',
-            'confirmationDatetime' => new DateTime('1990-01-02T02:03:04+00:00')
+            'confirmationDatetime' => new \DateTimeImmutable('1990-01-02T02:03:04+00:00')
         ]);
     }
 

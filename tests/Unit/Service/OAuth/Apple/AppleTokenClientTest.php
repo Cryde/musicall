@@ -11,6 +11,7 @@ use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -24,6 +25,7 @@ class AppleTokenClientTest extends TestCase
     private const string CLIENT_ID = 'com.musicall.app';
     private const string TEAM_ID = 'TEAM123456';
     private const string KEY_ID = 'KEY1234567';
+    private const string NOW = '2026-06-15 10:00:00';
 
     private static string $privateKeyPath;
     private static string $publicKey;
@@ -46,6 +48,17 @@ class AppleTokenClientTest extends TestCase
     public static function tearDownAfterClass(): void
     {
         unlink(self::$privateKeyPath);
+    }
+
+    protected function setUp(): void
+    {
+        // The library checks the secret against the system time unless told another one.
+        JWT::$timestamp = new \DateTimeImmutable(self::NOW)->getTimestamp();
+    }
+
+    protected function tearDown(): void
+    {
+        JWT::$timestamp = null;
     }
 
     public function test_a_code_is_exchanged_for_the_refresh_token_and_its_subject(): void
@@ -77,7 +90,8 @@ class AppleTokenClientTest extends TestCase
         $this->assertSame(self::TEAM_ID, $claims['iss']);
         $this->assertSame('https://appleid.apple.com', $claims['aud']);
         $this->assertSame(self::CLIENT_ID, $claims['sub']);
-        $this->assertSame(300, $claims['exp'] - $claims['iat']);
+        $this->assertSame(new \DateTimeImmutable('2026-06-15 10:00:00')->getTimestamp(), $claims['iat']);
+        $this->assertSame(new \DateTimeImmutable('2026-06-15 10:05:00')->getTimestamp(), $claims['exp']);
     }
 
     public function test_a_refresh_token_is_revoked_under_its_client_id(): void
@@ -180,7 +194,7 @@ class AppleTokenClientTest extends TestCase
     {
         $client = new AppleTokenClient(
             new MockHttpClient(fn () => throw new \LogicException('Apple must not be called')),
-            new AppleClientSecret($teamId, $keyId, $privateKeyPath === 'private-key' ? self::$privateKeyPath : $privateKeyPath),
+            new AppleClientSecret($teamId, $keyId, $privateKeyPath === 'private-key' ? self::$privateKeyPath : $privateKeyPath, new MockClock(self::NOW)),
         );
 
         $this->expectException(AppleTokenRequestException::class);
@@ -194,7 +208,7 @@ class AppleTokenClientTest extends TestCase
         file_put_contents($notAKey, 'not a key');
         $client = new AppleTokenClient(
             new MockHttpClient(fn () => throw new \LogicException('Apple must not be called')),
-            new AppleClientSecret(self::TEAM_ID, self::KEY_ID, $notAKey),
+            new AppleClientSecret(self::TEAM_ID, self::KEY_ID, $notAKey, new MockClock(self::NOW)),
         );
 
         try {
@@ -217,6 +231,6 @@ class AppleTokenClientTest extends TestCase
             return $answer;
         }, 'https://appleid.apple.com/');
 
-        return new AppleTokenClient($http, new AppleClientSecret(self::TEAM_ID, self::KEY_ID, self::$privateKeyPath));
+        return new AppleTokenClient($http, new AppleClientSecret(self::TEAM_ID, self::KEY_ID, self::$privateKeyPath, new MockClock(self::NOW)));
     }
 }

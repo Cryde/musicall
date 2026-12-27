@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Command\Notification;
 
 use App\Repository\Notification\NotificationRepository;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,8 +20,10 @@ class PruneNotificationsCommand extends Command
 {
     private const int DEFAULT_DAYS = 30;
 
-    public function __construct(private readonly NotificationRepository $notificationRepository)
-    {
+    public function __construct(
+        private readonly NotificationRepository $notificationRepository,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct();
     }
 
@@ -39,7 +41,7 @@ class PruneNotificationsCommand extends Command
             return Command::FAILURE;
         }
 
-        $cutoff = new DateTimeImmutable(sprintf('-%d days', $days));
+        $cutoff = $this->clock->now()->modify(sprintf('-%d days', $days));
         $deleted = $this->notificationRepository->deleteReadOlderThan($cutoff);
 
         $output->writeln(sprintf(

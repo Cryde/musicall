@@ -38,11 +38,11 @@ class TimeSeriesMetricsTest extends ApiTestCase
 
         // Create a user registered today
         UserFactory::new()->with([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'email' => 'today@test.com',
             'username' => 'today_user',
             'password' => UserFactory::DEFAULT_PASSWORD,
-            'confirmationDatetime' => new \DateTime(),
+            'confirmationDatetime' => new \DateTimeImmutable(),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -73,13 +73,13 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $todayStr = $today->format('Y-m-d');
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationPlatform' => ClientPlatform::Android]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationPlatform' => ClientPlatform::Android]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationPlatform' => ClientPlatform::Web]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-1 day'), 'registrationPlatform' => ClientPlatform::Ios]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-1 day'), 'registrationPlatform' => ClientPlatform::UnknownApp]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationPlatform' => ClientPlatform::Android]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationPlatform' => ClientPlatform::Android]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationPlatform' => ClientPlatform::Web]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day'), 'registrationPlatform' => ClientPlatform::Ios]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day'), 'registrationPlatform' => ClientPlatform::UnknownApp]);
         // Outside the range
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-10 days'), 'registrationPlatform' => ClientPlatform::Ios]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-10 days'), 'registrationPlatform' => ClientPlatform::Ios]);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=registrations_by_platform&from=' . $yesterdayStr . '&to=' . $todayStr);
@@ -107,10 +107,10 @@ class TimeSeriesMetricsTest extends ApiTestCase
 
         $todayStr = (new \DateTimeImmutable())->format('Y-m-d');
 
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationMethod' => RegistrationMethod::Password]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationMethod' => RegistrationMethod::Google]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationMethod' => RegistrationMethod::Google]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationMethod' => RegistrationMethod::Apple]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationMethod' => RegistrationMethod::Password]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationMethod' => RegistrationMethod::Google]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationMethod' => RegistrationMethod::Google]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationMethod' => RegistrationMethod::Apple]);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=registrations_by_method&from=' . $todayStr . '&to=' . $todayStr);
@@ -138,9 +138,9 @@ class TimeSeriesMetricsTest extends ApiTestCase
 
         $todayStr = (new \DateTimeImmutable())->format('Y-m-d');
 
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationLocale' => 'fr', 'locale' => 'fr']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationLocale' => 'en', 'locale' => 'en']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationLocale' => 'en', 'locale' => 'fr']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationLocale' => 'fr', 'locale' => 'fr']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationLocale' => 'en', 'locale' => 'en']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationLocale' => 'en', 'locale' => 'fr']);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=registrations_by_locale&from=' . $todayStr . '&to=' . $todayStr);
@@ -169,18 +169,18 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $todayStr = $today->format('Y-m-d');
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationUtmSource' => 'google', 'registrationReferrerHost' => 'www.google.com']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationUtmSource' => 'google']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationReferrerHost' => 'www.facebook.com']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationUtmMedium' => 'email', 'registrationUtmCampaign' => 'relance']);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-1 day')]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-1 day'), 'registrationReferrerHost' => 'www.facebook.com']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationUtmSource' => 'google', 'registrationReferrerHost' => 'www.google.com']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationUtmSource' => 'google']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationReferrerHost' => 'www.facebook.com']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationUtmMedium' => 'email', 'registrationUtmCampaign' => 'relance']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day')]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day'), 'registrationReferrerHost' => 'www.facebook.com']);
         // The apps record no campaign: they would only swell « (direct) »
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationPlatform' => ClientPlatform::Android]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-1 day'), 'registrationPlatform' => ClientPlatform::Ios]);
-        UserFactory::new()->create(['creationDatetime' => new \DateTime(), 'registrationPlatform' => ClientPlatform::UnknownApp]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationPlatform' => ClientPlatform::Android]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day'), 'registrationPlatform' => ClientPlatform::Ios]);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable(), 'registrationPlatform' => ClientPlatform::UnknownApp]);
         // Outside the range
-        UserFactory::new()->create(['creationDatetime' => new \DateTime('-10 days'), 'registrationUtmSource' => 'google']);
+        UserFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-10 days'), 'registrationUtmSource' => 'google']);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=registrations_by_source&from=' . $yesterdayStr . '&to=' . $todayStr);
@@ -208,16 +208,16 @@ class TimeSeriesMetricsTest extends ApiTestCase
     {
         $admin = UserFactory::new()->asAdminUser()->create();
         UserFactory::new()->create([
-            'lastLoginDatetime' => new \DateTime('2026-05-01 09:00:00'),
+            'lastLoginDatetime' => new \DateTimeImmutable('2026-05-01 09:00:00'),
             'lastActivityDatetime' => new \DateTimeImmutable('2026-08-02 10:00:00'),
         ]);
         UserFactory::new()->create([
-            'lastLoginDatetime' => new \DateTime('2026-08-01 09:00:00'),
+            'lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 09:00:00'),
             'lastActivityDatetime' => null,
         ]);
         // Signed in within the range, last seen after it
         UserFactory::new()->create([
-            'lastLoginDatetime' => new \DateTime('2026-08-03 09:00:00'),
+            'lastLoginDatetime' => new \DateTimeImmutable('2026-08-03 09:00:00'),
             'lastActivityDatetime' => new \DateTimeImmutable('2026-11-01 09:00:00'),
         ]);
 

@@ -15,8 +15,10 @@ use App\Tests\Factory\User\UserFactory;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -24,6 +26,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class SendEmailConfirmationReminderCommandTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     private CommandTester $commandTester;
     private EmailVerificationReminderEmail&Stub $reminderEmail;
 
@@ -64,6 +68,49 @@ class SendEmailConfirmationReminderCommandTest extends KernelTestCase
         $output = $this->commandTester->getDisplay();
         $this->assertStringContainsString('Found 1 users with unconfirmed email', $output);
         $this->assertStringContainsString('[DRY-RUN] Would send reminder #1 to:', $output);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function registrationsAroundTwoDaysAgo(): iterable
+    {
+        yield 'a second less than two days' => ['2026-06-13 10:00:01', 0];
+        yield 'exactly two days' => ['2026-06-13 10:00:00', 0];
+        yield 'a second more' => ['2026-06-13 09:59:59', 1];
+    }
+
+    #[DataProvider('registrationsAroundTwoDaysAgo')]
+    public function test_a_reminder_waits_for_more_than_two_days_after_the_registration(string $registration, int $found): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        UserFactory::new()->create(['confirmationDatetime' => null, 'creationDatetime' => new \DateTimeImmutable($registration)]);
+
+        $this->commandTester->execute(['--dry-run' => true]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        $this->assertStringContainsString(sprintf('Found %d users with unconfirmed email', $found), $this->commandTester->getDisplay());
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function firstRemindersAroundTwoDaysAgo(): iterable
+    {
+        yield 'a second less than two days' => ['2026-06-13 10:00:01', 0];
+        yield 'exactly two days' => ['2026-06-13 10:00:00', 0];
+        yield 'a second more' => ['2026-06-13 09:59:59', 1];
+    }
+
+    #[DataProvider('firstRemindersAroundTwoDaysAgo')]
+    public function test_the_second_reminder_waits_for_more_than_two_days_after_the_first(string $firstReminder, int $sent): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->create(['confirmationDatetime' => null, 'creationDatetime' => new \DateTimeImmutable('2026-06-01 10:00:00')]);
+        UserEmailLogFactory::new()->emailConfirmationReminder(1)->create(['user' => $user, 'sentDatetime' => new \DateTimeImmutable($firstReminder)]);
+
+        $this->commandTester->execute(['--dry-run' => true]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        $output = $this->commandTester->getDisplay();
+        $this->assertStringContainsString('Emails to send: ' . $sent, $output);
+        $this->assertStringContainsString('Skipped (reminder sent within 2 days): ' . (1 - $sent), $output);
     }
 
     public function test_command_respects_since_days_option(): void
@@ -189,7 +236,7 @@ class SendEmailConfirmationReminderCommandTest extends KernelTestCase
         UserFactory::new()->create([
             'confirmationDatetime' => null,
             'deletionDatetime' => new \DateTimeImmutable('-1 day'),
-            'creationDatetime' => new \DateTime('-5 days'),
+            'creationDatetime' => new \DateTimeImmutable('-5 days'),
         ]);
 
         $this->commandTester->execute(['--dry-run' => true]);
@@ -202,8 +249,8 @@ class SendEmailConfirmationReminderCommandTest extends KernelTestCase
     {
         // Create confirmed user
         UserFactory::new()->create([
-            'confirmationDatetime' => new \DateTime('-3 days'),
-            'creationDatetime' => new \DateTime('-5 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-3 days'),
+            'creationDatetime' => new \DateTimeImmutable('-5 days'),
         ]);
 
         $this->commandTester->execute(['--dry-run' => true]);
@@ -296,7 +343,7 @@ class SendEmailConfirmationReminderCommandTest extends KernelTestCase
         /** @var User $user */
         $user = UserFactory::new()->create([
             'confirmationDatetime' => null,
-            'creationDatetime' => new \DateTime(sprintf('-%d days', $daysAgo)),
+            'creationDatetime' => new \DateTimeImmutable(sprintf('-%d days', $daysAgo)),
         ]);
 
         return $user;

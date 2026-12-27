@@ -40,12 +40,12 @@ class GeneralDashboardMetricsTest extends ApiTestCase
         $admin = UserFactory::new()->asAdminUser()->create();
         // Active today, last signed in months ago: a daily active
         UserFactory::new()->create([
-            'lastLoginDatetime' => new \DateTime('-90 days'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-90 days'),
             'lastActivityDatetime' => new \DateTimeImmutable(),
         ]);
         // No activity ever recorded: the last login stands in, a monthly active only
         UserFactory::new()->create([
-            'lastLoginDatetime' => new \DateTime('-10 days'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-10 days'),
             'lastActivityDatetime' => null,
         ]);
 
@@ -66,19 +66,19 @@ class GeneralDashboardMetricsTest extends ApiTestCase
     public function test_retention_counts_a_member_seen_again_without_signing_in_again(): void
     {
         $admin = UserFactory::new()->asAdminUser()->create();
-        $registrationDay = new \DateTime('-7 days noon');
+        $registrationDay = new \DateTimeImmutable('-7 days noon');
         // Signed in when registering, seen the next day on the same session: retained
         UserFactory::new()->create([
-            'creationDatetime' => clone $registrationDay,
-            'confirmationDatetime' => clone $registrationDay,
-            'lastLoginDatetime' => clone $registrationDay,
+            'creationDatetime' => $registrationDay,
+            'confirmationDatetime' => $registrationDay,
+            'lastLoginDatetime' => $registrationDay,
             'lastActivityDatetime' => new \DateTimeImmutable('-6 days'),
         ]);
         // Never seen after registering: not retained
         UserFactory::new()->create([
-            'creationDatetime' => clone $registrationDay,
-            'confirmationDatetime' => clone $registrationDay,
-            'lastLoginDatetime' => clone $registrationDay,
+            'creationDatetime' => $registrationDay,
+            'confirmationDatetime' => $registrationDay,
+            'lastLoginDatetime' => $registrationDay,
             'lastActivityDatetime' => null,
         ]);
 

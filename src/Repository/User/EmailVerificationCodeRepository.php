@@ -8,14 +8,17 @@ use App\Entity\User;
 use App\Entity\User\EmailVerificationCode;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<EmailVerificationCode>
  */
 class EmailVerificationCodeRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct($registry, EmailVerificationCode::class);
     }
 
@@ -38,7 +41,7 @@ class EmailVerificationCodeRepository extends ServiceEntityRepository
             ->set('evc.usedDatetime', ':now')
             ->where('evc.user = :user')
             ->andWhere('evc.usedDatetime IS NULL')
-            ->setParameter('now', new \DateTimeImmutable())
+            ->setParameter('now', $this->clock->now())
             ->setParameter('user', $user)
             ->getQuery()
             ->execute();

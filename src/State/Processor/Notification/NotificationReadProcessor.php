@@ -7,8 +7,8 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Notification\Notification;
 use App\Entity\User;
 use App\Repository\Notification\NotificationRepository;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
@@ -22,6 +22,7 @@ readonly class NotificationReadProcessor implements ProcessorInterface
         private Security $security,
         private NotificationRepository $notificationRepository,
         private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -38,7 +39,7 @@ readonly class NotificationReadProcessor implements ProcessorInterface
         }
 
         if ($notification->readDatetime === null) {
-            $notification->readDatetime = new DateTimeImmutable();
+            $notification->readDatetime = $this->clock->now();
             $this->entityManager->flush();
         }
 

@@ -9,6 +9,7 @@ use App\Service\Builder\Metric\ViewCacheDirector;
 use App\Service\Builder\Metric\ViewDirector;
 use App\Service\Identifier\RequestIdentifier;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 class ViewProcedure
@@ -20,7 +21,8 @@ class ViewProcedure
         private readonly ViewCacheDirector      $viewCacheDirector,
         private readonly ViewRepository         $viewRepository,
         private readonly RequestIdentifier      $requestIdentifier,
-        private readonly ViewDirector           $viewDirector
+        private readonly ViewDirector           $viewDirector,
+        private readonly ClockInterface         $clock,
     ) {
     }
 
@@ -34,7 +36,7 @@ class ViewProcedure
             $this->entityManager->flush();
         }
 
-        $datetime = new \DateTime(self::DATE_VALIDITY_PERIOD);
+        $datetime = $this->clock->now()->modify(self::DATE_VALIDITY_PERIOD);
 
         if ($user instanceof \App\Entity\User) {
             $view = $this->viewRepository->findOneByUserAndPeriod($viewCache, $user, $datetime);

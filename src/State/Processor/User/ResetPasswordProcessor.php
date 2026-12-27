@@ -27,7 +27,7 @@ readonly class ResetPasswordProcessor implements ProcessorInterface
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
-        if (!($user = $this->userRepository->findByTokenAndLimitDatetime($uriVariables['token'])) instanceof \App\Entity\User) {
+        if (!($user = $this->userRepository->findByValidResetToken($uriVariables['token'])) instanceof \App\Entity\User) {
             throw new ResetPasswordInvalidTokenException('user.reset_password.token_invalid');
         }
         $user->password = $this->userPasswordHasher->hashPassword($user, $data->password);

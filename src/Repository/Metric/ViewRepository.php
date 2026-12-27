@@ -18,7 +18,7 @@ class ViewRepository extends ServiceEntityRepository
         parent::__construct($registry, View::class);
     }
 
-    public function findOneByUserAndPeriod(ViewCache $viewCache, User $user, \DateTime $dateTime): ?View
+    public function findOneByUserAndPeriod(ViewCache $viewCache, User $user, \DateTimeImmutable $dateTime): ?View
     {
         return $this->createQueryBuilder('view')
             ->where('view.viewCache = :view_cache')
@@ -32,7 +32,7 @@ class ViewRepository extends ServiceEntityRepository
             ->getResult()[0] ?? null;
     }
 
-    public function findOneByIdentifierAndPeriod(ViewCache $viewCache, string $identifier, \DateTime $dateTime): ?View
+    public function findOneByIdentifierAndPeriod(ViewCache $viewCache, string $identifier, \DateTimeImmutable $dateTime): ?View
     {
         return $this->createQueryBuilder('view')
             ->where('view.viewCache = :view_cache')

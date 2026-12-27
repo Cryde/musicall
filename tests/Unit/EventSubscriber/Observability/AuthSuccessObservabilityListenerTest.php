@@ -18,6 +18,7 @@ use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -30,11 +31,13 @@ class AuthSuccessObservabilityListenerTest extends TestCase
     private array $records = [];
 
     private ArrayAdapter $pool;
+    private MockClock $clock;
 
     protected function setUp(): void
     {
         $this->records = [];
         $this->pool = new ArrayAdapter();
+        $this->clock = new MockClock('2026-06-15 10:00:00');
     }
 
     /**
@@ -86,13 +89,14 @@ class AuthSuccessObservabilityListenerTest extends TestCase
 
         $listener->onRefreshTokenConsumed($this->refreshEvent($request));
         $listener->onAuthenticationSuccess($this->successEvent($response));
+        $this->clock->sleep(0.25);
 
         $trail = $registry->lookup(substr(hash('sha256', 'the-old-token'), 0, 16));
 
         $this->assertTrue($trail['previously_consumed']);
         $this->assertSame(substr(hash('sha256', 'the-new-token'), 0, 16), $trail['consumed_replacement_hash']);
         $this->assertSame('0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', $this->records[0][1]['user_ref']);
-        $this->assertLessThan(1000, $trail['consumed_ago_ms']);
+        $this->assertSame(250, $trail['consumed_ago_ms']);
     }
 
     /**
@@ -164,7 +168,7 @@ class AuthSuccessObservabilityListenerTest extends TestCase
         );
 
         $builder = new AuthContextBuilder($stack, $extractor, 'refresh_token');
-        $registry = new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class));
+        $registry = new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class), $this->clock);
 
         return [
             new AuthSuccessObservabilityListener(

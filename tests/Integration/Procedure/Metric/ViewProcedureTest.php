@@ -9,8 +9,9 @@ use App\Repository\Metric\ViewRepository;
 use App\Service\Procedure\Metric\ViewProcedure;
 use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\User\UserFactory;
-use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -18,6 +19,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class ViewProcedureTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     private ViewProcedure $viewProcedure;
     private ViewRepository $viewRepository;
 
@@ -112,45 +115,41 @@ class ViewProcedureTest extends KernelTestCase
         $this->assertSame(2, $publication->viewCache->count);
     }
 
-    public function test_logged_in_user_view_after_24_hours_is_counted(): void
+    /** @return iterable<string, array{string, int}> */
+    public static function secondViewsAround24HoursLater(): iterable
+    {
+        yield 'a second less than 24 hours' => ['2026-06-16 09:59:59', 1];
+        yield 'exactly 24 hours' => ['2026-06-16 10:00:00', 2];
+        yield 'a second more' => ['2026-06-16 10:00:01', 2];
+    }
+
+    #[DataProvider('secondViewsAround24HoursLater')]
+    public function test_a_member_counts_again_from_24_hours_after_their_last_view(string $secondView, int $count): void
     {
         $publication = PublicationFactory::new()->create();
         $user = UserFactory::new()->asBaseUser()->create();
         $request = $this->createRequest('192.168.1.1');
 
+        self::mockTime('2026-06-15 10:00:00');
         $this->viewProcedure->process($publication, $request, $user);
-        $this->assertSame(1, $publication->viewCache->count);
-
-        // Manually backdate the view to simulate 25 hours ago
-        $views = $this->viewRepository->findBy(['viewCache' => $publication->viewCache]);
-        $this->assertCount(1, $views);
-
-        $views[0]->creationDatetime = new \DateTime('25 hours ago');
-        self::getContainer()->get(EntityManagerInterface::class)->flush();
-
-        // Same user after 24 hours should increment
+        self::mockTime($secondView);
         $this->viewProcedure->process($publication, $request, $user);
-        $this->assertSame(2, $publication->viewCache->count);
+
+        $this->assertSame($count, $publication->viewCache->count);
     }
 
-    public function test_anonymous_view_after_24_hours_is_counted(): void
+    #[DataProvider('secondViewsAround24HoursLater')]
+    public function test_a_visitor_counts_again_from_24_hours_after_their_last_view(string $secondView, int $count): void
     {
         $publication = PublicationFactory::new()->create();
         $request = $this->createRequest('192.168.1.1');
 
+        self::mockTime('2026-06-15 10:00:00');
         $this->viewProcedure->process($publication, $request);
-        $this->assertSame(1, $publication->viewCache->count);
-
-        // Manually backdate the view to simulate 25 hours ago
-        $views = $this->viewRepository->findBy(['viewCache' => $publication->viewCache]);
-        $this->assertCount(1, $views);
-
-        $views[0]->creationDatetime = new \DateTime('25 hours ago');
-        self::getContainer()->get(EntityManagerInterface::class)->flush();
-
-        // Same IP after 24 hours should increment
+        self::mockTime($secondView);
         $this->viewProcedure->process($publication, $request);
-        $this->assertSame(2, $publication->viewCache->count);
+
+        $this->assertSame($count, $publication->viewCache->count);
     }
 
     private function createRequest(string $clientIp): Request

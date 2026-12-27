@@ -173,7 +173,7 @@ class ServiceDraftVisibilityTest extends ApiTestCase
         return UserFactory::new()->create([
             'username' => $username,
             'email' => $username . '@test.com',
-            'creationDatetime' => new \DateTime('1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('1990-01-02T02:03:04+00:00'),
         ]);
     }
 

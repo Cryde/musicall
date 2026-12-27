@@ -27,6 +27,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -49,6 +50,7 @@ class PushRecipientLocaleTest extends KernelTestCase
             $this->builder($translator),
             self::getContainer()->get(PushQueue::class),
             new MercureTopic(),
+            new MockClock(),
         );
         $creator->createForRecipients([$french, $english, $alsoFrench], NotificationType::TaskComment, [
             'band_space_id' => 'b1',

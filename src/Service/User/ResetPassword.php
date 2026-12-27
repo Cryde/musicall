@@ -6,6 +6,7 @@ use App\Http\ReturnUrl;
 use App\Repository\UserRepository;
 use App\Service\Mail\User\ResetPasswordEmail;
 use Doctrine\ORM\NonUniqueResultException;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 
@@ -17,6 +18,7 @@ readonly class ResetPassword
         private ResetPasswordEmail $resetPasswordEmail,
         private RouterInterface    $router,
         private ReturnUrl $returnUrlCheck,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -30,7 +32,7 @@ readonly class ResetPassword
             return;
         }
 
-        $user->resetRequestDatetime = new \DateTime();
+        $user->resetRequestDatetime = $this->clock->now();
         $this->userTokenGenerator->generate($user);
 
         $baseUrl = $this->router->generate('app_homepage', [], UrlGeneratorInterface::ABSOLUTE_URL);

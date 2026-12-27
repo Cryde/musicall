@@ -10,8 +10,8 @@ use App\ApiResource\User\NotificationPreference\UserNotificationPreferenceEdit;
 use App\Entity\User;
 use App\Entity\User\UserNotificationPreference;
 use App\Service\Builder\User\NotificationPreference\UserNotificationPreferenceMapper;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
@@ -23,6 +23,7 @@ readonly class UserNotificationPreferenceEditProcessor implements ProcessorInter
         private Security $security,
         private EntityManagerInterface $entityManager,
         private UserNotificationPreferenceMapper $preferenceMapper,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -41,7 +42,7 @@ readonly class UserNotificationPreferenceEditProcessor implements ProcessorInter
         }
 
         $this->preferenceMapper->apply($data, $preference);
-        $preference->updateDatetime = new DateTimeImmutable();
+        $preference->updateDatetime = $this->clock->now();
 
         $this->entityManager->flush();
 

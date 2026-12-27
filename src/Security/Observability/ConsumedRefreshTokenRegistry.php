@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Security\Observability;
 
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -26,6 +27,7 @@ readonly class ConsumedRefreshTokenRegistry
         private CacheItemPoolInterface $pool,
         #[Target('auth')]
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -35,7 +37,7 @@ readonly class ConsumedRefreshTokenRegistry
             $item = $this->pool->getItem(self::KEY_PREFIX . $tokenHash);
             $item->set([
                 'replacement_hash' => $replacementHash,
-                'consumed_at' => microtime(true),
+                'consumed_at' => $this->currentTimestamp(),
                 'user_ref' => $userRef,
                 'request_id' => $requestId,
             ]);
@@ -68,7 +70,7 @@ readonly class ConsumedRefreshTokenRegistry
 
             return [
                 'previously_consumed' => true,
-                'consumed_ago_ms' => (int) round((microtime(true) - $entry['consumed_at']) * 1000),
+                'consumed_ago_ms' => (int) round(($this->currentTimestamp() - $entry['consumed_at']) * 1000),
                 'consumed_replacement_hash' => $entry['replacement_hash'] ?? null,
                 'consumed_request_id' => $entry['request_id'] ?? null,
             ];
@@ -77,5 +79,11 @@ readonly class ConsumedRefreshTokenRegistry
 
             return ['previously_consumed' => null];
         }
+    }
+
+    /** With its microseconds, because the lookup answers in milliseconds. */
+    private function currentTimestamp(): float
+    {
+        return (float) $this->clock->now()->format('U.u');
     }
 }

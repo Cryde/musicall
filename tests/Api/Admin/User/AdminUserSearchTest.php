@@ -49,7 +49,7 @@ class AdminUserSearchTest extends ApiTestCase
             'username' => 'jean_michel',
             'email' => 'jm@email.com',
             'roles' => [],
-            'creationDatetime' => new \DateTime('2026-01-15 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-15 09:00:00'),
             'lastLoginDatetime' => null,
         ]);
         UserFactory::new()->create(['username' => 'autre_personne', 'email' => 'autre@email.com']);
@@ -89,7 +89,7 @@ class AdminUserSearchTest extends ApiTestCase
             'username' => 'jean_michel',
             'email' => 'contact.utile@email.com',
             'roles' => [],
-            'creationDatetime' => new \DateTime('2026-01-15 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-15 09:00:00'),
             'lastLoginDatetime' => null,
         ]);
         UserFactory::new()->create(['username' => 'autre_personne', 'email' => 'autre@email.com']);
@@ -187,7 +187,7 @@ class AdminUserSearchTest extends ApiTestCase
             'username' => 'compte_ferme',
             'email' => 'ferme@email.com',
             'roles' => [],
-            'creationDatetime' => new \DateTime('2026-01-15 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-15 09:00:00'),
             'lastLoginDatetime' => null,
             'deletionDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00'),
         ]);

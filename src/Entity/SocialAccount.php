@@ -7,6 +7,7 @@ namespace App\Entity;
 use App\Repository\SocialAccountRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: SocialAccountRepository::class)]
 #[ORM\Table(name: 'user_social_account')]
@@ -47,6 +48,6 @@ class SocialAccount
 
     public function __construct()
     {
-        $this->creationDatetime = new \DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

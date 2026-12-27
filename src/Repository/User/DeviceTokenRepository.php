@@ -8,6 +8,7 @@ use App\Enum\User\DevicePlatform;
 use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * The deletes below are DQL rather than find and remove: DeviceToken has no lifecycle callbacks, no
@@ -17,8 +18,10 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class DeviceTokenRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct($registry, DeviceToken::class);
     }
 
@@ -39,7 +42,7 @@ class DeviceTokenRepository extends ServiceEntityRepository
                 'user' => (string) $user->id,
                 'token' => $token,
                 'platform' => $platform->value,
-                'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+                'now' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         );
     }

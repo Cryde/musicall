@@ -22,8 +22,8 @@ class SendInactivityReminderCommandLocaleTest extends KernelTestCase
             'username' => 'jane',
             'email' => 'inactive@example.com',
             'locale' => 'en',
-            'confirmationDatetime' => new \DateTime('-1 year'),
-            'lastLoginDatetime' => new \DateTime('-90 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-1 year'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-90 days'),
         ]);
 
         $commandTester = new CommandTester(new Application(self::$kernel)->find('app:user:send-inactivity-reminder'));

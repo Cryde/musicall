@@ -6,7 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\Entity\User;
 use App\Repository\Notification\NotificationRepository;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -18,6 +18,7 @@ readonly class NotificationMarkAllReadProcessor implements ProcessorInterface
     public function __construct(
         private Security $security,
         private NotificationRepository $notificationRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -28,7 +29,7 @@ readonly class NotificationMarkAllReadProcessor implements ProcessorInterface
             throw new AccessDeniedException('common.not_authenticated');
         }
 
-        $this->notificationRepository->markAllReadForRecipient($user, new DateTimeImmutable());
+        $this->notificationRepository->markAllReadForRecipient($user, $this->clock->now());
 
         return null;
     }

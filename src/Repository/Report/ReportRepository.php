@@ -10,14 +10,17 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<Report>
  */
 class ReportRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct($registry, Report::class);
     }
 
@@ -142,7 +145,7 @@ class ReportRepository extends ServiceEntityRepository
                 SET r.resolutionDatetime = :now, r.resolvedBy = :moderator, r.outcome = :outcome
                 WHERE r.id IN (:ids) AND r.resolutionDatetime IS NULL
                 DQL)
-            ->setParameter('now', new \DateTimeImmutable(), 'datetime_immutable')
+            ->setParameter('now', $this->clock->now(), 'datetime_immutable')
             ->setParameter('moderator', $moderator)
             ->setParameter('outcome', $outcome->value)
             ->setParameter('ids', array_map(static fn (Report $report): string => (string) $report->id, $reports))

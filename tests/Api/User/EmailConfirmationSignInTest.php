@@ -91,6 +91,7 @@ class EmailConfirmationSignInTest extends ApiTestCase
 
     public function test_the_session_is_the_one_a_password_login_opens(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = $this->unconfirmedUserWithCode();
         $this->holdCookie($this->cookieFor($user));
 
@@ -103,7 +104,7 @@ class EmailConfirmationSignInTest extends ApiTestCase
             'jwt_s' => ['expires' => 'session', 'path' => '/', 'domain' => null, 'secure' => true, 'httpOnly' => true, 'sameSite' => 'strict', 'partitioned' => false],
             'refresh_token' => ['expires' => 'now + refresh_ttl', 'path' => '/', 'domain' => null, 'secure' => true, 'httpOnly' => true, 'sameSite' => 'lax', 'partitioned' => false],
         ], SessionCookies::describe($this->client->getResponse()->headers->getCookies(), self::getContainer()));
-        $this->assertGreaterThan(new \DateTime('-1 minute'), $this->reload($user)->lastLoginDatetime, 'It counts as a login');
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $this->reload($user)->lastLoginDatetime, 'It counts as a login');
     }
 
     public function test_without_the_cookie_the_email_is_confirmed_and_no_session_opens(): void

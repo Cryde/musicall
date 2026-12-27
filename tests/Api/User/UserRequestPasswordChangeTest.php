@@ -6,6 +6,7 @@ use App\Entity\User;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Header\TagHeader;
@@ -17,9 +18,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class UserRequestPasswordChangeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_request_password_change(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         /** @var User $user */
         $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com']);
         $this->assertNull($user->resetRequestDatetime);
@@ -30,7 +33,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->assertSame('null', $this->client->getResponse()->getContent());
 
-        $this->assertNotNull($user->resetRequestDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $user->resetRequestDatetime);
         $email = $this->sentEmail();
         $this->assertEmailAddressContains($email, 'From', 'no-reply@musicall.com');
         $this->assertEmailAddressContains($email, 'To', 'base_user1@email.com');
@@ -62,6 +65,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
 
     public function test_request_password_change_with_email(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         /** @var User $user */
         $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com']);
         $this->assertNull($user->resetRequestDatetime);
@@ -71,7 +75,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
 
-        $this->assertNotNull($user->resetRequestDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $user->resetRequestDatetime);
         $email = $this->sentEmail();
         $this->assertSame('Réinitialise ton mot de passe', $email->getSubject());
         $this->assertEmailAddressContains($email, 'To', 'base_user1@email.com');

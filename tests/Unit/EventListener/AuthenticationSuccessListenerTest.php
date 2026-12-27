@@ -10,6 +10,7 @@ use App\EventListener\AuthenticationSuccessListener;
 use Gesdinet\JWTRefreshTokenBundle\Security\Http\Authenticator\Token\PostRefreshTokenAuthenticationToken;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -25,7 +26,7 @@ class AuthenticationSuccessListenerTest extends TestCase
         $this->listenerHolding(new PostAuthenticationToken($user, 'login', []))
             ->onAuthenticationSuccessResponse(new AuthenticationSuccessEvent([], $user, new Response()));
 
-        $this->assertNotNull($user->lastLoginDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $user->lastLoginDatetime);
     }
 
     public function test_a_token_refresh_leaves_the_last_login_alone(): void
@@ -42,7 +43,7 @@ class AuthenticationSuccessListenerTest extends TestCase
     public function test_a_user_that_is_not_a_member_is_left_alone(): void
     {
         $user = new class() implements UserInterface {
-            public ?\DateTime $lastLoginDatetime = null;
+            public ?\DateTimeImmutable $lastLoginDatetime = null;
 
             public function getRoles(): array
             {
@@ -78,6 +79,6 @@ class AuthenticationSuccessListenerTest extends TestCase
         $tokenStorage = new TokenStorage();
         $tokenStorage->setToken($token);
 
-        return new AuthenticationSuccessListener($tokenStorage);
+        return new AuthenticationSuccessListener($tokenStorage, new MockClock('2026-06-15 10:00:00'));
     }
 }

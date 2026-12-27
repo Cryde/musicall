@@ -12,6 +12,7 @@ use App\Security\SuspensionChecker;
 use Gesdinet\JWTRefreshTokenBundle\Generator\RefreshTokenGeneratorInterface;
 use Gesdinet\JWTRefreshTokenBundle\Model\RefreshTokenManagerInterface;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -41,6 +42,7 @@ readonly class OAuthWebSignIn
         #[Autowire(param: 'gesdinet_jwt_refresh_token.cookie')]
         private array $refreshTokenCookie,
         private ReturnUrl $returnUrlCheck,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -80,7 +82,7 @@ readonly class OAuthWebSignIn
         $response->headers->setCookie(new Cookie(
             $this->refreshTokenCookieName,
             $refreshTokenString,
-            $refreshToken->getValid()?->getTimestamp() ?? time() + $this->refreshTokenTtl,
+            $refreshToken->getValid()?->getTimestamp() ?? $this->clock->now()->getTimestamp() + $this->refreshTokenTtl,
             $this->refreshTokenCookie['path'],
             $this->refreshTokenCookie['domain'],
             $this->refreshTokenCookie['secure'],

@@ -8,11 +8,11 @@ use App\Enum\Feedback\FeedbackModule;
 use App\Enum\Feedback\FeedbackStatus;
 use App\Enum\Feedback\FeedbackType;
 use App\Repository\Feedback\FeedbackRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: FeedbackRepository::class)]
 #[ORM\Table(name: 'feedback')]
@@ -71,11 +71,11 @@ class Feedback
     #[ORM\Column(type: Types::STRING, length: 20, enumType: FeedbackStatus::class)]
     public FeedbackStatus $status = FeedbackStatus::New;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

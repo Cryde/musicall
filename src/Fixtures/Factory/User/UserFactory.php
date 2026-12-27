@@ -20,7 +20,7 @@ final class UserFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'email' => self::faker()->email(),
             'lastLoginDatetime' => null,
             'password' => self::DEFAULT_PASSWORD,
@@ -29,7 +29,7 @@ final class UserFactory extends PersistentObjectFactory
             'registrationPlatform' => ClientPlatform::Web,
             'registrationMethod' => RegistrationMethod::Password,
             'registrationLocale' => 'fr',
-            'confirmationDatetime' => self::faker()->dateTime('-1 year'),
+            'confirmationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime('-1 year')),
         ];
     }
 
@@ -39,7 +39,7 @@ final class UserFactory extends PersistentObjectFactory
             $reflection = new \ReflectionProperty($user, 'profile');
             if (!$reflection->isInitialized($user)) {
                 $profile = new UserProfile();
-                $profile->creationDatetime = \DateTimeImmutable::createFromMutable($user->creationDatetime);
+                $profile->creationDatetime = $user->creationDatetime;
                 $user->profile = $profile;
             }
         });
@@ -48,7 +48,7 @@ final class UserFactory extends PersistentObjectFactory
     public function asAdminUser(): static
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'email' => 'admin@email.com',
             'password' => self::DEFAULT_PASSWORD,
             'roles' => ['ROLE_ADMIN'],
@@ -59,7 +59,7 @@ final class UserFactory extends PersistentObjectFactory
     public function asBaseUser(): static
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'email' => 'user_base@email.com',
             'password' => self::DEFAULT_PASSWORD,
             'roles' => [],
@@ -78,7 +78,7 @@ final class UserFactory extends PersistentObjectFactory
     public function asTesterUser(): static
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'email' => 'user_tester@email.com',
             'password' => self::DEFAULT_PASSWORD,
             'roles' => ['ROLE_TESTER'],

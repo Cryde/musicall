@@ -9,6 +9,7 @@ use App\Entity\User\EmailVerificationCode;
 use App\Exception\User\EmailVerificationException;
 use App\Repository\User\EmailVerificationCodeRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 
 readonly class EmailVerificationCodeGenerator
@@ -22,6 +23,7 @@ readonly class EmailVerificationCodeGenerator
         private EntityManagerInterface          $entityManager,
         private EmailVerificationCodeRepository $repository,
         private PasswordHasherFactoryInterface   $passwordHasherFactory,
+        private ClockInterface                  $clock,
     ) {
     }
 
@@ -32,8 +34,9 @@ readonly class EmailVerificationCodeGenerator
      */
     public function generate(User $user): string
     {
+        $now = $this->clock->now();
         $latestCode = $this->repository->findLatestUnusedForUser($user);
-        if ($latestCode instanceof \App\Entity\User\EmailVerificationCode && !$this->isCooldownExpired($latestCode)) {
+        if ($latestCode instanceof \App\Entity\User\EmailVerificationCode && !$this->isCooldownExpired($latestCode, $now)) {
             throw new EmailVerificationException('cooldown_not_expired');
         }
 
@@ -45,7 +48,7 @@ readonly class EmailVerificationCodeGenerator
         $verificationCode->user = $user;
         $hasher = $this->passwordHasherFactory->getPasswordHasher(User::class);
         $verificationCode->hashedCode = $hasher->hash($plainCode);
-        $verificationCode->expirationDatetime = new \DateTimeImmutable(sprintf('+%d minutes', self::EXPIRY_MINUTES));
+        $verificationCode->expirationDatetime = $verificationCode->creationDatetime->modify(sprintf('+%d minutes', self::EXPIRY_MINUTES));
 
         $this->entityManager->persist($verificationCode);
         $this->entityManager->flush();
@@ -53,10 +56,10 @@ readonly class EmailVerificationCodeGenerator
         return $plainCode;
     }
 
-    private function isCooldownExpired(EmailVerificationCode $code): bool
+    private function isCooldownExpired(EmailVerificationCode $code, \DateTimeImmutable $now): bool
     {
         $cooldownEnd = $code->creationDatetime->modify(sprintf('+%d seconds', self::COOLDOWN_SECONDS));
 
-        return $cooldownEnd < new \DateTimeImmutable();
+        return $cooldownEnd < $now;
     }
 }

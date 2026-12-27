@@ -21,7 +21,7 @@ class UserCheckerTest extends TestCase
         $checker->checkPreAuth($this->buildNonInternalUser());
 
         $verifiedUser = new User();
-        $verifiedUser->confirmationDatetime = new \DateTime();
+        $verifiedUser->confirmationDatetime = new \DateTimeImmutable();
         $checker->checkPreAuth($verifiedUser);
 
         $unverifiedUser = new User();
@@ -41,7 +41,7 @@ class UserCheckerTest extends TestCase
 
         // verified user: no exception
         $verifiedUser = new User();
-        $verifiedUser->confirmationDatetime = new \DateTime();
+        $verifiedUser->confirmationDatetime = new \DateTimeImmutable();
         $checker->checkPostAuth($verifiedUser);
 
         // unverified user: only now (after the password check) is the status disclosed
@@ -84,7 +84,7 @@ class UserCheckerTest extends TestCase
     public function test_check_post_auth_refuses_a_suspended_user(): void
     {
         $user = new User();
-        $user->confirmationDatetime = new \DateTime('2026-01-01');
+        $user->confirmationDatetime = new \DateTimeImmutable('2026-01-01');
         $user->suspensionDatetime = new \DateTimeImmutable('2026-09-01');
 
         try {

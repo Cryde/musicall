@@ -12,6 +12,7 @@ use App\Event\UsernameChangedEvent;
 use App\Repository\RefreshTokenRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -27,6 +28,7 @@ readonly class ChangeUsernameProcessor implements ProcessorInterface
         private UserRepository $userRepository,
         private RefreshTokenRepository $refreshTokenRepository,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -49,7 +51,7 @@ readonly class ChangeUsernameProcessor implements ProcessorInterface
             throw new UnprocessableEntityHttpException('user.change_username.already_taken');
         }
 
-        $changedAt = new \DateTimeImmutable();
+        $changedAt = $this->clock->now();
         // One transaction, so the sessions never point at a username that no longer exists.
         $this->entityManager->wrapInTransaction(function () use ($user, $oldUsername, $newUsername, $changedAt): void {
             $user->username = $newUsername;

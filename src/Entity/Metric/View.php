@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Entity\Metric;
 
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use App\Entity\User;
 use App\Repository\Metric\ViewRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: ViewRepository::class)]
 #[ORM\Index(name: 'idx_view_entity', columns: ['entity_type', 'entity_id'])]
@@ -20,8 +20,8 @@ class View
     #[ORM\Column(type: Types::INTEGER)]
     public int $id;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     #[ORM\Column(type: Types::STRING, length: 255)]
     public string $identifier;
@@ -41,6 +41,6 @@ class View
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

@@ -12,7 +12,7 @@ final class ViewFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'identifier' => self::faker()->text(255),
             'viewCache' => ViewCacheFactory::new(),
         ];

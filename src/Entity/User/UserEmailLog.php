@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: UserEmailLogRepository::class)]
 #[ORM\Index(name: 'idx_user_email_type', columns: ['user_id', 'email_type'])]
@@ -41,6 +42,6 @@ class UserEmailLog
 
     public function __construct()
     {
-        $this->sentDatetime = new DateTimeImmutable();
+        $this->sentDatetime = new DatePoint();
     }
 }

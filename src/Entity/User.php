@@ -20,8 +20,6 @@ use App\Entity\User\UserProfile;
 use App\Enum\User\ClientPlatform;
 use App\Enum\User\RegistrationMethod;
 use App\Repository\UserRepository;
-use DateTime;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -29,6 +27,7 @@ use Doctrine\ORM\Mapping as ORM;
 use App\Entity\SocialAccount;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -94,11 +93,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\OneToMany(targetEntity: SocialAccount::class, mappedBy: 'user', orphanRemoval: true)]
     public Collection $socialAccounts;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTime $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $lastLoginDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $lastLoginDatetime = null;
 
     /**
      * Updated by UserActivityListener on (throttled) authenticated requests.
@@ -118,14 +117,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     public ?int $oldId = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $confirmationDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $confirmationDatetime = null;
 
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     public ?string $token = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $resetRequestDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $resetRequestDatetime = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?\DateTimeImmutable $usernameChangedDatetime = null;
@@ -204,7 +203,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->publications = new ArrayCollection();
         $this->socialAccounts = new ArrayCollection();
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function getUserIdentifier(): string
@@ -331,7 +330,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /** The last login stands in for an account whose activity was never recorded (#1024): UserRepository::LAST_SEEN. */
-    public function lastSeenDatetime(): ?DateTimeInterface
+    public function lastSeenDatetime(): ?\DateTimeImmutable
     {
         return $this->lastActivityDatetime ?? $this->lastLoginDatetime;
     }

@@ -9,8 +9,8 @@ use App\Mercure\MercureTopic;
 use App\Service\Notification\Push\PushContent;
 use App\Service\Notification\Push\PushContentBuilder;
 use App\Service\Notification\Push\PushQueue;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\Mercure\HubInterface;
@@ -38,6 +38,7 @@ readonly class NotificationCreator
         private PushContentBuilder $pushContentBuilder,
         private PushQueue $pushQueue,
         private MercureTopic $mercureTopic,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -69,7 +70,7 @@ readonly class NotificationCreator
     public function resurface(Notification $notification, array $payload): void
     {
         $notification->payload = $payload;
-        $notification->creationDatetime = new DateTimeImmutable();
+        $notification->creationDatetime = $this->clock->now();
         $this->entityManager->flush();
 
         $recipient = $notification->recipient;
