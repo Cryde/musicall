@@ -6,6 +6,9 @@ namespace App\Tests\Api\Moderation;
 
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Factory\Attribute\InstrumentFactory;
+use App\Tests\Factory\Service\ServiceFactory;
+use App\Tests\Factory\Service\ServiceInstrumentFactory;
 use App\Tests\Factory\User\MusicianAnnounceFactory;
 use App\Tests\Factory\User\UserFactory;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
@@ -81,6 +84,45 @@ class SuspendedAccountTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         $body = json_decode((string) $this->client->getResponse()->getContent(), true);
         $this->assertSame([$visible->id], array_column($body['member'], 'id'));
+    }
+
+    public function test_suspended_and_closed_accounts_are_not_among_the_featured_teachers(): void
+    {
+        $guitar = InstrumentFactory::new()->asGuitar()->create();
+        $teachers = [
+            UserFactory::new()->create(['username' => 'visible', 'email' => 'visible@test.com']),
+            UserFactory::new()->create(['username' => 'suspendu', 'email' => 'suspendu@test.com', 'suspensionDatetime' => new \DateTimeImmutable()]),
+            UserFactory::new()->create(['username' => 'ferme', 'email' => 'ferme@test.com', 'deletionDatetime' => new \DateTimeImmutable()]),
+        ];
+        foreach ($teachers as $teacher) {
+            $service = ServiceFactory::new()->teaching()->create(['user' => $teacher, 'offersTrial' => false]);
+            ServiceInstrumentFactory::new()->create(['service' => $service, 'instrument' => $guitar]);
+        }
+
+        $this->client->request('GET', '/api/teachers/featured');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/FeaturedTeacher',
+            '@id' => '/api/teachers/featured',
+            '@type' => 'Collection',
+            'member' => [
+                [
+                    '@id' => '/api/featured_teachers/visible',
+                    '@type' => 'FeaturedTeacher',
+                    'username' => 'visible',
+                    'instruments' => [
+                        [
+                            '@type' => 'TeacherProfileInstrument',
+                            'instrument_id' => (string) $guitar->id,
+                            'instrument_name' => 'Guitare',
+                        ],
+                    ],
+                    'offers_trial' => false,
+                ],
+            ],
+            'totalItems' => 1,
+        ]);
     }
 
     public function test_announces_of_suspended_and_closed_accounts_leave_musician_search(): void

@@ -12,6 +12,11 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 class ValidAbsenceRangeValidator extends ConstraintValidator
 {
+    public function __construct(
+        private readonly CalendarDay $calendarDay,
+    ) {
+    }
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof ValidAbsenceRange) {
@@ -62,6 +67,6 @@ class ValidAbsenceRangeValidator extends ConstraintValidator
             return null;
         }
 
-        return CalendarDay::parse($value->{$property});
+        return $this->calendarDay->parse($value->{$property});
     }
 }

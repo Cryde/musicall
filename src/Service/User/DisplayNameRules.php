@@ -10,7 +10,7 @@ use App\Entity\User;
  * instead: invisible or direction changing characters, emoji, stacked accents, a name that looks
  * like a handle or a system label.
  */
-final class DisplayNameRules
+readonly class DisplayNameRules
 {
     public const string FORBIDDEN_CHARACTER = 'forbidden_character';
     public const string EMOJI = 'emoji';
@@ -41,7 +41,7 @@ final class DisplayNameRules
     private const array RESERVED_NAMES = [User::DELETED_DISPLAY_NAME, 'Deleted user', 'MusicAll'];
 
     /** NFC, every run of whitespace as one space, trimmed; blank means no name at all. */
-    public static function normalize(?string $name): ?string
+    public function normalize(?string $name): ?string
     {
         if ($name === null) {
             return null;
@@ -58,7 +58,7 @@ final class DisplayNameRules
     }
 
     /** The first rule a normalized name breaks, or null when it is acceptable. */
-    public static function violation(string $name): ?string
+    public function violation(string $name): ?string
     {
         return match (true) {
             preg_match(self::FORBIDDEN_PATTERN, $name) !== 0 => self::FORBIDDEN_CHARACTER,

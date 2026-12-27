@@ -17,7 +17,7 @@ class BandSpaceActivityPayloadMaskCoverageTest extends TestCase
 {
     private const string BUILDER_DIR = 'src/Service/Builder';
 
-    private const string MASK_MARKER = 'ActivityPayloadMask::mask(';
+    private const string MASK_MARKER = '$this->payloadMask->mask(';
 
     public function test_every_builder_rendering_an_activity_payload_goes_through_the_mask(): void
     {
@@ -32,7 +32,7 @@ class BandSpaceActivityPayloadMaskCoverageTest extends TestCase
             [],
             $unmasked,
             "These builders put a stored activity payload on the wire without masking it.\n"
-            . "Assign App\\Privacy\\ActivityPayloadMask::mask(\$entity->payload) instead of the raw payload.\n",
+            . "Inject App\\Privacy\\ActivityPayloadMask and assign \$this->payloadMask->mask(\$entity->payload) instead of the raw payload.\n",
         );
     }
 

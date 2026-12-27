@@ -37,6 +37,7 @@ readonly class NotificationCreator
         private LoggerInterface $logger,
         private PushContentBuilder $pushContentBuilder,
         private PushQueue $pushQueue,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -158,7 +159,7 @@ readonly class NotificationCreator
      */
     private function signal(array $recipientIds): void
     {
-        $topics = array_map(MercureTopic::userNotifications(...), $recipientIds);
+        $topics = array_map($this->mercureTopic->userNotifications(...), $recipientIds);
 
         try {
             $this->hub->publish(new Update($topics, self::SIGNAL, private: true));

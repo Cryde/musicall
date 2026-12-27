@@ -13,7 +13,7 @@ use DateTimeImmutable;
  * `Assert\Date` has already rejected, and by the two occurrence delete processors, which read a day
  * out of a URI path segment where nothing has validated anything at all.
  */
-final class CalendarDay
+readonly class CalendarDay
 {
     /**
      * The day the value names, or null when it is not a bare, real `Y-m-d`.
@@ -29,7 +29,7 @@ final class CalendarDay
      * instead of `checkdate()` was wrong twice over: `-0001-11-30` and `0000-06-15` both round trip
      * byte for byte, and `Assert\Date` refuses both.
      */
-    public static function parse(mixed $raw): ?DateTimeImmutable
+    public function parse(mixed $raw): ?DateTimeImmutable
     {
         if (!is_string($raw)) {
             return null;

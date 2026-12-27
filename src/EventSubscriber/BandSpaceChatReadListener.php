@@ -29,6 +29,7 @@ readonly class BandSpaceChatReadListener
         #[Target('realtime')]
         private LoggerInterface $logger,
         private BandSpaceMembershipRepository $bandSpaceMembershipRepository,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -41,7 +42,7 @@ readonly class BandSpaceChatReadListener
             // Not the reader: their own read changes nothing they need to refetch, and a tab that
             // refetched on its own read would be one step away from feeding itself.
             if ($memberId !== $readerId) {
-                $topics[] = MercureTopic::userNotifications($memberId);
+                $topics[] = $this->mercureTopic->userNotifications($memberId);
             }
         }
 

@@ -38,6 +38,7 @@ readonly class SongSheetBuilder
         private ChordTransposer $transposer,
         private LyricsSingerResolver $singerResolver,
         private TranslatorInterface $translator,
+        private SingerPalette $singerPalette,
     ) {
     }
 
@@ -102,7 +103,7 @@ readonly class SongSheetBuilder
             }
             $singers[$id] = [
                 'name' => $members[$id]['name'] ?? $this->translator->trans(self::UNKNOWN_KEY),
-                'color' => SingerPalette::forIndex($index++),
+                'color' => $this->singerPalette->forIndex($index++),
                 'former' => $members[$id]['is_former_member'] ?? false,
             ];
         }

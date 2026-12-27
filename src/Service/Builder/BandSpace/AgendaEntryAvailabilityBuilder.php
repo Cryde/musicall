@@ -12,7 +12,7 @@ use App\Repository\BandSpace\AgendaEntryAvailabilityRepository;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\BandSpace\MemberAbsenceRepository;
 use App\Service\BandSpace\AgendaAvailabilityTally;
-use App\Service\BandSpace\AgendaOccurrenceLocator;
+use App\Service\BandSpace\AgendaDateRules;
 use App\Service\Builder\User\UserProfilePictureUrlBuilder;
 use App\Translation\DisplayNameTranslator;
 use DateTimeImmutable;
@@ -26,6 +26,8 @@ readonly class AgendaEntryAvailabilityBuilder
         private MemberAbsenceRepository $memberAbsenceRepository,
         private UserProfilePictureUrlBuilder $profilePictureUrlBuilder,
         private DisplayNameTranslator $displayNames,
+        private AgendaAvailabilityTally $tally,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -38,7 +40,7 @@ readonly class AgendaEntryAvailabilityBuilder
             $answeredAt[(string) $answer->membership->id] = $answer->answeredAt->format(DateTimeInterface::ATOM);
         }
 
-        $isUpcoming = !AgendaOccurrenceLocator::isPast($occurrenceDate);
+        $isUpcoming = !$this->dateRules->isPast($occurrenceDate);
         $isAuthorOrAdmin = (string) $entry->creator->id === (string) $viewer->user->id || $viewer->role === Role::Admin;
 
         $resource = new AgendaEntryAvailabilityResource();
@@ -48,7 +50,7 @@ readonly class AgendaEntryAvailabilityBuilder
         $resource->canAnswer = $isUpcoming;
         $resource->canRemind = $isUpcoming && $isAuthorOrAdmin;
         $resource->myAnswer = $resolved[(string) $viewer->id] ?? null;
-        $resource->totals = AgendaAvailabilityTally::totals($resolved);
+        $resource->totals = $this->tally->totals($resolved);
 
         foreach ($members as $member) {
             $memberId = (string) $member->id;
@@ -86,7 +88,7 @@ readonly class AgendaEntryAvailabilityBuilder
         $members = $this->membershipRepository->findByBandSpace($bandSpace);
         $day = new DateTimeImmutable($occurrenceDate);
         $answers = $this->availabilityRepository->findForOccurrence($entry, $day);
-        $resolved = AgendaAvailabilityTally::resolve(
+        $resolved = $this->tally->resolve(
             array_values(array_map(static fn (BandSpaceMembership $member): string => (string) $member->id, $members)),
             $answers,
             $this->memberAbsenceRepository->findOverlappingForBand($bandSpace, $day, $day),

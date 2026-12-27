@@ -10,12 +10,12 @@ use App\Service\OAuth\OAuthUserData;
  * A Google identity as both sign-in paths receive it: the web callback's userinfo and the app's ID
  * token carry the same claims (#1133).
  */
-final class GoogleUserDataMapper
+readonly class GoogleUserDataMapper
 {
     /**
      * @param array<string, mixed> $claims `sub`, `email`, `email_verified`, `name`, `picture`
      */
-    public static function fromClaims(array $claims): OAuthUserData
+    public function fromClaims(array $claims): OAuthUserData
     {
         $id = $claims['sub'] ?? null;
         $email = $claims['email'] ?? null;

@@ -15,13 +15,19 @@ readonly class BandSpaceUploadTypeGuard
 {
     private const string UNKNOWN_TYPE = 'application/octet-stream';
 
+    public function __construct(
+        private BandSpaceFileMimeAllowlist $mimeAllowlist,
+        private GuitarProSignature $guitarProSignature,
+    ) {
+    }
+
     /**
      * @return string the detected MIME type, the one to store
      */
     public function assertAllowed(File $upload): string
     {
         $mimeType = $upload->getMimeType() ?? self::UNKNOWN_TYPE;
-        if (BandSpaceFileMimeAllowlist::isAllowed($mimeType)) {
+        if ($this->mimeAllowlist->isAllowed($mimeType)) {
             return $mimeType;
         }
 
@@ -40,6 +46,6 @@ readonly class BandSpaceUploadTypeGuard
     {
         $name = $upload instanceof UploadedFile ? $upload->getClientOriginalName() : $upload->getFilename();
 
-        return GuitarProSignature::matchesFile($name, $upload->getPathname());
+        return $this->guitarProSignature->matchesFile($name, $upload->getPathname());
     }
 }

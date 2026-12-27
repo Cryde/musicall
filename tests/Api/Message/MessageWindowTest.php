@@ -119,6 +119,31 @@ class MessageWindowTest extends ApiTestCase
         ]);
     }
 
+    /** The quoted messages are above the window, so nothing but its own query can bring them with their authors. */
+    public function test_the_window_reads_the_answered_messages_in_its_own_query(): void
+    {
+        [$me, $thread] = $this->conversationOf(0);
+        $lea = UserFactory::new()->asBaseUser()->create(['username' => 'lea', 'email' => 'lea@test.com']);
+        MessageParticipantFactory::new(['thread' => $thread, 'participant' => $lea])->create();
+        $answered = array_map(fn (int $minute): Message => $this->message($thread, $lea, 'question ' . $minute, $minute), range(0, 2));
+        $anchor = $this->message($thread, $me, 'je réponds', 3);
+        foreach ($answered as $index => $question) {
+            $this->message($thread, $me, 'réponse ' . $index, 4 + $index, replyTo: $question);
+        }
+
+        $this->client->loginUser($me);
+        $this->client->enableProfiler();
+        self::getContainer()->get('doctrine')->getManager()->clear();
+        self::getContainer()->get('doctrine.debug_data_holder')->reset();
+        $this->window((string) $thread->id, 'after', (string) $anchor->id);
+
+        $this->assertResponseIsSuccessful();
+        $quotes = array_column(array_column($this->getResponseAsArray()['messages'], 'reply_to'), 'excerpt');
+        $this->assertSame(['question 0', 'question 1', 'question 2'], $quotes);
+        $this->assertNoQueryReadsTable('message t0', 'An answered message must come with the window, never in a query of its own');
+        $this->assertNoQueryReadsTable('fos_user t0', 'An author must come with the window, never in a query of their own');
+    }
+
     public function test_no_anchor_is_refused(): void
     {
         [$me, $thread] = $this->conversationOf(1);

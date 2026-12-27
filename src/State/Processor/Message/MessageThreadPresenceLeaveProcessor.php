@@ -4,9 +4,9 @@ namespace App\State\Processor\Message;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\ApiResource\BandSpace\Chat\ChatPresence;
 use App\Entity\User;
 use App\Security\Message\DirectThreadChecker;
+use App\Service\Message\ChatPresenceTab;
 use App\Service\Message\ChatPresenceTracker;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -24,6 +24,7 @@ readonly class MessageThreadPresenceLeaveProcessor implements ProcessorInterface
         private DirectThreadChecker $directThreadChecker,
         private ChatPresenceTracker $presenceTracker,
         private Security $security,
+        private ChatPresenceTab $presenceTab,
     ) {
     }
 
@@ -38,6 +39,6 @@ readonly class MessageThreadPresenceLeaveProcessor implements ProcessorInterface
         // nobody, since both sides' heartbeats are refused, and the TTL clears it.
         $thread = $this->directThreadChecker->checkParticipantForWrite((string) $uriVariables['threadId'], $user);
 
-        $this->presenceTracker->leave($thread, $user, ChatPresence::tabOf($operation));
+        $this->presenceTracker->leave($thread, $user, $this->presenceTab->of($operation));
     }
 }

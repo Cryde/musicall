@@ -10,6 +10,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\Profile\ProfilePostCommentRepository;
 use App\Repository\User\Relation\UserBlockRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /**
  * A comment on a wall post (#1316), reportable only by who can read it: the wall open to them, and no
@@ -20,6 +21,7 @@ readonly class ProfilePostCommentTargetLoader implements ReportTargetLoaderInter
     public function __construct(
         private ProfilePostCommentRepository $commentRepository,
         private UserBlockRepository $userBlockRepository,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -56,7 +58,7 @@ readonly class ProfilePostCommentTargetLoader implements ReportTargetLoaderInter
     {
         return new ReportTarget(
             $comment->author,
-            ReportTarget::text($comment->content),
+            $this->targetText->of($comment->content),
             ['username' => $comment->post->author->username],
         );
     }

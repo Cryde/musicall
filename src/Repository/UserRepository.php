@@ -7,7 +7,8 @@ use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Enum\User\ClientPlatform;
-use App\Repository\User\Relation\UserBlockRepository;
+use App\Repository\User\Relation\UserBlockCondition;
+use App\Repository\User\UserVisibilityCondition;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
@@ -25,8 +26,11 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
      */
     private const string LAST_SEEN = 'COALESCE(user.lastActivityDatetime, user.lastLoginDatetime)';
 
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly UserVisibilityCondition $visibility,
+        private readonly UserBlockCondition $blocks,
+    ) {
         parent::__construct($registry, User::class);
     }
 
@@ -107,12 +111,6 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
             ->getOneOrNullResult();
     }
 
-    /** The DQL twin of User::isPubliclyVisible(), for queries that list other users' content. */
-    public static function publiclyVisible(string $alias): string
-    {
-        return sprintf('%1$s.deletionDatetime IS NULL AND %1$s.suspensionDatetime IS NULL', $alias);
-    }
-
     /**
      *
      * @return int|mixed|string
@@ -122,8 +120,8 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
     {
         return $this->createQueryBuilder('user')
             ->where('user.username LIKE :search')
-            ->andWhere(self::publiclyVisible('user'))
-            ->andWhere(UserBlockRepository::notBlockedEitherWay('user', 'viewer'))
+            ->andWhere($this->visibility->publiclyVisible('user'))
+            ->andWhere($this->blocks->notBlockedEitherWay('user', 'viewer'))
             ->setParameter('search', $username . '%')
             ->setParameter('viewer', $viewer)
             ->setMaxResults($limit)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Security\Native;
 
 use App\Security\Native\NativeCredentialsInBodyListener;
+use App\Security\Native\NativeSurface;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -93,6 +94,7 @@ class NativeCredentialsInBodyListenerTest extends TestCase
         $listener = new NativeCredentialsInBodyListener(
             new RequestStack(),
             $this->createStub(LoggerInterface::class),
+            new NativeSurface(),
         );
         $listener($event);
 
@@ -115,6 +117,7 @@ class NativeCredentialsInBodyListenerTest extends TestCase
         return new NativeCredentialsInBodyListener(
             $requestStack,
             $logger ?? $this->createStub(LoggerInterface::class),
+            new NativeSurface(),
         );
     }
 }

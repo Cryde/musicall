@@ -15,16 +15,21 @@ namespace App\Privacy;
  * here, and a privacy guarantee that depends on remembering that filter is not a guarantee.
  * BandSpaceActivityPayloadMaskCoverageTest is what keeps a new builder from skipping the door.
  */
-final class ActivityPayloadMask
+readonly class ActivityPayloadMask
 {
     private const string EMAIL_KEY = 'email';
     private const string USERNAME_KEY = 'invited_username';
+
+    public function __construct(
+        private EmailMask $emailMask,
+    ) {
+    }
 
     /**
      * @param array<string, mixed>|null $payload
      * @return array<string, mixed>|null
      */
-    public static function mask(?array $payload): ?array
+    public function mask(?array $payload): ?array
     {
         if ($payload === null || !isset($payload[self::EMAIL_KEY]) || !is_string($payload[self::EMAIL_KEY])) {
             return $payload;
@@ -38,7 +43,7 @@ final class ActivityPayloadMask
             return $payload;
         }
 
-        $payload[self::EMAIL_KEY] = EmailMask::mask($payload[self::EMAIL_KEY]);
+        $payload[self::EMAIL_KEY] = $this->emailMask->mask($payload[self::EMAIL_KEY]);
 
         return $payload;
     }

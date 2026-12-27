@@ -9,12 +9,12 @@ use App\Exception\TranslatableHttpException;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\BandSpace\BandSpaceFileVersionRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
+use App\Service\BandSpace\File\BandSpaceFileStreamer;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * @implements ProviderInterface<StreamedResponse>
@@ -25,7 +25,7 @@ readonly class BandSpaceFileVersionDownloadProvider implements ProviderInterface
         private BandSpaceMemberChecker $memberChecker,
         private BandSpaceFileRepository $fileRepository,
         private BandSpaceFileVersionRepository $versionRepository,
-        private StorageInterface $vichStorage,
+        private BandSpaceFileStreamer $fileStreamer,
         private Security $security,
     ) {
     }
@@ -54,6 +54,6 @@ readonly class BandSpaceFileVersionDownloadProvider implements ProviderInterface
             );
         }
 
-        return BandSpaceFileDownloadProvider::stream($file, $version, $this->vichStorage);
+        return $this->fileStreamer->stream($file, $version);
     }
 }

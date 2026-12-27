@@ -10,7 +10,7 @@ use App\Entity\Service\ServiceWorkImage;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /** A list's new order, sent as its ids: a member's services (#1415), a service's works or a work's images (#1407). */
-final class PositionOrder
+readonly class PositionOrder
 {
     /**
      * Every id, each once: an order missing one, or naming one twice, would leave positions nobody chose.
@@ -18,7 +18,7 @@ final class PositionOrder
      * @param array<Service|ServiceWork|ServiceWorkImage> $items
      * @param list<string>                                $ids
      */
-    public static function apply(array $items, array $ids): void
+    public function apply(array $items, array $ids): void
     {
         $byId = [];
         foreach ($items as $item) {

@@ -6,7 +6,6 @@ use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\BandSpace;
 use App\Repository\BandSpace\AgendaEntryRepository;
 use DateTimeImmutable;
-use DateTimeZone;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -19,6 +18,7 @@ readonly class AgendaOccurrenceLocator
     public function __construct(
         private AgendaEntryRepository $agendaEntryRepository,
         private AgendaAggregator $agendaAggregator,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -40,7 +40,7 @@ readonly class AgendaOccurrenceLocator
             if ($entry->recurrenceFrequency !== null) {
                 throw new UnprocessableEntityHttpException('band_space.agenda.occurrence_date_required');
             }
-            $occurrenceDate = AgendaAggregator::occurrenceDateOf($entry->eventDatetime);
+            $occurrenceDate = $this->dateRules->occurrenceDateOf($entry->eventDatetime);
         }
 
         $occurrenceStart = $this->agendaAggregator->occurrenceStartOn($entry, $occurrenceDate);
@@ -49,11 +49,5 @@ readonly class AgendaOccurrenceLocator
         }
 
         return [$entry, $occurrenceDate, $occurrenceStart];
-    }
-
-    /** Same UTC key as the occurrence date, so "today" and "that date" are compared on one calendar. */
-    public static function isPast(string $occurrenceDate): bool
-    {
-        return $occurrenceDate < (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
     }
 }

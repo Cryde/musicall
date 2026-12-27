@@ -7,11 +7,10 @@ use ApiPlatform\State\ProviderInterface;
 use App\Entity\User;
 use App\Service\BandSpace\Chat\ChatMediaResolver;
 use App\Service\BandSpace\Chat\ChatVoiceNoteConverter;
-use App\State\Provider\BandSpace\File\BandSpaceFileDownloadProvider;
+use App\Service\BandSpace\File\BandSpaceFileStreamer;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * The player fetches the whole note into a blob, a couple of megabytes at most.
@@ -22,7 +21,7 @@ readonly class ChatVoiceNoteProvider implements ProviderInterface
 {
     public function __construct(
         private ChatMediaResolver $chatMediaResolver,
-        private StorageInterface $vichStorage,
+        private BandSpaceFileStreamer $fileStreamer,
         private Security $security,
     ) {
     }
@@ -42,7 +41,7 @@ readonly class ChatVoiceNoteProvider implements ProviderInterface
             'band_space.chat.voice_note_not_found',
         );
 
-        $response = BandSpaceFileDownloadProvider::stream($file, $version, $this->vichStorage, inline: true);
+        $response = $this->fileStreamer->stream($file, $version, inline: true);
         $response->setPrivate();
         $response->setMaxAge(ChatImageProvider::CACHE_MAX_AGE_SECONDS);
 

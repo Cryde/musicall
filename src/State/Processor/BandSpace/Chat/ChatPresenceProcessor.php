@@ -7,6 +7,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\BandSpace\Chat\ChatPresence;
 use App\Entity\User;
 use App\Service\BandSpace\Chat\ChatChannelLocator;
+use App\Service\Message\ChatPresenceTab;
 use App\Service\Message\ChatPresenceTracker;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -24,6 +25,7 @@ readonly class ChatPresenceProcessor implements ProcessorInterface
         private Security $security,
         #[Target('chat_presence')]
         private RateLimiterFactoryInterface $presenceLimiter,
+        private ChatPresenceTab $presenceTab,
     ) {
     }
 
@@ -41,7 +43,7 @@ readonly class ChatPresenceProcessor implements ProcessorInterface
 
         $presence = new ChatPresence();
         $presence->bandSpaceId = $bandSpaceId;
-        $presence->onlineUserIds = $this->presenceTracker->beat($channel, $user, ChatPresence::tabOf($operation));
+        $presence->onlineUserIds = $this->presenceTracker->beat($channel, $user, $this->presenceTab->of($operation));
 
         return $presence;
     }

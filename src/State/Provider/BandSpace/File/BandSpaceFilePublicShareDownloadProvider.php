@@ -9,12 +9,12 @@ use App\Enum\BandSpace\BandSpaceFileActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Security\BandSpace\BandSpaceFilePublicShareChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
+use App\Service\BandSpace\File\BandSpaceFileStreamer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
-use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
  * @implements ProviderInterface<StreamedResponse>
@@ -26,7 +26,7 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
         private BandSpaceFilePublicShareChecker $shareChecker,
         private PasswordHasherFactoryInterface $passwordHasherFactory,
         private BandSpaceActivityRecorder $activityRecorder,
-        private StorageInterface $vichStorage,
+        private BandSpaceFileStreamer $fileStreamer,
         private RequestStack $requestStack,
     ) {
     }
@@ -50,7 +50,7 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
             }
         }
 
-        $response = BandSpaceFileDownloadProvider::stream($file, $version, $this->vichStorage);
+        $response = $this->fileStreamer->stream($file, $version);
         // One ETag per link: another link's, or a member's, would pass for a resumption and leave this one at 0 access.
         $response->setEtag(hash('sha256', $share->id . $response->getEtag()));
         // A download cut and resumed is one access, however many requests it took (#1590).

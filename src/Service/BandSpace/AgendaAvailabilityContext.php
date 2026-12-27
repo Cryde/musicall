@@ -25,6 +25,7 @@ final readonly class AgendaAvailabilityContext
         array $answers,
         private array $absences,
         private string $viewerMembershipId,
+        private AgendaAvailabilityTally $tally,
     ) {
         $byOccurrence = [];
         foreach ($answers as $answer) {
@@ -40,14 +41,14 @@ final readonly class AgendaAvailabilityContext
      */
     public function forOccurrence(AgendaEntry $entry, string $occurrenceDate): array
     {
-        $resolved = AgendaAvailabilityTally::resolve(
+        $resolved = $this->tally->resolve(
             $this->activeMembershipIds,
             $this->answersByOccurrence[self::key((string) $entry->id, $occurrenceDate)] ?? [],
             $this->absences,
             $occurrenceDate,
         );
 
-        return ['totals' => AgendaAvailabilityTally::totals($resolved), 'mine' => $resolved[$this->viewerMembershipId] ?? null];
+        return ['totals' => $this->tally->totals($resolved), 'mine' => $resolved[$this->viewerMembershipId] ?? null];
     }
 
     private static function key(string $entryId, string $occurrenceDate): string

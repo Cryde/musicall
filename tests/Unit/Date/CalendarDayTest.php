@@ -72,7 +72,7 @@ class CalendarDayTest extends TestCase
     #[DataProvider('acceptedProvider')]
     public function test_it_accepts_a_real_calendar_day(string $raw): void
     {
-        $parsed = CalendarDay::parse($raw);
+        $parsed = new CalendarDay()->parse($raw);
 
         self::assertNotNull($parsed);
         // Read back as written: no offset applied, no day shifted.
@@ -83,7 +83,7 @@ class CalendarDayTest extends TestCase
     #[DataProvider('rejectedProvider')]
     public function test_it_rejects_anything_that_is_not_one(string $raw): void
     {
-        self::assertNull(CalendarDay::parse($raw));
+        self::assertNull(new CalendarDay()->parse($raw));
     }
 
     /**
@@ -106,7 +106,7 @@ class CalendarDayTest extends TestCase
     #[DataProvider('nonStringProvider')]
     public function test_it_rejects_a_value_that_is_not_a_string(mixed $raw): void
     {
-        self::assertNull(CalendarDay::parse($raw));
+        self::assertNull(new CalendarDay()->parse($raw));
     }
 
     /**
@@ -137,7 +137,7 @@ class CalendarDayTest extends TestCase
 
                     self::assertSame(
                         self::constraintAccepts($raw),
-                        CalendarDay::parse($raw) !== null,
+                        new CalendarDay()->parse($raw) !== null,
                         sprintf('CalendarDay and Assert\Date disagree about "%s"', $raw),
                     );
                 }
@@ -181,6 +181,6 @@ class CalendarDayTest extends TestCase
         // wants: NotBlank covers the absence dates, ValidRecurrence checks the horizon for '' itself
         // before asking for a day, and an empty URI segment is not a date under any reading.
         self::assertTrue(self::constraintAccepts(''), 'Assert\Date is expected to abstain on an empty value');
-        self::assertNull(CalendarDay::parse(''));
+        self::assertNull(new CalendarDay()->parse(''));
     }
 }

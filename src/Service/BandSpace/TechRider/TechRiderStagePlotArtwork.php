@@ -114,7 +114,7 @@ class TechRiderStagePlotArtwork
      */
     public function inkFile(TechRiderStagePlotIcon $icon, string $hex, ?string $variant = null): string
     {
-        $path = sprintf('%s/%s/%s', $this->cacheDir, self::INK_DIRECTORY, self::inkFileName($icon, $hex, $variant));
+        $path = sprintf('%s/%s/%s', $this->cacheDir, self::INK_DIRECTORY, $this->inkFileName($icon, $hex, $variant));
         if (is_file($path)) {
             return $path;
         }
@@ -132,7 +132,7 @@ class TechRiderStagePlotArtwork
     }
 
     /** Gotenberg serves an upload under its basename, so the name carries both the model and the colour. */
-    public static function inkFileName(TechRiderStagePlotIcon $icon, string $hex, ?string $variant = null): string
+    public function inkFileName(TechRiderStagePlotIcon $icon, string $hex, ?string $variant = null): string
     {
         return sprintf('%s-ink-%s.png', $icon->modelName($variant), strtolower(ltrim($hex, '#')));
     }
@@ -179,11 +179,11 @@ class TechRiderStagePlotArtwork
             }
         }
 
-        return $this->write($image, sprintf('%s/%s', $directory, self::resizedFileName($icon, $width, $depth)));
+        return $this->write($image, sprintf('%s/%s', $directory, $this->resizedFileName($icon, $width, $depth)));
     }
 
     /** Named to the centimetre, finer than the editor's step and than any printer. */
-    public static function resizedFileName(TechRiderStagePlotIcon $icon, float $width, float $depth): string
+    public function resizedFileName(TechRiderStagePlotIcon $icon, float $width, float $depth): string
     {
         return sprintf('%s-%dx%d.png', $icon->value, (int) round($width * 100), (int) round($depth * 100));
     }

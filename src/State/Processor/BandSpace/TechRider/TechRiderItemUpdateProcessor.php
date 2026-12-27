@@ -37,6 +37,7 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private BandSpaceFileMimeAllowlist $mimeAllowlist,
     ) {
     }
 
@@ -162,7 +163,7 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
         }
 
         $mimeType = $file->currentVersion?->mimeType;
-        if ($mimeType === null || !BandSpaceFileMimeAllowlist::isRenderableAsPage($mimeType)) {
+        if ($mimeType === null || !$this->mimeAllowlist->isRenderableAsPage($mimeType)) {
             throw new UnprocessableEntityHttpException(
                 'band_space.tech_rider.item.file_type_not_allowed',
             );

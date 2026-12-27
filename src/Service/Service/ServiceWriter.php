@@ -13,28 +13,23 @@ use App\Entity\Service\ServicePlace;
 use App\Enum\Service\OfferUnit;
 use App\Enum\Service\ServicePlaceType;
 use App\Repository\Attribute\StyleRepository;
+use App\Service\Text\OptionalText;
 use DateTimeImmutable;
 
 /** Writes the lists every kind shares, each replaced whole by what the form sent. */
 readonly class ServiceWriter
 {
-    public function __construct(private StyleRepository $styleRepository)
-    {
-    }
-
-    /** Blank is nothing said, so a headline of spaces never counts as filled in. */
-    public static function blankToNull(?string $value): ?string
-    {
-        $value = $value !== null ? trim($value) : null;
-
-        return $value === '' ? null : $value;
+    public function __construct(
+        private StyleRepository $styleRepository,
+        private OptionalText $optionalText,
+    ) {
     }
 
     /** What every kind's form writes (#1410, #1411), as merged by its PATCH: each kind's writer adds its details. */
     public function writeForm(Service $service, MyServiceForm $form): void
     {
-        $service->headline = self::blankToNull($form->headline);
-        $service->description = self::blankToNull($form->description);
+        $service->headline = $this->optionalText->trimToNull($form->headline);
+        $service->description = $this->optionalText->trimToNull($form->description);
         $service->experienceStartYear = $form->experienceStartYear;
         $service->specialities = array_values($form->specialities);
         $this->writeStyles($service, $form->styleIds);

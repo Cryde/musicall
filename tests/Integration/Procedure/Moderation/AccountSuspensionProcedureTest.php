@@ -15,6 +15,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
@@ -58,6 +59,31 @@ class AccountSuspensionProcedureTest extends KernelTestCase
         $this->assertNull($account->suspensionReason);
         $actions = self::getContainer()->get(ModerationActionRepository::class)->findAll();
         $this->assertSame(ModerationActionType::SuspensionLifted, $actions[0]->type);
+    }
+
+    public function test_a_member_may_be_suspended_by_a_moderator(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        $this->procedure()->assertSuspendable(UserFactory::new()->create(), UserFactory::new()->asAdminUser()->create());
+    }
+
+    public function test_an_administrator_may_not_be_suspended(): void
+    {
+        $administrator = UserFactory::new()->create(['roles' => ['ROLE_ADMIN']]);
+
+        $this->expectExceptionObject(new AccessDeniedHttpException('Un administrateur ne peut pas être suspendu'));
+
+        $this->procedure()->assertSuspendable($administrator, UserFactory::new()->asAdminUser()->create());
+    }
+
+    public function test_nobody_suspends_themselves(): void
+    {
+        $member = UserFactory::new()->create();
+
+        $this->expectExceptionObject(new AccessDeniedHttpException('Un administrateur ne peut pas être suspendu'));
+
+        $this->procedure()->assertSuspendable($member, $member);
     }
 
     private function procedure(): AccountSuspensionProcedure

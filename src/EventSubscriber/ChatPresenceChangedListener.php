@@ -25,6 +25,7 @@ readonly class ChatPresenceChangedListener
         private HubInterface $hub,
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -36,7 +37,7 @@ readonly class ChatPresenceChangedListener
             foreach ($this->threadMemberResolver->activeMembersOf($event->thread) as $other) {
                 // A direct thread keeps a deleted account among its participants, and nobody reads for it.
                 if ((string) $other->id !== $memberId && !$other->isDeleted()) {
-                    $topics[] = MercureTopic::userNotifications((string) $other->id);
+                    $topics[] = $this->mercureTopic->userNotifications((string) $other->id);
                 }
             }
 

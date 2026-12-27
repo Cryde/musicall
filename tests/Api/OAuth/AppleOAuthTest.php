@@ -10,7 +10,6 @@ use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\SocialAccount;
 use App\Entity\User;
 use App\Enum\BandSpace\Role;
-use App\Mercure\MercureTopic;
 use App\Repository\UserRepository;
 use App\Service\OAuth\Apple\AppleSignInAttempt;
 use App\Tests\ApiTestCase;
@@ -265,8 +264,8 @@ class AppleOAuthTest extends ApiTestCase
             'invitation' => ['accepted', 'nouveau'],
         ], $this->bandOf((string) $invitation->id));
         $this->assertEqualsCanonicalizing([
-            MercureTopic::userNotifications((string) $admin->id),
-            MercureTopic::userNotifications((string) $newMember->id),
+            '/users/' . $admin->id . '/notifications',
+            '/users/' . $newMember->id . '/notifications',
         ], $this->changeSignalTopics());
     }
 

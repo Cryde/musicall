@@ -14,6 +14,7 @@ readonly class TaskActivityBuilder
     public function __construct(
         private UserProfilePictureUrlBuilder $profilePictureUrlBuilder,
         private BandSpaceMemberNames $memberNames,
+        private ActivityPayloadMask $payloadMask,
     ) {
     }
 
@@ -50,7 +51,7 @@ readonly class TaskActivityBuilder
         $dto->actorDisplayName = $this->memberNames->nameOf($entity->actor, $dto->bandSpaceId);
         $dto->actorProfilePictureUrl = $this->profilePictureUrlBuilder->build($entity->actor);
         $dto->type = $entity->type;
-        $dto->payload = ActivityPayloadMask::mask($entity->payload);
+        $dto->payload = $this->payloadMask->mask($entity->payload);
         $dto->creationDatetime = $entity->creationDatetime;
 
         return $dto;

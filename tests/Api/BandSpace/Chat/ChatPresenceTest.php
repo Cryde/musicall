@@ -8,7 +8,6 @@ use App\Entity\BandSpace\BandSpace;
 use App\Entity\User;
 use App\Entity\User\UserNotificationPreference;
 use App\Enum\BandSpace\MembershipStatus;
-use App\Mercure\MercureTopic;
 use App\Repository\Message\MessageThreadRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -54,7 +53,7 @@ class ChatPresenceTest extends ApiTestCase
         // An arrival: the others' open chats ask again now. Not to me, and no member in the tag.
         $this->assertCount(1, $hub->updates);
         $this->assertEqualsCanonicalizing(
-            [MercureTopic::userNotifications((string) $bassist->id), MercureTopic::userNotifications((string) $singer->id)],
+            ['/users/' . $bassist->id . '/notifications', '/users/' . $singer->id . '/notifications'],
             $hub->updates[0]->getTopics(),
         );
         $this->assertTrue($hub->updates[0]->isPrivate());
@@ -139,7 +138,7 @@ class ChatPresenceTest extends ApiTestCase
         $this->assertSame('', $this->client->getResponse()->getContent());
         $this->assertFalse($this->isOnline($space, $me));
         $this->assertCount(1, $hub->updates);
-        $this->assertContains(MercureTopic::userNotifications((string) $bassist->id), $hub->updates[0]->getTopics());
+        $this->assertContains('/users/' . $bassist->id . '/notifications', $hub->updates[0]->getTopics());
     }
 
     public function test_leaving_when_not_here_says_nothing(): void

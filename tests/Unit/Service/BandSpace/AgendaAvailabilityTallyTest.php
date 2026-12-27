@@ -30,7 +30,7 @@ class AgendaAvailabilityTallyTest extends TestCase
             $this->absence('away-another-day', '2026-10-11', '2026-10-20'),
         ];
 
-        $resolved = AgendaAvailabilityTally::resolve(
+        $resolved = new AgendaAvailabilityTally()->resolve(
             ['answered-yes', 'absent-but-yes', 'answered-no', 'absent', 'away-another-day', 'silent'],
             $answers,
             $absences,
@@ -45,12 +45,12 @@ class AgendaAvailabilityTallyTest extends TestCase
             'away-another-day' => null,
             'silent' => null,
         ], $resolved);
-        $this->assertSame(['yes' => 2, 'no' => 1, 'absent' => 1, 'pending' => 2], AgendaAvailabilityTally::totals($resolved));
+        $this->assertSame(['yes' => 2, 'no' => 1, 'absent' => 1, 'pending' => 2], new AgendaAvailabilityTally()->totals($resolved));
     }
 
     public function test_nobody_in_the_band_counts_nothing(): void
     {
-        $this->assertSame(['yes' => 0, 'no' => 0, 'absent' => 0, 'pending' => 0], AgendaAvailabilityTally::totals([]));
+        $this->assertSame(['yes' => 0, 'no' => 0, 'absent' => 0, 'pending' => 0], new AgendaAvailabilityTally()->totals([]));
     }
 
     private function membership(string $id): BandSpaceMembership

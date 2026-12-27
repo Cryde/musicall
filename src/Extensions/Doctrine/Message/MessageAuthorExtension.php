@@ -6,15 +6,19 @@ use ApiPlatform\Doctrine\Orm\Extension\QueryCollectionExtensionInterface;
 use ApiPlatform\Doctrine\Orm\Util\QueryNameGeneratorInterface;
 use ApiPlatform\Metadata\Operation;
 use App\Entity\Message\Message;
-use App\Repository\Message\MessageRepository;
+use App\Repository\Message\ConversationPageJoin;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * Loads what each bubble of a conversation page shows with the page, see
- * MessageRepository::joinConversationPage().
+ * Loads what each bubble of a conversation page shows with the page, see ConversationPageJoin.
  */
 class MessageAuthorExtension implements QueryCollectionExtensionInterface
 {
+    public function __construct(
+        private readonly ConversationPageJoin $conversationPageJoin,
+    ) {
+    }
+
     public function applyToCollection(
         QueryBuilder $queryBuilder,
         QueryNameGeneratorInterface $queryNameGenerator,
@@ -26,6 +30,6 @@ class MessageAuthorExtension implements QueryCollectionExtensionInterface
             return;
         }
 
-        MessageRepository::joinConversationPage($queryBuilder, $queryBuilder->getRootAliases()[0]);
+        $this->conversationPageJoin->join($queryBuilder, $queryBuilder->getRootAliases()[0]);
     }
 }

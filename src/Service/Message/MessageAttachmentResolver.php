@@ -34,6 +34,7 @@ readonly class MessageAttachmentResolver
         private ChatAgendaCardBuilder $agendaCardBuilder,
         private BandSpaceFileRepository $bandSpaceFileRepository,
         private ChatTaskCardBuilder $taskCardBuilder,
+        private CalendarDay $calendarDay,
     ) {
     }
 
@@ -96,7 +97,7 @@ readonly class MessageAttachmentResolver
                     'label' => $title ?? $row['label'],
                     'is_available' => $title !== null || isset($existingByType[$type][$targetId]),
                 ];
-                $agendaKey = ChatAgendaCardBuilder::key($targetId, $row['agendaOccurrenceDate']);
+                $agendaKey = $this->agendaCardBuilder->key($targetId, $row['agendaOccurrenceDate']);
                 if ($row['type'] === BandSpaceSearchResultType::Agenda && isset($agendaCards[$agendaKey])) {
                     $card['agenda'] = $agendaCards[$agendaKey];
                 }
@@ -245,7 +246,7 @@ readonly class MessageAttachmentResolver
     /**
      * The identifier a stored target is named by, the inverse of parseIdentifier().
      */
-    public static function identifierOf(BandSpaceSearchResultType $type, string $targetId, ?string $occurrenceDate): string
+    public function identifierOf(BandSpaceSearchResultType $type, string $targetId, ?string $occurrenceDate): string
     {
         return $type->value . '-' . $targetId . ($occurrenceDate !== null ? '@' . $occurrenceDate : '');
     }
@@ -296,7 +297,7 @@ readonly class MessageAttachmentResolver
         if ($type === null || !Uuid::isValid($parts[1])) {
             return null;
         }
-        if ($date !== null && ($type !== BandSpaceSearchResultType::Agenda || !CalendarDay::parse($date) instanceof DateTimeImmutable)) {
+        if ($date !== null && ($type !== BandSpaceSearchResultType::Agenda || !$this->calendarDay->parse($date) instanceof DateTimeImmutable)) {
             return null;
         }
 

@@ -30,6 +30,7 @@ readonly class BandSpaceChatMessageChangedListener
         #[Target('realtime')]
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -43,7 +44,7 @@ readonly class BandSpaceChatMessageChangedListener
 
         $topics = [];
         foreach ($this->threadMemberResolver->activeMembersOf($message->thread) as $member) {
-            $topics[] = MercureTopic::userNotifications((string) $member->id);
+            $topics[] = $this->mercureTopic->userNotifications((string) $member->id);
         }
 
         if ($topics === []) {

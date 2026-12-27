@@ -18,8 +18,10 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class ServiceMediaRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ServiceStatusCondition $status,
+    ) {
         parent::__construct($registry, ServiceMedia::class);
     }
 
@@ -56,7 +58,7 @@ class ServiceMediaRepository extends ServiceEntityRepository
             ->innerJoin('media.service', 'service')
             ->where('service.user = :owner')
             ->andWhere('service.kind = :kind')
-            ->andWhere(ServiceRepository::published('service'))
+            ->andWhere($this->status->published('service'))
             ->setParameter('owner', $owner)
             ->setParameter('kind', $kind)
             ->orderBy('media.creationDatetime', 'DESC')

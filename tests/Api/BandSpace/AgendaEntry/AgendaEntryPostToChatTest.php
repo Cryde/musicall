@@ -10,7 +10,6 @@ use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
-use App\Mercure\MercureTopic;
 use App\Messenger\SendPushNotification;
 use App\Repository\BandSpace\AgendaEntryRepository;
 use App\Repository\Message\MessageAttachmentRepository;
@@ -396,7 +395,7 @@ class AgendaEntryPostToChatTest extends ApiTestCase
      */
     private function sortedTopicsOf(User ...$users): array
     {
-        $topics = array_map(static fn (User $user): string => MercureTopic::userNotifications((string) $user->id), $users);
+        $topics = array_map(static fn (User $user): string => '/users/' . $user->id . '/notifications', $users);
         sort($topics);
 
         return $topics;

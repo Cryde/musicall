@@ -29,6 +29,7 @@ readonly class TechRiderPdfExportProvider implements ProviderInterface
         private Security $security,
         #[Target('tech_rider_pdf')]
         private RateLimiterFactoryInterface $pdfLimiter,
+        private ContentDisposition $contentDisposition,
     ) {
     }
 
@@ -55,7 +56,7 @@ readonly class TechRiderPdfExportProvider implements ProviderInterface
 
         $response = new Response($this->pdfRenderer->render($techRider));
         $response->headers->set('Content-Type', 'application/pdf');
-        $response->headers->set('Content-Disposition', ContentDisposition::attachment($techRider->name . '.pdf'));
+        $response->headers->set('Content-Disposition', $this->contentDisposition->attachment($techRider->name . '.pdf'));
 
         return $response;
     }

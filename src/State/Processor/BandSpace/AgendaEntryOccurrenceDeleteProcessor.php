@@ -47,6 +47,7 @@ readonly class AgendaEntryOccurrenceDeleteProcessor implements ProcessorInterfac
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
         private RequestStack $requestStack,
+        private CalendarDay $calendarDay,
     ) {
     }
 
@@ -139,7 +140,7 @@ readonly class AgendaEntryOccurrenceDeleteProcessor implements ProcessorInterfac
      */
     private function parseDate(string $raw): DateTimeImmutable
     {
-        $parsed = CalendarDay::parse($raw);
+        $parsed = $this->calendarDay->parse($raw);
         if (!$parsed instanceof DateTimeImmutable) {
             throw new BadRequestHttpException('band_space.agenda.occurrence_date_invalid');
         }

@@ -7,6 +7,7 @@ namespace App\Tests\Integration\Notification\Push;
 use App\Enum\Notification\NotificationType;
 use App\Event\MessagePostedEvent;
 use App\EventSubscriber\MessagePostedListener;
+use App\Mercure\MercureTopic;
 use App\Messenger\SendPushNotification;
 use App\Service\BandSpace\BandSpaceMemberNames;
 use App\Service\BandSpace\ChatMentionResolver;
@@ -47,6 +48,7 @@ class PushRecipientLocaleTest extends KernelTestCase
             new NullLogger(),
             $this->builder($translator),
             self::getContainer()->get(PushQueue::class),
+            new MercureTopic(),
         );
         $creator->createForRecipients([$french, $english, $alsoFrench], NotificationType::TaskComment, [
             'band_space_id' => 'b1',
@@ -93,6 +95,7 @@ class PushRecipientLocaleTest extends KernelTestCase
             $this->builder($translator),
             self::getContainer()->get(PushQueue::class),
             self::getContainer()->get(UserNotificationPreferenceChecker::class),
+            new MercureTopic(),
         );
         $listener(new MessagePostedEvent($message));
 

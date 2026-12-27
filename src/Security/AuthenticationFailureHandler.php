@@ -21,6 +21,7 @@ readonly class AuthenticationFailureHandler
         private EmailConfirmationCookie $emailConfirmationCookie,
         private RequestLocaleResolver $localeResolver,
         private TranslatorInterface $translator,
+        private NativeSurface $nativeSurface,
     ) {
     }
 
@@ -49,7 +50,7 @@ readonly class AuthenticationFailureHandler
                 'email' => $user instanceof User ? $user->email : null,
             ], Response::HTTP_UNAUTHORIZED);
             // Their password was right, so confirming the email from this browser may log them in (#1616).
-            if ($user instanceof User && !NativeSurface::covers($event->getRequest())) {
+            if ($user instanceof User && !$this->nativeSurface->covers($event->getRequest())) {
                 $response->headers->setCookie($this->emailConfirmationCookie->createFor($user));
             }
 

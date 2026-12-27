@@ -22,12 +22,12 @@ namespace App\Http;
  * check for a new redirect. Written once, in a class of its own, it can also be tested as the matched
  * pair of the frontend rule, which is what keeps the two from drifting apart again.
  */
-final class ReturnUrl
+readonly class ReturnUrl
 {
     /** The schemes a redirect may use. Anything else is somebody else's application. */
     private const array ALLOWED_SCHEMES = ['http', 'https'];
 
-    public static function isSafe(string $url, string $frontendUrl): bool
+    public function isSafe(string $url, string $frontendUrl): bool
     {
         // Refused rather than stripped and re-checked, so the string that is checked is the string that
         // gets used. No legitimate return_url carries one of these.
@@ -55,9 +55,9 @@ final class ReturnUrl
     }
 
     /** The relative half alone: the only form the SPA's login page follows, so the only one worth handing it. */
-    public static function isSafePath(string $url): bool
+    public function isSafePath(string $url): bool
     {
         // With no frontend host to match, no absolute URL can pass.
-        return self::isSafe($url, '');
+        return $this->isSafe($url, '');
     }
 }

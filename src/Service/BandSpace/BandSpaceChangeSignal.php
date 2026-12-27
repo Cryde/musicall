@@ -35,6 +35,7 @@ class BandSpaceChangeSignal implements ResetInterface
         #[Target('realtime')]
         private readonly LoggerInterface $logger,
         private readonly BandSpaceMembershipRepository $membershipRepository,
+        private readonly MercureTopic $mercureTopic,
     ) {
     }
 
@@ -72,7 +73,7 @@ class BandSpaceChangeSignal implements ResetInterface
         foreach ($pending as $change) {
             try {
                 $topics = array_map(
-                    MercureTopic::userNotifications(...),
+                    $this->mercureTopic->userNotifications(...),
                     $this->membershipRepository->findActiveUserIdsByBandSpaceId($change['band_space_id']),
                 );
                 if ($topics === []) {

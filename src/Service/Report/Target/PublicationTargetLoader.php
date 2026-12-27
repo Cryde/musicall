@@ -7,12 +7,15 @@ use App\Entity\User;
 use App\Enum\Report\ReportTargetType;
 use App\Repository\PublicationRepository;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** An online publication; a video « découverte » goes online without moderation. */
 readonly class PublicationTargetLoader implements ReportTargetLoaderInterface
 {
-    public function __construct(private PublicationRepository $publicationRepository)
-    {
+    public function __construct(
+        private PublicationRepository $publicationRepository,
+        private ReportTargetText $targetText,
+    ) {
     }
 
     public function type(): ReportTargetType
@@ -34,7 +37,7 @@ readonly class PublicationTargetLoader implements ReportTargetLoaderInterface
 
         return new ReportTarget(
             $publication->author,
-            ReportTarget::text($publication->title, (string) $publication->shortDescription),
+            $this->targetText->of($publication->title, (string) $publication->shortDescription),
             ['publication_slug' => $publication->slug, 'publication_title' => $publication->title, 'is_course' => $publication->subCategory->getIsCourse()],
         );
     }

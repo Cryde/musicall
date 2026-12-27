@@ -42,11 +42,16 @@ final readonly class BlindNativeSurfaceToCookiesListener
      */
     public const int PRIORITY = 300;
 
+    public function __construct(
+        private NativeSurface $nativeSurface,
+    ) {
+    }
+
     public function __invoke(RequestEvent $event): void
     {
         $request = $event->getRequest();
 
-        if (!NativeSurface::covers($request)) {
+        if (!$this->nativeSurface->covers($request)) {
             return;
         }
 

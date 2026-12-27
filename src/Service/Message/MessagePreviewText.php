@@ -33,7 +33,7 @@ readonly class MessagePreviewText
         return $this->plainTextExtractor->extractOneLine($text);
     }
 
-    public static function shorten(string $text, int $maxLength): string
+    public function shorten(string $text, int $maxLength): string
     {
         return mb_strlen($text) > $maxLength ? mb_substr($text, 0, $maxLength - 1) . '…' : $text;
     }

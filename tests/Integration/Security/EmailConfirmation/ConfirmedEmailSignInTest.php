@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Security\EmailConfirmation;
 
 use App\Entity\User;
+use App\Http\QueuedCookies;
 use App\Security\EmailConfirmation\ConfirmedEmailSignIn;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Security\SuspensionChecker;
@@ -38,6 +39,7 @@ class ConfirmedEmailSignInTest extends KernelTestCase
             new UserChecker(new SuspensionChecker()),
             new AuthenticationSuccessHandler($jwtManager, new EventDispatcher()),
             new Logger('test', [$logs]),
+            new QueuedCookies(),
         );
         $signIn->signIn($user, $request);
 

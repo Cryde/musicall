@@ -10,7 +10,6 @@ use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Enum\BandSpace\Role;
 use App\Enum\BandSpace\TaskStatus;
-use App\Mercure\MercureTopic;
 use App\Repository\BandSpace\TaskCategoryRepository;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -70,11 +69,11 @@ class BandSpaceChangeSignalTest extends ApiTestCase
         $this->assertCount(1, $signals);
         // The author too, so their other devices follow.
         $this->assertEqualsCanonicalizing(
-            [MercureTopic::userNotifications((string) $admin->id), MercureTopic::userNotifications((string) $member->id)],
+            ['/users/' . $admin->id . '/notifications', '/users/' . $member->id . '/notifications'],
             $signals[0]->getTopics(),
         );
         foreach ([$left, $kicked, $elsewhere] as $excluded) {
-            $this->assertNotContains(MercureTopic::userNotifications((string) $excluded->id), $hub->publishedTopics());
+            $this->assertNotContains('/users/' . $excluded->id . '/notifications', $hub->publishedTopics());
         }
         $this->assertTrue($signals[0]->isPrivate());
         $this->assertSame($this->tag($space, $module), $signals[0]->getData());

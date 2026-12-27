@@ -8,6 +8,7 @@ use App\Enum\Report\ReportTargetType;
 use App\Repository\Message\MessageRepository;
 use App\Service\Access\ThreadAccess;
 use App\Service\Report\ReportTarget;
+use App\Service\Report\ReportTargetText;
 
 /** A direct message, reportable only by a participant of its conversation. */
 readonly class MessageTargetLoader implements ReportTargetLoaderInterface
@@ -15,6 +16,7 @@ readonly class MessageTargetLoader implements ReportTargetLoaderInterface
     public function __construct(
         private MessageRepository $messageRepository,
         private ThreadAccess $threadAccess,
+        private ReportTargetText $targetText,
     ) {
     }
 
@@ -48,6 +50,6 @@ readonly class MessageTargetLoader implements ReportTargetLoaderInterface
 
     private function snapshot(Message $message): ReportTarget
     {
-        return new ReportTarget($message->author, ReportTarget::text($message->content), ['thread_id' => (string) $message->thread->id]);
+        return new ReportTarget($message->author, $this->targetText->of($message->content), ['thread_id' => (string) $message->thread->id]);
     }
 }

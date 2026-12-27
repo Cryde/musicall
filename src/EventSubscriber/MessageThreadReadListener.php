@@ -28,6 +28,7 @@ readonly class MessageThreadReadListener
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
         private ReadReceiptPolicy $readReceiptPolicy,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -41,7 +42,7 @@ readonly class MessageThreadReadListener
                 if ((string) $participant->id !== $readerId
                     && $this->readReceiptPolicy->appliesBetween($event->reader, $participant)
                 ) {
-                    $topics[] = MercureTopic::userNotifications((string) $participant->id);
+                    $topics[] = $this->mercureTopic->userNotifications((string) $participant->id);
                 }
             }
 

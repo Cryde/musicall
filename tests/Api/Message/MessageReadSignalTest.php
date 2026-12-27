@@ -8,7 +8,6 @@ use App\Entity\Message\MessageThread;
 use App\Entity\Message\MessageThreadMeta;
 use App\Entity\User;
 use App\Entity\User\UserNotificationPreference;
-use App\Mercure\MercureTopic;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\RecordingHub;
@@ -54,7 +53,7 @@ class MessageReadSignalTest extends ApiTestCase
         $this->assertNotNull($stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertCount(1, $hub->updates);
-        $this->assertSame([MercureTopic::userNotifications((string) $writer->id)], $hub->updates[0]->getTopics());
+        $this->assertSame(['/users/' . $writer->id . '/notifications'], $hub->updates[0]->getTopics());
         $this->assertTrue($hub->updates[0]->isPrivate());
         // A tag: no reader, no position. Their tab re-reads the page through the API.
         $this->assertSame('{"type":"message_read","thread_id":"' . $thread->id . '"}', $hub->updates[0]->getData());

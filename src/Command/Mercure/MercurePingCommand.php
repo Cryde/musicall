@@ -32,6 +32,7 @@ class MercurePingCommand extends Command
     public function __construct(
         private readonly HubInterface $hub,
         private readonly UserRepository $userRepository,
+        private readonly MercureTopic $mercureTopic,
     ) {
         parent::__construct();
     }
@@ -52,7 +53,7 @@ class MercurePingCommand extends Command
             return Command::FAILURE;
         }
 
-        $topic = MercureTopic::userNotifications($user->id);
+        $topic = $this->mercureTopic->userNotifications($user->id);
 
         // Private, and that is the whole point: the hub only checks a subscriber's topic selectors
         // for private updates, so a public one on this topic would reach anybody holding any valid

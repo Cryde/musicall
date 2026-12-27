@@ -7,7 +7,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 /**
  * The text fields of a patch list or backline row: each one optional, but text, and within its length.
  */
-final class TechRiderRowTextFields
+readonly class TechRiderRowTextFields
 {
     public const string NOT_TEXT_MESSAGE = 'band_space.tech_rider.row.field_not_text';
     public const string TOO_LONG_MESSAGE = 'band_space.tech_rider.row.field_too_long';
@@ -16,7 +16,7 @@ final class TechRiderRowTextFields
      * @param array<mixed>       $row
      * @param array<string, int> $limits each text field's length, in characters
      */
-    public static function validate(ExecutionContextInterface $context, array $row, string $rowPath, array $limits, string $code): void
+    public function validate(ExecutionContextInterface $context, array $row, string $rowPath, array $limits, string $code): void
     {
         foreach ($limits as $field => $limit) {
             $value = $row[$field] ?? null;

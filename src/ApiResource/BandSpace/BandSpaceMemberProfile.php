@@ -5,7 +5,6 @@ namespace App\ApiResource\BandSpace;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\OpenApi\Model\Operation;
-use App\Service\User\DisplayNameRules;
 use App\State\Processor\BandSpace\BandSpaceMemberProfileUpdateProcessor;
 use App\Validator\User\DisplayName;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -43,13 +42,10 @@ class BandSpaceMemberProfile
      * Capped at the column length. Normalized on the way in: blank is not "no name", it is the
      * fallback, so it becomes null and "nothing chosen" has one representation.
      */
+    // Normalized by DisplayNameDenormalizer.
     #[Assert\Length(max: 60, maxMessage: 'band_space.member.stage_name_too_long')]
     #[DisplayName(owner: DisplayName::OWNER_MEMBERSHIP)]
-    public ?string $stageName = null {
-        set(?string $value) {
-            $this->stageName = DisplayNameRules::normalize($value);
-        }
-    }
+    public ?string $stageName = null;
 
     /**
      * Six is well past a real line-up entry and stops a rider line growing without limit. The ids

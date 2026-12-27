@@ -7,13 +7,13 @@ namespace App\Http;
  * `assets/js/utils/mobileApp.js`. A Mac counts as Apple because iPadOS asks for the desktop site with a Mac user
  * agent, and only the browser's touch points, which the server never sees, tell the two apart.
  */
-final class MobileAppStore
+readonly class MobileAppStore
 {
     public const string PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.musicall.app';
     public const string APP_STORE_URL = 'https://apps.apple.com/fr/app/musicall-musiciens-groupes/id6828999540';
 
     /** The store for this user agent, or null when it is neither an Apple device nor an Android one. */
-    public static function urlFor(string $userAgent): ?string
+    public function urlFor(string $userAgent): ?string
     {
         if (preg_match('/iPhone|iPad|iPod|Macintosh/', $userAgent) === 1) {
             return self::APP_STORE_URL;

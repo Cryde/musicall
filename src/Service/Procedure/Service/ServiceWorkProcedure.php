@@ -12,7 +12,7 @@ use App\Service\File\StoredFileRemover;
 use App\Service\Message\ChatMediaPreparer;
 use App\Service\Musician\MediaMetadataFetcher;
 use App\Service\Service\PositionOrder;
-use App\Service\Service\ServiceWriter;
+use App\Service\Text\OptionalText;
 use App\Validator\Service\ServiceMediaUrlChecker;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\File;
@@ -26,6 +26,8 @@ readonly class ServiceWorkProcedure
         private MediaMetadataFetcher $metadataFetcher,
         private ChatMediaPreparer $mediaPreparer,
         private StoredFileRemover $storedFileRemover,
+        private PositionOrder $positionOrder,
+        private OptionalText $optionalText,
     ) {
     }
 
@@ -60,7 +62,7 @@ readonly class ServiceWorkProcedure
     /** @param list<string> $ids */
     public function reorder(Service $service, array $ids): void
     {
-        PositionOrder::apply($service->works->toArray(), $ids);
+        $this->positionOrder->apply($service->works->toArray(), $ids);
         $this->entityManager->flush();
     }
 
@@ -104,17 +106,17 @@ readonly class ServiceWorkProcedure
     /** @param list<string> $ids */
     public function reorderImages(ServiceWork $work, array $ids): void
     {
-        PositionOrder::apply($work->images->toArray(), $ids);
+        $this->positionOrder->apply($work->images->toArray(), $ids);
         $this->entityManager->flush();
     }
 
     private function write(ServiceWork $work, MyServiceWork $input): void
     {
         $work->title = trim($input->title);
-        $work->credit = ServiceWriter::blankToNull($input->credit);
+        $work->credit = $this->optionalText->trimToNull($input->credit);
         $work->year = $input->year;
-        $work->linkUrl = ServiceWriter::blankToNull($input->linkUrl);
-        $this->writeMedia($work, ServiceWriter::blankToNull($input->mediaUrl));
+        $work->linkUrl = $this->optionalText->trimToNull($input->linkUrl);
+        $this->writeMedia($work, $this->optionalText->trimToNull($input->mediaUrl));
     }
 
     /**

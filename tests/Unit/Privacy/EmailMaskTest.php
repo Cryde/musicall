@@ -11,7 +11,7 @@ class EmailMaskTest extends TestCase
     #[DataProvider('provideAddresses')]
     public function test_it_masks(string $email, string $expected): void
     {
-        self::assertSame($expected, EmailMask::mask($email));
+        self::assertSame($expected, new EmailMask()->mask($email));
     }
 
     /**
@@ -35,8 +35,8 @@ class EmailMaskTest extends TestCase
     public function test_the_mask_length_does_not_follow_the_local_part_length(): void
     {
         self::assertSame(
-            EmailMask::mask('j@musicall.fr'),
-            EmailMask::mask('jeremy.tonneau@musicall.fr'),
+            new EmailMask()->mask('j@musicall.fr'),
+            new EmailMask()->mask('jeremy.tonneau@musicall.fr'),
         );
     }
 }

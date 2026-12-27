@@ -16,15 +16,15 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
  * name and derives an ASCII fallback; modern browsers still receive the real
  * name through the RFC 5987 filename* parameter.
  */
-final class ContentDisposition
+readonly class ContentDisposition
 {
-    public static function attachment(string $filename): string
+    public function attachment(string $filename): string
     {
         return self::make(HeaderUtils::DISPOSITION_ATTACHMENT, $filename);
     }
 
     /** For an image the page shows rather than downloads, a chat image (#973). */
-    public static function inline(string $filename): string
+    public function inline(string $filename): string
     {
         return self::make(HeaderUtils::DISPOSITION_INLINE, $filename);
     }

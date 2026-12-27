@@ -52,6 +52,7 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
         private RateLimiterFactoryInterface $feedAccessLimiter,
         #[Target('band_space_agenda_feed_miss')]
         private RateLimiterFactoryInterface $feedMissLimiter,
+        private RateLimitedAccess $rateLimitedAccess,
     ) {
     }
 
@@ -147,6 +148,6 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
      */
     private function consume(RateLimiterFactoryInterface $limiterFactory, string $key): void
     {
-        RateLimitedAccess::consume($limiterFactory, $key, 'band_space.agenda.feed.too_many_requests');
+        $this->rateLimitedAccess->consume($limiterFactory, $key, 'band_space.agenda.feed.too_many_requests');
     }
 }

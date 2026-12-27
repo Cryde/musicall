@@ -9,7 +9,7 @@ use App\Entity\Message\MessageThread;
 use App\Entity\Message\MessageThreadMeta;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
-use App\Repository\User\Relation\UserBlockRepository;
+use App\Repository\User\Relation\UserBlockCondition;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
@@ -20,8 +20,11 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class MessageRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ConversationPageJoin $conversationPageJoin,
+        private readonly UserBlockCondition $blocks,
+    ) {
         parent::__construct($registry, Message::class);
     }
 
@@ -133,32 +136,9 @@ class MessageRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /**
-     * What a bubble of a conversation shows besides the message, joined rather than left lazy, which
-     * would be queries per row: its author and their profile (#1118), and the message it answers with
-     * that one's author (#1380). Shared with MessageAuthorExtension, which builds the paginated list.
-     * The `conversation_*` aliases are fixed, so it is applied once per query.
-     */
-    public static function joinConversationPage(QueryBuilder $queryBuilder, string $messageAlias): QueryBuilder
-    {
-        return $queryBuilder
-            ->innerJoin($messageAlias . '.author', 'conversation_author')
-            ->innerJoin('conversation_author.profile', 'conversation_author_profile')
-            ->leftJoin($messageAlias . '.replyTo', 'conversation_answered')
-            ->leftJoin('conversation_answered.author', 'conversation_answered_author')
-            ->leftJoin('conversation_answered_author.profile', 'conversation_answered_author_profile')
-            ->addSelect(
-                'conversation_author',
-                'conversation_author_profile',
-                'conversation_answered',
-                'conversation_answered_author',
-                'conversation_answered_author_profile',
-            );
-    }
-
     private function conversationPage(MessageThread $thread): QueryBuilder
     {
-        return self::joinConversationPage($this->createQueryBuilder('message'), 'message')
+        return $this->conversationPageJoin->join($this->createQueryBuilder('message'), 'message')
             ->where('message.thread = :thread')
             ->setParameter('thread', $thread);
     }
@@ -382,7 +362,7 @@ class MessageRepository extends ServiceEntityRepository
             ->andWhere('(meta.lastReadDatetime IS NULL OR message.creationDatetime > meta.lastReadDatetime)')
             ->andWhere($this->channelMembershipRule())
             // Whatever the inbox hides must not keep the badge above it lit (#1117).
-            ->andWhere(UserBlockRepository::threadNotHiddenBy('thread', 'user'))
+            ->andWhere($this->blocks->threadNotHiddenBy('thread', 'user'))
             ->setParameter('user', $user)
             ->setParameter('active', MembershipStatus::Active)
             ->getQuery()

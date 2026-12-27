@@ -72,7 +72,7 @@ class TechRiderStagePlotArtworkTest extends TestCase
         $path = $this->artwork()->inkFile(TechRiderStagePlotIcon::DrumKit, '#16A34A');
 
         self::assertSame($this->cacheDir . '/stage_plot_ink/drum_kit-ink-16a34a.png', $path);
-        self::assertSame('drum_kit-ink-16a34a.png', TechRiderStagePlotArtwork::inkFileName(TechRiderStagePlotIcon::DrumKit, '#16A34A'));
+        self::assertSame('drum_kit-ink-16a34a.png', $this->artwork()->inkFileName(TechRiderStagePlotIcon::DrumKit, '#16A34A'));
     }
 
     /** Written once: every later render reuses the file rather than tinting the mask again. */
@@ -162,7 +162,7 @@ class TechRiderStagePlotArtworkTest extends TestCase
 
         self::assertSame($this->workspace . '/riser-240x120.png', $path);
         self::assertDirectoryDoesNotExist($this->cacheDir);
-        self::assertSame('riser-121x121.png', TechRiderStagePlotArtwork::resizedFileName(TechRiderStagePlotIcon::Riser, 1.2096, 1.2096));
+        self::assertSame('riser-121x121.png', $this->artwork()->resizedFileName(TechRiderStagePlotIcon::Riser, 1.2096, 1.2096));
     }
 
     /**

@@ -55,9 +55,9 @@ class HomeController extends AbstractController
      * both. A 302, since the answer depends on who asks.
      */
     #[Route('/app', name: 'mobile_app_redirect')]
-    public function mobileAppRedirect(Request $request): RedirectResponse
+    public function mobileAppRedirect(Request $request, MobileAppStore $mobileAppStore): RedirectResponse
     {
-        $url = MobileAppStore::urlFor((string) $request->headers->get('User-Agent'))
+        $url = $mobileAppStore->urlFor((string) $request->headers->get('User-Agent'))
             ?? $this->generateUrl('app_homepage', [], UrlGeneratorInterface::ABSOLUTE_URL);
 
         return $this->redirect($url);

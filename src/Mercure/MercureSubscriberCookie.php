@@ -27,6 +27,7 @@ readonly class MercureSubscriberCookie
         private Authorization $authorization,
         #[Target('realtime')]
         private LoggerInterface $logger,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -46,7 +47,7 @@ readonly class MercureSubscriberCookie
     {
         try {
             $response->headers->setCookie(
-                $this->authorization->createCookie($request, [MercureTopic::userNotifications($user->id)])
+                $this->authorization->createCookie($request, [$this->mercureTopic->userNotifications($user->id)])
             );
         } catch (\Throwable $throwable) {
             $this->logger->error('Could not issue a Mercure subscriber cookie, realtime will fall back to polling', [

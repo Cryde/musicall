@@ -10,7 +10,6 @@ use App\Enum\Report\ReportOutcome;
 use App\Event\ReportsResolvedEvent;
 use App\Repository\Report\ReportRepository;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -58,7 +57,7 @@ readonly class ReportResolutionProcedure
         if (!$author instanceof User) {
             throw new UnprocessableEntityHttpException('Ce contenu n\'a pas d\'auteur à suspendre');
         }
-        self::assertSuspendable($author, $moderator);
+        $this->accountSuspension->assertSuspendable($author, $moderator);
 
         $resolved = $this->entityManager->wrapInTransaction(function () use ($report, $reason, $moderator, $author): array {
             if (!$author->isSuspended()) {
@@ -83,13 +82,5 @@ readonly class ReportResolutionProcedure
         $this->reportRepository->resolve($pending, $moderator, $outcome);
 
         return $pending;
-    }
-
-    /** No moderator suspends themselves or another administrator. */
-    public static function assertSuspendable(User $account, User $moderator): void
-    {
-        if ($account->id === $moderator->id || in_array('ROLE_ADMIN', $account->getRoles(), true)) {
-            throw new AccessDeniedHttpException('Un administrateur ne peut pas être suspendu');
-        }
     }
 }

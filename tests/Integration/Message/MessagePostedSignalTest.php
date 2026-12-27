@@ -9,7 +9,6 @@ use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Event\MessageSentEvent;
-use App\Mercure\MercureTopic;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\Procedure\Message\MessageSenderProcedure;
@@ -44,9 +43,9 @@ class MessagePostedSignalTest extends KernelTestCase
         // The sender too: a send from the laptop has to update the same person's phone.
         self::assertSame(
             [
-                MercureTopic::userNotifications((string) $sender->id),
-                MercureTopic::userNotifications((string) $first->id),
-                MercureTopic::userNotifications((string) $second->id),
+                '/users/' . $sender->id . '/notifications',
+                '/users/' . $first->id . '/notifications',
+                '/users/' . $second->id . '/notifications',
             ],
             $hub->publishedTopics()
         );
@@ -82,7 +81,7 @@ class MessagePostedSignalTest extends KernelTestCase
 
         self::assertCount(1, $hub->updates);
         self::assertContains(
-            MercureTopic::userNotifications((string) $recipient->id),
+            '/users/' . $recipient->id . '/notifications',
             $hub->publishedTopics()
         );
     }
@@ -100,7 +99,7 @@ class MessagePostedSignalTest extends KernelTestCase
         self::getContainer()->get(MessageSenderProcedure::class)->process($sender, $recipient, 'hello');
 
         self::assertContains(
-            MercureTopic::userNotifications((string) $recipient->id),
+            '/users/' . $recipient->id . '/notifications',
             $hub->publishedTopics()
         );
     }
@@ -150,7 +149,7 @@ class MessagePostedSignalTest extends KernelTestCase
         }
 
         self::assertContains(
-            MercureTopic::userNotifications((string) $recipient->id),
+            '/users/' . $recipient->id . '/notifications',
             $hub->publishedTopics(),
             'The live signal must be published before anything that can fail'
         );
@@ -170,14 +169,14 @@ class MessagePostedSignalTest extends KernelTestCase
 
         // The two absences by name first, so a leak is reported as "the kicked member" rather than as
         // one uuid missing from a diff of three.
-        self::assertNotContains(MercureTopic::userNotifications((string) $kicked->id), $hub->publishedTopics());
-        self::assertNotContains(MercureTopic::userNotifications((string) $stranger->id), $hub->publishedTopics());
+        self::assertNotContains('/users/' . $kicked->id . '/notifications', $hub->publishedTopics());
+        self::assertNotContains('/users/' . $stranger->id . '/notifications', $hub->publishedTopics());
         // Then the exact list, which is what catches somebody nobody thought to name.
         self::assertSame(
             [
-                MercureTopic::userNotifications((string) $sender->id),
-                MercureTopic::userNotifications((string) $others[0]->id),
-                MercureTopic::userNotifications((string) $others[1]->id),
+                '/users/' . $sender->id . '/notifications',
+                '/users/' . $others[0]->id . '/notifications',
+                '/users/' . $others[1]->id . '/notifications',
             ],
             $hub->publishedTopics()
         );
@@ -210,7 +209,7 @@ class MessagePostedSignalTest extends KernelTestCase
         $procedure = self::getContainer()->get(MessageSenderProcedure::class);
 
         $procedure->processByThread($channel, $sender, 'on répète mardi');
-        self::assertContains(MercureTopic::userNotifications((string) $leaver->id), $hub->publishedTopics());
+        self::assertContains('/users/' . $leaver->id . '/notifications', $hub->publishedTopics());
 
         $membership = self::getContainer()->get(BandSpaceMembershipRepository::class)
             ->findOneBy(['bandSpace' => $channel->bandSpace, 'user' => $leaver->id]);
@@ -221,8 +220,8 @@ class MessagePostedSignalTest extends KernelTestCase
         $hub->updates = [];
         $procedure->processByThread($channel, $sender, 'finalement jeudi');
 
-        self::assertNotContains(MercureTopic::userNotifications((string) $leaver->id), $hub->publishedTopics());
-        self::assertContains(MercureTopic::userNotifications((string) $others[1]->id), $hub->publishedTopics());
+        self::assertNotContains('/users/' . $leaver->id . '/notifications', $hub->publishedTopics());
+        self::assertContains('/users/' . $others[1]->id . '/notifications', $hub->publishedTopics());
     }
 
     /**

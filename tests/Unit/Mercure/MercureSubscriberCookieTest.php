@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Mercure;
 
 use App\Entity\User;
 use App\Mercure\MercureSubscriberCookie;
+use App\Mercure\MercureTopic;
 use App\Tests\Double\RecordingHub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -40,7 +41,7 @@ class MercureSubscriberCookieTest extends TestCase
         $user->id = 'd1be73fc-b0c4-4530-a30a-d41f43e6ebea';
 
         $response = new Response();
-        (new MercureSubscriberCookie(new Authorization(new HubRegistry(new RecordingHub())), $logger))
+        (new MercureSubscriberCookie(new Authorization(new HubRegistry(new RecordingHub())), $logger, new MercureTopic()))
             ->attachTo($response, $user, Request::create('https://musicall.test/api/login_check'));
 
         // Not a cookie, and not an exception either: a login must not fail over this.

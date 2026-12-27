@@ -11,6 +11,7 @@ use App\Enum\BandSpace\AvailabilityAnswer;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\AgendaEntryAvailabilityRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
+use App\Service\BandSpace\AgendaDateRules;
 use App\Service\BandSpace\AgendaOccurrenceLocator;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\AgendaEntryAvailabilityBuilder;
@@ -34,6 +35,7 @@ readonly class AgendaEntryAvailabilityAnswerProcessor implements ProcessorInterf
         private AgendaEntryAvailabilityBuilder $availabilityBuilder,
         private BandSpaceChangeSignal $changeSignal,
         private Security $security,
+        private AgendaDateRules $dateRules,
     ) {
     }
 
@@ -50,7 +52,7 @@ readonly class AgendaEntryAvailabilityAnswerProcessor implements ProcessorInterf
         [$bandSpace, $membership] = $this->memberChecker->checkMemberForWrite((string) $uriVariables['bandSpaceId'], $user);
         [$entry, $occurrenceDate] = $this->occurrenceLocator->locate($bandSpace, (string) $uriVariables['entryId'], $data->occurrenceDate);
 
-        if (AgendaOccurrenceLocator::isPast($occurrenceDate)) {
+        if ($this->dateRules->isPast($occurrenceDate)) {
             throw new UnprocessableEntityHttpException('band_space.availability.date_past');
         }
 

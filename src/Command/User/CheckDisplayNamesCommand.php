@@ -32,6 +32,7 @@ class CheckDisplayNamesCommand extends Command
         private readonly UserRepository $userRepository,
         private readonly BandSpaceMembershipRepository $membershipRepository,
         private readonly EntityManagerInterface $entityManager,
+        private readonly DisplayNameRules $rules,
     ) {
         parent::__construct();
     }
@@ -91,12 +92,12 @@ class CheckDisplayNamesCommand extends Command
     /** Same rules as the DisplayName constraint, with the owner taken from the row rather than the session. */
     private function reasonToRefuse(string $name, User $owner): ?string
     {
-        $normalized = DisplayNameRules::normalize($name);
+        $normalized = $this->rules->normalize($name);
         if ($normalized === null) {
             return null;
         }
 
-        $violation = DisplayNameRules::violation($normalized);
+        $violation = $this->rules->violation($normalized);
         if ($violation !== null) {
             return $violation;
         }

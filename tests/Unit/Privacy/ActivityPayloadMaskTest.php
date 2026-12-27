@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Privacy;
 
 use App\Privacy\ActivityPayloadMask;
+use App\Privacy\EmailMask;
 use PHPUnit\Framework\TestCase;
 
 class ActivityPayloadMaskTest extends TestCase
@@ -11,7 +12,7 @@ class ActivityPayloadMaskTest extends TestCase
     {
         self::assertSame(
             ['email' => 'j***@gmail.com', 'label' => 'Studio'],
-            ActivityPayloadMask::mask(['email' => 'john.doe@gmail.com', 'label' => 'Studio']),
+            new ActivityPayloadMask(new EmailMask())->mask(['email' => 'john.doe@gmail.com', 'label' => 'Studio']),
         );
     }
 
@@ -20,7 +21,7 @@ class ActivityPayloadMaskTest extends TestCase
     {
         self::assertSame(
             ['invited_username' => 'johnny', 'invited_user_id' => null],
-            ActivityPayloadMask::mask([
+            new ActivityPayloadMask(new EmailMask())->mask([
                 'email' => 'john.doe@gmail.com',
                 'invited_username' => 'johnny',
                 'invited_user_id' => null,
@@ -30,12 +31,12 @@ class ActivityPayloadMaskTest extends TestCase
 
     public function test_a_payload_without_an_email_passes_through(): void
     {
-        self::assertSame(['label' => 'Studio'], ActivityPayloadMask::mask(['label' => 'Studio']));
+        self::assertSame(['label' => 'Studio'], new ActivityPayloadMask(new EmailMask())->mask(['label' => 'Studio']));
     }
 
     public function test_a_null_payload_stays_null(): void
     {
-        self::assertNull(ActivityPayloadMask::mask(null));
+        self::assertNull(new ActivityPayloadMask(new EmailMask())->mask(null));
     }
 
     /**
@@ -44,7 +45,7 @@ class ActivityPayloadMaskTest extends TestCase
      */
     public function test_a_non_string_email_is_left_untouched(): void
     {
-        self::assertSame(['email' => null], ActivityPayloadMask::mask(['email' => null]));
-        self::assertSame(['email' => ['a@b.com']], ActivityPayloadMask::mask(['email' => ['a@b.com']]));
+        self::assertSame(['email' => null], new ActivityPayloadMask(new EmailMask())->mask(['email' => null]));
+        self::assertSame(['email' => ['a@b.com']], new ActivityPayloadMask(new EmailMask())->mask(['email' => ['a@b.com']]));
     }
 }

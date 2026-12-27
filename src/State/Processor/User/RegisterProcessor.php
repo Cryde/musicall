@@ -11,8 +11,8 @@ use App\Entity\User\UserNotificationPreference;
 use App\Entity\User\UserProfile;
 use App\Enum\User\RegistrationMethod;
 use App\Event\UserRegisteredEvent;
-use App\EventListener\QueuedCookiesListener;
 use App\Exception\User\UserAlreadyLoggedException;
+use App\Http\QueuedCookies;
 use App\Http\RateLimitedAccess;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
 use App\Service\User\RegistrationCampaign;
@@ -58,6 +58,8 @@ readonly class RegisterProcessor implements ProcessorInterface
         private LocaleSwitcher $localeSwitcher,
         private RegistrationOriginRecorder $registrationOriginRecorder,
         private EmailConfirmationCookie $emailConfirmationCookie,
+        private RateLimitedAccess $rateLimitedAccess,
+        private QueuedCookies $queuedCookies,
     ) {
     }
 
@@ -75,9 +77,9 @@ readonly class RegisterProcessor implements ProcessorInterface
         $request = $this->requestStack->getCurrentRequest();
         $ip = $request?->getClientIp() ?? 'unknown';
         // Every attempt, valid or not, before validation can answer whether an email is taken.
-        RateLimitedAccess::consume($this->registrationAttemptLimiter, $ip);
+        $this->rateLimitedAccess->consume($this->registrationAttemptLimiter, $ip);
         $this->validator->validate($data, $operation->getValidationContext() ?? []);
-        RateLimitedAccess::consume($this->registrationLimiter, $ip);
+        $this->rateLimitedAccess->consume($this->registrationLimiter, $ip);
 
         $user = new User();
         $user->username = $data->username;
@@ -105,7 +107,7 @@ readonly class RegisterProcessor implements ProcessorInterface
         $this->entityManager->flush();
         $this->eventDispatcher->dispatch(new UserRegisteredEvent($user));
         if ($request instanceof Request) {
-            QueuedCookiesListener::queue($request, $this->emailConfirmationCookie->createFor($user));
+            $this->queuedCookies->queue($request, $this->emailConfirmationCookie->createFor($user));
         }
     }
 

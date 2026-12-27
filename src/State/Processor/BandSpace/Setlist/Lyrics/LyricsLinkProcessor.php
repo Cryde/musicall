@@ -71,7 +71,7 @@ readonly class LyricsLinkProcessor implements ProcessorInterface
             try {
                 $this->entityManager->flush();
             } catch (UniqueConstraintViolationException) {
-                throw LyricsSongLinker::songHasLyrics();
+                throw $this->songLinker->songHasLyrics();
             }
         }
 

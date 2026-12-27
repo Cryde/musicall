@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Security\Native;
 
 use App\Security\Native\BlindNativeSurfaceToCookiesListener;
+use App\Security\Native\NativeSurface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -20,7 +21,7 @@ class BlindNativeSurfaceToCookiesListenerTest extends TestCase
     {
         $request = $this->requestFor('/api/native/token/refresh');
 
-        (new BlindNativeSurfaceToCookiesListener())($this->eventFor($request));
+        (new BlindNativeSurfaceToCookiesListener(new NativeSurface()))($this->eventFor($request));
 
         $this->assertSame([], $request->cookies->all());
         $this->assertFalse($request->headers->has('cookie'));
@@ -34,7 +35,7 @@ class BlindNativeSurfaceToCookiesListenerTest extends TestCase
     {
         $request = $this->requestFor('/api/token/refresh');
 
-        (new BlindNativeSurfaceToCookiesListener())($this->eventFor($request));
+        (new BlindNativeSurfaceToCookiesListener(new NativeSurface()))($this->eventFor($request));
 
         $this->assertSame(['refresh_token' => 'a-refresh-token'], $request->cookies->all());
         $this->assertSame('refresh_token=a-refresh-token', $request->headers->get('cookie'));
@@ -49,7 +50,7 @@ class BlindNativeSurfaceToCookiesListenerTest extends TestCase
     {
         $request = $this->requestFor('/api/native/token/refresh', 'GET');
 
-        (new BlindNativeSurfaceToCookiesListener())($this->eventFor($request));
+        (new BlindNativeSurfaceToCookiesListener(new NativeSurface()))($this->eventFor($request));
 
         $this->assertSame([], $request->cookies->all());
     }
@@ -62,7 +63,7 @@ class BlindNativeSurfaceToCookiesListenerTest extends TestCase
     {
         $request = $this->requestFor('/api/native/login_check');
 
-        (new BlindNativeSurfaceToCookiesListener())(
+        (new BlindNativeSurfaceToCookiesListener(new NativeSurface()))(
             $this->eventFor($request, HttpKernelInterface::SUB_REQUEST)
         );
 

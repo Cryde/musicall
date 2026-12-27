@@ -52,6 +52,7 @@ final class AppleIdentityTokenAuthenticator extends AbstractAuthenticator
         private readonly NativeOAuthAttemptLimiter $attemptLimiter,
         #[Autowire(param: 'app.apple.native_client_id')]
         private readonly string $clientId,
+        private readonly AppleUserDataMapper $userDataMapper,
     ) {
     }
 
@@ -69,7 +70,7 @@ final class AppleIdentityTokenAuthenticator extends AbstractAuthenticator
             $identityToken = self::stringField($body, 'identity_token')
                 ?? throw new InvalidAppleIdentityTokenException('No identity_token');
             $claims = $this->verifier->verify($identityToken, $this->clientId);
-            $userData = AppleUserDataMapper::fromClaims($claims, self::stringField($body, 'given_name'), self::stringField($body, 'family_name'));
+            $userData = $this->userDataMapper->fromClaims($claims, self::stringField($body, 'given_name'), self::stringField($body, 'family_name'));
             $result = $this->oAuthUserService->findOrCreateUser($userData, SocialAccount::PROVIDER_APPLE, platformWithoutHeader: ClientPlatform::UnknownApp);
         } catch (InvalidAppleIdentityTokenException) {
             throw new CustomUserMessageAuthenticationException('invalid_id_token');

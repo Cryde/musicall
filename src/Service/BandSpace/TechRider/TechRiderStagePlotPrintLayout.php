@@ -63,6 +63,7 @@ readonly class TechRiderStagePlotPrintLayout
     public function __construct(
         private TechRiderStagePlotArtwork $artwork,
         private TranslatorInterface $translator,
+        private TechRiderStagePlotStacking $stacking,
     ) {
     }
 
@@ -144,7 +145,7 @@ readonly class TechRiderStagePlotPrintLayout
         }
 
         // A floor element under everything, and what stands on something over it, as the Plan draws them.
-        $levels = TechRiderStagePlotStacking::levels(array_map(fn (array $printedElement): array => [
+        $levels = $this->stacking->levels(array_map(fn (array $printedElement): array => [
             'x' => $printedElement['frame']->centreX,
             'y' => $printedElement['frame']->centreY,
             'width' => $printedElement['footprint']['width'] * $millimetresPerMetre,
@@ -508,7 +509,7 @@ readonly class TechRiderStagePlotPrintLayout
      */
     private function ink(TechRiderStagePlotIcon $icon, string $hex, array &$uploads, ?string $variant = null): string
     {
-        $name = TechRiderStagePlotArtwork::inkFileName($icon, $hex, $variant);
+        $name = $this->artwork->inkFileName($icon, $hex, $variant);
         $uploads[$name] ??= $this->artwork->inkFile($icon, $hex, $variant);
 
         return $name;
@@ -520,7 +521,7 @@ readonly class TechRiderStagePlotPrintLayout
      */
     private function resizedFill(TechRiderStagePlotIcon $icon, array $footprint, string $workspace, array &$uploads): string
     {
-        $name = TechRiderStagePlotArtwork::resizedFileName($icon, $footprint['width'], $footprint['depth']);
+        $name = $this->artwork->resizedFileName($icon, $footprint['width'], $footprint['depth']);
         $uploads[$name] ??= $this->artwork->resizedFile($icon, $footprint['width'], $footprint['depth'], $workspace);
 
         return $name;

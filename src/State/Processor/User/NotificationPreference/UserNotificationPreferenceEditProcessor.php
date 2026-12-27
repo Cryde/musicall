@@ -22,6 +22,7 @@ readonly class UserNotificationPreferenceEditProcessor implements ProcessorInter
     public function __construct(
         private Security $security,
         private EntityManagerInterface $entityManager,
+        private UserNotificationPreferenceMapper $preferenceMapper,
     ) {
     }
 
@@ -39,11 +40,11 @@ readonly class UserNotificationPreferenceEditProcessor implements ProcessorInter
             $this->entityManager->persist($preference);
         }
 
-        UserNotificationPreferenceMapper::apply($data, $preference);
+        $this->preferenceMapper->apply($data, $preference);
         $preference->updateDatetime = new DateTimeImmutable();
 
         $this->entityManager->flush();
 
-        return UserNotificationPreferenceMapper::toResource($preference);
+        return $this->preferenceMapper->toResource($preference);
     }
 }

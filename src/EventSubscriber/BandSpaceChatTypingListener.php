@@ -27,6 +27,7 @@ readonly class BandSpaceChatTypingListener
         private HubInterface $hub,
         private LoggerInterface $logger,
         private ThreadMemberResolver $threadMemberResolver,
+        private MercureTopic $mercureTopic,
     ) {
     }
 
@@ -36,7 +37,7 @@ readonly class BandSpaceChatTypingListener
         $topics = [];
         foreach ($this->threadMemberResolver->activeMembersOf($event->channel) as $member) {
             if ((string) $member->id !== $typistId) {
-                $topics[] = MercureTopic::userNotifications((string) $member->id);
+                $topics[] = $this->mercureTopic->userNotifications((string) $member->id);
             }
         }
 

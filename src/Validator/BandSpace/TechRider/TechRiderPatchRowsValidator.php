@@ -31,6 +31,11 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
         'monitor_type' => TechRiderPatchRows::MAX_MONITOR_TYPE_LENGTH,
     ];
 
+    public function __construct(
+        private readonly TechRiderRowTextFields $rowTextFields,
+    ) {
+    }
+
     public function validate(mixed $value, Constraint $constraint): void
     {
         if (!$constraint instanceof TechRiderPatchRows) {
@@ -101,7 +106,7 @@ class TechRiderPatchRowsValidator extends ConstraintValidator
                 $this->addViolation($constraint->invalidBooleanMessage, "{$path}[{$index}].phantom_power", $constraint)->addViolation();
             }
 
-            TechRiderRowTextFields::validate($this->context, $row, "{$path}[{$index}]", self::TEXT_FIELD_LIMITS, TechRiderPatchRows::ERROR_CODE);
+            $this->rowTextFields->validate($this->context, $row, "{$path}[{$index}]", self::TEXT_FIELD_LIMITS, TechRiderPatchRows::ERROR_CODE);
             $this->validateColour($row, "{$path}[{$index}]", $constraint);
         }
 

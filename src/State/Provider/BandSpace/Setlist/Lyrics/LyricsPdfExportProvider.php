@@ -34,6 +34,7 @@ readonly class LyricsPdfExportProvider implements ProviderInterface
         private Security $security,
         #[Target('lyrics_pdf')]
         private RateLimiterFactoryInterface $pdfLimiter,
+        private ContentDisposition $contentDisposition,
     ) {
     }
 
@@ -57,7 +58,7 @@ readonly class LyricsPdfExportProvider implements ProviderInterface
         $sheet = $this->sheetBuilder->buildFromLyrics($lyrics, SongSheetOptions::fromParameters($operation->getParameters()));
         $response = new Response($this->pdfRenderer->renderSheet($sheet));
         $response->headers->set('Content-Type', 'application/pdf');
-        $response->headers->set('Content-Disposition', ContentDisposition::attachment($sheet['title'] . '.pdf'));
+        $response->headers->set('Content-Disposition', $this->contentDisposition->attachment($sheet['title'] . '.pdf'));
 
         return $response;
     }

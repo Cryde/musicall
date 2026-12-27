@@ -40,11 +40,11 @@ readonly class LyricsWriteGuard
             throw new PreconditionRequiredHttpException('band_space.song.lyrics_version_required');
         }
         if ($expectedVersion !== ($lyrics->version ?? self::FIRST_VERSION)) {
-            throw self::conflict();
+            throw $this->conflict();
         }
     }
 
-    public static function conflict(): ConflictHttpException
+    public function conflict(): ConflictHttpException
     {
         return new ConflictHttpException('band_space.song.lyrics_version_conflict');
     }
