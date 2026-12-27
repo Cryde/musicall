@@ -478,7 +478,7 @@ class MessageReadReceiptTest extends ApiTestCase
             'author' => $author,
             'thread' => $thread,
             'content' => $content,
-            'creationDatetime' => new \DateTime($at),
+            'creationDatetime' => new \DateTimeImmutable($at),
         ])->create();
     }
 

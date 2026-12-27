@@ -294,7 +294,7 @@ class MessageWindowTest extends ApiTestCase
 
     private function message(MessageThread $thread, User $author, string $content, int $minute, ?Message $replyTo = null, bool $deleted = false): Message
     {
-        $creationDatetime = (new \DateTime('2026-10-20 10:00:00'))->modify('+' . $minute . ' minutes');
+        $creationDatetime = (new \DateTimeImmutable('2026-10-20 10:00:00'))->modify('+' . $minute . ' minutes');
 
         return MessageFactory::new([
             'thread' => $thread,
@@ -302,7 +302,7 @@ class MessageWindowTest extends ApiTestCase
             'content' => $content,
             'creationDatetime' => $creationDatetime,
             'replyTo' => $replyTo,
-            'deletionDatetime' => $deleted ? \DateTimeImmutable::createFromMutable($creationDatetime) : null,
+            'deletionDatetime' => $deleted ? $creationDatetime : null,
         ])->create();
     }
 

@@ -688,7 +688,7 @@ class MessageServiceOriginTest extends ApiTestCase
     /** @param array<string, int|string> $quote */
     private function quoteOrigin(MessageThread $thread, User $author, Service $service, array $quote): MessageContactOrigin
     {
-        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);
 

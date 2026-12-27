@@ -1062,8 +1062,8 @@ class MessageContactOriginTest extends ApiTestCase
         StyleFactory::new(['name' => 'Électro', 'slug' => 'electro'])->create();
         [$sender, $recipient] = $this->pair();
         $thread = $this->thread($sender, $recipient);
-        $fromAnnounce = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => 'Bonjour', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
-        $fromTeacher = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => 'Et les cours ?', 'creationDatetime' => new \DateTime('2026-09-02 10:00:00')])->create();
+        $fromAnnounce = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => 'Bonjour', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
+        $fromTeacher = MessageFactory::new(['thread' => $thread, 'author' => $sender, 'content' => 'Et les cours ?', 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
         MessageContactOriginFactory::new([
             'message' => $fromAnnounce,
             'instruments' => ['Bassiste'],
@@ -1208,7 +1208,7 @@ class MessageContactOriginTest extends ApiTestCase
 
     private function origin(MessageThread $thread, User $author, MusicianAnnounce $announce, string $sentAt): MessageContactOrigin
     {
-        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTime($sentAt)])->create();
+        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTimeImmutable($sentAt)])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);
 
@@ -1240,7 +1240,7 @@ class MessageContactOriginTest extends ApiTestCase
      */
     private function teacherOrigin(MessageThread $thread, User $author, Service $profile, ?LessonRequest $lessonRequest, array $instruments): MessageContactOrigin
     {
-        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $message = MessageFactory::new(['thread' => $thread, 'author' => $author, 'content' => 'Bonjour', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);
 

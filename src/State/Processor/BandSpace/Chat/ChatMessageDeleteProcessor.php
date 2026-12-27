@@ -17,6 +17,7 @@ use App\Repository\Message\MessageRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\Chat\ChatMediaStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -46,6 +47,7 @@ readonly class ChatMessageDeleteProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -75,7 +77,7 @@ readonly class ChatMessageDeleteProcessor implements ProcessorInterface
         // way round, a flush that threw would leave the text on screen for everybody with its mentions
         // already gone; this way it leaves the message untouched, and a failure of the second
         // statement leaves rows pointing into a content that is already empty and renders nothing.
-        $message->deletionDatetime = new \DateTimeImmutable();
+        $message->deletionDatetime = $this->clock->now();
         $message->content = '';
         // And out of the « infos importantes » bar, in the same flush: what was worth keeping at the
         // top is exactly what has just gone (#969).

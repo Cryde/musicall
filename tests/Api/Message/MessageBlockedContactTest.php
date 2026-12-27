@@ -195,7 +195,7 @@ class MessageBlockedContactTest extends ApiTestCase
             'author' => $blocked,
             'thread' => $thread,
             'content' => 'avant le blocage',
-            'creationDatetime' => new \DateTime('2026-09-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00'),
         ])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);
@@ -218,7 +218,7 @@ class MessageBlockedContactTest extends ApiTestCase
         MessageFactory::new([
             'thread' => $channel,
             'author' => $writer,
-            'creationDatetime' => new \DateTime('2026-09-02 11:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-02 11:00:00'),
         ])->create();
         MessageThreadMetaFactory::new(['thread' => $channel, 'user' => $member, 'lastReadDatetime' => null])->create();
 

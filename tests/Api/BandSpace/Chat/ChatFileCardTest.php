@@ -154,7 +154,7 @@ class ChatFileCardTest extends ApiTestCase
                 'thread' => $this->channelOf($space),
                 'author' => $member,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-12-20 10:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-12-20 10:%02d:00', $index)),
             ])->create();
             foreach ($files as $file) {
                 MessageAttachmentFactory::new(['message' => $message, 'targetType' => BandSpaceSearchResultType::File, 'targetId' => (string) $file->id, 'label' => $file->originalName])->create();
@@ -223,7 +223,7 @@ class ChatFileCardTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $author,
             'content' => 'écoute',
-            'creationDatetime' => new \DateTime('2026-12-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-12-20 10:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,

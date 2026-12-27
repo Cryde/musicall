@@ -56,7 +56,7 @@ class ChatMessageWindowTest extends ApiTestCase
         [$member, $space, $messages] = $this->conversationOf(60);
         $messages = array_reverse($messages);
         foreach ($messages as $index => $message) {
-            $message->creationDatetime = (new \DateTime('2026-09-10 10:00:00'))->modify('+' . $index . ' minutes');
+            $message->creationDatetime = (new \DateTimeImmutable('2026-09-10 10:00:00'))->modify('+' . $index . ' minutes');
         }
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
@@ -127,7 +127,7 @@ class ChatMessageWindowTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $member,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             ])->create();
         }
         // The order the list itself uses for a tie.
@@ -322,7 +322,7 @@ class ChatMessageWindowTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $member,
                 'content' => 'message ' . $index,
-                'creationDatetime' => (new \DateTime('2026-09-10 10:00:00'))->modify('+' . $index . ' minutes'),
+                'creationDatetime' => (new \DateTimeImmutable('2026-09-10 10:00:00'))->modify('+' . $index . ' minutes'),
             ])->create();
         }
 

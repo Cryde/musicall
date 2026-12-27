@@ -6,13 +6,13 @@ namespace App\Entity\Message;
 
 use App\Entity\BandSpace\BandSpace;
 use App\Repository\Message\MessageThreadRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: MessageThreadRepository::class)]
 #[ORM\Table(name: 'message_thread')]
@@ -33,8 +33,8 @@ class MessageThread
     #[ORM\OneToMany(targetEntity: Message::class, mappedBy: 'thread')]
     public Collection $messages;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     /**
      * @var Collection<int, MessageParticipant>
@@ -61,7 +61,7 @@ class MessageThread
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->messages = new ArrayCollection();
         $this->messageParticipants = new ArrayCollection();
     }

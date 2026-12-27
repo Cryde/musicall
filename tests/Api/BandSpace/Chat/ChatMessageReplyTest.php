@@ -20,6 +20,7 @@ use App\Tests\Factory\Message\MessageMentionFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -31,6 +32,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessageReplyTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     /** @var string[] */
     private array $temporaryFiles = [];
@@ -304,6 +306,7 @@ class ChatMessageReplyTest extends ApiTestCase
         $answered = $this->message($channel, $bassiste, 'on répète samedi ?', '2026-09-10 20:00:00');
         $other = $this->message($channel, $bassiste, 'et dimanche ?', '2026-09-10 20:01:00');
         $reply = $this->message($channel, $batteur, 'oui', '2026-09-10 20:02:00', replyTo: $answered);
+        self::mockTime('2026-09-11 09:00:00');
 
         $this->client->loginUser($batteur);
         $this->client->jsonRequest(
@@ -317,7 +320,7 @@ class ChatMessageReplyTest extends ApiTestCase
         $edited = self::getContainer()->get(MessageRepository::class)->find($reply->id);
         $this->assertInstanceOf(Message::class, $edited);
         $this->assertSame((string) $answered->id, (string) $edited->replyTo?->id);
-        $this->assertNotNull($edited->updateDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $edited->updateDatetime);
         $this->assertJsonEquals(['@context' => '/api/contexts/ChatMessage'] + $this->expectedMessage(
             $edited,
             $space,
@@ -357,7 +360,7 @@ class ChatMessageReplyTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => $content,
-            'creationDatetime' => new \DateTime($creationDatetime),
+            'creationDatetime' => new \DateTimeImmutable($creationDatetime),
             'replyTo' => $replyTo,
             'deletionDatetime' => $deleted ? new \DateTimeImmutable($creationDatetime) : null,
             'imageFileId' => $imageFileId,

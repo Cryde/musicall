@@ -13,7 +13,7 @@ final class MessageParticipantFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'participant' => UserFactory::new(),
             'thread' => MessageThreadFactory::new(),
         ];

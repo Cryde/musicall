@@ -29,6 +29,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimit;
@@ -91,6 +92,7 @@ class MessageAuthorizationRefusalTest extends TestCase
             $this->createStub(MessageRepository::class),
             $this->createStub(EventDispatcherInterface::class),
             $this->createStub(UserNotificationPreferenceChecker::class),
+            new MockClock('2026-06-15 10:00:00'),
         );
 
         $this->expectException(AccessDeniedHttpException::class);

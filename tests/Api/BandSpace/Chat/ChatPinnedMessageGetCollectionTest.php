@@ -378,7 +378,7 @@ class ChatPinnedMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => $content,
-            'creationDatetime' => new \DateTime($creationDatetime),
+            'creationDatetime' => new \DateTimeImmutable($creationDatetime),
             'pinnedDatetime' => $pinnedDatetime === null ? null : new \DateTimeImmutable($pinnedDatetime),
             'pinnedBy' => $pinnedBy,
         ])->create();

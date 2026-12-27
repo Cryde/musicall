@@ -55,13 +55,13 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $newer = MessageFactory::new([
             'thread' => $channel,
             'author' => $member,
             'content' => "j'apporte la basse",
-            'creationDatetime' => new \DateTime('2026-09-10 20:05:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:05:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -98,7 +98,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $member,
                 'content' => 'message ' . $minute,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $minute)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $minute)),
             ])->create();
         }
 
@@ -187,7 +187,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $gone,
             'content' => 'salut',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -231,7 +231,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $gone,
             'content' => 'salut @[' . $gone->id . '] et @[6ba7b810-9dad-11d1-80b4-00c04fd430c8]',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageMentionFactory::new(['message' => $message, 'mentionedUser' => $gone])->create();
 
@@ -274,14 +274,14 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'updateDatetime' => new \DateTimeImmutable('2026-09-10 20:30:00'),
         ])->create();
         $theirs = MessageFactory::new([
             'thread' => $channel,
             'author' => $other,
             'content' => 'ok pour moi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:35:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:35:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -322,7 +322,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'code de la porte 4512',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'pinnedDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
             'pinnedBy' => $member,
         ])->create();
@@ -330,7 +330,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:05:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:05:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -367,7 +367,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'salut',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -400,7 +400,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $author,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $index)),
             ])->create();
             $this->attachAgendaCard($space, $member, $membership, $message, $index);
         }

@@ -13,6 +13,7 @@ use App\Repository\Message\MessageThreadMetaRepository;
 use App\Service\Builder\Message\MessageThreadMetaBuilder;
 use App\Service\User\UserNotificationPreferenceChecker;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -32,6 +33,7 @@ readonly class MessageThreadMetaPatchProcessor implements ProcessorInterface
         private MessageRepository           $messageRepository,
         private EventDispatcherInterface    $eventDispatcher,
         private UserNotificationPreferenceChecker $preferenceChecker,
+        private ClockInterface              $clock,
     ) {
     }
 
@@ -75,7 +77,7 @@ readonly class MessageThreadMetaPatchProcessor implements ProcessorInterface
         // A command, not a state: mark read as of now, or put the read position back to nothing, which
         // leaves the seen position where it was.
         if ($data->isRead === true) {
-            $entity->markReadAt(new \DateTimeImmutable(), $recordsSeen);
+            $entity->markReadAt($this->clock->now(), $recordsSeen);
         } else {
             $entity->lastReadDatetime = null;
         }

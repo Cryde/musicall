@@ -736,7 +736,7 @@ class MessageReactionTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-10-21 08:00:00'),
         ])->create();
         MessageReactionFactory::new(['message' => $message, 'user' => $reader, 'emoji' => MessageReactionEmoji::Heart->value])->create();
@@ -835,7 +835,7 @@ class MessageReactionTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
     }
 }

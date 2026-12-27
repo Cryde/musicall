@@ -277,7 +277,7 @@ class AdminBandSpaceOverviewTest extends ApiTestCase
     private function addChatMessages(BandSpace $bandSpace, int $count, string $when): void
     {
         $channel = MessageThreadFactory::new()->create(['bandSpace' => $bandSpace, 'name' => 'general']);
-        MessageFactory::new()->many($count)->create(['thread' => $channel, 'creationDatetime' => new \DateTime($when)]);
+        MessageFactory::new()->many($count)->create(['thread' => $channel, 'creationDatetime' => new \DateTimeImmutable($when)]);
     }
 
     /** @param list<int> $versionSizes */

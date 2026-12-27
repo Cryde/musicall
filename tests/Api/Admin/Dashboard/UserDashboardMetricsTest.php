@@ -118,7 +118,7 @@ class UserDashboardMetricsTest extends ApiTestCase
             MessageFactory::new([
                 'author' => $messager,
                 'thread' => $thread,
-                'creationDatetime' => new \DateTime('-' . $i . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . $i . ' days'),
             ])->create();
         }
 

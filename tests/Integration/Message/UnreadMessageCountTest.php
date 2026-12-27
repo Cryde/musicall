@@ -417,7 +417,7 @@ class UnreadMessageCountTest extends KernelTestCase
         MessageFactory::new([
             'thread' => $thread,
             'author' => $author,
-            'creationDatetime' => new \DateTime($at),
+            'creationDatetime' => new \DateTimeImmutable($at),
         ])->create();
     }
 }

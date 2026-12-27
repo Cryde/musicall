@@ -15,7 +15,7 @@ final class MessageFactory extends PersistentObjectFactory
         return [
             'author' => UserFactory::new(),
             'content' => self::faker()->text(),
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'thread' => MessageThreadFactory::new(),
         ];
     }

@@ -25,6 +25,7 @@ use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -37,6 +38,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatVoiceNoteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const string FIXTURES = __DIR__ . '/../../../fixtures/voice_notes';
 
@@ -63,6 +65,7 @@ class ChatVoiceNoteTest extends ApiTestCase
     {
         $this->client->disableReboot();
         [$member, $space, $channel] = $this->memberWithChannel();
+        self::mockTime('2026-06-14 22:30:00');
 
         $this->client->loginUser($member);
         $this->postVoiceNote($space, $this->recording('chrome-opus.webm', 'audio/webm'));
@@ -89,7 +92,7 @@ class ChatVoiceNoteTest extends ApiTestCase
 
         $this->assertSame((string) $file->id, $message->voiceNoteFileId);
         $this->assertSame(2, $message->voiceNoteDurationSeconds);
-        $this->assertMatchesRegularExpression('/^note-vocale-\d{4}-\d{2}-\d{2}-\d{6}\.m4a$/', $file->originalName);
+        $this->assertSame('note-vocale-2026-06-14-223000.m4a', $file->originalName, 'Named in UTC: it is already the 15th in Paris');
         $this->assertNull($file->folder, 'No folder: the « Chat » virtual folder lists it instead');
         $this->assertNotNull($file->currentVersion);
         $this->assertSame('audio/mp4', $file->currentVersion->mimeType);
@@ -407,7 +410,7 @@ class ChatVoiceNoteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $message->voiceNoteFileId = (string) $file->id;
         $message->voiceNoteDurationSeconds = 42;

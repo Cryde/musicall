@@ -12,6 +12,7 @@ use App\Event\MessageChangedEvent;
 use App\Security\Message\DirectThreadChecker;
 use App\Service\Builder\Message\MessageBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -31,6 +32,7 @@ readonly class MessageUpdateProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -63,7 +65,7 @@ readonly class MessageUpdateProcessor implements ProcessorInterface
         // An identical body is not an edit: stamping it would paint « modifié » on an unchanged message.
         if ($data->content !== $message->content) {
             $message->content = $data->content;
-            $message->updateDatetime = new \DateTimeImmutable();
+            $message->updateDatetime = $this->clock->now();
             $this->entityManager->flush();
             $this->eventDispatcher->dispatch(new MessageChangedEvent($message, MessageChange::Edit));
         }

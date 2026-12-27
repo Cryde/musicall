@@ -14,6 +14,7 @@ use App\Repository\Message\MessageRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\ChatMessageBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -38,6 +39,7 @@ readonly class ChatMessagePinProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -89,7 +91,7 @@ readonly class ChatMessagePinProcessor implements ProcessorInterface
             );
         }
 
-        $message->pinnedDatetime = new \DateTimeImmutable();
+        $message->pinnedDatetime = $this->clock->now();
         $message->pinnedBy = $user;
         $this->entityManager->flush();
     }

@@ -22,6 +22,7 @@ use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageMentionFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -33,6 +34,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessageDeleteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_not_logged(): void
     {
@@ -57,10 +59,11 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'salut @[' . $bassist->id . ']',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageMentionFactory::new(['message' => $message, 'mentionedUser' => $bassist])->create();
         $messageId = (string) $message->id;
+        self::mockTime('2026-09-11 09:00:00');
 
         $this->client->loginUser($member);
         $this->delete($space, $messageId);
@@ -71,7 +74,7 @@ class ChatMessageDeleteTest extends ApiTestCase
         $tombstone = self::getContainer()->get(MessageRepository::class)->find($messageId);
         $this->assertInstanceOf(Message::class, $tombstone, 'A delete leaves the row behind');
         $this->assertSame('', $tombstone->content, 'The content is really gone, not merely flagged');
-        $this->assertNotNull($tombstone->deletionDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $tombstone->deletionDatetime);
         // Authorship and the time stay: they are what the tombstone still says.
         $this->assertSame($member->id, $tombstone->author->id);
         $this->assertSame('2026-09-10 20:00:00', $tombstone->creationDatetime->format('Y-m-d H:i:s'));
@@ -95,7 +98,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'regarde ça',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new(['message' => $message, 'label' => 'Réparer l\'ampli'])->create();
         $messageId = (string) $message->id;
@@ -123,7 +126,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $member,
             'content' => 'code de la porte 4512',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'pinnedDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
             'pinnedBy' => $member,
         ])->create();
@@ -153,9 +156,10 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'un message à modérer',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
+        self::mockTime('2026-09-11 09:00:00');
 
         $this->client->loginUser($admin);
         $this->delete($space, $messageId);
@@ -165,7 +169,7 @@ class ChatMessageDeleteTest extends ApiTestCase
         $tombstone = self::getContainer()->get(MessageRepository::class)->find($messageId);
         $this->assertInstanceOf(Message::class, $tombstone);
         $this->assertSame('', $tombstone->content);
-        $this->assertNotNull($tombstone->deletionDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $tombstone->deletionDatetime);
     }
 
     public function test_an_admin_deletes_a_former_members_message(): void
@@ -187,7 +191,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $gone,
             'content' => 'je pars',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
 
@@ -215,7 +219,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
 
@@ -252,7 +256,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
 
         $this->client->loginUser($stranger);
@@ -310,7 +314,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $otherChannel,
             'author' => $member,
             'content' => 'dans l\'autre groupe',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $elsewhere->id;
 
@@ -347,7 +351,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
         ])->create();
         $messageId = (string) $message->id;
@@ -440,7 +444,7 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
 
@@ -477,20 +481,20 @@ class ChatMessageDeleteTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $deleted = MessageFactory::new([
             'thread' => $channel,
             'author' => $member,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:05:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:05:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
         ])->create();
         $newer = MessageFactory::new([
             'thread' => $channel,
             'author' => $member,
             'content' => 'finalement mercredi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:10:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:10:00'),
         ])->create();
 
         $this->client->loginUser($member);

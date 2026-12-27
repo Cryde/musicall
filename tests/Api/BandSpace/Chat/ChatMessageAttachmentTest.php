@@ -27,6 +27,7 @@ use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\Message\ValidChatAttachmentsValidator;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -37,6 +38,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessageAttachmentTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const string OTHER_SPACE_TASK_ID = 'c0ffee00-0000-4000-8000-000000000001';
 
@@ -255,7 +257,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'tout est là',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
 
         $seeded = [
@@ -759,7 +761,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'la tâche et le morceau',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new(['message' => $older, 'targetType' => BandSpaceSearchResultType::Task, 'targetId' => $task->id, 'label' => 'Réparer l\'ampli'])->create();
         MessageAttachmentFactory::new(['message' => $older, 'targetType' => BandSpaceSearchResultType::Song, 'targetId' => $song->id, 'label' => 'Ma dernière chanson'])->create();
@@ -768,7 +770,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'et la setlist',
-            'creationDatetime' => new \DateTime('2026-09-10 20:05:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:05:00'),
         ])->create();
         MessageAttachmentFactory::new(['message' => $newer, 'targetType' => BandSpaceSearchResultType::Setlist, 'targetId' => $setlist->id, 'label' => 'Set du 14 juillet'])->create();
 
@@ -776,7 +778,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'rien ici',
-            'creationDatetime' => new \DateTime('2026-09-10 20:10:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:10:00'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -817,7 +819,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'regarde ça',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -863,7 +865,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'regarde ça',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -903,7 +905,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'regarde ça',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -912,12 +914,13 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'label' => 'Réparer l\'ampli',
         ])->create();
 
+        self::mockTime('2026-09-11 09:00:00');
         $this->client->loginUser($member);
         $this->client->request('POST', '/api/band_spaces/' . $space->id . '/chat/messages/' . $message->id . '/pin');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $pinned = self::getContainer()->get(MessageRepository::class)->find($message->id);
-        $this->assertNotNull($pinned->pinnedDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $pinned->pinnedDatetime);
         $this->assertJsonEquals(['@context' => '/api/contexts/ChatMessage'] + array_merge(
             $this->expectedMessage($message, $space, $member, 'regarde ça', '2026-09-10T20:00:00+00:00', [
                 $this->expectedTaskCard((string) $task->id, 'Réparer l\'ampli du local'),
@@ -953,7 +956,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $owner,
             'content' => 'ma dépense',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -1005,7 +1008,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
             'thread' => $channel,
             'author' => $owner,
             'content' => 'ma dépense',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -1058,7 +1061,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $member,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $index)),
             ])->create();
 
             foreach ($tasks as $task) {
@@ -1123,7 +1126,7 @@ class ChatMessageAttachmentTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $owner,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $index)),
             ])->create();
 
             foreach ($personalEntries as $entry) {

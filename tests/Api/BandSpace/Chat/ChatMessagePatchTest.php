@@ -22,6 +22,7 @@ use App\Tests\Factory\Message\MessageMentionFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -35,6 +36,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessagePatchTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array HEADERS = [
         'CONTENT_TYPE' => 'application/merge-patch+json',
@@ -62,17 +64,18 @@ class ChatMessagePatchTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
 
+        self::mockTime('2026-09-11 09:00:00');
         $this->client->loginUser($author);
         $this->patch($space, $messageId, "on répète mercredi, j'apporte la basse");
 
         $this->assertResponseIsSuccessful();
 
         $edited = self::getContainer()->get(MessageRepository::class)->find($messageId);
-        $this->assertNotNull($edited->updateDatetime, 'An edit has to be dated, it is what the marker reads');
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $edited->updateDatetime, 'An edit has to be dated, it is what the marker reads');
         $this->assertJsonEquals([
             '@context' => '/api/contexts/ChatMessage',
             '@id' => '/api/chat_messages/id=' . $messageId . ';bandSpaceId=' . $space->id,
@@ -165,7 +168,7 @@ class ChatMessagePatchTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
         ])->create();
 
@@ -567,7 +570,7 @@ class ChatMessagePatchTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $messageId = (string) $message->id;
 

@@ -6,12 +6,11 @@ namespace App\Entity\Message;
 
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Repository\Message\MessageAttachmentRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * A Band Space object a chat message points at (#970): an agenda entry, a task, a note, a file, a
@@ -62,8 +61,8 @@ class MessageAttachment
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $agendaOccurrenceDate = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     public function __construct(
         Message $message,
@@ -77,6 +76,6 @@ class MessageAttachment
         $this->targetId = $targetId;
         $this->label = $label;
         $this->agendaOccurrenceDate = $agendaOccurrenceDate;
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

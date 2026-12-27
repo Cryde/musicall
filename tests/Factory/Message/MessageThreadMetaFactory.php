@@ -13,7 +13,7 @@ final class MessageThreadMetaFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'isDeleted' => false,
             'lastReadDatetime' => null,
             'thread' => MessageThreadFactory::new(),

@@ -9,6 +9,7 @@ use App\Repository\Message\MessageReactionRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * One member's one reaction to one chat message (#968).
@@ -55,6 +56,6 @@ class MessageReaction
         $this->message = $message;
         $this->user = $user;
         $this->emoji = $emoji;
-        $this->creationDatetime = new \DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

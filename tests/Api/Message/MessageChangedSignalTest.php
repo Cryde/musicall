@@ -169,7 +169,7 @@ class MessageChangedSignalTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
     }
 }

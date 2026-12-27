@@ -18,6 +18,7 @@ use App\Tests\Factory\Message\MessageParticipantFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use League\Flysystem\FilesystemOperator;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -30,6 +31,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MessageVoiceNoteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const string FIXTURES = __DIR__ . '/../../fixtures/voice_notes';
 
@@ -54,6 +56,7 @@ class MessageVoiceNoteTest extends ApiTestCase
     {
         $this->client->disableReboot();
         [$thread, $me] = $this->conversationWithReply();
+        self::mockTime('2026-06-14 22:30:00');
 
         $this->client->loginUser($me);
         $this->postVoiceNote($thread, $this->recording('chrome-opus.webm', 'audio/webm'));
@@ -101,7 +104,7 @@ class MessageVoiceNoteTest extends ApiTestCase
         ]);
 
         $this->assertSame('audio/mp4', $file->mimeType);
-        $this->assertMatchesRegularExpression('/^note-vocale-\d{4}-\d{2}-\d{2}-\d{6}\.m4a$/', $file->originalName);
+        $this->assertSame('note-vocale-2026-06-14-223000.m4a', $file->originalName, 'Named in UTC: it is already the 15th in Paris');
         /** @var FilesystemOperator $filesystem */
         $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
         $stored = $filesystem->read('/message_files/' . $thread->id . '/' . $file->storagePath);
@@ -312,7 +315,7 @@ class MessageVoiceNoteTest extends ApiTestCase
             'thread' => $thread,
             'author' => $other,
             'content' => 'tu as enregistré la démo ?',
-            'creationDatetime' => new \DateTime('2026-10-20 19:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 19:00:00'),
         ])->create();
 
         return [$thread, $me, $other];
@@ -342,7 +345,7 @@ class MessageVoiceNoteTest extends ApiTestCase
             'voiceNoteFileId' => (string) $file->id,
             'voiceNoteDurationSeconds' => 42,
             'voiceNotePeaks' => [0, 64, 255, 128],
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
 
         /** @var FilesystemOperator $filesystem */

@@ -200,19 +200,19 @@ class ChatMentionTest extends ApiTestCase
 
         $first = MessageFactory::new(['thread' => $channel, 'author' => $sender])->create([
             'content' => 'salut @[' . $others[0]->id . ']',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ]);
         MessageMentionFactory::new(['message' => $first, 'mentionedUser' => $others[0]])->create();
 
         $second = MessageFactory::new(['thread' => $channel, 'author' => $sender])->create([
             'content' => 'et toi @[' . $others[1]->id . ']',
-            'creationDatetime' => new \DateTime('2026-09-01 11:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 11:00:00'),
         ]);
         MessageMentionFactory::new(['message' => $second, 'mentionedUser' => $others[1]])->create();
 
         MessageFactory::new(['thread' => $channel, 'author' => $sender])->create([
             'content' => 'personne ici',
-            'creationDatetime' => new \DateTime('2026-09-01 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 12:00:00'),
         ]);
 
         $this->client->loginUser($sender);
