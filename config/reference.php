@@ -2761,21 +2761,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         preload_attributes?: list<scalar|Param|null>,
  *     }>,
  * }
- * @psalm-type ElasticallyConfig = array{
- *     connections?: list<array{ // Default: []
- *         client?: list<mixed>,
- *         mapping_directory?: scalar|Param|null, // Path to the mapping directory (in YAML), glob patterns are supported
- *         mapping_provider_service?: scalar|Param|null, // For custom mapping provider
- *         index_class_mapping?: list<scalar|Param|null>,
- *         prefix?: scalar|Param|null, // A prefix for all elasticsearch indices // Default: null
- *         bulk_size?: int|Param, // When running indexation of lots of documents, this setting allow you to fine-tune the number of document threshold. // Default: 100
- *         serializer?: array{ // Configuration for the serializer
- *             context_mapping?: list<mixed>,
- *             context_builder_service?: scalar|Param|null, // For custom context builder
- *         },
- *     }>,
- *     default_connection?: scalar|Param|null, // The default connection name. Useful for autowire // Default: null
- * }
  * @psalm-type KnpuOauth2ClientConfig = array{
  *     http_client?: scalar|Param|null, // Service id of HTTP client to use (must implement GuzzleHttp\ClientInterface) // Default: null
  *     http_client_options?: array{
@@ -3863,7 +3848,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     api_platform?: ApiPlatformConfig,
  *     oneup_flysystem?: OneupFlysystemConfig,
  *     pentatrion_vite?: PentatrionViteConfig,
- *     elastically?: ElasticallyConfig,
  *     knpu_oauth2_client?: KnpuOauth2ClientConfig,
  *     sensiolabs_gotenberg?: SensiolabsGotenbergConfig,
  *     mercure?: MercureConfig,
@@ -3906,7 +3890,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         zenstruck_foundry?: ZenstruckFoundryConfig,
  *         oneup_flysystem?: OneupFlysystemConfig,
  *         pentatrion_vite?: PentatrionViteConfig,
- *         elastically?: ElasticallyConfig,
  *         knpu_oauth2_client?: KnpuOauth2ClientConfig,
  *         sensiolabs_gotenberg?: SensiolabsGotenbergConfig,
  *         mercure?: MercureConfig,
@@ -3947,7 +3930,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         api_platform?: ApiPlatformConfig,
  *         oneup_flysystem?: OneupFlysystemConfig,
  *         pentatrion_vite?: PentatrionViteConfig,
- *         elastically?: ElasticallyConfig,
  *         knpu_oauth2_client?: KnpuOauth2ClientConfig,
  *         sensiolabs_gotenberg?: SensiolabsGotenbergConfig,
  *         mercure?: MercureConfig,
@@ -3990,7 +3972,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         dama_doctrine_test?: DamaDoctrineTestConfig,
  *         oneup_flysystem?: OneupFlysystemConfig,
  *         pentatrion_vite?: PentatrionViteConfig,
- *         elastically?: ElasticallyConfig,
  *         knpu_oauth2_client?: KnpuOauth2ClientConfig,
  *         sensiolabs_gotenberg?: SensiolabsGotenbergConfig,
  *         mercure?: MercureConfig,

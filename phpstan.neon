@@ -4,5 +4,3 @@ parameters:
     tmpDir: var/phpstan
     paths:
         - src
-    excludePaths:
-        - src/Command/ElasticSearch/ElasticSearchIndexManageCommand.php

@@ -85,24 +85,6 @@ services:
                 aliases:
                     - db.musicall
 
-    elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:7.17.18
-        container_name: musicall-es
-        mem_limit: 512mb
-        environment:
-            - discovery.type=single-node
-            - "ES_JAVA_OPTS=-Xms256m -Xmx256m"
-        ports:
-            - 10.200.200.1:9200:9200
-            - 10.200.200.1:9300:9300
-        networks:
-            musicall:
-                ipv4_address: 10.200.200.8
-                aliases:
-                    - elasticsearch.musicall
-        volumes:
-            - es_files:/usr/share/elasticsearch/data
-
     valkey:
         image: valkey/valkey:8-alpine
         container_name: musicall-valkey
@@ -134,8 +116,8 @@ services:
             CHROMIUM_DENY_PRIVATE_IPS: 'true'
             CHROMIUM_DENY_PUBLIC_IPS: 'true'
         ports:
-            # Bound to the docker gateway rather than every interface, like elasticsearch above,
-            # so it is reachable from this machine and from nowhere else.
+            # Bound to the docker gateway rather than every interface, so it is reachable from this
+            # machine and from nowhere else.
             - 10.200.200.1:3000:3000
         networks:
             musicall:
@@ -152,8 +134,6 @@ networks:
 
 volumes:
     db_files:
-        driver: local
-    es_files:
         driver: local
     caddy_data:
     caddy_config:
