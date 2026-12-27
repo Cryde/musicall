@@ -40,9 +40,9 @@ class PublicationPendingListTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $admin,
             'content'             => 'publication_content',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Petite description de la publication',
             'slug'                => 'titre-de-la-publication',
             'status'              => Publication::STATUS_PENDING,
@@ -102,7 +102,7 @@ class PublicationPendingListTest extends ApiTestCase
         $sub = PublicationSubCategoryFactory::new()->asNews()->create();
         $publication = PublicationFactory::new([
             'author'              => $admin,
-            'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
             'shortDescription'    => 'In English',
             'slug'                => 'an-article',
             'status'              => Publication::STATUS_PENDING,

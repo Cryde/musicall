@@ -18,7 +18,7 @@ final class CommentFactory extends PersistentObjectFactory
         return [
             'author' => UserFactory::new(),
             'content' => self::faker()->text(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'thread' => CommentThreadFactory::new(),
         ];
     }

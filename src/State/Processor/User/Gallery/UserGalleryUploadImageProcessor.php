@@ -11,6 +11,7 @@ use App\Entity\Image\GalleryImage;
 use App\Repository\GalleryRepository;
 use App\Service\Builder\User\Gallery\UserGalleryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements ProcessorInterface<UserGalleryUploadImage, UserGalleryImage>
@@ -21,6 +22,7 @@ readonly class UserGalleryUploadImageProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private UserGalleryBuilder $userGalleryBuilder,
         private GalleryRepository $galleryRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -35,7 +37,7 @@ readonly class UserGalleryUploadImageProcessor implements ProcessorInterface
         $galleryImage->gallery = $gallery;
 
         $gallery->addImage($galleryImage);
-        $gallery->updateDatetime = new \DateTime();
+        $gallery->updateDatetime = $this->clock->now();
 
         $this->entityManager->persist($galleryImage);
         $this->entityManager->flush();

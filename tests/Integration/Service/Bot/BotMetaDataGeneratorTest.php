@@ -62,7 +62,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         $publication1 = PublicationFactory::new([
             'status'              => Publication::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Ceci est titre1 publication',
             'shortDescription'    => 'Petite description de la publication 1',
             'slug'                => 'cool-slug-for-publication',
@@ -117,7 +117,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         $course = PublicationFactory::new([
             'status'              => Publication::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Apprendre la guitare',
             'shortDescription'    => 'Un super cours de guitare pour débutants',
             'slug'                => 'apprendre-la-guitare',
@@ -139,7 +139,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         $course = PublicationFactory::new([
             'status'              => Publication::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Learn the guitar',
             'shortDescription'    => 'A guitar lesson for beginners',
             'slug'                => 'learn-the-guitar',
@@ -223,7 +223,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         $gallery = GalleryFactory::new([
             'status'              => Gallery::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Ceci est titre gallery',
             'description'         => 'Petite description de la gallery 1',
             'slug'                => 'cool-slug-for-gallery',
@@ -253,7 +253,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         PublicationFactory::createOne([
             'status'              => Publication::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Publication sans cover',
             'shortDescription'    => 'Description de la publication',
             'slug'                => 'publication-sans-cover',
@@ -273,7 +273,7 @@ class BotMetaDataGeneratorTest extends KernelTestCase
     {
         GalleryFactory::createOne([
             'status'              => Gallery::STATUS_ONLINE,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'title'               => 'Gallery sans cover',
             'description'         => 'Description de la gallery',
             'slug'                => 'gallery-sans-cover',

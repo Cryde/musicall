@@ -15,7 +15,7 @@ final class ForumSourceFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'description' => self::faker()->text(255),
             'slug' => self::faker()->slug(),
         ];

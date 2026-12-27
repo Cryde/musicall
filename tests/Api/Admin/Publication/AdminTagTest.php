@@ -63,8 +63,8 @@ class AdminTagTest extends ApiTestCase
         $admin = UserFactory::new()->asAdminUser()->create();
         $category = PublicationSubCategoryFactory::new()->asNews()->create();
 
-        $metalCreatedAt = \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
-        $tourCreatedAt = \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-02T00:00:00+00:00');
+        $metalCreatedAt = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
+        $tourCreatedAt = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-02T00:00:00+00:00');
         $metal = TagFactory::createOne(['label' => 'Metal', 'slug' => 'metal', 'creationDatetime' => $metalCreatedAt]);
         $tour = TagFactory::createOne(['label' => 'Tour', 'slug' => 'tour', 'creationDatetime' => $tourCreatedAt]);
 
@@ -141,7 +141,7 @@ class AdminTagTest extends ApiTestCase
     public function test_create_existing_tag_is_idempotent(): void
     {
         $admin = UserFactory::new()->asAdminUser()->create();
-        $existingCreatedAt = \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
+        $existingCreatedAt = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
         $existing = TagFactory::createOne([
             'label' => 'Metal',
             'slug' => 'metal',
@@ -174,7 +174,7 @@ class AdminTagTest extends ApiTestCase
     {
         $admin = UserFactory::new()->asAdminUser()->create();
         $category = PublicationSubCategoryFactory::new()->asNews()->create();
-        $existingCreatedAt = \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
+        $existingCreatedAt = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00');
         $existing = TagFactory::createOne([
             'label' => 'Metal',
             'slug' => 'metal',

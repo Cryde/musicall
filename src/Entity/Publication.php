@@ -16,12 +16,11 @@ use App\Entity\Metric\ViewCache;
 use App\Entity\Metric\VoteCache;
 use App\Entity\Publication\Tag;
 use App\Repository\PublicationRepository;
-use DateTime;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -90,17 +89,16 @@ class Publication implements ViewableInterface, VotableInterface, SluggableEntit
     #[Groups([Publication::ITEM])]
     public ?string $content = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $editionDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $editionDatetime = null;
 
-    #[Assert\Type(type: DateTime::class, groups: ['publication'])]
     #[Assert\NotBlank(groups: ['publication'])]
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     #[Groups([Publication::ITEM, Publication::LIST])]
-    public ?DateTimeInterface $publicationDatetime = null;
+    public ?\DateTimeImmutable $publicationDatetime = null;
 
     #[ORM\Column(type: Types::SMALLINT)]
     public int $status = self::STATUS_DRAFT;
@@ -150,7 +148,7 @@ class Publication implements ViewableInterface, VotableInterface, SluggableEntit
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->images = new ArrayCollection();
         $this->tags = new ArrayCollection();
     }

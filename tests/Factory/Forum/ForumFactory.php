@@ -12,7 +12,7 @@ final class ForumFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'description' => self::faker()->text(300),
             'forumCategory' => ForumCategoryFactory::new(),
             'position' => self::faker()->randomNumber(),

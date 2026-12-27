@@ -14,13 +14,13 @@ final class GalleryFactory extends PersistentObjectFactory
     {
         return [
             'author' => UserFactory::new(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'description' => self::faker()->text(200),
-            'publicationDatetime' => self::faker()->dateTime(),
+            'publicationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'slug' => self::faker()->slug(3),
             'status' => self::faker()->randomElement([Gallery::STATUS_ONLINE, Gallery::STATUS_DRAFT, Gallery::STATUS_PENDING]),
             'title' => self::faker()->text(100),
-            'updateDatetime' => self::faker()->dateTime(),
+            'updateDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

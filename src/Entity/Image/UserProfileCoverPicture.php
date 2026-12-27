@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Entity\Image;
 
 use App\Entity\User\UserProfile;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Validator\Constraints as Assert;
 use Vich\UploaderBundle\Mapping\Attribute as Vich;
@@ -32,8 +32,8 @@ class UserProfileCoverPicture
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     public ?int $imageSize = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updatedAt = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $updatedAt = null;
 
     #[ORM\OneToOne(targetEntity: UserProfile::class)]
     public ?UserProfile $profile = null;
@@ -42,7 +42,7 @@ class UserProfileCoverPicture
     {
         $this->imageFile = $image;
         if ($image instanceof \Symfony\Component\HttpFoundation\File\File) {
-            $this->updatedAt = new \DateTime();
+            $this->updatedAt = new DatePoint();
         }
 
         return $this;

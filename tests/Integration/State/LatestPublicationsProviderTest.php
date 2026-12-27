@@ -23,15 +23,15 @@ class LatestPublicationsProviderTest extends KernelTestCase
         self::bootKernel();
         PublicationFactory::new()->create([
             'slug' => 'un-article', 'status' => Publication::STATUS_ONLINE, 'type' => Publication::TYPE_TEXT,
-            'language' => 'fr', 'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'language' => 'fr', 'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ]);
         PublicationFactory::new()->create([
             'slug' => 'an-article', 'status' => Publication::STATUS_ONLINE, 'type' => Publication::TYPE_TEXT,
-            'language' => 'en', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'language' => 'en', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ]);
         PublicationFactory::new()->create([
             'slug' => 'v-une-video', 'status' => Publication::STATUS_ONLINE, 'type' => Publication::TYPE_VIDEO,
-            'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ]);
         $container = self::getContainer();
         $localeSwitcher = $container->get(LocaleSwitcher::class);

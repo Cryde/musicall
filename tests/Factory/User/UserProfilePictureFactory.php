@@ -14,7 +14,7 @@ final class UserProfilePictureFactory extends PersistentObjectFactory
         return [
             'imageName' => self::faker()->text(255),
             'imageSize' => self::faker()->randomNumber(),
-            'updatedAt' => self::faker()->dateTime(),
+            'updatedAt' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

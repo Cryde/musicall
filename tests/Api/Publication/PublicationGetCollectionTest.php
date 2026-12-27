@@ -42,9 +42,9 @@ class PublicationGetCollectionTest extends ApiTestCase
         $pub1 = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'publication_content1',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Petite description de la publication 1',
             'slug'                => 'titre-de-la-publication-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -65,9 +65,9 @@ class PublicationGetCollectionTest extends ApiTestCase
         $pub2 = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'publication_content2',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Petite description de la publication 2',
             'slug'                => 'titre-de-la-publication-2',
             'status'              => Publication::STATUS_ONLINE,
@@ -216,17 +216,17 @@ class PublicationGetCollectionTest extends ApiTestCase
         $french = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'title' => 'Un article', 'slug' => 'un-article',
-            'shortDescription' => 'En français', 'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'shortDescription' => 'En français', 'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ])->create();
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'An article', 'slug' => 'an-article',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Une video', 'slug' => 'v-une-video',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications', [
@@ -311,17 +311,17 @@ class PublicationGetCollectionTest extends ApiTestCase
         $french = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'title' => 'Un article', 'slug' => 'un-article',
-            'shortDescription' => 'En français', 'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'shortDescription' => 'En français', 'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ])->create();
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'An article', 'slug' => 'an-article',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Une video', 'slug' => 'v-une-video',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications', [
@@ -413,12 +413,12 @@ class PublicationGetCollectionTest extends ApiTestCase
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $lessons, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'A lesson', 'slug' => 'a-lesson',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $lessons, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'A video lesson', 'slug' => 'v-a-video-lesson',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications', [
@@ -507,12 +507,12 @@ class PublicationGetCollectionTest extends ApiTestCase
         $course = PublicationFactory::new([
             'author' => $teacher, 'subCategory' => $lessons, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'His lesson', 'slug' => 'v-his-lesson',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
         PublicationFactory::new([
             'author' => $someoneElse, 'subCategory' => $lessons, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Another lesson', 'slug' => 'v-another-lesson',
-            'publicationDatetime' => new \DateTime('2022-01-04 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-04 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications', [
@@ -586,7 +586,7 @@ class PublicationGetCollectionTest extends ApiTestCase
         foreach ([[$named, 'alex'], [$private, 'sam'], [$departed, 'orphan']] as $index => [$author, $slug]) {
             $publications[] = PublicationFactory::new([
                 'author' => $author,
-                'publicationDatetime' => new \DateTime(sprintf('2022-01-0%d 10:00:00', $index + 1)),
+                'publicationDatetime' => new \DateTimeImmutable(sprintf('2022-01-0%d 10:00:00', $index + 1)),
                 'shortDescription' => 'Description ' . $slug,
                 'slug' => $slug,
                 'status' => Publication::STATUS_ONLINE,
@@ -650,7 +650,7 @@ class PublicationGetCollectionTest extends ApiTestCase
                 'deletion_datetime' => $deletionDatetime,
             ],
             'slug' => $publication->slug,
-            'publication_datetime' => \DateTimeImmutable::createFromInterface($publication->publicationDatetime)->format(\DateTimeInterface::ATOM),
+            'publication_datetime' => $publication->publicationDatetime->format(\DateTimeInterface::ATOM),
             'cover' => null,
             'description' => $publication->shortDescription,
             'language' => 'fr',

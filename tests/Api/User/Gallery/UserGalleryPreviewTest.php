@@ -44,7 +44,7 @@ class UserGalleryPreviewTest extends ApiTestCase
             'slug' => 'my-gallery',
             'description' => 'A great description',
             'status' => Gallery::STATUS_DRAFT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
         GalleryImageFactory::new(['gallery' => $gallery, 'imageName' => 'image1.jpg'])->create();
         GalleryImageFactory::new(['gallery' => $gallery, 'imageName' => 'image2.jpg'])->create();
@@ -89,7 +89,7 @@ class UserGalleryPreviewTest extends ApiTestCase
             'slug' => 'my-pending-gallery',
             'description' => 'Pending description',
             'status' => Gallery::STATUS_PENDING,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         $this->client->loginUser($user);

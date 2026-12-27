@@ -17,6 +17,7 @@ use App\Tests\Factory\Forum\ForumSourceFactory;
 use App\Tests\Factory\Forum\ForumTopicParticipationFactory;
 use App\Tests\Factory\Forum\ForumTopicFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -24,6 +25,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ForumTopicParticipationTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array UNAUTH_BODY = [
         'code' => 401,
@@ -32,6 +34,7 @@ class ForumTopicParticipationTest extends ApiTestCase
 
     public function test_posting_creates_participation_for_poster(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         [, $topic] = $this->prepareTopicByOther();
         $user = UserFactory::new()->asBaseUser()->create();
 
@@ -45,7 +48,7 @@ class ForumTopicParticipationTest extends ApiTestCase
         $repo = static::getContainer()->get(ForumTopicParticipationRepository::class);
         $participation = $repo->findOneByUserAndTopic($user, $topic);
         $this->assertNotNull($participation);
-        $this->assertNotNull($participation->readDatetime, 'Poster should be marked as read');
+        $this->assertSame('2026-06-15 10:00:00', $participation->readDatetime?->format('Y-m-d H:i:s'), 'Poster should be marked as read');
         $this->assertNull($participation->removedDatetime);
     }
 
@@ -55,7 +58,7 @@ class ForumTopicParticipationTest extends ApiTestCase
         $existingParticipant = UserFactory::new(['username' => 'existing', 'email' => 'existing@e.com'])->create();
         $newPoster = UserFactory::new(['username' => 'new', 'email' => 'new@e.com'])->create();
         // Seed with an old read time — newer last-post from a new poster must make this stale (unread)
-        $this->seedParticipation($existingParticipant, $topic, readDatetime: new \DateTime('2020-01-01 00:00:00'));
+        $this->seedParticipation($existingParticipant, $topic, readDatetime: new \DateTimeImmutable('2020-01-01 00:00:00'));
 
         $this->client->loginUser($newPoster);
         $this->client->jsonRequest('POST', '/api/forum/posts',
@@ -99,8 +102,8 @@ class ForumTopicParticipationTest extends ApiTestCase
         [, $topic] = $this->prepareTopicByOther();
         $user = UserFactory::new()->asBaseUser()->create();
         $other = UserFactory::new(['username' => 'other', 'email' => 'other@e.com'])->create();
-        $this->seedParticipation($user, $topic, readDatetime: new \DateTime());
-        $this->seedParticipation($other, $topic, readDatetime: new \DateTime());
+        $this->seedParticipation($user, $topic, readDatetime: new \DateTimeImmutable());
+        $this->seedParticipation($other, $topic, readDatetime: new \DateTimeImmutable());
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('GET', '/api/forums/topic-participations', [], [
@@ -122,8 +125,8 @@ class ForumTopicParticipationTest extends ApiTestCase
         $authorId = $author->id;
         $englishTopic = $this->topicWithLastPost('en', 'gear', 'Gear', 'which-amp', 'Which amp', $author, '2026-09-25 10:00:00');
         $frenchTopic = $this->topicWithLastPost('fr', 'materiel', 'Matériel', 'quel-ampli', 'Quel ampli', $author, '2026-09-20 10:00:00');
-        $englishParticipation = $this->seedParticipation($user, $englishTopic, readDatetime: new \DateTime('2026-09-26 10:00:00'));
-        $frenchParticipation = $this->seedParticipation($user, $frenchTopic, readDatetime: new \DateTime('2026-09-21 10:00:00'));
+        $englishParticipation = $this->seedParticipation($user, $englishTopic, readDatetime: new \DateTimeImmutable('2026-09-26 10:00:00'));
+        $frenchParticipation = $this->seedParticipation($user, $frenchTopic, readDatetime: new \DateTimeImmutable('2026-09-21 10:00:00'));
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('GET', '/api/forums/topic-participations', [], [
@@ -231,7 +234,7 @@ class ForumTopicParticipationTest extends ApiTestCase
     {
         [, $topic] = $this->prepareTopicByOther();
         $user = UserFactory::new()->asBaseUser()->create();
-        $this->seedParticipation($user, $topic, readDatetime: new \DateTime(), removedDatetime: new \DateTime());
+        $this->seedParticipation($user, $topic, readDatetime: new \DateTimeImmutable(), removedDatetime: new \DateTimeImmutable());
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('GET', '/api/forums/topic-participations', [], [
@@ -245,9 +248,10 @@ class ForumTopicParticipationTest extends ApiTestCase
 
     public function test_remove_endpoint_hides_participation(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         [, $topic] = $this->prepareTopicByOther();
         $user = UserFactory::new()->asBaseUser()->create();
-        $participation = $this->seedParticipation($user, $topic, readDatetime: new \DateTime());
+        $participation = $this->seedParticipation($user, $topic, readDatetime: new \DateTimeImmutable());
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('POST', '/api/forums/topic-participations/' . $participation->id . '/remove', [], [
@@ -256,14 +260,14 @@ class ForumTopicParticipationTest extends ApiTestCase
         ]);
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
-        $this->assertNotNull($this->removedDatetimeInDb($participation->id));
+        $this->assertSame('2026-06-15 10:00:00', $this->removedDatetimeInDb($participation->id));
     }
 
     public function test_restore_endpoint_makes_visible_again(): void
     {
         [, $topic] = $this->prepareTopicByOther();
         $user = UserFactory::new()->asBaseUser()->create();
-        $participation = $this->seedParticipation($user, $topic, readDatetime: new \DateTime(), removedDatetime: new \DateTime());
+        $participation = $this->seedParticipation($user, $topic, readDatetime: new \DateTimeImmutable(), removedDatetime: new \DateTimeImmutable());
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('POST', '/api/forums/topic-participations/' . $participation->id . '/restore', [], [
@@ -280,7 +284,7 @@ class ForumTopicParticipationTest extends ApiTestCase
         [, $topic] = $this->prepareTopicByOther();
         $owner = UserFactory::new(['username' => 'owner', 'email' => 'owner@e.com'])->create();
         $attacker = UserFactory::new(['username' => 'attacker', 'email' => 'attacker@e.com'])->create();
-        $participation = $this->seedParticipation($owner, $topic, readDatetime: new \DateTime());
+        $participation = $this->seedParticipation($owner, $topic, readDatetime: new \DateTimeImmutable());
 
         $this->client->loginUser($attacker);
         $this->client->jsonRequest('POST', '/api/forums/topic-participations/' . $participation->id . '/remove', [], [
@@ -382,12 +386,12 @@ class ForumTopicParticipationTest extends ApiTestCase
             'slug' => $topicSlug,
             'title' => $topicTitle,
             'postNumber' => 1,
-            'creationDatetime' => new \DateTime($lastPostDatetime),
+            'creationDatetime' => new \DateTimeImmutable($lastPostDatetime),
         ])->create();
         $topic->lastPost = ForumPostFactory::new([
             'topic' => $topic,
             'creator' => $author,
-            'creationDatetime' => new \DateTime($lastPostDatetime),
+            'creationDatetime' => new \DateTimeImmutable($lastPostDatetime),
         ])->create();
         \Zenstruck\Foundry\Persistence\save($topic);
 
@@ -397,8 +401,8 @@ class ForumTopicParticipationTest extends ApiTestCase
     private function seedParticipation(
         User $user,
         ForumTopic $topic,
-        ?\DateTimeInterface $readDatetime = null,
-        ?\DateTimeInterface $removedDatetime = null,
+        ?\DateTimeImmutable $readDatetime = null,
+        ?\DateTimeImmutable $removedDatetime = null,
     ): ForumTopicParticipation {
         return ForumTopicParticipationFactory::new([
             'user' => $user,

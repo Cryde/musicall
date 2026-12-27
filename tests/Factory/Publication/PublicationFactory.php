@@ -15,9 +15,9 @@ final class PublicationFactory extends PersistentObjectFactory
         return [
             'author' => UserFactory::new(),
             'content' => self::faker()->text(),
-            'creationDatetime' => self::faker()->dateTime(),
-            'editionDatetime' => self::faker()->dateTime(),
-            'publicationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
+            'editionDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
+            'publicationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'shortDescription' => self::faker()->text(),
             'slug' => self::faker()->text(255),
             'status' => self::faker()->numberBetween(1, 32767),

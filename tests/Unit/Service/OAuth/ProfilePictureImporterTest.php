@@ -11,6 +11,7 @@ use App\Service\OAuth\ProfilePictureImporter;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
@@ -34,6 +35,7 @@ class ProfilePictureImporterTest extends TestCase
             $this->entityManager,
             $this->parameterBag,
             $this->logger,
+            new MockClock('2026-06-15 10:00:00'),
         );
     }
 
@@ -60,7 +62,7 @@ class ProfilePictureImporterTest extends TestCase
                 return $picture->imageName === 'downloaded_picture.jpg'
                     && $picture->imageSize === 12345
                     && $picture->user === $user
-                    && $picture->updatedAt instanceof \DateTimeInterface;
+                    && $picture->updatedAt?->format('Y-m-d H:i:s') === '2026-06-15 10:00:00';
             }));
 
         $this->logger

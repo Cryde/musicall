@@ -9,6 +9,7 @@ use App\Entity\Gallery;
 use App\Repository\GalleryRepository;
 use App\Service\Builder\User\Gallery\UserGalleryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements ProcessorInterface<UserGalleryEdit, mixed>
@@ -19,6 +20,7 @@ readonly class UserGalleryEditProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private GalleryRepository $galleryRepository,
         private UserGalleryBuilder $userGalleryBuilder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -30,7 +32,7 @@ readonly class UserGalleryEditProcessor implements ProcessorInterface
 
         $gallery->title = $data->title;
         $gallery->description = $data->description;
-        $gallery->updateDatetime = new \DateTime();
+        $gallery->updateDatetime = $this->clock->now();
 
         $this->entityManager->flush();
 

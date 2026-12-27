@@ -14,6 +14,7 @@ use App\Repository\PublicationRepository;
 use App\Service\Builder\CommentThreadDirector;
 use App\Service\Publication\PublicationSlug;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -31,6 +32,7 @@ readonly class AdminPublicationApproveProcessor implements ProcessorInterface
         private CommentThreadDirector $commentThreadDirector,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -48,7 +50,7 @@ readonly class AdminPublicationApproveProcessor implements ProcessorInterface
         $this->entityManager->persist($commentThread);
 
         $publication->thread = $commentThread;
-        $publication->publicationDatetime = new \DateTime();
+        $publication->publicationDatetime = $this->clock->now();
         $publication->status = Publication::STATUS_ONLINE;
         $publication->slug = $this->publicationSlug->create($publication->title);
 

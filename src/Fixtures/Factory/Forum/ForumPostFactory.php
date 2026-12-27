@@ -20,7 +20,7 @@ final class ForumPostFactory extends PersistentObjectFactory
     {
         return [
             'content' => self::faker()->paragraphs(self::faker()->numberBetween(1, 4), true),
-            'creationDatetime' => self::faker()->dateTimeBetween('-1 year', 'now'),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTimeBetween('-1 year', 'now')),
             'creator' => UserFactory::new(),
             'topic' => ForumTopicFactory::new(),
             'updateDatetime' => null,

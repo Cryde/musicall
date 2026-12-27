@@ -34,8 +34,8 @@ class PublicationRejectTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $admin,
             'content'             => 'publication_content',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
             'publicationDatetime' => null,
             'shortDescription'    => 'Petite description de la publication',
             'slug'                => 'titre-de-la-publication',

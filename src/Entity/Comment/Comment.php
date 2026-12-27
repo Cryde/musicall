@@ -2,8 +2,6 @@
 
 namespace App\Entity\Comment;
 
-use DateTimeInterface;
-use DateTime;
 use App\Contracts\Metric\VotableInterface;
 use App\Entity\Metric\VoteCache;
 use App\Entity\User;
@@ -13,6 +11,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: CommentRepository::class)]
@@ -38,8 +37,8 @@ class Comment implements VotableInterface
     #[ORM\JoinColumn(nullable: false)]
     public User $author;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
     #[Assert\NotBlank(message: 'comment.content_required')]
     #[ORM\Column(type: Types::TEXT)]
@@ -65,7 +64,7 @@ class Comment implements VotableInterface
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->replies = new ArrayCollection();
     }
 

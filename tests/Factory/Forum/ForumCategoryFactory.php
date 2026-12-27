@@ -12,7 +12,7 @@ final class ForumCategoryFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'forumSource' => ForumSourceFactory::new()->asRoot(),
             'locale' => 'fr',
             'position' => self::faker()->randomNumber(),

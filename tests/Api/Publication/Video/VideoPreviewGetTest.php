@@ -169,8 +169,8 @@ class VideoPreviewGetTest extends ApiTestCase
         PublicationFactory::new([
             'author' => $author,
             'content' => self::VALID_VIDEO_ID,
-            'creationDatetime' => new \DateTime(),
-            'publicationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
+            'publicationDatetime' => new \DateTimeImmutable(),
             'shortDescription' => 'A video description',
             'slug' => 'existing-video',
             'status' => Publication::STATUS_ONLINE,

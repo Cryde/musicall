@@ -144,7 +144,7 @@ class ForumSearchLocaleTest extends ApiTestCase
                 'title' => 'Quel ampli Marshall choisir',
                 'slug' => 'quel-ampli-marshall-choisir',
                 'postNumber' => 0,
-                'creationDatetime' => new \DateTime('2026-09-20 10:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-09-20 10:00:00'),
             ])->create(),
             ForumTopicFactory::new([
                 'forum' => $englishForum,
@@ -152,7 +152,7 @@ class ForumSearchLocaleTest extends ApiTestCase
                 'title' => 'Which Marshall amp to buy',
                 'slug' => 'which-marshall-amp-to-buy',
                 'postNumber' => 0,
-                'creationDatetime' => new \DateTime('2026-09-25 10:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-09-25 10:00:00'),
             ])->create(),
         ];
     }

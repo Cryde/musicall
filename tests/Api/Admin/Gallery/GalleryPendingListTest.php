@@ -36,7 +36,7 @@ class GalleryPendingListTest extends ApiTestCase
             'title'               => 'Ma galerie photo',
             'slug'                => 'ma-galerie-photo',
             'status'              => Gallery::STATUS_PENDING,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
         ])->create();
 
         $this->client->loginUser($admin);

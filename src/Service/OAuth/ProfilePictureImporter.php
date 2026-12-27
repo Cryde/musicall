@@ -8,6 +8,7 @@ use App\Entity\Image\UserProfilePicture;
 use App\Entity\User;
 use App\Service\File\RemoteFileDownloader;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 
@@ -18,6 +19,7 @@ readonly class ProfilePictureImporter
         private EntityManagerInterface $entityManager,
         private ParameterBagInterface $parameterBag,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -36,7 +38,7 @@ readonly class ProfilePictureImporter
             $profilePicture = new UserProfilePicture();
             $profilePicture->imageName = $filename;
             $profilePicture->imageSize = $fileSize;
-            $profilePicture->updatedAt = new \DateTime();
+            $profilePicture->updatedAt = $this->clock->now();
             $profilePicture->user = $user;
 
             $user->profilePicture = $profilePicture;

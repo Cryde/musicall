@@ -29,7 +29,7 @@ class PublicationGetLastTest extends ApiTestCase
         // pub1: no votes
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Description 1',
             'slug'                => 'publication-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -52,7 +52,7 @@ class PublicationGetLastTest extends ApiTestCase
 
         $pub2 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Description 2',
             'slug'                => 'publication-2',
             'status'              => Publication::STATUS_ONLINE,
@@ -72,7 +72,7 @@ class PublicationGetLastTest extends ApiTestCase
 
         $pub3 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Description 3',
             'slug'                => 'publication-3',
             'status'              => Publication::STATUS_ONLINE,
@@ -92,7 +92,7 @@ class PublicationGetLastTest extends ApiTestCase
 
         $pub4 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Description 4',
             'slug'                => 'publication-4',
             'status'              => Publication::STATUS_ONLINE,
@@ -106,7 +106,7 @@ class PublicationGetLastTest extends ApiTestCase
         // pub5: no votes
         $pub5 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Description 5',
             'slug'                => 'publication-5',
             'status'              => Publication::STATUS_ONLINE,
@@ -252,17 +252,17 @@ class PublicationGetLastTest extends ApiTestCase
         PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'slug' => 'un-article',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'An article', 'slug' => 'an-article',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Une video', 'slug' => 'v-une-video',
-            'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/last-publications', [], [], ['HTTP_X_LOCALE' => 'en']);

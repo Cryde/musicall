@@ -42,8 +42,8 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'publication-1',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
-            'editionDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'editionDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
         ]);
 
         $publication2 = PublicationFactory::new()->create([
@@ -53,8 +53,8 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'publication-2',
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
-            'editionDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-03T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'editionDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-03T10:00:00+00:00'),
         ]);
 
         $this->client->loginUser($user);
@@ -86,8 +86,8 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
-            'editionDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
+            'editionDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ]);
         $translation = PublicationFactory::new()->create([
             'author' => $user,
@@ -97,8 +97,8 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
             'language' => 'en',
-            'creationDatetime' => new \DateTime('2024-01-03 10:00:00'),
-            'editionDatetime' => new \DateTime('2024-01-04 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-03 10:00:00'),
+            'editionDatetime' => new \DateTimeImmutable('2024-01-04 10:00:00'),
         ]);
         $translation->joinTranslationGroupOf($original);
         $video = PublicationFactory::new()->create([
@@ -108,8 +108,8 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'v-ma-video',
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO,
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
-            'editionDatetime' => new \DateTime('2024-01-06 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
+            'editionDatetime' => new \DateTimeImmutable('2024-01-06 10:00:00'),
         ]);
         self::getContainer()->get('doctrine')->getManager()->flush();
 
@@ -213,7 +213,7 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'user-1-publication',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         PublicationFactory::new()->create([
@@ -400,7 +400,7 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'zebra-publication',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         $alphaPublication = PublicationFactory::new()->create([
@@ -410,7 +410,7 @@ class UserPublicationGetCollectionTest extends ApiTestCase
             'slug' => 'alpha-publication',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
         ]);
 
         $this->client->loginUser($user);

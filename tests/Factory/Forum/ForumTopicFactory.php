@@ -14,7 +14,7 @@ final class ForumTopicFactory extends PersistentObjectFactory
     {
         return [
             'author' => UserFactory::new(),
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'forum' => ForumFactory::new(),
             'isLocked' => false,
             'isResolved' => false,
