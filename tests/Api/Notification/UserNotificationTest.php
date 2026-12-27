@@ -408,7 +408,7 @@ class UserNotificationTest extends ApiTestCase
         BandSpaceInvitationFactory::new([
             'token' => 'inv-token-expired',
             'status' => InvitationStatus::Pending,
-            'expirationDatetime' => new \DateTime('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
         $notification = NotificationFactory::new([
             'recipient' => $user,
@@ -991,7 +991,7 @@ class UserNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $user,
             'status' => MembershipStatus::Kicked,
-            'leftDatetime' => new \DateTime('2026-05-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-05-02 10:00:00'),
         ])->create();
         $task = TaskFactory::new([
             'bandSpace' => $bandSpace,
@@ -1053,7 +1053,7 @@ class UserNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $user,
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2026-05-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-05-02 10:00:00'),
         ])->create();
         $entry = AgendaEntryFactory::new([
             'bandSpace' => $bandSpace,

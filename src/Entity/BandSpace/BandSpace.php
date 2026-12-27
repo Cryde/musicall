@@ -3,14 +3,13 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\BandSpaceRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: BandSpaceRepository::class)]
 #[ORM\Table(name: 'band_space')]
@@ -24,8 +23,8 @@ class BandSpace
     #[ORM\Column(type: Types::STRING, length: 255)]
     public string $name;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     #[ORM\Column(type: Types::BIGINT, nullable: true)]
     public ?int $quotaBytesOverride = null;
@@ -46,7 +45,7 @@ class BandSpace
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->memberships = new ArrayCollection();
     }
 

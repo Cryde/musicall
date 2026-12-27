@@ -17,6 +17,8 @@ use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Date;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -27,6 +29,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class AdminBandSpaceOverviewTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const int DEFAULT_QUOTA_BYTES = 5368709120;
 
@@ -212,6 +215,48 @@ class AdminBandSpaceOverviewTest extends ApiTestCase
         ]);
     }
 
+    #[DataProvider('lastSignsOfLifeAroundTheWindow')]
+    public function test_a_space_is_active_when_its_last_activity_or_message_is_at_most_thirty_days_old(string $when, int $activeSpaces): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $admin = UserFactory::new()->asAdminUser()->create();
+        $this->addActivity(BandSpaceFactory::new()->create(), BandSpaceModule::Notes, $when);
+        $this->addChatMessages(BandSpaceFactory::new()->create(), 1, $when);
+
+        $this->client->loginUser($admin);
+        $this->client->request('GET', '/api/admin/band-spaces/overview?from=2026-06-01&to=2026-06-15');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AdminBandSpaceOverview',
+            '@id' => '/api/admin/band-spaces/overview',
+            '@type' => 'AdminBandSpaceOverview',
+            'from' => '2026-06-01',
+            'to' => '2026-06-15',
+            'spaces' => 2,
+            'pending_deletion_spaces' => 0,
+            'active_spaces' => $activeSpaces,
+            'dormant_spaces' => 2 - $activeSpaces,
+            'active_window_days' => 30,
+            'average_members' => 0,
+            'median_members' => 0,
+            'solo_spaces' => 0,
+            'chat_messages' => 0,
+            'chat_spaces' => 0,
+            'storage_bytes' => 0,
+            'modules' => $this->moduleUsage([]),
+            'top_storage' => [],
+        ]);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function lastSignsOfLifeAroundTheWindow(): iterable
+    {
+        yield 'a second past' => ['2026-05-16 09:59:59', 0];
+        yield 'exactly thirty days ago' => ['2026-05-16 10:00:00', 2];
+        yield 'a second inside' => ['2026-05-16 10:00:01', 2];
+    }
+
     public function test_the_member_figures_average_the_spaces_and_take_the_middle_two_for_the_median(): void
     {
         $admin = UserFactory::new()->asAdminUser()->create();
@@ -270,7 +315,7 @@ class AdminBandSpaceOverviewTest extends ApiTestCase
         BandSpaceActivityFactory::new()->create([
             'bandSpace' => $bandSpace,
             'module' => $module,
-            'creationDatetime' => new \DateTime($when),
+            'creationDatetime' => new \DateTimeImmutable($when),
         ]);
     }
 

@@ -1070,7 +1070,7 @@ class TechRiderPatchListTest extends ApiTestCase
     public function test_a_save_inside_the_window_is_coalesced_into_the_existing_entry(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
-        $this->seedPatchListActivity($bandSpace, $item, $user, new DateTime('-1 minute'));
+        $this->seedPatchListActivity($bandSpace, $item, $user, new DateTimeImmutable('-1 minute'));
 
         $this->put($user, $bandSpace, $rider, $item, ['inputs' => [['channel' => 2]], 'outputs' => []]);
 
@@ -1083,7 +1083,7 @@ class TechRiderPatchListTest extends ApiTestCase
     public function test_a_save_after_the_window_records_a_new_entry(): void
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
-        $this->seedPatchListActivity($bandSpace, $item, $user, new DateTime('-1 hour'));
+        $this->seedPatchListActivity($bandSpace, $item, $user, new DateTimeImmutable('-1 hour'));
 
         $this->put($user, $bandSpace, $rider, $item, ['inputs' => [['channel' => 2]], 'outputs' => []]);
 
@@ -1217,7 +1217,7 @@ class TechRiderPatchListTest extends ApiTestCase
             ->getResult());
     }
 
-    private function seedPatchListActivity(BandSpace $bandSpace, TechRiderItem $item, User $actor, DateTime $when): void
+    private function seedPatchListActivity(BandSpace $bandSpace, TechRiderItem $item, User $actor, DateTimeImmutable $when): void
     {
         BandSpaceActivityFactory::new([
             'bandSpace' => $bandSpace,

@@ -417,7 +417,7 @@ class TaskCommentNotificationTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $gone,
             'status' => MembershipStatus::Kicked,
-            'leftDatetime' => new \DateTime('2026-01-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'),
         ])->create();
         // The departed member is a participant three times over: they created the task, they were
         // assigned to it and they commented on it. Departure clears the assignment going forward,

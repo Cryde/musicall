@@ -7,6 +7,8 @@ use App\Entity\User;
 use App\Enum\BandSpace\InvitationStatus;
 use App\Enum\Notification\NotificationType;
 use App\Repository\BandSpace\BandSpaceInvitationRepository;
+use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 
 /**
  * Resolves the *live* status of each band space invitation referenced by an
@@ -20,8 +22,10 @@ use App\Repository\BandSpace\BandSpaceInvitationRepository;
  */
 readonly class BandSpaceInvitationNotificationEnricher implements NotificationEnricherInterface
 {
-    public function __construct(private BandSpaceInvitationRepository $bandSpaceInvitationRepository)
-    {
+    public function __construct(
+        private BandSpaceInvitationRepository $bandSpaceInvitationRepository,
+        private ClockInterface $clock,
+    ) {
     }
 
     public function getType(): NotificationType
@@ -48,14 +52,15 @@ readonly class BandSpaceInvitationNotificationEnricher implements NotificationEn
             $invitationsByToken[$invitation->token] = $invitation;
         }
 
+        $now = $this->clock->now();
         foreach ($notifications as $notification) {
             $token = $notification->payload['invitation_token'] ?? null;
             $invitation = is_string($token) ? ($invitationsByToken[$token] ?? null) : null;
-            $notification->payload['invitation_status'] = $this->resolveStatus($invitation);
+            $notification->payload['invitation_status'] = $this->resolveStatus($invitation, $now);
         }
     }
 
-    private function resolveStatus(?BandSpaceInvitation $invitation): string
+    private function resolveStatus(?BandSpaceInvitation $invitation, DateTimeImmutable $now): string
     {
         // Unknown/deleted token -> not actionable.
         if (!$invitation instanceof BandSpaceInvitation) {
@@ -64,7 +69,7 @@ readonly class BandSpaceInvitationNotificationEnricher implements NotificationEn
 
         // Time-expired invites may still carry status Pending until the prune/expire
         // command runs; treat them as expired so the action disappears immediately.
-        if ($invitation->status === InvitationStatus::Pending && $invitation->isExpired()) {
+        if ($invitation->status === InvitationStatus::Pending && $invitation->isExpired($now)) {
             return InvitationStatus::Expired->value;
         }
 

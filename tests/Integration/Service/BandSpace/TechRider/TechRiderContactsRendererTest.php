@@ -9,7 +9,7 @@ use App\Tests\Factory\Attribute\InstrumentFactory;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -136,7 +136,7 @@ class TechRiderContactsRendererTest extends KernelTestCase
             'stageName' => $stageName,
             'showEmailOnRiders' => $showsEmail,
             'status' => $status,
-            'leftDatetime' => $status === MembershipStatus::Active ? null : new DateTime('-1 day'),
+            'leftDatetime' => $status === MembershipStatus::Active ? null : new DateTimeImmutable('-1 day'),
             'instruments' => new ArrayCollection($instruments),
         ])->create();
     }

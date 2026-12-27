@@ -363,7 +363,7 @@ class TaskGetCollectionTest extends ApiTestCase
             'user' => $former,
             'stageName' => 'Sam',
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2026-02-01 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-02-01 10:00:00'),
         ])->create();
         $task = TaskFactory::new([
             'bandSpace' => $bandSpace,
@@ -412,7 +412,7 @@ class TaskGetCollectionTest extends ApiTestCase
             'user' => $departed,
             'stageName' => 'Sam',
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2026-06-01 09:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2026-06-01 09:00:00'),
         ])->create();
         $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $departed, 'title' => 'Réserver la salle'])->create();
 

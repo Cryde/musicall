@@ -402,10 +402,10 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $todayStr = $today->format('Y-m-d');
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
-        BandSpaceFactory::new()->many(2)->create(['creationDatetime' => new \DateTime()]);
-        BandSpaceFactory::new()->create(['creationDatetime' => new \DateTime('-1 day')]);
+        BandSpaceFactory::new()->many(2)->create(['creationDatetime' => new \DateTimeImmutable()]);
+        BandSpaceFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-1 day')]);
         // Outside the range.
-        BandSpaceFactory::new()->create(['creationDatetime' => new \DateTime('-5 days')]);
+        BandSpaceFactory::new()->create(['creationDatetime' => new \DateTimeImmutable('-5 days')]);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=band_spaces&from=' . $yesterdayStr . '&to=' . $todayStr);

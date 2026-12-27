@@ -445,7 +445,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             BandSpaceMembershipFactory::new([
                 'bandSpace' => $bandSpace,
                 'user' => $member,
-                'creationDatetime' => new \DateTime('2026-08-01 10:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00'),
             ])->create();
         }
 

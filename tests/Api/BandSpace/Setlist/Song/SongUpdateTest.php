@@ -287,7 +287,7 @@ class SongUpdateTest extends ApiTestCase
             'type' => 'song_updated',
             'resourceId' => (string) $songId,
             'actor' => $user,
-            'creationDatetime' => new \DateTime('-2 minutes'),
+            'creationDatetime' => new \DateTimeImmutable('-2 minutes'),
         ])->create();
 
         $this->client->loginUser($user);

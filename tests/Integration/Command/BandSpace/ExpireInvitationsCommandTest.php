@@ -43,7 +43,7 @@ class ExpireInvitationsCommandTest extends KernelTestCase
             'invitedBy' => $admin,
             'email' => 'expired@example.com',
             'status' => InvitationStatus::Pending,
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $validInvitation = BandSpaceInvitationFactory::new([
@@ -51,7 +51,7 @@ class ExpireInvitationsCommandTest extends KernelTestCase
             'invitedBy' => $admin,
             'email' => 'valid@example.com',
             'status' => InvitationStatus::Pending,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->commandTester->execute([]);
@@ -90,7 +90,7 @@ class ExpireInvitationsCommandTest extends KernelTestCase
             'invitedBy' => $admin,
             'email' => 'accepted@example.com',
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $this->commandTester->execute([]);

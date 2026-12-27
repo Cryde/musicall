@@ -163,7 +163,7 @@ class BandSpacePendingDeletionWriteBlockTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -355,7 +355,7 @@ class BandSpacePendingDeletionWriteBlockTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);

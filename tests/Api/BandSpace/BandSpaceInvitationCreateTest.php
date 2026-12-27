@@ -303,7 +303,7 @@ class BandSpaceInvitationCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'invited@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($admin);

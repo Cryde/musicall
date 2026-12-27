@@ -16,7 +16,7 @@ final class BandSpaceFactory extends PersistentObjectFactory
     {
         return [
             'name' => self::faker()->words(3, true),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

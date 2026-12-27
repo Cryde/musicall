@@ -218,7 +218,7 @@ class ChatReadSignalTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'user' => $user,
             'status' => $status,
-            'creationDatetime' => new \DateTime($joinedAt),
+            'creationDatetime' => new \DateTimeImmutable($joinedAt),
         ])->create();
 
         return $user;

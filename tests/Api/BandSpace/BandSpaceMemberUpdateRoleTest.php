@@ -28,8 +28,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
         $member = UserFactory::new()->create(['username' => 'member_user', 'email' => 'member@test.com']);
         $bandSpace = BandSpaceFactory::new()->create();
 
-        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTime('2024-01-01 10:00:00')])->create();
-        $memberMembership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $member, 'role' => Role::User, 'creationDatetime' => new \DateTime('2024-01-02 10:00:00')])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00')])->create();
+        $memberMembership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $member, 'role' => Role::User, 'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00')])->create();
 
         $this->client->loginUser($admin);
         $this->client->jsonRequest(
@@ -82,7 +82,7 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
         $removed = UserFactory::new()->create(['username' => 'removed_user', 'email' => 'removed@test.com']);
         $bandSpace = BandSpaceFactory::new()->create();
 
-        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTime('2024-01-01 10:00:00')])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00')])->create();
         // A closed membership can still be patched: the update processor resolves the member by id,
         // not by status.
         $removedMembership = BandSpaceMembershipFactory::new([
@@ -90,8 +90,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
             'user' => $removed,
             'role' => Role::User,
             'status' => MembershipStatus::Kicked,
-            'leftDatetime' => new \DateTime('2024-06-01 10:00:00'),
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2024-06-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -133,8 +133,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
         $admin2 = UserFactory::new()->create(['username' => 'admin2', 'email' => 'admin2@test.com']);
         $bandSpace = BandSpaceFactory::new()->create();
 
-        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin1, 'role' => Role::Admin, 'creationDatetime' => new \DateTime('2024-01-01 10:00:00')])->create();
-        $admin2Membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin2, 'role' => Role::Admin, 'creationDatetime' => new \DateTime('2024-01-02 10:00:00')])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin1, 'role' => Role::Admin, 'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00')])->create();
+        $admin2Membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin2, 'role' => Role::Admin, 'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00')])->create();
 
         $this->client->loginUser($admin1);
         $this->client->jsonRequest(
@@ -211,8 +211,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
             'user' => $kicked,
             'role' => Role::Admin,
             'status' => MembershipStatus::Kicked,
-            'leftDatetime' => new \DateTime('2024-06-01 10:00:00'),
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2024-06-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -251,8 +251,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
             'user' => $gone,
             'role' => Role::User,
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2024-06-01 10:00:00'),
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2024-06-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -289,8 +289,8 @@ class BandSpaceMemberUpdateRoleTest extends ApiTestCase
         $member = UserFactory::new()->create(['username' => 'member_user', 'email' => 'member@test.com']);
         $bandSpace = BandSpaceFactory::new()->create();
 
-        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTime('2024-01-01 10:00:00')])->create();
-        $memberMembership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $member, 'role' => Role::User, 'creationDatetime' => new \DateTime('2024-01-02 10:00:00')])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin, 'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00')])->create();
+        $memberMembership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $member, 'role' => Role::User, 'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00')])->create();
 
         $this->client->loginUser($admin);
         $this->client->jsonRequest(

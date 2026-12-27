@@ -267,8 +267,7 @@ class MessagePostedSignalTest extends KernelTestCase
             'bandSpace' => $bandSpace,
             'user' => $user,
             'status' => $status,
-            // Mutable, because that is how BandSpaceMembership maps the column.
-            'creationDatetime' => new \DateTime($joinedAt),
+            'creationDatetime' => new \DateTimeImmutable($joinedAt),
         ])->create();
 
         return $user;

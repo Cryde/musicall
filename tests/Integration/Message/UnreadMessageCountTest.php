@@ -381,12 +381,12 @@ class UnreadMessageCountTest extends KernelTestCase
         $membership = BandSpaceMembershipFactory::new([
             'bandSpace' => $space,
             'user' => $reader,
-            'creationDatetime' => new \DateTime($joinedAt),
+            'creationDatetime' => new \DateTimeImmutable($joinedAt),
         ])->create();
         BandSpaceMembershipFactory::new([
             'bandSpace' => $space,
             'user' => $writer,
-            'creationDatetime' => new \DateTime($joinedAt),
+            'creationDatetime' => new \DateTimeImmutable($joinedAt),
         ])->create();
 
         return [$space, MessageThreadFactory::new()->forBandSpace($space)->create(), $membership];

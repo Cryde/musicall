@@ -5,11 +5,11 @@ namespace App\Entity\BandSpace;
 use App\Entity\User;
 use App\Enum\BandSpace\InvitationStatus;
 use App\Repository\BandSpace\BandSpaceInvitationRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: BandSpaceInvitationRepository::class)]
 #[ORM\Table(name: 'band_space_invitation')]
@@ -52,16 +52,16 @@ class BandSpaceInvitation
     #[ORM\Column(type: Types::STRING, length: 32, enumType: InvitationStatus::class)]
     public InvitationStatus $status = InvitationStatus::Pending;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $expirationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $expirationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
-        $this->expirationDatetime = new DateTime(sprintf('+%d days', self::LIFETIME_DAYS));
+        $this->creationDatetime = new DatePoint();
+        $this->expirationDatetime = $this->creationDatetime->modify(sprintf('+%d days', self::LIFETIME_DAYS));
     }
 
     /**
@@ -76,8 +76,8 @@ class BandSpaceInvitation
             : ['email' => $this->email];
     }
 
-    public function isExpired(): bool
+    public function isExpired(DateTimeImmutable $now): bool
     {
-        return $this->expirationDatetime < new DateTime();
+        return $this->expirationDatetime < $now;
     }
 }

@@ -13,6 +13,7 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -20,9 +21,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class BandSpaceDeleteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_admin_schedules_the_deletion(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $admin = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create(['name' => 'Mon groupe']);
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
@@ -37,16 +40,13 @@ class BandSpaceDeleteTest extends ApiTestCase
         // The space is only flagged: app:band-space:purge is what actually deletes it.
         $reloaded = self::getContainer()->get(BandSpaceRepository::class)->findOneByIdWithMemberships($bandSpaceId);
         $this->assertNotNull($reloaded);
-        $this->assertNotNull($reloaded->deletionScheduledDatetime);
-        $this->assertSame(
-            (new \DateTimeImmutable('+30 days'))->format('Y-m-d'),
-            $reloaded->deletionScheduledDatetime->format('Y-m-d'),
-        );
+        $this->assertSame('2026-07-15 10:00:00', $reloaded->deletionScheduledDatetime?->format('Y-m-d H:i:s'));
 
         $activities = self::getContainer()->get(BandSpaceActivityRepository::class)
             ->findForResource($bandSpace, BandSpaceModule::Settings, $bandSpaceId);
         $this->assertCount(1, $activities);
         $this->assertSame('deletion_scheduled', $activities[0]->type);
+        $this->assertSame(['scheduled_for' => '2026-07-15T10:00:00+00:00'], $activities[0]->payload);
         $this->assertSame($admin->id, $activities[0]->actor?->id);
     }
 

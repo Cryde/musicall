@@ -24,11 +24,11 @@ class BandSpaceGetCollectionTest extends ApiTestCase
         // Use explicit creation dates to control order (DESC order, so newer first)
         $bandSpace1 = BandSpaceFactory::new([
             'name' => 'The Rockers',
-            'creationDatetime' => new \DateTime('2024-01-01'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01'),
         ])->create();
         $bandSpace2 = BandSpaceFactory::new([
             'name' => 'Jazz Ensemble',
-            'creationDatetime' => new \DateTime('2024-01-02'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02'),
         ])->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace1, 'user' => $user])->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace2, 'user' => $user])->create();

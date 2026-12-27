@@ -38,7 +38,7 @@ class BandSpaceInvitationDeclineTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -77,7 +77,7 @@ class BandSpaceInvitationDeclineTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($wrongUser);
@@ -114,7 +114,7 @@ class BandSpaceInvitationDeclineTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -154,7 +154,7 @@ class BandSpaceInvitationDeclineTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'existingUser' => $invitee,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         // A notification failure must never roll back or 500 the decline (epic #689 contract item 1).

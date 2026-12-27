@@ -33,7 +33,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'content' => $content,
             'position' => 0,
             'createdBy' => $user,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -69,7 +69,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'title' => 'Plan de scène',
             'position' => 0,
             'createdBy' => $user,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -118,7 +118,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'user' => $departed,
             'stageName' => 'Sam',
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new \DateTime('2024-06-01 09:00:00'),
+            'leftDatetime' => new \DateTimeImmutable('2024-06-01 09:00:00'),
         ])->create();
 
         $note = BandSpaceNoteFactory::new([
@@ -126,7 +126,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'title' => 'Note orpheline',
             'position' => 0,
             'createdBy' => $departed,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($reader);
@@ -193,7 +193,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'title' => 'My Note',
             'content' => $content,
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -245,7 +245,7 @@ class BandSpaceNoteGetTest extends ApiTestCase
             'title' => 'My Note',
             'content' => $content,
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

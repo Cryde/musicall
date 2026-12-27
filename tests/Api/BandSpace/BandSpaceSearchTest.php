@@ -739,7 +739,7 @@ class BandSpaceSearchTest extends ApiTestCase
 
         $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Intro', 'tonality' => 'E', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
 
-        $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTime('2026-09-02 10:00:00')])->create();
+        $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
 
         $setlist = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Samedi', 'creationDatetime' => new \DateTime('2026-09-03 10:00:00')])->create();
 

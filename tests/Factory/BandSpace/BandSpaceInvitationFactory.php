@@ -20,8 +20,8 @@ final class BandSpaceInvitationFactory extends PersistentObjectFactory
             'email' => self::faker()->email(),
             'token' => bin2hex(random_bytes(32)),
             'status' => InvitationStatus::Pending,
-            'creationDatetime' => self::faker()->dateTime(),
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ];
     }
 

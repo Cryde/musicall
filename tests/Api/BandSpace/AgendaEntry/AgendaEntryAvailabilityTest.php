@@ -854,7 +854,7 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
     {
         $space = BandSpaceFactory::new()->create(['name' => 'Les Rockeurs']);
         $author = UserFactory::new()->create(['username' => 'auteur', 'email' => 'auteur@example.com']);
-        $authorMembership = BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author, 'role' => Role::User, 'stageName' => 'Auteur', 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
+        $authorMembership = BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $author, 'role' => Role::User, 'stageName' => 'Auteur', 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
         $members = [];
         foreach (['oui' => 'Oui', 'absent' => 'Absent', 'attente' => 'Attente'] as $username => $stageName) {
             $user = UserFactory::new()->create(['username' => $username, 'email' => $username . '@example.com']);
@@ -862,7 +862,7 @@ class AgendaEntryAvailabilityTest extends ApiTestCase
                 'bandSpace' => $space,
                 'user' => $user,
                 'stageName' => $stageName,
-                'creationDatetime' => new \DateTime('2026-01-0' . (count($members) + 2) . ' 10:00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-01-0' . (count($members) + 2) . ' 10:00:00'),
             ])->create();
         }
         $left = UserFactory::new()->create(['username' => 'parti', 'email' => 'parti@example.com']);

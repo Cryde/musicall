@@ -17,7 +17,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -160,7 +160,7 @@ class TechRiderContactsItemTest extends ApiTestCase
             'user' => $gone,
             'stageName' => 'Ancien',
             'status' => MembershipStatus::Left,
-            'leftDatetime' => new DateTime('-1 day'),
+            'leftDatetime' => new DateTimeImmutable('-1 day'),
         ])->create();
 
         $this->client->loginUser($user);

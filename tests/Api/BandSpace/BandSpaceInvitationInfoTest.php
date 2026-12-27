@@ -29,7 +29,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'invited@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->request('GET', '/api/band_spaces/invitations/' . $invitation->token . '/info');
@@ -72,7 +72,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'invited@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $this->client->request('GET', '/api/band_spaces/invitations/' . $invitation->token . '/info');
@@ -101,7 +101,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invited@example.com',
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->request('GET', '/api/band_spaces/invitations/' . $invitation->token . '/info');
@@ -133,7 +133,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invitee@example.com',
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($invitee);
@@ -165,7 +165,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'invited@example.com',
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($stranger);
@@ -197,7 +197,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'member@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -229,7 +229,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'member@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         $this->client->loginUser($member);
@@ -262,7 +262,7 @@ class BandSpaceInvitationInfoTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'member@example.com',
             'status' => InvitationStatus::Declined,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($member);

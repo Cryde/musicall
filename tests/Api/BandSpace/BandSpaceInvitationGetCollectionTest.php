@@ -32,8 +32,8 @@ class BandSpaceInvitationGetCollectionTest extends ApiTestCase
             'email' => 'guitarist@example.com',
             'existingUser' => $invitee,
             'invitedByUsername' => true,
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
-            'expirationDatetime' => new \DateTime('2027-06-08 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
+            'expirationDatetime' => new \DateTimeImmutable('2027-06-08 12:00:00'),
         ])->create();
 
         $this->client->loginUser($admin);
@@ -71,8 +71,8 @@ class BandSpaceInvitationGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'pending@example.com',
-            'creationDatetime' => new \DateTime('2026-06-01 12:00:00'),
-            'expirationDatetime' => new \DateTime('2027-06-08 12:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 12:00:00'),
+            'expirationDatetime' => new \DateTimeImmutable('2027-06-08 12:00:00'),
         ])->create();
 
         // Expired invitation (should not appear)
@@ -80,7 +80,7 @@ class BandSpaceInvitationGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'invitedBy' => $admin,
             'email' => 'expired@example.com',
-            'expirationDatetime' => (new \DateTime())->modify('-1 day'),
+            'expirationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         // Accepted invitation (should not appear)
@@ -89,7 +89,7 @@ class BandSpaceInvitationGetCollectionTest extends ApiTestCase
             'invitedBy' => $admin,
             'email' => 'accepted@example.com',
             'status' => InvitationStatus::Accepted,
-            'expirationDatetime' => (new \DateTime())->modify('+7 days'),
+            'expirationDatetime' => new \DateTimeImmutable('+7 days'),
         ])->create();
 
         $this->client->loginUser($admin);
