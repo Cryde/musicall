@@ -125,6 +125,10 @@ class MessageThreadRepository extends ServiceEntityRepository
             'DELETE FROM App\Entity\Message\MessageReaction reaction WHERE reaction.message IN (SELECT owned_message.id FROM App\Entity\Message\Message owned_message WHERE owned_message.thread IN (SELECT owned.id FROM App\Entity\Message\MessageThread owned WHERE owned.bandSpace = :band_space))',
             // And the attachment rows, for exactly the same reason (#970).
             'DELETE FROM App\Entity\Message\MessageAttachment attachment WHERE attachment.message IN (SELECT owned_message.id FROM App\Entity\Message\Message owned_message WHERE owned_message.thread IN (SELECT owned.id FROM App\Entity\Message\MessageThread owned WHERE owned.bandSpace = :band_space))',
+            // The polls too (#1644), votes and answers first since they reference each other the same way.
+            'DELETE FROM App\Entity\Message\ChatPollVote vote WHERE vote.option IN (SELECT owned_option.id FROM App\Entity\Message\ChatPollOption owned_option JOIN owned_option.poll owned_poll JOIN owned_poll.message owned_message JOIN owned_message.thread owned WHERE owned.bandSpace = :band_space)',
+            'DELETE FROM App\Entity\Message\ChatPollOption answer WHERE answer.poll IN (SELECT owned_poll.id FROM App\Entity\Message\ChatPoll owned_poll JOIN owned_poll.message owned_message JOIN owned_message.thread owned WHERE owned.bandSpace = :band_space)',
+            'DELETE FROM App\Entity\Message\ChatPoll poll WHERE poll.message IN (SELECT owned_message.id FROM App\Entity\Message\Message owned_message JOIN owned_message.thread owned WHERE owned.bandSpace = :band_space)',
             'DELETE FROM App\Entity\Message\Message message WHERE message.thread IN (SELECT owned.id FROM App\Entity\Message\MessageThread owned WHERE owned.bandSpace = :band_space)',
             'DELETE FROM App\Entity\Message\MessageParticipant participant WHERE participant.thread IN (SELECT owned.id FROM App\Entity\Message\MessageThread owned WHERE owned.bandSpace = :band_space)',
             // The threads themselves go last, and by bandSpace rather than by a subquery over their own

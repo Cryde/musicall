@@ -64,30 +64,14 @@
         </span>
       </span>
 
-      <span
+      <ChatAvatarStack
         v-if="view.assignees.length"
-        class="ml-auto flex items-center -space-x-1.5"
+        class="ml-auto"
         role="img"
         :aria-label="t('band_space_chat.message_attachments.task.assigned_to', { names: assigneeNames })"
-      >
-        <span
-          v-for="assignee in view.assignees"
-          :key="assignee.user_id"
-          class="rounded-full border-2 border-surface-0 dark:border-surface-900"
-        >
-          <Avatar
-            :username="assignee.display_name"
-            :picture-url="assignee.profile_picture_url"
-            size="sm"
-          />
-        </span>
-        <span
-          v-if="view.hiddenAssigneeCount > 0"
-          class="flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-surface-0 bg-surface-200 px-1 text-[10px] font-semibold text-surface-600 dark:border-surface-900 dark:bg-surface-700 dark:text-surface-300"
-        >
-          +{{ view.hiddenAssigneeCount }}
-        </span>
-      </span>
+        :people="view.assignees"
+        :hidden-count="view.hiddenAssigneeCount"
+      />
     </div>
   </article>
 </template>
@@ -101,8 +85,8 @@ import { RouterLink } from 'vue-router'
 import { TASK_STATUSES } from '../../../constants/taskStatuses.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { taskCardView } from '../../../utils/chatTaskCard.js'
-import Avatar from '../../User/Avatar.vue'
 import TaskStatusMark from '../Task/TaskStatusMark.vue'
+import ChatAvatarStack from './ChatAvatarStack.vue'
 
 /**
  * A task in a message (#1550): the top opens it on the board, the pill changes its status from the

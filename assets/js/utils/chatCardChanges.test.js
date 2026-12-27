@@ -69,6 +69,15 @@ describe('createCardChangeLedger', () => {
     assert.equal(ledger.apply(stale, mark)[0].status, 'in_progress')
   })
 
+  it('puts a held change back on every read, until it is recorded', () => {
+    const ledger = createCardChangeLedger()
+    ledger.hold('task:1', toStatus('done'))
+    assert.equal(ledger.apply(stale, ledger.mark())[0].status, 'done')
+
+    ledger.record('task:1', toStatus('done'))
+    assert.equal(ledger.apply(stale, ledger.mark()), stale)
+  })
+
   it('forgets its changes once cleared, without reusing a mark', () => {
     const ledger = createCardChangeLedger()
     const mark = ledger.mark()

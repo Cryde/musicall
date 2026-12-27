@@ -5,6 +5,8 @@ import bandSpaceTasksApi from '../../api/bandSpace/band-space-tasks.js'
 import { i18n } from '../../i18n/index.js'
 import { withAgendaAnswer } from '../../utils/chatAgendaCard.js'
 import { createCardChangeLedger, holdsCard } from '../../utils/chatCardChanges.js'
+import { withPollChanged } from '../../utils/chatPoll.js'
+import { createPollVoter } from '../../utils/chatPollVoter.js'
 import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import { replyQuoteFromMessage, withQuotesRefreshed } from '../../utils/chatReply.js'
 import { taskAttachmentFor, withTaskStatus } from '../../utils/chatTaskCard.js'
@@ -342,18 +344,12 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    * sender's own signal can beat their own POST response back, because the server publishes inside the
    * send and answers afterwards, and the refetch it triggers has then already added it (#963).
    */
-  async function sendMessage(bandSpaceId, content, attachments = [], media = null) {
+  async function deliver(bandSpaceId, post) {
     isSending.value = true
     const replyToId = replyTarget.value?.id ?? null
 
     try {
-      const message = await bandSpaceChatApi.postMessage(
-        bandSpaceId,
-        content,
-        attachments,
-        media,
-        replyToId
-      )
+      const message = await post(replyToId)
       typingNotifier.reset()
       // Unless another message was picked meanwhile: that reply is still to be written.
       if (replyTarget.value?.id === replyToId) {
@@ -372,6 +368,19 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     } finally {
       isSending.value = false
     }
+  }
+
+  function sendMessage(bandSpaceId, content, attachments = [], media = null) {
+    return deliver(bandSpaceId, (replyToId) =>
+      bandSpaceChatApi.postMessage(bandSpaceId, content, attachments, media, replyToId)
+    )
+  }
+
+  /** A poll answers the message picked to be answered, like any other message (#1644). */
+  function sendPoll(bandSpaceId, question, poll) {
+    return deliver(bandSpaceId, (replyToId) =>
+      bandSpaceChatApi.postPoll(bandSpaceId, question, poll, replyToId)
+    )
   }
 
   async function loadPinnedMessages(bandSpaceId) {
@@ -413,8 +422,10 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
 
   async function runPinCall(bandSpaceId, messageId, call) {
     pendingPinMessageId.value = messageId
+    const mark = cardChanges.mark()
     try {
-      replaceHeldMessage(await call())
+      const [message] = cardChanges.apply([await call()], mark)
+      replaceHeldMessage(message)
       await loadPinnedMessages(bandSpaceId)
     } finally {
       pendingPinMessageId.value = null
@@ -465,6 +476,27 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     )
   }
 
+  function showPoll(messageId, poll) {
+    messages.value = withPollChanged(messages.value, messageId, () => poll)
+  }
+
+  /** Chooses an answer of a poll or takes it back (#1644). A refusal is rethrown for the card to word. */
+  const votePoll = createPollVoter({
+    findPoll: (messageId) => messages.value.find((message) => message.id === messageId)?.poll,
+    showPoll,
+    viewerId: () => useUserSecurityStore().userProfile?.id,
+    send: (...answer) => bandSpaceChatApi.putPollVotes(...answer),
+    changes: cardChanges
+  })
+
+  async function addPollOption(bandSpaceId, messageId, label) {
+    const mark = cardChanges.mark()
+    const updated = await bandSpaceChatApi.postPollOption(bandSpaceId, messageId, label)
+    // The server may have read it before a vote still on its way there.
+    const [message] = cardChanges.apply([updated], mark)
+    showPoll(messageId, message.poll)
+  }
+
   /**
    * Rewrites one message the member already sent (#966).
    *
@@ -484,7 +516,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   /**
    * Turns the message into a tombstone in place rather than refetching the page (#967).
    *
-   * The server answers 204 and keeps the row, so the only thing that changes is these two fields.
+   * The server answers 204 and keeps the row, so the only thing that changes is these fields.
    * Dropping it from the list instead would take the message out from under everyone else's scroll
    * position until their next refetch put it back.
    */
@@ -493,7 +525,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     const tombstones = []
     messages.value = messages.value.map((message) => {
       if (message.id !== messageId) return message
-      const tombstone = { ...message, content: '', is_deleted: true }
+      const tombstone = { ...message, content: '', poll: null, is_deleted: true }
       tombstones.push(tombstone)
       return tombstone
     })
@@ -640,7 +672,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   })
 
   /**
-   * A message changed in place (#1056): somebody reacted, edited, deleted, pinned or unpinned.
+   * A message changed in place (#1056): somebody reacted, voted, edited, deleted, pinned or unpinned.
    *
    * Only what is on screen is refreshed, and nothing else happens: no markAsRead() and no badge
    * refresh, since none of this is new content. The member's own action comes back here too, which
@@ -894,6 +926,9 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     pinMessage,
     unpinMessage,
     sendMessage,
+    sendPoll,
+    votePoll,
+    addPollOption,
     startReply,
     cancelReply,
     toggleReaction,

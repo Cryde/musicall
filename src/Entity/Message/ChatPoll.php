@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity\Message;
+
+use App\Entity\BandSpace\BandSpaceMembership;
+use App\Entity\User;
+use App\Enum\Message\ChatPollKind;
+use App\Repository\Message\ChatPollRepository;
+use DateTimeImmutable;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use SortDirection;
+use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+
+/**
+ * A poll of the band chat (#1644). Its question is the content of its message, which is what push, the
+ * inbox, a quote and the app builds that know no poll all read.
+ *
+ * The message has no property for it: the inverse side of a one to one is never lazy, so every message
+ * hydrated would load one.
+ */
+#[ORM\Entity(repositoryClass: ChatPollRepository::class)]
+#[ORM\Table(name: 'chat_poll')]
+class ChatPoll
+{
+    public const int MAX_QUESTION_LENGTH = 255;
+    public const int MIN_OPTIONS = 2;
+    public const int MAX_OPTIONS = 20;
+
+    #[ORM\Id]
+    #[ORM\Column(type: Types::GUID, unique: true)]
+    #[ORM\GeneratedValue(strategy: 'CUSTOM')]
+    #[ORM\CustomIdGenerator(class: UuidGenerator::class)]
+    public ?string $id = null;
+
+    #[ORM\OneToOne(targetEntity: Message::class)]
+    #[ORM\JoinColumn(nullable: false)]
+    public Message $message;
+
+    #[ORM\Column(type: Types::STRING, length: 20, enumType: ChatPollKind::class)]
+    public ChatPollKind $kind;
+
+    #[ORM\Column(type: Types::BOOLEAN)]
+    public bool $allowsMultiple = false;
+
+    /** Whether any member can add an answer, not only its creator while writing it. */
+    #[ORM\Column(type: Types::BOOLEAN)]
+    public bool $allowsMemberOptions = false;
+
+    /** Whether the results stay hidden, from everybody, until everybody has answered. */
+    #[ORM\Column(type: Types::BOOLEAN)]
+    public bool $hidesResults = false;
+
+    /** Never set back to null: results once shown stay shown, whoever joins or takes an answer back. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $resultsShownDatetime = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $closedDatetime = null;
+
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(nullable: true)]
+    public ?User $closedBy = null;
+
+    /** @var Collection<int, ChatPollOption> */
+    #[ORM\OneToMany(targetEntity: ChatPollOption::class, mappedBy: 'poll', cascade: ['persist', 'remove'])]
+    #[ORM\OrderBy(['position' => SortDirection::Ascending])]
+    public Collection $options;
+
+    public function __construct(Message $message, ChatPollKind $kind)
+    {
+        $this->message = $message;
+        $this->kind = $kind;
+        $this->options = new ArrayCollection();
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->closedDatetime instanceof DateTimeImmutable;
+    }
+
+    public function areResultsHidden(): bool
+    {
+        return $this->hidesResults && !$this->resultsShownDatetime instanceof DateTimeImmutable && !$this->isClosed();
+    }
+
+    /** @param BandSpaceMembership|null $addedBy null for an answer of the poll's creator */
+    public function addOption(string $label, ?BandSpaceMembership $addedBy = null): void
+    {
+        $this->options->add(new ChatPollOption($this, $this->options->count(), $label, $addedBy));
+    }
+
+    /** @return list<string> */
+    public function optionIds(): array
+    {
+        return $this->options->map(static fn (ChatPollOption $option): string => (string) $option->id)->getValues();
+    }
+
+    /** @return list<string> */
+    public function optionLabels(): array
+    {
+        return $this->options->map(static fn (ChatPollOption $option): string => $option->label)->getValues();
+    }
+
+    /**
+     * Replaces the member's whole answer.
+     *
+     * @param mixed[] $optionIds ids of this poll's options, none to take the answer back
+     *
+     * @return bool whether anything changed
+     */
+    public function answer(BandSpaceMembership $membership, array $optionIds): bool
+    {
+        $hasChanged = false;
+        foreach ($this->options as $option) {
+            $vote = $option->voteOf($membership);
+            $isChosen = in_array((string) $option->id, $optionIds, true);
+            if ($isChosen === ($vote instanceof ChatPollVote)) {
+                continue;
+            }
+
+            $hasChanged = true;
+            if ($vote instanceof ChatPollVote) {
+                $option->votes->removeElement($vote);
+            } else {
+                $option->votes->add(new ChatPollVote($option, $membership));
+            }
+        }
+
+        return $hasChanged;
+    }
+
+    /**
+     * Shows hidden results for good once each of these members has answered.
+     *
+     * @param list<string> $membershipIds
+     *
+     * @return bool whether this is what showed them
+     */
+    public function showResultsOnceAnsweredBy(array $membershipIds, DateTimeImmutable $now): bool
+    {
+        if (!$this->areResultsHidden() || array_diff($membershipIds, $this->answeredMembershipIds()) !== []) {
+            return false;
+        }
+        $this->resultsShownDatetime = $now;
+
+        return true;
+    }
+
+    /** @return list<string> */
+    public function answeredMembershipIds(): array
+    {
+        $membershipIds = [];
+        foreach ($this->options as $option) {
+            array_push($membershipIds, ...$option->voterMembershipIds());
+        }
+
+        return array_values(array_unique($membershipIds));
+    }
+}

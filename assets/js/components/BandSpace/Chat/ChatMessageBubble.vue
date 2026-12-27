@@ -3,10 +3,14 @@
     <!-- Side by side where the list is wide, as on the Band Space tab. Where it is narrow (a phone, or
          the « Messages » pane) the actions go under the bubble rather than past the edge (#1251). The
          list holding the bubble is the `@container` this asks. With the actions in a sheet nothing
-         is left to go under it, and a wrapped line would only push the reactions away. -->
+         is left to go under it, and a wrapped line would only push the reactions away: except the
+         « Épinglé » of a poll, whose card takes the whole width (#1644). -->
     <div
       class="flex items-center gap-2"
-      :class="[isMine ? 'flex-row-reverse' : 'flex-row', { '@max-4xl:flex-wrap': !actionsInSheet }]"
+      :class="[
+        isMine ? 'flex-row-reverse' : 'flex-row',
+        { '@max-4xl:flex-wrap': !actionsInSheet || (message.poll && message.is_pinned) }
+      ]"
     >
       <!-- The edit box, which the list owns, takes the bubble's place so the conversation keeps its
            shape around it (#966). -->

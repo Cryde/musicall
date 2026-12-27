@@ -123,11 +123,57 @@
     "rate_limited": "Trop de messages envoyés. Patiente un instant.",
     "send_failed": "Le message n'a pas pu être envoyé."
   },
+  "composer_menu": {
+    "open": "Ajouter au message",
+    "attach": "Élément du Band Space",
+    "attach_hint": "Date, tâche, fichier, morceau",
+    "photo": "Photo",
+    "poll": "Sondage"
+  },
   "composer_attachments": {
     "label": "Éléments joints à ce message",
     "fallback_title": "cet élément",
     "remove": "Retirer {title}",
     "remove_untitled": "Retirer cet élément"
+  },
+  "poll": {
+    "kind": "Sondage",
+    "closed": "Clôturé",
+    "single_answer": "Une seule réponse",
+    "multiple_answers": "Plusieurs réponses possibles",
+    "results_hidden": "Résultats masqués jusqu'à ce que tout le monde ait répondu",
+    "added_by": "Ajouté par {name}",
+    "votes": "{count} voix | {count} voix",
+    "votes_by": "{votes} : {people}",
+    "answered_count": "{count} réponse sur {total} | {count} réponses sur {total}",
+    "vote_failed": "Ton vote n'a pas pu être enregistré",
+    "add_option": "Ajouter une réponse",
+    "new_option": "Nouvelle réponse",
+    "new_option_placeholder": "Ta réponse",
+    "add": "Ajouter",
+    "add_failed": "La réponse n'a pas pu être ajoutée"
+  },
+  "poll_voters": {
+    "header": "Qui a voté",
+    "answered": "Ont répondu",
+    "not_answered": "Sans réponse"
+  },
+  "poll_create": {
+    "header": "Nouveau sondage",
+    "question": "Question",
+    "question_placeholder": "On enregistre quelle chanson en premier ?",
+    "options": "Réponses",
+    "option_label": "Réponse {number}",
+    "remove_option": "Retirer la réponse {number}",
+    "add_option": "Ajouter une réponse",
+    "allows_multiple": "Plusieurs réponses possibles",
+    "allows_multiple_hint": "Pour classer, mieux vaut laisser tout le monde en cocher plusieurs.",
+    "allows_member_options": "Laisser les membres ajouter des réponses",
+    "allows_member_options_hint": "Tant que le sondage est ouvert.",
+    "hides_results": "Masquer les résultats",
+    "hides_results_hint": "Jusqu'à ce que tout le monde ait répondu, ou que le sondage soit clôturé.",
+    "cancel": "Annuler",
+    "send": "Envoyer"
   },
   "message_attachments": {
     "deleted": "(supprimé)",

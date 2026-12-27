@@ -6,6 +6,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\BandSpace\Chat\ChatMessageCreate;
 use App\ApiResource\BandSpace\Chat\ChatMessageResource;
+use App\ApiResource\BandSpace\Chat\ChatPollCreate;
 use App\Entity\BandSpace\BandSpaceFile;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\Message\Message;
@@ -17,6 +18,7 @@ use App\Event\BandSpaceChatMentionedEvent;
 use App\Repository\Message\MessageThreadRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\Chat\ChatMediaStore;
+use App\Service\BandSpace\Chat\ChatPollCreator;
 use App\Service\Message\StoredVoiceNote;
 use App\Service\BandSpace\ChatMentionResolver;
 use App\Service\Builder\BandSpace\ChatMessageBuilder;
@@ -48,6 +50,7 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
         private ChatMentionResolver $chatMentionResolver,
         private MessageAttachmentResolver $messageAttachmentResolver,
         private ChatMediaStore $chatMediaStore,
+        private ChatPollCreator $chatPollCreator,
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private LoggerInterface $logger,
@@ -89,7 +92,7 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
         $image = $data->image instanceof File ? $this->chatMediaStore->storeImage($data->image, $bandSpace, $user) : null;
         $voiceNote = $data->voiceNote instanceof File ? $this->chatMediaStore->storeVoiceNote($data->voiceNote, $bandSpace, $user) : null;
         $media = $image ?? $voiceNote?->file;
-        $message = $this->sendMessage($channel, $user, $content, $media, $replyTo);
+        $message = $this->sendMessage($channel, $user, $content, $media, $replyTo, $data->poll);
 
         // Set before attachMedia(), whose flush writes them along with the attachment row.
         if ($image instanceof BandSpaceFile) {
@@ -122,15 +125,20 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
      * The media is already stored at this point, so a message that could not be sent takes it back
      * out: otherwise it would sit in the Files root, attached to nothing.
      */
-    private function sendMessage(MessageThread $channel, User $user, string $content, ?BandSpaceFile $media, ?Message $replyTo): Message
+    private function sendMessage(MessageThread $channel, User $user, string $content, ?BandSpaceFile $media, ?Message $replyTo, ?ChatPollCreate $poll): Message
     {
         try {
             return $this->messageSenderProcedure->processByThread(
                 $channel,
                 $user,
                 $content,
-                static function (Message $message) use ($replyTo): void {
+                // The poll in the message's own transaction, unlike what is recorded after it below: a poll
+                // message without its answers would be a question nobody can answer.
+                function (Message $message) use ($replyTo, $poll): void {
                     $message->replyTo = $replyTo;
+                    if ($poll instanceof ChatPollCreate) {
+                        $this->chatPollCreator->addTo($message, $poll);
+                    }
                 },
             );
         } catch (\Throwable $e) {

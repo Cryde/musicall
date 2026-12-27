@@ -21,13 +21,17 @@ export function withCardsChanged(messages, changeCard) {
 }
 
 /**
- * Changes made from a card in the chat (an agenda answer #1547, a task status #1550), put back on any
- * read that left before they landed: `mark()` before the read, `apply(messages, mark)` on what it
+ * Changes made from a card in the chat (an agenda answer #1547, a task status #1550, a vote #1644), put
+ * back on any read that left before they landed: `mark()` before the read, `apply(messages, mark)` on what it
  * brought. Without it a refetch already in flight paints the old state back until the next signal.
  */
 export function createCardChangeLedger() {
   let clock = 0
   let changes = []
+
+  function put(key, change, at) {
+    changes = [...changes.filter((recorded) => recorded.key !== key), { key, change, at }]
+  }
 
   return {
     mark() {
@@ -36,7 +40,11 @@ export function createCardChangeLedger() {
     /** `change` maps the messages to their changed copy; a later change under the same key replaces it. */
     record(key, change) {
       clock += 1
-      changes = [...changes.filter((recorded) => recorded.key !== key), { key, change, at: clock }]
+      put(key, change, clock)
+    },
+    /** A change still on its way to the server, put back on every read until `record()` settles it. */
+    hold(key, change) {
+      put(key, change, Number.POSITIVE_INFINITY)
     },
     apply(messages, mark) {
       return changes

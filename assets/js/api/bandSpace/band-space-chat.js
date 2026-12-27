@@ -137,6 +137,53 @@ export default {
   },
 
   /**
+   * A question to vote on (#1644): a message like another, `question` being its text.
+   *
+   * @param {{kind: string, options: string[], allows_multiple: boolean, allows_member_options: boolean, hides_results: boolean}} poll
+   * @param {string|null} replyTo the id of the message this one answers
+   */
+  postPoll(bandSpaceId, question, poll, replyTo = null) {
+    return axios
+      .post(
+        Routing.generate('api_band_space_chat_messages_post', { bandSpaceId }),
+        { content: question, poll, ...(replyTo && { reply_to: replyTo }) },
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /** The member's whole answer to a poll, an empty list to take it back. Answers with the message. */
+  putPollVotes(bandSpaceId, messageId, optionIds) {
+    return axios
+      .put(
+        Routing.generate('api_band_space_chat_message_poll_votes_put', {
+          bandSpaceId,
+          id: messageId
+        }),
+        { option_ids: optionIds },
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /** One more answer on a poll that lets the members add some. Answers with the message. */
+  postPollOption(bandSpaceId, messageId, label) {
+    return axios
+      .post(
+        Routing.generate('api_band_space_chat_message_poll_options_post', {
+          bandSpaceId,
+          id: messageId
+        }),
+        { label },
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /**
    * One pasted Band Space object resolved for the sender (#972), in the shape the attachment picker
    * hands the composer. A 404 means the message would refuse it.
    */

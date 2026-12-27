@@ -86,6 +86,8 @@
           chatStore.sendMessage(bandSpaceId, content, attachments, media)
       "
       :is-sending="chatStore.isSending"
+      :can-create-poll="canCreatePoll"
+      @create-poll="isPollDialogOpen = true"
       @sent="messageList?.scrollToBottom()"
       @typing="chatStore.notifyTyping()"
       @keydown.esc="chatStore.cancelReply()"
@@ -96,6 +98,13 @@
         @cancel="cancelReply"
       />
     </ChatComposer>
+
+    <ChatPollCreateDialog
+      v-if="canCreatePoll"
+      v-model:visible="isPollDialogOpen"
+      :band-space-id="bandSpaceId"
+      @sent="messageList?.scrollToBottom()"
+    />
 
     <!-- Out of the empty chat, so someone joining or writing does not close it on an address being typed. -->
     <InviteMembersDialog
@@ -116,8 +125,10 @@ import { useI18n } from 'vue-i18n'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
+import { POLLS_TESTER_ONLY } from '../../../constants/bandSpace.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
+import { useUserSecurityStore } from '../../../store/user/security.js'
 import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.js'
 import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
@@ -125,6 +136,7 @@ import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
+import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
 import ChatReplyBanner from './ChatReplyBanner.vue'
 import ChatTypingLine from './ChatTypingLine.vue'
@@ -154,6 +166,10 @@ const chatStore = useBandSpaceChatStore()
 const settingsStore = useBandSpaceSettingsStore()
 const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
+
+const userSecurityStore = useUserSecurityStore()
+const canCreatePoll = computed(() => !POLLS_TESTER_ONLY || userSecurityStore.isTester)
+const isPollDialogOpen = ref(false)
 
 // Synchronously, before the first render, so another band's conversation or roster never flashes here.
 chatStore.clear()

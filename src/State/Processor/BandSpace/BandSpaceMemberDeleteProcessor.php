@@ -15,6 +15,7 @@ use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\BandSpace\BandSpaceOpenedItemRepository;
 use App\Security\BandSpace\BandSpaceAdminChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
+use App\Service\BandSpace\Chat\ChatPollVoteRevoker;
 use App\Service\BandSpace\PersonalRecurrenceDeactivator;
 use App\Service\BandSpace\TaskAssignmentRevoker;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,6 +36,7 @@ readonly class BandSpaceMemberDeleteProcessor implements ProcessorInterface
         private BandSpaceMembershipRepository $bandSpaceMembershipRepository,
         private PersonalRecurrenceDeactivator $personalRecurrenceDeactivator,
         private TaskAssignmentRevoker $taskAssignmentRevoker,
+        private ChatPollVoteRevoker $chatPollVoteRevoker,
         private AgendaFeedTokenRepository $agendaFeedTokenRepository,
         private BandSpaceOpenedItemRepository $openedItemRepository,
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
@@ -95,5 +97,6 @@ readonly class BandSpaceMemberDeleteProcessor implements ProcessorInterface
 
         // Best-effort notification dispatched after the commit (epic #689 contract).
         $this->eventDispatcher->dispatch(new BandSpaceMemberRemovedEvent($membership, $user));
+        $this->chatPollVoteRevoker->revokeForMember($membership);
     }
 }

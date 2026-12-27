@@ -462,6 +462,7 @@ class ChatMessageReplyTest extends ApiTestCase
             'reply_to' => $replyTo,
             'image' => $image,
             'voice_note' => $voiceNote,
+            'poll' => null,
         ];
     }
 

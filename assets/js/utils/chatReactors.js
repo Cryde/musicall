@@ -7,8 +7,11 @@ import { nameList } from './nameList.js'
  * which puts the viewer first, and the viewer as « Toi » rather than by their own name.
  */
 
-function namesOf(users, viewerId, viewerLabel) {
-  return (users ?? []).map((user) => (user.id === viewerId ? viewerLabel : user.display_name))
+/** Somebody named inside a sentence, where the viewer reads « toi ». */
+export function nameInSentence(user, viewerId) {
+  return user.id === viewerId
+    ? i18n.global.t('band_space_chat.reaction.you_in_list')
+    : user.display_name
 }
 
 /**
@@ -45,9 +48,7 @@ export function reactionPillLabel(reaction, viewerId) {
   const params = {
     name: chatReactionLabel(reaction.key),
     count: reaction.count,
-    people: nameList(
-      namesOf(reaction.users, viewerId, i18n.global.t('band_space_chat.reaction.you_in_list'))
-    )
+    people: nameList((reaction.users ?? []).map((user) => nameInSentence(user, viewerId)))
   }
 
   return reaction.has_reacted

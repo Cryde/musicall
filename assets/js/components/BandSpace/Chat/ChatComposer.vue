@@ -114,25 +114,34 @@
     </div>
 
     <div v-else class="flex gap-2 items-end">
-      <Button
-        v-if="canAttach"
-        icon="pi pi-paperclip"
-        severity="secondary"
-        outlined
-        :aria-label="t('band_space_chat.composer.attach')"
+      <ChatComposerMenu
+        v-if="canCreatePoll"
         :disabled="isSending"
-        @click="isPickerVisible = true"
+        @attach="isPickerVisible = true"
+        @photo="imageInput?.click()"
+        @poll="emit('create-poll')"
       />
-      <!-- A button as well as paste and drop: on a phone, the picker is the only way to a photo. -->
-      <Button
-        v-if="media"
-        icon="pi pi-image"
-        severity="secondary"
-        outlined
-        :aria-label="t('band_space_chat.composer.add_image')"
-        :disabled="isSending"
-        @click="imageInput?.click()"
-      />
+      <template v-else>
+        <Button
+          v-if="canAttach"
+          icon="pi pi-paperclip"
+          severity="secondary"
+          outlined
+          :aria-label="t('band_space_chat.composer.attach')"
+          :disabled="isSending"
+          @click="isPickerVisible = true"
+        />
+        <!-- A button as well as paste and drop: on a phone, the picker is the only way to a photo. -->
+        <Button
+          v-if="media"
+          icon="pi pi-image"
+          severity="secondary"
+          outlined
+          :aria-label="t('band_space_chat.composer.add_image')"
+          :disabled="isSending"
+          @click="imageInput?.click()"
+        />
+      </template>
       <input
         v-if="media"
         ref="imageInput"
@@ -204,11 +213,13 @@ import {
   imageRefusalFor
 } from '../../../utils/chatImageDraft.js'
 import { attachmentIdentifierForUrl } from '../../../utils/chatPastedUrl.js'
+import { chatSendErrorMessage } from '../../../utils/chatSendError.js'
 import { formatVoiceNoteDuration, MAX_VOICE_NOTE_SECONDS } from '../../../utils/chatVoiceNote.js'
 import { createVoiceNoteSender } from '../../../utils/chatVoiceNoteDraft.js'
 import MentionEditor from '../../Global/MentionEditor.vue'
 import ChatAttachmentPicker from './ChatAttachmentPicker.vue'
 import ChatComposerAttachments from './ChatComposerAttachments.vue'
+import ChatComposerMenu from './ChatComposerMenu.vue'
 
 const props = defineProps({
   members: { type: Array, default: () => [] },
@@ -232,10 +243,15 @@ const props = defineProps({
    * Off in a direct conversation (#1244): two people and nobody to mention, and the server leaves an
    * `@` there as plain text.
    */
-  mentions: { type: Boolean, default: true }
+  mentions: { type: Boolean, default: true },
+  /**
+   * Whether « + » offers a poll (#1644). It then holds the picker and the photo too; without a poll the
+   * two keep their own button, one tap away.
+   */
+  canCreatePoll: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['sent', 'typing'])
+const emit = defineEmits(['sent', 'typing', 'create-poll'])
 
 const router = useRouter()
 const { t } = useI18n()
@@ -479,23 +495,8 @@ async function deliver(message, attachmentIds, media) {
     await props.sendMessage(message, attachmentIds, media)
     return true
   } catch (e) {
-    sendError.value = errorMessageFor(e)
+    sendError.value = chatSendErrorMessage(e)
     return false
   }
-}
-
-/**
- * handleApiError already carries the server's own French sentence, so a message too long or a space
- * in its deletion grace period explains itself. Only the rate limiter needs wording of our own, since
- * its 429 body says nothing a member could act on.
- */
-function errorMessageFor(error) {
-  if (error.status === 429) {
-    return t('band_space_chat.composer.rate_limited')
-  }
-
-  console.error('Failed to send the message:', error)
-
-  return error.message || t('band_space_chat.composer.send_failed')
 }
 </script>

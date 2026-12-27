@@ -12,6 +12,7 @@ use App\Entity\User;
 use App\Enum\Message\MessageChange;
 use App\Event\BandSpaceChatMentionedEvent;
 use App\Event\BandSpaceChatMessageChangedEvent;
+use App\Repository\Message\ChatPollRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Repository\Message\MessageRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
@@ -39,6 +40,7 @@ readonly class ChatMessageUpdateProcessor implements ProcessorInterface
         private BandSpaceMemberChecker $memberChecker,
         private MessageRepository $messageRepository,
         private MessageMentionRepository $messageMentionRepository,
+        private ChatPollRepository $chatPollRepository,
         private ChatMessageBuilder $chatMessageBuilder,
         private ChatMentionResolver $chatMentionResolver,
         private EntityManagerInterface $entityManager,
@@ -74,6 +76,11 @@ readonly class ChatMessageUpdateProcessor implements ProcessorInterface
 
         if ($message->isVoiceNote()) {
             throw new AccessDeniedHttpException('band_space.chat.voice_note_not_editable');
+        }
+
+        // Rewording the question would change what the votes already given mean (#1644).
+        if ($this->chatPollRepository->existsForMessage($message)) {
+            throw new AccessDeniedHttpException('band_space.chat.poll_not_editable');
         }
 
         // An identical body is not an edit. Stamping it would paint « modifié » on a message nobody

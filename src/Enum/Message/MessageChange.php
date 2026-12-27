@@ -15,4 +15,6 @@ enum MessageChange: string
     case Edit = 'edit';
     case Delete = 'delete';
     case Pin = 'pin';
+    /** A vote, an answer added, or results that show because a member left (#1644). */
+    case Poll = 'poll';
 }

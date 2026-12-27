@@ -25,6 +25,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
  * @phpstan-import-type ReplyQuote from ReplyQuoteBuilder
  * @phpstan-import-type Reactor from MessageReactionRepository
  * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
+ * @phpstan-import-type Poll from ChatPollBuilder
  */
 readonly class ChatMessageBuilder
 {
@@ -42,6 +43,7 @@ readonly class ChatMessageBuilder
         private DisplayNameTranslator $displayNames,
         private MessageReactionsBuilder $reactionsBuilder,
         private ReplyQuoteBuilder $replyQuotes,
+        private ChatPollBuilder $chatPolls,
     ) {
     }
 
@@ -97,6 +99,8 @@ readonly class ChatMessageBuilder
             }
         }
         $liveMediaFileIds = $this->bandSpaceFileRepository->findLiveIdsAmong($mediaFileIds, $bandSpaceId);
+        // And for the polls (#1644).
+        $pollsByMessage = $this->chatPolls->buildForMessages(array_column($rows, 'content', 'id'), $bandSpaceId, $viewer, $mentionsByMessage);
 
         return array_map(
             fn (array $row): ChatMessageResource => $this->build(
@@ -113,7 +117,6 @@ readonly class ChatMessageBuilder
                 $viewerId,
                 $attachmentsByMessage[(string) $row['id']] ?? [],
                 $row['updateDatetime'],
-                $this->editableContentFor((string) $row['authorId'], $viewerId, (string) $row['content'], $row['deletionDatetime'] !== null || $row['voiceNoteFileId'] !== null),
                 $row['deletionDatetime'] !== null,
                 $row['pinnedDatetime'],
                 $row['pinnedById'] !== null ? (string) $row['pinnedById'] : null,
@@ -128,6 +131,7 @@ readonly class ChatMessageBuilder
                     $liveMediaFileIds,
                 ),
                 $this->replyQuoteOf($answeredByMessage[(string) $row['id']], $bandSpaceId, $mentionsByMessage),
+                $pollsByMessage[(string) $row['id']] ?? null,
             ),
             $rows,
         );
@@ -151,6 +155,7 @@ readonly class ChatMessageBuilder
             $this->withAnsweredIds([$messageId], [$answered]),
             $this->displayNames->deletedUser(),
         );
+        $poll = $this->chatPolls->buildForMessages([$messageId => $entity->content], $bandSpaceId, $viewer, $mentionsByMessage)[$messageId] ?? null;
 
         return $this->build(
             $messageId,
@@ -166,7 +171,6 @@ readonly class ChatMessageBuilder
             $viewerId,
             $this->messageAttachmentResolver->resolveForMessages([$messageId], $bandSpaceId, $viewer)[$messageId] ?? [],
             $entity->updateDatetime,
-            $this->editableContentFor((string) $entity->author->id, $viewerId, $entity->content, $entity->isDeleted() || $entity->isVoiceNote()),
             $entity->isDeleted(),
             $entity->pinnedDatetime,
             $entity->pinnedBy?->id,
@@ -181,6 +185,7 @@ readonly class ChatMessageBuilder
             $this->imageOf($imageFileId, $liveMediaFileIds),
             $this->voiceNoteOf($voiceNoteFileId, $entity->voiceNoteDurationSeconds, $entity->voiceNotePeaks, $liveMediaFileIds),
             $this->replyQuoteOf($answered, $bandSpaceId, $mentionsByMessage),
+            $poll,
         );
     }
 
@@ -319,17 +324,6 @@ readonly class ChatMessageBuilder
     }
 
     /**
-     * The stored text, but only back to the member who wrote it: it is what the edit box is seeded
-     * with, and only its author may PATCH it (#966). A deleted account never reads anything, so the
-     * `Utilisateur supprimé` substitution above cannot be undone through here. A tombstone and a voice
-     * note take no edit at all.
-     */
-    private function editableContentFor(string $authorId, string $viewerId, string $content, bool $isLocked): ?string
-    {
-        return !$isLocked && $authorId === $viewerId ? $content : null;
-    }
-
-    /**
      * @param array<string, string> $usernamesById user id => username, for the mentions this message carries
      * @param array<array-key, non-empty-list<Reactor>> $reactorsByEmoji emoji key => who left it
      * @param list<array{type: string, target_id: string, label: string, is_available: bool, agenda?: AgendaCard}> $attachments
@@ -337,6 +331,7 @@ readonly class ChatMessageBuilder
      * @param array{file_id: string, is_available: bool}|null $image
      * @param array{file_id: string, duration_seconds: int, peaks: list<int>, is_available: bool}|null $voiceNote
      * @param ReplyQuote|null $replyTo
+     * @param Poll|null $poll
      */
     private function build(
         string $id,
@@ -352,7 +347,6 @@ readonly class ChatMessageBuilder
         string $viewerId,
         array $attachments = [],
         ?\DateTimeInterface $updateDatetime = null,
-        ?string $editableContent = null,
         bool $isDeleted = false,
         ?\DateTimeInterface $pinnedDatetime = null,
         ?string $pinnedById = null,
@@ -362,6 +356,7 @@ readonly class ChatMessageBuilder
         ?array $image = null,
         ?array $voiceNote = null,
         ?array $replyTo = null,
+        ?array $poll = null,
     ): ChatMessageResource {
         $dto = new ChatMessageResource();
         $dto->id = $id;
@@ -390,9 +385,12 @@ readonly class ChatMessageBuilder
         );
         $dto->attachments = $attachments;
         $dto->updateDatetime = $updateDatetime;
-        // Raw on purpose, where `content` above is rendered: MentionEditor round trips the stored
-        // `@[uuid]` format, so this is the only shape an edit box can be seeded from.
-        $dto->editableContent = $editableContent;
+        // The stored text, but only back to the member who wrote it: it is what the edit box is seeded
+        // with, and only its author may PATCH it (#966). Raw on purpose, where `content` above is
+        // rendered: MentionEditor round trips the stored `@[uuid]` format. A tombstone, a voice note
+        // and a poll take no edit at all.
+        $isEditable = $authorId === $viewerId && !$isDeleted && $voiceNote === null && $poll === null;
+        $dto->editableContent = $isEditable ? $content : null;
         $dto->isDeleted = $isDeleted;
         // The timestamp is the single source of truth for both: a pin can only be described by the
         // row that carries it, so the flag cannot disagree with the date.
@@ -415,6 +413,7 @@ readonly class ChatMessageBuilder
         $dto->image = $image;
         $dto->voiceNote = $voiceNote;
         $dto->replyTo = $replyTo;
+        $dto->poll = $poll;
 
         return $dto;
     }
