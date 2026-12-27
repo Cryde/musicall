@@ -51,7 +51,7 @@ class MessageRepository extends ServiceEntityRepository
      * tombstones out would leave holes in a conversation and put the page size out of step with the
      * count below (#967).
      *
-     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeInterface, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
+     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeImmutable, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
      */
     public function findForThread(MessageThread $thread, int $limit, int $offset): array
     {
@@ -71,7 +71,7 @@ class MessageRepository extends ServiceEntityRepository
      * message is far up the history and therefore almost never on the page the pane has loaded (#969).
      * Unbounded on purpose: ChatMessagePinProcessor caps a channel at ten, so there is no page to turn.
      *
-     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeInterface, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
+     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeImmutable, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
      */
     public function findPinnedForThread(MessageThread $thread): array
     {
@@ -91,7 +91,7 @@ class MessageRepository extends ServiceEntityRepository
      * message sits without counting everything newer, and the id breaks the ties the second granular
      * column produces constantly, in the same direction the list orders them.
      *
-     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeInterface, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
+     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeImmutable, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
      */
     public function findOlderInThread(MessageThread $thread, Message $anchor, int $limit, bool $inclusive = false): array
     {
@@ -104,7 +104,7 @@ class MessageRepository extends ServiceEntityRepository
      * The messages written after `$anchor`, oldest first, at most `$limit` of them. The mirror of
      * findOlderInThread().
      *
-     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeInterface, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
+     * @return array<int, array{id: string, content: string, creationDatetime: \DateTimeImmutable, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}>
      */
     public function findNewerInThread(MessageThread $thread, Message $anchor, int $limit): array
     {
@@ -653,11 +653,11 @@ class MessageRepository extends ServiceEntityRepository
     /**
      * Get top messagers within a date range.
      *
-     * @return array<int, array{user_id: string, username: string, message_count: int, account_age_days: int, creation_datetime: \DateTimeInterface}>
+     * @return array<int, array{user_id: string, username: string, message_count: int, account_age_days: int}>
      */
     public function findTopMessagers(\DateTimeImmutable $from, \DateTimeImmutable $to, int $limit = 5): array
     {
-        /** @var array<int, array{user_id: string, username: string, message_count: string, creation_datetime: \DateTimeInterface}> $results */
+        /** @var array<int, array{user_id: string, username: string, message_count: string, creation_datetime: \DateTimeImmutable}> $results */
         $results = $this->createQueryBuilder('message')
             ->select('IDENTITY(message.author) as user_id, u.username, COUNT(message.id) as message_count, u.creationDatetime as creation_datetime')
             ->join('message.author', 'u')
@@ -673,18 +673,12 @@ class MessageRepository extends ServiceEntityRepository
 
         $now = $this->clock->now();
 
-        return array_map(function (array $row) use ($now): array {
-            $creationDate = \DateTimeImmutable::createFromInterface($row['creation_datetime']);
-            $diff = $now->diff($creationDate);
-
-            return [
-                'user_id' => $row['user_id'],
-                'username' => $row['username'],
-                'message_count' => (int) $row['message_count'],
-                'account_age_days' => $diff->days,
-                'creation_datetime' => $creationDate,
-            ];
-        }, $results);
+        return array_map(static fn (array $row): array => [
+            'user_id' => $row['user_id'],
+            'username' => $row['username'],
+            'message_count' => (int) $row['message_count'],
+            'account_age_days' => $now->diff($row['creation_datetime'])->days,
+        ], $results);
     }
 
     /**

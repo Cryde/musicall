@@ -17,7 +17,9 @@ use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -26,6 +28,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class ConfirmedEmailSignInTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     public function test_a_session_that_cannot_open_is_logged_and_leaves_the_confirmation_alone(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
@@ -55,6 +59,20 @@ class ConfirmedEmailSignInTest extends KernelTestCase
 
         $this->assertTrue($this->cookie()->provesAccessTo($user, new Request(cookies: [EmailConfirmationCookie::NAME => $value])));
         $this->assertFalse($this->cookie()->provesAccessTo($user, new Request(cookies: [EmailConfirmationCookie::NAME => [$value]])));
+    }
+
+    #[TestWith(['2026-06-22 09:59:59', true], 'just before')]
+    #[TestWith(['2026-06-22 10:00:00', true], 'exactly at')]
+    #[TestWith(['2026-06-22 10:00:01', false], 'just after')]
+    public function test_a_cookie_proves_the_access_for_7_days(string $now, bool $isProof): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $request = new Request(cookies: [EmailConfirmationCookie::NAME => $this->cookieFor($user)]);
+
+        self::mockTime($now);
+
+        $this->assertSame($isProof, $this->cookie()->provesAccessTo($user, $request));
     }
 
     private function cookieFor(User $user): string

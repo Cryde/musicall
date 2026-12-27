@@ -736,15 +736,10 @@ class BandSpaceSearchTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
         $oldest = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Vieille tâche', 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
-
         $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Intro', 'tonality' => 'E', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
-
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
-
         $setlist = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Samedi', 'creationDatetime' => new \DateTimeImmutable('2026-09-03 10:00:00')])->create();
-
         $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-09-04 10:00:00')])->create();
-
         $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTimeImmutable('2026-09-05 10:00:00')])->create();
 
         $this->client->loginUser($user);
@@ -837,7 +832,6 @@ class BandSpaceSearchTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
         $edited = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Vieux morceau', 'tonality' => 'D', 'creationDatetime' => new \DateTimeImmutable('2025-01-01 10:00:00'), 'updateDatetime' => new \DateTimeImmutable('2026-09-20 10:00:00')])->create();
-
         $untouched = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Tâche récente', 'creationDatetime' => new \DateTimeImmutable('2026-09-10 10:00:00')])->create();
 
         $this->client->loginUser($user);
@@ -900,7 +894,6 @@ class BandSpaceSearchTest extends ApiTestCase
 
         $live = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Au répertoire', 'tonality' => 'G', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
         SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Archivé', 'creationDatetime' => new \DateTimeImmutable('2026-09-10 10:00:00'), 'archiveDatetime' => new \DateTimeImmutable('2026-09-11 10:00:00')])->create();
-
         TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Tâche archivée', 'creationDatetime' => new \DateTimeImmutable('2026-09-12 10:00:00'), 'archiveDatetime' => new \DateTimeImmutable('2026-09-12 11:00:00')])->create();
 
         $this->client->loginUser($user);
@@ -1280,7 +1273,6 @@ class BandSpaceSearchTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
         $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-09-04 10:00:00')])->create();
-
         SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Plus récent mais morceau', 'creationDatetime' => new \DateTimeImmutable('2026-09-10 10:00:00')])->create();
 
         $this->client->loginUser($user);

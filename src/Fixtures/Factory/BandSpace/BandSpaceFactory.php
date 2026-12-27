@@ -30,6 +30,7 @@ final class BandSpaceFactory extends PersistentObjectFactory
             persist(MessageThread::class, [
                 'bandSpace' => $bandSpace,
                 'name' => MessageThread::DEFAULT_CHANNEL_NAME,
+                'creationDatetime' => $bandSpace->creationDatetime,
             ]);
         });
     }

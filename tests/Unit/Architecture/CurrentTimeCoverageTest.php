@@ -23,7 +23,7 @@ use Symfony\Component\Clock\NativeClock;
 /**
  * The current time is a dependency: a service injects `Psr\Clock\ClockInterface`, an entity, which cannot be
  * injected, stores `new DatePoint()` and is given the time it decides with. Both read the same clock, so a test
- * freezes them together. And every date an entity holds is immutable (#1630).
+ * freezes them together. And every date is immutable: no entity holds a mutable one, no code builds one (#1630).
  *
  * What the scan cannot see is a value that holds a relative date, as in `new \DateTimeImmutable($window)`.
  */
@@ -38,9 +38,6 @@ class CurrentTimeCoverageTest extends TestCase
 
     /** Read by a case of currentTimeReads(). */
     public const string RELATIVE_WINDOW = '-1 day';
-
-    /** One file per module still to convert, listing its classes. The pull request of a module deletes its file. */
-    private const string PENDING_DIR = __DIR__ . '/current-time-pending';
 
     /**
      * Any addition here needs a reason why the class cannot use the clock.
@@ -59,11 +56,14 @@ class CurrentTimeCoverageTest extends TestCase
     private const array CLOCK_FUNCTIONS_BY_DEFAULT = ['date' => 2, 'gmdate' => 2, 'idate' => 2, 'mktime' => 6, 'gmmktime' => 6];
 
     /** The functions that take a date as text, like the constructor of a date. */
-    private const array DATE_FUNCTIONS = ['date_create', 'date_create_immutable', 'strtotime'];
+    private const array DATE_FUNCTIONS = ['date_create_immutable', 'strtotime'];
 
-    private const array DATE_CLASSES = ['DateTime', 'DateTimeImmutable', DatePoint::class];
+    private const array MUTABLE_DATE_FUNCTIONS = ['date_create', 'date_create_from_format'];
 
-    private const array CLOCK_CLASSES = [Clock::class, NativeClock::class, MonotonicClock::class];
+    private const array DATE_CLASSES = ['DateTimeImmutable', DatePoint::class];
+
+    /** A mutable date, or a clock that is not the injected one. */
+    private const array FORBIDDEN_CLASSES = ['DateTime', Clock::class, NativeClock::class, MonotonicClock::class];
 
     private const array MUTABLE_TYPES = [Types::DATETIME_MUTABLE, Types::DATE_MUTABLE, Types::TIME_MUTABLE, Types::DATETIMETZ_MUTABLE];
 
@@ -83,7 +83,7 @@ class CurrentTimeCoverageTest extends TestCase
 
     public function test_the_current_time_is_read_from_the_clock_and_every_date_is_immutable(): void
     {
-        $violations = array_diff_key($this->violations(), array_flip($this->allowedFiles()), array_flip($this->pendingFiles()));
+        $violations = array_diff_key($this->violations(), array_flip($this->allowedFiles()));
 
         self::assertSame([], $violations, sprintf(
             "These classes read the current time without the clock, or hold a mutable date.\n"
@@ -95,16 +95,13 @@ class CurrentTimeCoverageTest extends TestCase
 
     public function test_the_exceptions_have_no_stale_entries(): void
     {
-        $exceptions = [...$this->allowedFiles(), ...$this->pendingFiles()];
-
-        self::assertSame([], array_values(array_diff($exceptions, array_keys($this->violations()))), 'Remove the entries that now use the clock.');
-        self::assertSame(array_unique($exceptions), $exceptions, 'A class is listed twice.');
+        self::assertSame([], array_values(array_diff($this->allowedFiles(), array_keys($this->violations()))), 'Remove the entries that now use the clock.');
     }
 
     #[DataProvider('currentTimeReads')]
     public function test_a_current_time_read_is_found(string $code): void
     {
-        self::assertNotSame([], $this->currentTimeReadsIn('<?php ' . $code, isEntity: false));
+        self::assertNotSame([], $this->forbiddenDatesIn('<?php ' . $code, isEntity: false));
     }
 
     /** @return iterable<string, array{string}> */
@@ -140,10 +137,27 @@ class CurrentTimeCoverageTest extends TestCase
         yield 'clock of the database without parentheses' => ['$sql = "INSERT INTO a VALUES (CURRENT_TIMESTAMP)";'];
     }
 
+    #[DataProvider('mutableDates')]
+    public function test_a_mutable_date_is_found_even_when_it_is_a_given_one(string $code): void
+    {
+        self::assertNotSame([], $this->forbiddenDatesIn('<?php ' . $code, isEntity: false));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function mutableDates(): iterable
+    {
+        yield 'input' => ['new \DateTime($data->date);'];
+        yield 'fixed date' => ['use DateTime; new DateTime("2026-12-27 10:00:00");'];
+        yield 'complete format' => ['\DateTime::createFromFormat("!Y-m-d", $day);'];
+        yield 'copy of an immutable date' => ['\DateTime::createFromImmutable($date);'];
+        yield 'function' => ['date_create($data->date);'];
+        yield 'function with a format' => ['date_create_from_format("!Y-m-d", $day);'];
+    }
+
     #[DataProvider('otherDates')]
     public function test_a_date_that_does_not_depend_on_the_current_time_is_left_alone(string $code): void
     {
-        self::assertSame([], $this->currentTimeReadsIn('<?php ' . $code, isEntity: false));
+        self::assertSame([], $this->forbiddenDatesIn('<?php ' . $code, isEntity: false));
     }
 
     /** @return iterable<string, array{string}> */
@@ -167,16 +181,16 @@ class CurrentTimeCoverageTest extends TestCase
     {
         $code = '<?php use Symfony\Component\Clock\DatePoint; $this->creationDatetime = new DatePoint();';
 
-        self::assertSame([], $this->currentTimeReadsIn($code, isEntity: true));
-        self::assertNotSame([], $this->currentTimeReadsIn($code, isEntity: false));
-        self::assertNotSame([], $this->currentTimeReadsIn('<?php $this->creationDatetime = new \DateTimeImmutable();', isEntity: true));
+        self::assertSame([], $this->forbiddenDatesIn($code, isEntity: true));
+        self::assertNotSame([], $this->forbiddenDatesIn($code, isEntity: false));
+        self::assertNotSame([], $this->forbiddenDatesIn('<?php $this->creationDatetime = new \DateTimeImmutable();', isEntity: true));
     }
 
     public function test_an_entity_does_not_decide_with_the_current_time(): void
     {
         $code = '<?php use Symfony\Component\Clock\DatePoint; return $this->expirationDatetime < new DatePoint();';
 
-        self::assertNotSame([], $this->currentTimeReadsIn($code, isEntity: true));
+        self::assertNotSame([], $this->forbiddenDatesIn($code, isEntity: true));
     }
 
     /**
@@ -202,7 +216,7 @@ class CurrentTimeCoverageTest extends TestCase
             foreach ($this->sourceFiles() as $file) {
                 $code = (string) file_get_contents($this->sourceDirectory() . $file);
                 $violations[$file] = [
-                    ...$this->currentTimeReadsIn($code, $this->isEntity($file)),
+                    ...$this->forbiddenDatesIn($code, $this->isEntity($file)),
                     ...($this->isEntity($file) ? $this->mutableColumns($file) : []),
                 ];
             }
@@ -213,7 +227,7 @@ class CurrentTimeCoverageTest extends TestCase
     }
 
     /** @return list<string> */
-    private function currentTimeReadsIn(string $code, bool $isEntity): array
+    private function forbiddenDatesIn(string $code, bool $isEntity): array
     {
         $statements = new NodeTraverser(new NameResolver())->traverse(new ParserFactory()->createForHostVersion()->parse($code) ?? []);
 
@@ -225,15 +239,15 @@ class CurrentTimeCoverageTest extends TestCase
         $stamps = $isEntity ? $this->stampsIn($statements) : [];
 
         $reads = new NodeFinder()->find($statements, fn (Node $node): bool => match (true) {
-            $node instanceof Expr\New_ && $node->class instanceof Node\Name => in_array($node->class->toString(), self::CLOCK_CLASSES, true)
+            $node instanceof Expr\New_ && $node->class instanceof Node\Name => in_array($node->class->toString(), self::FORBIDDEN_CLASSES, true)
                 || (in_array($node->class->toString(), self::DATE_CLASSES, true)
                     && !in_array($node, $stamps, true)
                     && $this->isRelativeToNow($node->getArgs(), $constants)),
-            $node instanceof Expr\StaticCall && $node->class instanceof Node\Name => in_array($node->class->toString(), self::CLOCK_CLASSES, true)
+            $node instanceof Expr\StaticCall && $node->class instanceof Node\Name => in_array($node->class->toString(), self::FORBIDDEN_CLASSES, true)
                 || (in_array($node->class->toString(), self::DATE_CLASSES, true)
                     && $node->name instanceof Node\Identifier && $node->name->toString() === 'createFromFormat'
                     && $this->completesWithTheCurrentTime($this->textOf($node->getArgs()[0]->value, $constants))),
-            $node instanceof Expr\FuncCall && $node->name instanceof Node\Name => in_array($node->name->toString(), self::CLOCK_FUNCTIONS, true)
+            $node instanceof Expr\FuncCall && $node->name instanceof Node\Name => in_array($node->name->toString(), [...self::CLOCK_FUNCTIONS, ...self::MUTABLE_DATE_FUNCTIONS], true)
                 || count($node->args) < (self::CLOCK_FUNCTIONS_BY_DEFAULT[$node->name->toString()] ?? 0)
                 || (in_array($node->name->toString(), self::DATE_FUNCTIONS, true) && $this->isRelativeToNow($node->getArgs(), $constants)),
             $node instanceof Scalar\String_, $node instanceof Node\InterpolatedStringPart => $node->value !== self::COLUMN_DEFAULT
@@ -241,7 +255,7 @@ class CurrentTimeCoverageTest extends TestCase
             default => false,
         });
 
-        return array_map(static fn (Node $node): string => 'line ' . $node->getStartLine() . ': reads the current time', array_values($reads));
+        return array_map(static fn (Node $node): string => 'line ' . $node->getStartLine() . ': reads the current time, or builds a mutable date', array_values($reads));
     }
 
     /**
@@ -385,17 +399,6 @@ class CurrentTimeCoverageTest extends TestCase
     private function allowedFiles(): array
     {
         return array_map(static fn (string $class): string => str_replace(['App\\', '\\'], ['', '/'], $class) . '.php', array_keys(self::ALLOWED));
-    }
-
-    /** @return list<string> */
-    private function pendingFiles(): array
-    {
-        $files = [];
-        foreach (glob(self::PENDING_DIR . '/*.txt') ?: [] as $module) {
-            array_push($files, ...(file($module, \FILE_IGNORE_NEW_LINES | \FILE_SKIP_EMPTY_LINES) ?: []));
-        }
-
-        return $files;
     }
 
     /** @return list<string> paths relative to the source directory */
