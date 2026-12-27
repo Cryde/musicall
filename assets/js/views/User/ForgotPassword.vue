@@ -45,10 +45,6 @@
           </p>
         </div>
 
-        <Message v-if="globalError" severity="error" :closable="false" class="w-full">
-          {{ globalError }}
-        </Message>
-
         <form @submit.prevent="handleSubmit" class="flex flex-col gap-6 w-full">
           <div class="flex flex-col gap-2">
             <label for="login" class="text-surface-900 dark:text-surface-0 font-medium">
@@ -63,12 +59,13 @@
                 :invalid="!!errors.login"
                 class="p-3 shadow-sm dark:bg-surface-900! w-full"
                 autofocus
-                @blur="validateLogin"
                 @input="clearError"
               />
             </IconField>
             <small v-if="errors.login" class="text-red-500">{{ errors.login }}</small>
           </div>
+
+          <FormErrorMessage :message="globalError" />
 
           <Button
             type="submit"
@@ -104,6 +101,8 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import securityApi from '../../api/user/security.js'
+import FormErrorMessage from '../../components/Auth/FormErrorMessage.vue'
+import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { returnPathOf, signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 
 const { t } = useI18n()
@@ -149,12 +148,8 @@ async function handleSubmit() {
     await securityApi.requestResetPassword(login.value.trim(), returnPathOf(route))
     isRequestSent.value = true
   } catch (error) {
-    if (error.status === 429 || error.response?.status === 429) {
-      globalError.value = t('auth.forgot_password.too_many_requests')
-    } else {
-      // Always show success to prevent email enumeration
-      isRequestSent.value = true
-    }
+    // Tells nothing about the account: the API accepts an address without one like any other.
+    globalError.value = requestFailureMessage(error)
   } finally {
     isSubmitting.value = false
   }

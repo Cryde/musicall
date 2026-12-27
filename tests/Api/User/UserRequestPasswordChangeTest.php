@@ -28,6 +28,7 @@ class UserRequestPasswordChangeTest extends ApiTestCase
             'login' => 'base_user_1',
         ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
 
         $this->assertNotNull($user->resetRequestDatetime);
         $email = $this->sentEmail();
@@ -174,12 +175,14 @@ class UserRequestPasswordChangeTest extends ApiTestCase
         $this->assertEmailCount(0);
     }
 
+    /** The answer for a known account, to the byte: the page shows every other one as a failure (#1625). */
     public function test_request_password_change_with_account_not_found(): void
     {
         $this->client->jsonRequest('POST', '/api/users/request-reset-password', [
             'login' => 'do_not_exist',
         ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
 
         $this->assertEmailCount(0);
     }

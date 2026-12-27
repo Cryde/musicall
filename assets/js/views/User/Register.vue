@@ -175,7 +175,7 @@
 
 <script setup>
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
-import { useEventListener, useTitle } from '@vueuse/core'
+import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Divider from 'primevue/divider'
@@ -191,9 +191,8 @@ import FormErrorMessage from '../../components/Auth/FormErrorMessage.vue'
 import SignupEmailChoices from '../../components/Auth/SignupEmailChoices.vue'
 import SocialSignInButtons from '../../components/Auth/SocialSignInButtons.vue'
 import { useLandingAttribution } from '../../composables/useLandingAttribution.js'
+import { useLeftFieldCheck } from '../../composables/useLeftFieldCheck.js'
 import { MIN_PASSWORD_LENGTH } from '../../constants/password.js'
-import { browserTimers } from '../../utils/browserTimers.js'
-import { createChecksAfterPress } from '../../utils/checksAfterPress.js'
 import { verifyEmailRoute } from '../../utils/emailVerificationVisit.js'
 import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { revealField } from '../../utils/revealField.js'
@@ -253,9 +252,7 @@ const CHECKS = {
 const isSubmitting = ref(false)
 const globalError = ref('')
 
-const checksAfterPress = createChecksAfterPress({ timers: browserTimers() })
-useEventListener(window, 'mousedown', checksAfterPress.press, { capture: true })
-useEventListener(window, 'mouseup', checksAfterPress.release, { capture: true })
+const checkLeftField = useLeftFieldCheck({ values: form, errors, validateField })
 
 // The next step, fetched ahead: a deploy or a lost connection while they fill in the form would leave a new
 // account without it.
@@ -272,15 +269,6 @@ onMounted(async () => {
     }
   }
 })
-
-/** Leaving a field empty is not a mistake yet, and an error already shown stays until they correct it. */
-function checkLeftField(field) {
-  checksAfterPress.run(() => {
-    if (form[field].trim() && !errors[field]) {
-      validateField(field)
-    }
-  })
-}
 
 function validateField(field) {
   errors[field] = CHECKS[field]()

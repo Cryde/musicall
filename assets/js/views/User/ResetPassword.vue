@@ -78,8 +78,8 @@
               :weakLabel="t('auth.common.password_weak')"
               :mediumLabel="t('auth.common.password_medium')"
               :strongLabel="t('auth.common.password_strong')"
-              @blur="validatePassword"
-              @input="clearFieldError('password')"
+              @blur="checkLeftField('password')"
+              @input="clearErrors('password', 'confirmPassword')"
             />
             <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
             <small v-else class="text-surface-500">{{ t('auth.common.password_hint', { min: MIN_PASSWORD_LENGTH }) }}</small>
@@ -97,8 +97,8 @@
               :feedback="false"
               :invalid="!!errors.confirmPassword"
               inputClass="w-full! p-3! shadow-sm dark:bg-surface-900!"
-              @blur="validateConfirmPassword"
-              @input="clearFieldError('confirmPassword')"
+              @blur="checkLeftField('confirmPassword')"
+              @input="clearErrors('confirmPassword')"
             />
             <small v-if="errors.confirmPassword" class="text-red-500">{{ errors.confirmPassword }}</small>
           </div>
@@ -137,6 +137,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import securityApi from '../../api/user/security.js'
 import FormErrorMessage from '../../components/Auth/FormErrorMessage.vue'
+import { useLeftFieldCheck } from '../../composables/useLeftFieldCheck.js'
 import { MIN_PASSWORD_LENGTH } from '../../constants/password.js'
 import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
@@ -160,46 +161,50 @@ const errors = reactive({
   confirmPassword: ''
 })
 
+/** Each returns what is wrong with its field, or an empty string. */
+const CHECKS = {
+  password: checkPassword,
+  confirmPassword: checkConfirmPassword
+}
+
+const checkLeftField = useLeftFieldCheck({ values: form, errors, validateField })
+
 const isSubmitting = ref(false)
 const isResetComplete = ref(false)
 const isTokenInvalid = ref(false)
 const globalError = ref('')
 
-function validatePassword() {
-  errors.password = ''
-  if (!form.password) {
-    errors.password = t('auth.common.password_required')
-    return false
-  }
+function checkPassword() {
+  if (!form.password) return t('auth.common.password_required')
   if (form.password.length < MIN_PASSWORD_LENGTH) {
-    errors.password = t('auth.reset_password.password_too_short', { min: MIN_PASSWORD_LENGTH })
-    return false
+    return t('auth.reset_password.password_too_short', { min: MIN_PASSWORD_LENGTH })
   }
-  return true
+  return ''
 }
 
-function validateConfirmPassword() {
-  errors.confirmPassword = ''
-  if (!form.confirmPassword) {
-    errors.confirmPassword = t('auth.common.confirm_password_required')
-    return false
-  }
-  if (form.password !== form.confirmPassword) {
-    errors.confirmPassword = t('auth.common.passwords_mismatch')
-    return false
-  }
-  return true
+function checkConfirmPassword() {
+  if (!form.confirmPassword) return t('auth.common.confirm_password_required')
+  if (form.password !== form.confirmPassword) return t('auth.common.passwords_mismatch')
+  return ''
 }
 
-function clearFieldError(field) {
-  errors[field] = ''
+function validateField(field) {
+  errors[field] = CHECKS[field]()
+}
+
+function clearErrors(...fields) {
+  for (const field of fields) {
+    errors[field] = ''
+  }
   globalError.value = ''
 }
 
+/** Every check runs, so that every field in error says so. */
 function validateForm() {
-  const isPasswordValid = validatePassword()
-  const isConfirmPasswordValid = validateConfirmPassword()
-  return isPasswordValid && isConfirmPasswordValid
+  for (const field of Object.keys(CHECKS)) {
+    validateField(field)
+  }
+  return Object.values(errors).every((error) => !error)
 }
 
 async function handleSubmit() {
