@@ -12,8 +12,8 @@ use App\Repository\BandSpace\TechRiderBacklineRowRepository;
 use App\Repository\BandSpace\TechRiderItemRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Text\OptionalText;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 readonly class TechRiderBacklineReplaceProcedure
@@ -24,6 +24,7 @@ readonly class TechRiderBacklineReplaceProcedure
         private TechRiderItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private OptionalText $optionalText,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -50,7 +51,7 @@ readonly class TechRiderBacklineReplaceProcedure
                 $item->backlineRows->add($row);
             }
 
-            $item->updateDatetime = new DateTime();
+            $item->updateDatetime = $this->clock->now();
 
             $techRider = $item->techRider;
             // Autosaved on a debounce, so coalesced like the patch list.

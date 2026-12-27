@@ -16,8 +16,8 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\File\BandSpaceFileMimeAllowlist;
 use App\Service\Builder\BandSpace\TechRider\TechRiderItemBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -38,6 +38,7 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
         private BandSpaceFileMimeAllowlist $mimeAllowlist,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -112,7 +113,7 @@ readonly class TechRiderItemUpdateProcessor implements ProcessorInterface
             return $this->itemBuilder->buildItem($item);
         }
 
-        $item->updateDatetime = new DateTime();
+        $item->updateDatetime = $this->clock->now();
 
         // A rename is a discrete act and is always recorded; only the autosaved content is
         // coalesced.

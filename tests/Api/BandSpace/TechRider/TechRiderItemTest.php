@@ -14,7 +14,6 @@ use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\BandSpace\TechRider\TechRiderItemContent;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -466,7 +465,7 @@ class TechRiderItemTest extends ApiTestCase
         $rider = TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Rider',
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         // Created out of order on purpose: position, not insertion order, decides.
@@ -501,7 +500,7 @@ class TechRiderItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Rider',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
         TechRiderItemFactory::new([
             'techRider' => $rider,

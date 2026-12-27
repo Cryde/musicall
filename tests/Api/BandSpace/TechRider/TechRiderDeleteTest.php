@@ -11,8 +11,8 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -20,6 +20,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TechRiderDeleteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     /**
      * DELETE archives rather than removing the row: the rider must still be there
@@ -27,6 +28,7 @@ class TechRiderDeleteTest extends ApiTestCase
      */
     public function test_delete_archives_the_rider_and_keeps_the_row(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -34,7 +36,7 @@ class TechRiderDeleteTest extends ApiTestCase
         $rider = TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2025',
-            'creationDatetime' => new DateTime('2025-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2025-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -48,7 +50,7 @@ class TechRiderDeleteTest extends ApiTestCase
         $archived = $repository->findByBandSpace($bandSpace, archivedOnly: true);
         $this->assertCount(1, $archived);
         $this->assertSame((string) $rider->id, (string) $archived[0]->id);
-        $this->assertTrue($archived[0]->isArchived());
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:00:00'), $archived[0]->archiveDatetime);
 
         $activityRepository = self::getContainer()->get(BandSpaceActivityRepository::class);
         $activities = $activityRepository->findForResource($bandSpace, BandSpaceModule::Rider, $rider->id);

@@ -16,8 +16,8 @@ use App\Security\BandSpace\TechRiderWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\TechRider\TechRiderBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -36,6 +36,7 @@ readonly class TechRiderUpdateProcessor implements ProcessorInterface
         private BandSpaceChangeSignal $changeSignal,
         private TechRiderBuilder $techRiderBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -67,7 +68,7 @@ readonly class TechRiderUpdateProcessor implements ProcessorInterface
 
         $techRider->name = $data->name;
         $techRider->language = $language;
-        $techRider->updateDatetime = new DateTime();
+        $techRider->updateDatetime = $this->clock->now();
 
         if ($isLanguageChangeOnly) {
             $this->changeSignal->changed($bandSpace, BandSpaceModule::Rider);

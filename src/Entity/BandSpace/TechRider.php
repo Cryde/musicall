@@ -5,15 +5,14 @@ namespace App\Entity\BandSpace;
 use App\Entity\User;
 use App\Enum\BandSpace\TechRiderLanguage;
 use App\Repository\BandSpace\TechRiderRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * A technical rider: the document a band sends to a venue before a show.
@@ -54,11 +53,11 @@ class TechRider
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $archiveDatetime = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     /** @var Collection<int, TechRiderItem> */
     #[ORM\OneToMany(targetEntity: TechRiderItem::class, mappedBy: 'techRider', cascade: ['persist', 'remove'], orphanRemoval: true)]
@@ -67,7 +66,7 @@ class TechRider
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->items = new ArrayCollection();
     }
 

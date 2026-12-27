@@ -10,7 +10,6 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,7 +30,7 @@ class TechRiderUnarchiveTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2025',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2025-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2025-01-15T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-03-01T10:00:00+00:00'),
         ])->create();
 

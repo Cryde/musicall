@@ -12,7 +12,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mercure\Update;
@@ -33,7 +33,7 @@ class TechRiderUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Draft',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -80,7 +80,7 @@ class TechRiderUpdateTest extends ApiTestCase
             'name' => 'Draft',
             'language' => TechRiderLanguage::English,
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -124,7 +124,7 @@ class TechRiderUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2026',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
