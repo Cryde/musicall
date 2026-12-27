@@ -10,7 +10,6 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,7 +30,7 @@ class TechRiderGetItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2026',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -69,7 +68,7 @@ class TechRiderGetItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2025',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2025-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2025-01-15T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-01-05T09:00:00+00:00'),
         ])->create();
 
@@ -108,7 +107,7 @@ class TechRiderGetItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2026',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
         $content = [
             'type' => 'doc',
@@ -122,7 +121,7 @@ class TechRiderGetItemTest extends ApiTestCase
             'title' => 'Backline et instruments',
             'content' => $content,
             'position' => 3,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);

@@ -11,8 +11,8 @@ use App\Enum\BandSpace\BandSpaceRiderActivityType;
 use App\Repository\BandSpace\TechRiderRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -39,6 +39,7 @@ readonly class TechRiderDeleteProcessor implements ProcessorInterface
         private TechRiderRepository $techRiderRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -60,7 +61,7 @@ readonly class TechRiderDeleteProcessor implements ProcessorInterface
             throw new ConflictHttpException('band_space.tech_rider.already_archived');
         }
 
-        $techRider->archiveDatetime = new DateTimeImmutable();
+        $techRider->archiveDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             bandSpace: $bandSpace,

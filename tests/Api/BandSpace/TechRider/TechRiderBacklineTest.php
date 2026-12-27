@@ -23,8 +23,8 @@ use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\BandSpace\TechRiderItemFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\BandSpace\TechRider\TechRiderBacklineRows;
-use DateTime;
 use DateTimeImmutable;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -36,6 +36,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TechRiderBacklineTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array HEADERS = [
         'CONTENT_TYPE' => 'application/ld+json',
@@ -91,6 +92,7 @@ class TechRiderBacklineTest extends ApiTestCase
 
     public function test_saving_a_backline_stores_and_returns_its_rows(): void
     {
+        self::mockTime('2026-12-01 10:20:00');
         [$user, $bandSpace, $rider, $item] = $this->seed();
 
         $this->put($user, $bandSpace, $rider, $item, ['rows' => [
@@ -120,7 +122,7 @@ class TechRiderBacklineTest extends ApiTestCase
             ], $rows),
         );
         // Asserted outright: $item is the instance the request mutated, so echoing it below proves nothing.
-        $this->assertNotEquals(new DateTime(self::STORED_UPDATE), $item->updateDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-12-01 10:20:00'), $item->updateDatetime);
         $this->assertSame(4, $this->storedRevision($item));
 
         $this->assertJsonEquals([
@@ -469,7 +471,7 @@ class TechRiderBacklineTest extends ApiTestCase
     {
         [$user, $bandSpace, $rider, $item] = $this->seed();
         $item->title = 'Matériel';
-        $item->updateDatetime = new DateTime('2026-12-01 10:20:00');
+        $item->updateDatetime = new DateTimeImmutable('2026-12-01 10:20:00');
         self::getContainer()->get('doctrine.orm.entity_manager')->flush();
 
         $this->put($user, $bandSpace, $rider, $item, [
@@ -788,7 +790,7 @@ class TechRiderBacklineTest extends ApiTestCase
             'type' => TechRiderItemType::Backline,
             'title' => 'Backline',
             'position' => 0,
-            'updateDatetime' => new DateTime(self::STORED_UPDATE),
+            'updateDatetime' => new DateTimeImmutable(self::STORED_UPDATE),
             'rowsRevision' => self::STORED_REVISION,
         ])->create();
 

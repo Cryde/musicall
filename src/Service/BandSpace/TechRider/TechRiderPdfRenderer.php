@@ -10,6 +10,7 @@ use App\Enum\BandSpace\TechRiderBacklineColumn;
 use App\Enum\BandSpace\TechRiderItemType;
 use App\Enum\BandSpace\TechRiderPatchColumn;
 use App\Enum\BandSpace\TechRiderPatchDirection;
+use Psr\Clock\ClockInterface;
 use Sensiolabs\GotenbergBundle\Builder\BuilderFileInterface;
 use Sensiolabs\GotenbergBundle\Builder\Pdf\HtmlPdfBuilder;
 use Sensiolabs\GotenbergBundle\Builder\Pdf\MergePdfBuilder;
@@ -80,6 +81,7 @@ readonly class TechRiderPdfRenderer
         private TranslatorInterface $translator,
         #[Autowire('%kernel.project_dir%')]
         private string $projectDir,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -115,7 +117,7 @@ readonly class TechRiderPdfRenderer
         /** @var list<string> $pendingAssets */
         $pendingAssets = [];
         $isFirstHtmlSegment = true;
-        $generatedAt = (new \DateTimeImmutable())->format($rider->language->dateFormat());
+        $generatedAt = $this->clock->now()->format($rider->language->dateFormat());
 
         // The first run of rider content opens with the compact header (#1090), so an ordinary rider
         // has no cover page. A run with nothing in it renders nothing, with one exception: page 1 must

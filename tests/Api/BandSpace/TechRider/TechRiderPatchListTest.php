@@ -25,6 +25,7 @@ use App\Validator\BandSpace\TechRider\TechRiderPatchRows;
 use DateTime;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -37,6 +38,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TechRiderPatchListTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array HEADERS = [
         'CONTENT_TYPE' => 'application/ld+json',
@@ -90,6 +92,7 @@ class TechRiderPatchListTest extends ApiTestCase
      */
     public function test_the_response_carries_the_saved_grid_inline_on_the_item(): void
     {
+        self::mockTime('2026-12-01 10:20:00');
         [$user, $bandSpace, $rider, $item] = $this->seed();
 
         $this->put($user, $bandSpace, $rider, $item, [
@@ -105,7 +108,7 @@ class TechRiderPatchListTest extends ApiTestCase
         // Asserted outright, not just echoed into the expected body below: $item is the same
         // managed instance the request mutated, so `update_datetime => $item->updateDatetime`
         // would match itself and pass even if the save stopped touching the timestamp.
-        $this->assertNotNull($item->updateDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-12-01 10:20:00'), $item->updateDatetime);
         $this->assertSame(4, $this->storedRevision($item));
 
         $this->assertJsonEquals([
@@ -477,7 +480,7 @@ class TechRiderPatchListTest extends ApiTestCase
         [$user, $bandSpace, $rider, $item] = $this->seed();
         $item->title = 'Patch renommé';
         $item->isIncluded = false;
-        $item->updateDatetime = new DateTime('2026-12-01 10:20:00');
+        $item->updateDatetime = new DateTimeImmutable('2026-12-01 10:20:00');
         self::getContainer()->get('doctrine.orm.entity_manager')->flush();
 
         $this->put($user, $bandSpace, $rider, $item, [
@@ -1243,7 +1246,7 @@ class TechRiderPatchListTest extends ApiTestCase
             'type' => TechRiderItemType::PatchList,
             'title' => 'Patch list',
             'position' => 0,
-            'updateDatetime' => new DateTime(self::STORED_UPDATE),
+            'updateDatetime' => new DateTimeImmutable(self::STORED_UPDATE),
             'rowsRevision' => self::STORED_REVISION,
         ])->create();
 

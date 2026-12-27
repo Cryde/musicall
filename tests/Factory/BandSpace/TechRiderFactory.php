@@ -19,7 +19,7 @@ final class TechRiderFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'name' => self::faker()->sentence(3),
             'createdBy' => UserFactory::new(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

@@ -13,8 +13,8 @@ use App\Enum\BandSpace\TechRiderItemType;
 use App\Security\BandSpace\TechRiderItemWriteChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\TechRider\TechRiderItemBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -29,6 +29,7 @@ readonly class TechRiderStagePlotUpdateProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private TechRiderItemBuilder $itemBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -54,7 +55,7 @@ readonly class TechRiderStagePlotUpdateProcessor implements ProcessorInterface
         // item PATCH is what gives it a validator of its own; the PATCH would only see an opaque
         // blob and check its size.
         $item->content = $data->plot;
-        $item->updateDatetime = new DateTime();
+        $item->updateDatetime = $this->clock->now();
 
         // Autosaved on a debounce since #1089, so coalesced like rich text: one entry per member and
         // plot inside the window, or every drag would become a line in the feed.

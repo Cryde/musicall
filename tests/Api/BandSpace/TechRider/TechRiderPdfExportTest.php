@@ -26,6 +26,7 @@ use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Sensiolabs\GotenbergBundle\Exception\ClientException;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Translation\LocaleSwitcher;
@@ -44,6 +45,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TechRiderPdfExportTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const string MERGE_ENDPOINT = '/forms/pdfengines/merge';
     private const string HTML_ENDPOINT = '/forms/chromium/convert/html';
@@ -1069,6 +1071,29 @@ class TechRiderPdfExportTest extends ApiTestCase
         $this->assertStringContainsString('<span class="pageNumber"></span> / <span class="totalPages"></span>', $documents['footer.html']);
         // Page 1 already opens on the band and the rider, and a header cannot be left off it.
         $this->assertArrayNotHasKey('header.html', $documents);
+    }
+
+    /** The day is the one in UTC, so an export made just after midnight in Paris carries the day before. */
+    #[DataProvider('exportTimeProvider')]
+    public function test_the_header_and_the_footer_carry_the_day_of_the_export(string $now, string $expectedDay): void
+    {
+        self::mockTime($now);
+        [, $bandSpace, $rider] = $this->seed('Rider été 2026');
+        $this->addTextItem($rider, 'Catering', 0);
+
+        $documents = $this->render($bandSpace, $rider)->lastCall()['documents'];
+
+        $this->assertStringContainsString('<div class="rider-header-date">Édité le ' . $expectedDay . '</div>', $documents['index.html']);
+        $this->assertStringContainsString(' · Rider été 2026 · édité le ' . $expectedDay . ' · page ', $documents['footer.html']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function exportTimeProvider(): iterable
+    {
+        yield 'half past midnight in Paris, still the day before in UTC' => ['2026-06-14 22:30:00', '14/06/2026'];
+        yield 'the last second of the day' => ['2026-06-14 23:59:59', '14/06/2026'];
+        yield 'midnight' => ['2026-06-15 00:00:00', '15/06/2026'];
+        yield 'the first second of the day' => ['2026-06-15 00:00:01', '15/06/2026'];
     }
 
     /** A heading over « nothing here » told the venue less than no heading, so empty sections are left out (#1090). */

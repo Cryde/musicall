@@ -8,7 +8,6 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TechRiderFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,18 +28,18 @@ class TechRiderGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2025',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2025-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2025-01-15T10:00:00+00:00'),
         ])->create();
         $newer = TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Technical rider 2026',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
         TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Archived rider',
-            'creationDatetime' => new DateTime('2026-02-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-02-15T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-03-01T10:00:00+00:00'),
         ])->create();
 
@@ -94,13 +93,13 @@ class TechRiderGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Live rider',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
         $archived = TechRiderFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Archived rider',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2025-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2025-01-15T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-03-01T10:00:00+00:00'),
         ])->create();
 
@@ -147,7 +146,7 @@ class TechRiderGetCollectionTest extends ApiTestCase
             'bandSpace' => $myBand,
             'name' => 'Mine',
             'createdBy' => $user,
-            'creationDatetime' => new DateTime('2026-01-15T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-15T10:00:00+00:00'),
         ])->create();
         TechRiderFactory::new(['bandSpace' => $otherBand, 'name' => 'Theirs'])->create();
 
