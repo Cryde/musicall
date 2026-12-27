@@ -15,6 +15,7 @@ use App\Security\BandSpace\BandSpaceAdminChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\ShareTokenService;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -40,6 +41,7 @@ readonly class BandSpaceFileShareCreateProcessor implements ProcessorInterface
         private Security $security,
         #[Target('band_space_file_share_create')]
         private RateLimiterFactoryInterface $shareCreateLimiter,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -117,7 +119,7 @@ readonly class BandSpaceFileShareCreateProcessor implements ProcessorInterface
         } catch (\Exception) {
             throw new UnprocessableEntityHttpException('band_space.file.share.expiry_invalid');
         }
-        if ($expiry <= new \DateTimeImmutable()) {
+        if ($expiry <= $this->clock->now()) {
             throw new UnprocessableEntityHttpException('band_space.file.share.expiry_in_past');
         }
 

@@ -8,7 +8,7 @@ use App\Enum\BandSpace\BandSpaceFileActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 
 /**
  * Kills the public links of files that are being trashed (#823).
@@ -27,6 +27,7 @@ readonly class BandSpaceFileShareRevoker
     public function __construct(
         private BandSpaceFileShareRepository $shareRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -38,7 +39,7 @@ readonly class BandSpaceFileShareRevoker
      */
     public function revokeForArchivedFiles(BandSpace $bandSpace, array $fileIds, User $actor): void
     {
-        $now = new DateTimeImmutable();
+        $now = $this->clock->now();
 
         foreach ($this->shareRepository->findUnrevokedByFileIds($fileIds) as $share) {
             $share->revocationDatetime = $now;

@@ -3,11 +3,11 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\BandSpaceFileTagRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: BandSpaceFileTagRepository::class)]
 #[ORM\Table(name: 'band_space_file_tag')]
@@ -31,11 +31,11 @@ class BandSpaceFileTag
     #[ORM\Column(type: Types::STRING, length: 7, nullable: true)]
     public ?string $colorHex = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

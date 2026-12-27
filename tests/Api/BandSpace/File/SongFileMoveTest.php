@@ -39,21 +39,21 @@ class SongFileMoveTest extends ApiTestCase
             'createdBy' => $user,
             'originalName' => 'basse.wav',
             'folder' => $compo,
-            'creationDatetime' => new \DateTime('2026-11-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00'),
         ]);
         BandSpaceFileAttachmentFactory::createOne([
             'bandSpaceFile' => $file,
             'sourceType' => 'song',
             'sourceId' => (string) $song->id,
             'attachedBy' => $user,
-            'attachedDatetime' => new \DateTime('2026-11-20 10:00:00'),
+            'attachedDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00'),
         ]);
         BandSpaceFileAttachmentFactory::createOne([
             'bandSpaceFile' => $file,
             'sourceType' => 'task',
             'sourceId' => (string) $task->id,
             'attachedBy' => $user,
-            'attachedDatetime' => new \DateTime('2026-11-21 10:00:00'),
+            'attachedDatetime' => new \DateTimeImmutable('2026-11-21 10:00:00'),
         ]);
 
         $this->client->loginUser($user);
@@ -129,7 +129,7 @@ class SongFileMoveTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'basse.wav',
-            'creationDatetime' => new \DateTime('2026-11-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00'),
         ]);
         BandSpaceFileAttachmentFactory::createOne([
             'bandSpaceFile' => $file,

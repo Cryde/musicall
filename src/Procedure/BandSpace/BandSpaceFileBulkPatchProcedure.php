@@ -7,8 +7,8 @@ use App\Entity\BandSpace\BandSpaceFile;
 use App\Entity\User;
 use App\Exception\TranslatableHttpException;
 use App\Repository\BandSpace\BandSpaceFileRepository;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -30,6 +30,7 @@ readonly class BandSpaceFileBulkPatchProcedure
         private EntityManagerInterface $entityManager,
         private BandSpaceFileRepository $fileRepository,
         private BandSpaceFileUpdateProcedure $fileUpdateProcedure,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -66,10 +67,8 @@ readonly class BandSpaceFileBulkPatchProcedure
         $folder = $this->fileUpdateProcedure->resolveFolder($patchPayload['folder_id'] ?? null, $bandSpace);
 
         $this->entityManager->wrapInTransaction(function () use ($files, $folder, $user): void {
-            // One instance for the batch, so every file it moves carries the same timestamp. Mutable
-            // on purpose: updateDatetime is a DATETIME_MUTABLE column and DBAL's DateTimeType accepts
-            // only null or DateTime, so the DateTimeImmutable the archiver uses would throw here.
-            $movedAt = new DateTime();
+            // One instance for the batch, so every file it moves carries the same timestamp.
+            $movedAt = $this->clock->now();
 
             foreach ($files as $file) {
                 if ($this->fileUpdateProcedure->moveToFolder($file, $folder, $user)) {

@@ -14,6 +14,8 @@ use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -23,6 +25,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_returns_metadata_for_unprotected_share(): void
     {
@@ -123,6 +126,55 @@ class BandSpaceFilePublicShareMetadataTest extends ApiTestCase
             'status' => 410,
             'type' => '/errors/410',
             'description' => 'Ce lien de partage a expiré',
+        ]);
+    }
+
+    #[TestWith(['2026-06-15 09:59:59'], 'expired a second ago')]
+    #[TestWith(['2026-06-15 10:00:00'], 'expires now')]
+    public function test_a_share_is_closed_from_the_second_it_expires(string $expiry): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        ['token' => $token] = $this->setupShare(expiry: new \DateTimeImmutable($expiry));
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_GONE);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/410',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Ce lien de partage a expiré',
+            'status' => 410,
+            'type' => '/errors/410',
+            'description' => 'Ce lien de partage a expiré',
+        ]);
+    }
+
+    public function test_a_share_is_still_open_one_second_before_it_expires(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        ['token' => $token] = $this->setupShare(expiry: new \DateTimeImmutable('2026-06-15 10:00:01'));
+
+        $this->client->jsonRequest('GET', '/api/shares/' . $token . '/metadata', [], [
+            'CONTENT_TYPE' => 'application/ld+json',
+            'HTTP_ACCEPT' => 'application/ld+json',
+        ]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceFilePublicShareMetadata',
+            '@id' => '/api/shares/' . $token . '/metadata',
+            '@type' => 'BandSpaceFilePublicShareMetadata',
+            'token' => $token,
+            'original_name' => 'doc.txt',
+            'size' => 42,
+            'mime_type' => 'text/plain',
+            'expiry_datetime' => '2026-06-15T10:00:01+00:00',
+            'has_password' => false,
         ]);
     }
 

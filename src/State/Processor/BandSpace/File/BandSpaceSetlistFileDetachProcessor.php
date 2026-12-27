@@ -17,6 +17,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\File\BandSpaceDetachedFileArchiver;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -37,6 +38,7 @@ readonly class BandSpaceSetlistFileDetachProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceDetachedFileArchiver $detachedFileArchiver,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -67,7 +69,7 @@ readonly class BandSpaceSetlistFileDetachProcessor implements ProcessorInterface
         $shouldArchive = $this->requestStack->getCurrentRequest()?->query->getBoolean('archive') ?? false;
 
         $this->entityManager->remove($attachment);
-        $file->updateDatetime = new \DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         // File feed: "this file was detached from setlist X" - payload describes the SOURCE.
         $this->activityRecorder->record(

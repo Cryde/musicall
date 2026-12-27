@@ -55,19 +55,19 @@ class BandSpaceFileTagCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Acoustic',
             'colorHex' => '#0099CC',
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
         $tagRiders = BandSpaceFileTagFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Riders',
             'colorHex' => null,
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
         $tagSetlists = BandSpaceFileTagFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Setlists',
             'colorHex' => '#FF6600',
-            'creationDatetime' => new \DateTime('2026-04-03 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-03 10:00:00'),
         ])->create();
 
         BandSpaceFileFactory::new([
@@ -149,7 +149,7 @@ class BandSpaceFileTagCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'tags' => new ArrayCollection([$tag]),
-            'archiveDatetime' => new \DateTime('2026-05-01'),
+            'archiveDatetime' => new \DateTimeImmutable('2026-05-01'),
         ])->create();
 
         $this->client->loginUser($user);

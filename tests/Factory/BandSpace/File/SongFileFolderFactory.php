@@ -18,7 +18,7 @@ final class SongFileFolderFactory extends PersistentObjectFactory
             'song' => SongFactory::new(),
             'createdBy' => UserFactory::new(),
             'name' => self::faker()->unique()->word(),
-            'creationDatetime' => new \DateTime('2026-11-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00'),
         ];
     }
 

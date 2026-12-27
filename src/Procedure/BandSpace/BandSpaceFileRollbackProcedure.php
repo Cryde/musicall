@@ -9,8 +9,8 @@ use App\Enum\BandSpace\BandSpaceModule;
 use App\Exception\TranslatableHttpException;
 use App\Repository\BandSpace\BandSpaceFileVersionRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -20,6 +20,7 @@ readonly class BandSpaceFileRollbackProcedure
         private EntityManagerInterface $entityManager,
         private BandSpaceFileVersionRepository $versionRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -40,7 +41,7 @@ readonly class BandSpaceFileRollbackProcedure
         }
 
         $file->currentVersion = $target;
-        $file->updateDatetime = new DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             $file->bandSpace,

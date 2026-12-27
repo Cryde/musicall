@@ -12,6 +12,7 @@ use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Security\BandSpace\BandSpaceAdminChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -27,6 +28,7 @@ readonly class BandSpaceFileShareDeleteProcessor implements ProcessorInterface
         private BandSpaceFileShareRepository $shareRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -48,7 +50,7 @@ readonly class BandSpaceFileShareDeleteProcessor implements ProcessorInterface
             return;
         }
 
-        $share->revocationDatetime = new \DateTimeImmutable();
+        $share->revocationDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             $bandSpace,

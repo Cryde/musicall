@@ -98,27 +98,27 @@ class BandSpaceFolderCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => 'Live',
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
         $live2026 = BandSpaceFolderFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => '2026',
             'parent' => $live,
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
         $paris = BandSpaceFolderFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => 'paris',
             'parent' => $live2026,
-            'creationDatetime' => new \DateTime('2026-04-03 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-03 10:00:00'),
         ])->create();
         $riders = BandSpaceFolderFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => 'Riders',
-            'creationDatetime' => new \DateTime('2026-04-04 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-04 10:00:00'),
         ])->create();
 
         $bandSpaceId = $bandSpace->id;
@@ -285,14 +285,14 @@ class BandSpaceFolderCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => 'Live',
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
         $live2026 = BandSpaceFolderFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => '2026',
             'parent' => $live,
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
 
         BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $live])->create();

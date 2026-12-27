@@ -4,11 +4,11 @@ namespace App\Entity\BandSpace;
 
 use App\Entity\User;
 use App\Repository\BandSpace\BandSpaceFileVersionRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\HttpFoundation\File\File;
 use Vich\UploaderBundle\Mapping\Attribute as Vich;
 
@@ -47,22 +47,22 @@ class BandSpaceFileVersion
     #[Vich\UploadableField(mapping: 'band_space_file', fileNameProperty: 'storagePath', size: 'size')]
     public ?File $uploadedFile = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function setUploadedFile(?File $file = null): void
     {
         $this->uploadedFile = $file;
         if ($file instanceof \Symfony\Component\HttpFoundation\File\File) {
-            $this->updateDatetime = new DateTime();
+            $this->updateDatetime = new DatePoint();
         }
     }
 }

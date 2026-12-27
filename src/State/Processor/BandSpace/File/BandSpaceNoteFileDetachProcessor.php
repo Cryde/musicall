@@ -16,6 +16,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\File\BandSpaceDetachedFileArchiver;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -37,6 +38,7 @@ readonly class BandSpaceNoteFileDetachProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         private BandSpaceDetachedFileArchiver $detachedFileArchiver,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -67,7 +69,7 @@ readonly class BandSpaceNoteFileDetachProcessor implements ProcessorInterface
         $shouldArchive = $this->requestStack->getCurrentRequest()?->query->getBoolean('archive') ?? false;
 
         $this->entityManager->remove($attachment);
-        $file->updateDatetime = new \DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         // File feed only — note file detach is triggered automatically by the
         // editor when the user removes an image from the note body, and the

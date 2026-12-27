@@ -95,7 +95,7 @@ class BandSpaceFileGetItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'photo.webp',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->withAttachment(['type' => 'message', 'id' => (string) $message->id])->create();
         $version = BandSpaceFileVersionFactory::new([
             'bandSpaceFile' => $file,

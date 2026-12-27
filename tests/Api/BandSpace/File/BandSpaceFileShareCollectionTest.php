@@ -9,6 +9,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileShareFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -17,6 +18,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class BandSpaceFileShareCollectionTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_list_returns_only_active_shares(): void
     {
@@ -35,7 +37,7 @@ class BandSpaceFileShareCollectionTest extends ApiTestCase
             'expiryDatetime' => new \DateTimeImmutable('2099-03-01T10:00:00+00:00'),
             'lastAccessDatetime' => new \DateTimeImmutable('2026-02-14T08:30:00+00:00'),
             'accessCount' => 3,
-            'creationDatetime' => new \DateTime('2026-02-01T09:15:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-02-01T09:15:00+00:00'),
         ])->create();
         // Revoked share
         BandSpaceFileShareFactory::new([
@@ -85,6 +87,64 @@ class BandSpaceFileShareCollectionTest extends ApiTestCase
                     'has_password' => false,
                     'is_active' => true,
                     'creation_datetime' => '2026-02-01T09:15:00+00:00',
+                    'created_by' => [
+                        'id' => (string) $user->id,
+                        'username' => $user->username,
+                        'display_name' => $user->username,
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function test_a_share_leaves_the_list_at_the_second_it_expires(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'doc.pdf'])->create();
+
+        BandSpaceFileShareFactory::new(['bandSpaceFile' => $file, 'createdBy' => $user, 'expiryDatetime' => new \DateTimeImmutable('2026-06-15 09:59:59')])->create();
+        BandSpaceFileShareFactory::new(['bandSpaceFile' => $file, 'createdBy' => $user, 'expiryDatetime' => new \DateTimeImmutable('2026-06-15 10:00:00')])->create();
+        $lastSecondShare = BandSpaceFileShareFactory::new([
+            'bandSpaceFile' => $file,
+            'createdBy' => $user,
+            'expiryDatetime' => new \DateTimeImmutable('2026-06-15 10:00:01'),
+            'creationDatetime' => new \DateTimeImmutable('2026-06-01 09:15:00'),
+        ])->create();
+
+        $bandSpaceId = $bandSpace->id;
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'GET',
+            '/api/band_spaces/' . $bandSpaceId . '/shares',
+            [],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'],
+        );
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceFileShare',
+            '@id' => '/api/band_spaces/' . $bandSpaceId . '/shares',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                [
+                    '@id' => '/api/band_space_file_shares/id=' . $lastSecondShare->id . ';bandSpaceId=' . $bandSpaceId,
+                    '@type' => 'BandSpaceFileShare',
+                    'id' => (string) $lastSecondShare->id,
+                    'band_space_id' => (string) $bandSpaceId,
+                    'file_id' => (string) $file->id,
+                    'file_original_name' => 'doc.pdf',
+                    'expiry_datetime' => '2026-06-15T10:00:01+00:00',
+                    'revocation_datetime' => null,
+                    'access_count' => 0,
+                    'last_access_datetime' => null,
+                    'has_password' => false,
+                    'is_active' => true,
+                    'creation_datetime' => '2026-06-01T09:15:00+00:00',
                     'created_by' => [
                         'id' => (string) $user->id,
                         'username' => $user->username,

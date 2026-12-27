@@ -19,6 +19,7 @@ use App\Service\BandSpace\File\BandSpaceFileQuotaService;
 use App\Service\BandSpace\File\BandSpaceUploadTypeGuard;
 use App\Service\Builder\BandSpace\File\BandSpaceFileVersionBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -45,6 +46,7 @@ readonly class BandSpaceFileVersionUploadProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         #[Target('band_space_file_upload')]
         private RateLimiterFactoryInterface $uploadLimiter,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -90,7 +92,7 @@ readonly class BandSpaceFileVersionUploadProcessor implements ProcessorInterface
         $version->setUploadedFile($upload);
 
         $file->currentVersion = $version;
-        $file->updateDatetime = new \DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         $this->entityManager->persist($version);
 

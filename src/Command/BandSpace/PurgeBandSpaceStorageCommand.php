@@ -15,6 +15,7 @@ use App\Service\BandSpace\File\BandSpaceFilePurger;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -66,6 +67,7 @@ class PurgeBandSpaceStorageCommand extends Command
         private readonly LoggerInterface $logger,
         #[Autowire('%band_space.file_retention_days%')]
         private readonly int $retentionDays,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct();
     }
@@ -97,7 +99,7 @@ class PurgeBandSpaceStorageCommand extends Command
             $output->writeln('<comment>Dry run: nothing will be deleted</comment>');
         }
 
-        $now = new DateTimeImmutable();
+        $now = $this->clock->now();
         $cutoff = $now->modify(sprintf('-%d days', $days));
 
         $failures = $this->purgeArchivedFiles($output, $cutoff, $isDryRun);

@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\File\BandSpaceFileShareBuilder;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -23,6 +24,7 @@ readonly class BandSpaceFileShareItemProvider implements ProviderInterface
         private BandSpaceFileShareRepository $shareRepository,
         private BandSpaceFileShareBuilder $shareBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -40,6 +42,6 @@ readonly class BandSpaceFileShareItemProvider implements ProviderInterface
             throw new NotFoundHttpException('band_space.file.share.not_found');
         }
 
-        return $this->shareBuilder->buildItem($share, new \DateTimeImmutable());
+        return $this->shareBuilder->buildItem($share, $this->clock->now());
     }
 }

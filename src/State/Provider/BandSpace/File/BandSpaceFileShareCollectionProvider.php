@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\File\BandSpaceFileShareBuilder;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -22,6 +23,7 @@ readonly class BandSpaceFileShareCollectionProvider implements ProviderInterface
         private BandSpaceFileShareRepository $shareRepository,
         private BandSpaceFileShareBuilder $shareBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -37,7 +39,7 @@ readonly class BandSpaceFileShareCollectionProvider implements ProviderInterface
 
         [$bandSpace] = $this->memberChecker->checkMember((string) $uriVariables['bandSpaceId'], $user);
 
-        $now = new \DateTimeImmutable();
+        $now = $this->clock->now();
         $shares = $this->shareRepository->findActiveByBandSpace($bandSpace, $now);
 
         return $this->shareBuilder->buildFromList($shares, $now);
