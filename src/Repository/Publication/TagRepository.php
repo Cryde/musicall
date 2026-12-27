@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Repository\Publication;
 
 use App\Entity\Publication\Tag;
-use DateTime;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\Persistence\ManagerRegistry;
@@ -91,7 +90,7 @@ class TagRepository extends ServiceEntityRepository
             $tag->id = (int) $row['id'];
             $tag->label = (string) $row['label'];
             $tag->slug = (string) $row['slug'];
-            $tag->creationDatetime = new DateTime((string) $row['creation_datetime']);
+            $tag->creationDatetime = new \DateTimeImmutable((string) $row['creation_datetime']);
 
             return ['tag' => $tag, 'count' => (int) $row['cnt']];
         }, $rows);
@@ -120,7 +119,7 @@ class TagRepository extends ServiceEntityRepository
             $tag->id = (int) $row['id'];
             $tag->label = (string) $row['label'];
             $tag->slug = (string) $row['slug'];
-            $tag->creationDatetime = new DateTime((string) $row['creation_datetime']);
+            $tag->creationDatetime = new \DateTimeImmutable((string) $row['creation_datetime']);
 
             return ['tag' => $tag, 'count' => (int) $row['cnt']];
         }, $rows);

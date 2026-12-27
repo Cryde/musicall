@@ -18,7 +18,7 @@ final class PublicationCoverFactory extends PersistentObjectFactory
         $randomImage = FakeImageGeneratorStory::getRandom(FakeImageGeneratorStory::RANDOM_PUBLICATION_COVER);
         return [
             'imageSize' => $randomImage[1],
-            'updatedAt' => self::faker()->dateTime(),
+            'updatedAt' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'imageName' => $randomImage[0],
         ];
     }

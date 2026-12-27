@@ -307,7 +307,7 @@ class PublicationTagTest extends ApiTestCase
             'title' => 'Tagged article',
             'slug' => 'tagged-article',
             'shortDescription' => 'Short description',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00'),
             'tags' => new ArrayCollection([$metal]),
         ]);
         PublicationFactory::new()->create([
@@ -318,7 +318,7 @@ class PublicationTagTest extends ApiTestCase
             'title' => 'Untagged article',
             'slug' => 'untagged-article',
             'shortDescription' => 'Other description',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-02T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-02T00:00:00+00:00'),
         ]);
 
         $this->client->request('GET', '/api/publications?tag.slug=metal', [], [], [

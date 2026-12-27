@@ -8,8 +8,8 @@ use App\ApiResource\User\Publication\UserPublicationEdit;
 use App\Entity\Publication;
 use App\Repository\PublicationRepository;
 use App\Service\Builder\User\Publication\UserPublicationEditBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -21,6 +21,7 @@ class UserPublicationSubmitProcessor implements ProcessorInterface
         private readonly EntityManagerInterface $entityManager,
         private readonly PublicationRepository $publicationRepository,
         private readonly UserPublicationEditBuilder $builder,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -43,9 +44,10 @@ class UserPublicationSubmitProcessor implements ProcessorInterface
             throw new BadRequestHttpException('publication.user.submit.cover_required');
         }
 
+        $now = $this->clock->now();
         $publication->status = Publication::STATUS_PENDING;
-        $publication->publicationDatetime = new DateTime();
-        $publication->editionDatetime = new DateTime();
+        $publication->publicationDatetime = $now;
+        $publication->editionDatetime = $now;
 
         $this->entityManager->flush();
 

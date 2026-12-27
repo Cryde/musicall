@@ -10,6 +10,7 @@ use App\Entity\Forum\ForumTopicParticipation;
 use App\Entity\User;
 use App\Repository\Forum\ForumTopicParticipationRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -23,6 +24,7 @@ readonly class ForumTopicParticipationRemoveProcessor implements ProcessorInterf
         private ForumTopicParticipationRepository $repository,
         private EntityManagerInterface            $entityManager,
         private Security                          $security,
+        private ClockInterface                    $clock,
     ) {
     }
 
@@ -40,7 +42,7 @@ readonly class ForumTopicParticipationRemoveProcessor implements ProcessorInterf
         }
 
         if ($participation->removedDatetime === null) {
-            $participation->removedDatetime = new \DateTime();
+            $participation->removedDatetime = $this->clock->now();
             $this->entityManager->flush();
         }
 

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use DateTimeInterface;
-use DateTime;
 use App\Contracts\Metric\ViewableInterface;
 use App\Entity\Image\GalleryImage;
 use App\Repository\GalleryRepository;
@@ -15,6 +13,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use App\Entity\Metric\ViewCache;
 use SortDirection;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: GalleryRepository::class)]
@@ -38,14 +37,14 @@ class Gallery implements ViewableInterface
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     public ?string $description = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $updateDatetime = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $publicationDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $publicationDatetime = null;
 
     #[ORM\Column(type: Types::SMALLINT)]
     public int $status = self::STATUS_DRAFT;
@@ -74,7 +73,7 @@ class Gallery implements ViewableInterface
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->images = new ArrayCollection();
     }
 

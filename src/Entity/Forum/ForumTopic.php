@@ -5,11 +5,10 @@ namespace App\Entity\Forum;
 use App\Contracts\SluggableEntityInterface;
 use App\Entity\User;
 use App\Repository\Forum\ForumTopicRepository;
-use DateTime;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: ForumTopicRepository::class)]
 #[ORM\Index(name: 'idx_forum_topic_title_ft', columns: ['title'], flags: ['FULLTEXT'])]
@@ -47,8 +46,8 @@ class ForumTopic implements SluggableEntityInterface
     #[ORM\JoinColumn(nullable: true)]
     public ?ForumPost $lastPost = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -59,6 +58,6 @@ class ForumTopic implements SluggableEntityInterface
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

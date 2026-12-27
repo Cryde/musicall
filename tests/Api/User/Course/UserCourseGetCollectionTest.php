@@ -42,8 +42,8 @@ class UserCourseGetCollectionTest extends ApiTestCase
             'slug' => 'course-1',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
-            'editionDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'editionDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
         ]);
 
         $course2 = PublicationFactory::new()->create([
@@ -53,8 +53,8 @@ class UserCourseGetCollectionTest extends ApiTestCase
             'slug' => 'course-2',
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
-            'editionDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-03T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'editionDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-03T10:00:00+00:00'),
         ]);
 
         $this->client->loginUser($user);
@@ -87,7 +87,7 @@ class UserCourseGetCollectionTest extends ApiTestCase
             'slug' => 'user-1-course',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         PublicationFactory::new()->create([
@@ -275,7 +275,7 @@ class UserCourseGetCollectionTest extends ApiTestCase
             'slug' => 'zebra-course',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         $alphaCourse = PublicationFactory::new()->create([
@@ -285,7 +285,7 @@ class UserCourseGetCollectionTest extends ApiTestCase
             'slug' => 'alpha-course',
             'status' => Publication::STATUS_DRAFT,
             'type' => Publication::TYPE_TEXT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
         ]);
 
         $this->client->loginUser($user);

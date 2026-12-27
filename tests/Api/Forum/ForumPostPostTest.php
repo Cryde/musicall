@@ -271,7 +271,7 @@ class ForumPostPostTest extends ApiTestCase
         ])->create();
         ForumTopicParticipationFactory::new(['user' => $participant1, 'topic' => $topic])->create();
         ForumTopicParticipationFactory::new(['user' => $participant2, 'topic' => $topic])->create();
-        ForumTopicParticipationFactory::new(['user' => $removedParticipant, 'topic' => $topic, 'removedDatetime' => new \DateTime()])->create();
+        ForumTopicParticipationFactory::new(['user' => $removedParticipant, 'topic' => $topic, 'removedDatetime' => new \DateTimeImmutable()])->create();
 
         $this->client->loginUser($poster);
         $this->client->jsonRequest('POST', '/api/forum/posts', [

@@ -13,6 +13,7 @@ use App\Tests\Factory\Publication\PublicationFactory;
 use App\Tests\Factory\Publication\PublicationSubCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -21,9 +22,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class PublicationApproveTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_approve_publication(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $admin = UserFactory::new()->asAdminUser()->create();
 
         $sub = PublicationSubCategoryFactory::new()->asChronique()->create();
@@ -34,8 +37,8 @@ class PublicationApproveTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $admin,
             'content'             => 'publication_content',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
             'publicationDatetime' => null,
             'shortDescription'    => 'Petite description de la publication',
             'slug'                => 'titre-de-la-publication',
@@ -69,7 +72,7 @@ class PublicationApproveTest extends ApiTestCase
 
         $this->assertSame(Publication::STATUS_DRAFT, $refreshedDraft->status);
         $this->assertSame(Publication::STATUS_ONLINE, $refreshedPublication->status);
-        $this->assertNotNull($refreshedPublication->publicationDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $refreshedPublication->publicationDatetime?->format('Y-m-d H:i:s'));
     }
 
     public function test_approve_publication_with_no_admin(): void

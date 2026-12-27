@@ -28,7 +28,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $newest = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
             'shortDescription'    => 'Newest',
             'slug'                => 'newest',
             'status'              => Publication::STATUS_ONLINE,
@@ -40,7 +40,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $middle = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
             'shortDescription'    => 'Middle',
             'slug'                => 'middle',
             'status'              => Publication::STATUS_ONLINE,
@@ -52,7 +52,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $oldest = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Oldest',
             'slug'                => 'oldest',
             'status'              => Publication::STATUS_ONLINE,
@@ -65,7 +65,7 @@ class PublicationLatestTest extends ApiTestCase
         // Draft must NOT appear
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Draft',
             'slug'                => 'draft',
             'status'              => Publication::STATUS_DRAFT,
@@ -174,7 +174,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $newest = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
             'shortDescription'    => 'Newest',
             'slug'                => 'newest',
             'status'              => Publication::STATUS_ONLINE,
@@ -186,7 +186,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $middle = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
             'shortDescription'    => 'Middle',
             'slug'                => 'middle',
             'status'              => Publication::STATUS_ONLINE,
@@ -198,7 +198,7 @@ class PublicationLatestTest extends ApiTestCase
 
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Oldest',
             'slug'                => 'oldest',
             'status'              => Publication::STATUS_ONLINE,
@@ -259,7 +259,7 @@ class PublicationLatestTest extends ApiTestCase
 
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
             'shortDescription'    => 'Publi',
             'slug'                => 'publi-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -271,7 +271,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $course = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
             'shortDescription'    => 'Cours',
             'slug'                => 'cours-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -343,7 +343,7 @@ class PublicationLatestTest extends ApiTestCase
 
         $voted = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-03-01T00:00:00+00:00'),
             'shortDescription'    => 'Voted',
             'slug'                => 'voted',
             'status'              => Publication::STATUS_ONLINE,
@@ -355,7 +355,7 @@ class PublicationLatestTest extends ApiTestCase
         ])->create();
         $other = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-02-01T00:00:00+00:00'),
             'shortDescription'    => 'Other',
             'slug'                => 'other',
             'status'              => Publication::STATUS_ONLINE,
@@ -522,17 +522,17 @@ class PublicationLatestTest extends ApiTestCase
         PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'slug' => 'un-article',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'An article', 'slug' => 'an-article',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Une video', 'slug' => 'v-une-video',
-            'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications/latest', ['count' => 3], [], ['HTTP_X_LOCALE' => 'en']);

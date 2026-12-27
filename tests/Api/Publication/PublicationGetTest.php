@@ -32,9 +32,9 @@ class PublicationGetTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'publication_content',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Petite description de la publication',
             'slug'                => 'titre-de-la-publication',
             'status'              => Publication::STATUS_ONLINE,
@@ -103,7 +103,7 @@ class PublicationGetTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'video_id',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Description de la video',
             'slug'                => 'titre-de-la-video',
             'status'              => Publication::STATUS_ONLINE,
@@ -170,7 +170,7 @@ class PublicationGetTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'contenu',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Description',
             'slug'                => 'mon-article',
             'status'              => Publication::STATUS_ONLINE,

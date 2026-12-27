@@ -44,9 +44,9 @@ class PublicationSearchCollectionTest extends ApiTestCase
         $pub1 = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'find me 1',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'shortDescription'    => 'Petite description de la publication 1',
             'slug'                => 'titre-de-la-publication-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -61,9 +61,9 @@ class PublicationSearchCollectionTest extends ApiTestCase
         $pub2 = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'blabla',
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'editionDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'editionDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'shortDescription'    => 'find me 2',
             // Moderation searches every language, whatever the page's.
             'language'            => 'en',

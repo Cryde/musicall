@@ -3,8 +3,6 @@
 namespace App\Entity\Comment;
 
 use ApiPlatform\OpenApi\Model\Operation;
-use DateTimeInterface;
-use DateTime;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\ApiResource;
 use App\Entity\Publication;
@@ -14,6 +12,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ORM\Entity(repositoryClass: CommentThreadRepository::class)]
@@ -48,12 +47,12 @@ class CommentThread
     #[ORM\OrderBy(['creationDatetime' => SortDirection::Descending])]
     public Collection $comments;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->comments = new ArrayCollection();
     }
 

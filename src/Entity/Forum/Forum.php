@@ -4,11 +4,10 @@ namespace App\Entity\Forum;
 
 use App\Contracts\SluggableEntityInterface;
 use App\Repository\Forum\ForumRepository;
-use DateTime;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: ForumRepository::class)]
 class Forum implements SluggableEntityInterface
@@ -32,11 +31,11 @@ class Forum implements SluggableEntityInterface
     #[ORM\JoinColumn(nullable: false)]
     public ForumCategory $forumCategory;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $updateDatetime = null;
 
     #[ORM\Column(type: Types::INTEGER)]
     public int $position;
@@ -49,6 +48,6 @@ class Forum implements SluggableEntityInterface
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

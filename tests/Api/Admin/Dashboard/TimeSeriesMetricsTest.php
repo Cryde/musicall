@@ -254,12 +254,12 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
         // 2 comments today
-        CommentFactory::new(['creationDatetime' => new \DateTime()])->create();
-        CommentFactory::new(['creationDatetime' => new \DateTime()])->create();
+        CommentFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
+        CommentFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
         // 1 comment yesterday (in range)
-        CommentFactory::new(['creationDatetime' => new \DateTime('-1 day')])->create();
+        CommentFactory::new(['creationDatetime' => new \DateTimeImmutable('-1 day')])->create();
         // 1 comment outside range (should be excluded)
-        CommentFactory::new(['creationDatetime' => new \DateTime('-10 days')])->create();
+        CommentFactory::new(['creationDatetime' => new \DateTimeImmutable('-10 days')])->create();
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=comments&from=' . $yesterdayStr . '&to=' . $todayStr);
@@ -288,11 +288,11 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
         // 3 posts today
-        ForumPostFactory::new(['creationDatetime' => new \DateTime()])->create();
-        ForumPostFactory::new(['creationDatetime' => new \DateTime()])->create();
-        ForumPostFactory::new(['creationDatetime' => new \DateTime()])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
         // 1 post outside range (should be excluded)
-        ForumPostFactory::new(['creationDatetime' => new \DateTime('-5 days')])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable('-5 days')])->create();
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/time-series?metric=forum_posts&from=' . $yesterdayStr . '&to=' . $todayStr);

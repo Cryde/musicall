@@ -39,7 +39,7 @@ class UserGalleryGetCollectionTest extends ApiTestCase
             'slug' => 'gallery-1',
             'description' => 'Description 1',
             'status' => Gallery::STATUS_DRAFT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         $gallery2 = GalleryFactory::new()->create([
@@ -48,7 +48,7 @@ class UserGalleryGetCollectionTest extends ApiTestCase
             'slug' => 'gallery-2',
             'description' => 'Description 2',
             'status' => Gallery::STATUS_ONLINE,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-02T10:00:00+00:00'),
         ]);
         GalleryImageFactory::new(['gallery' => $gallery2])->create();
         GalleryImageFactory::new(['gallery' => $gallery2])->create();
@@ -99,7 +99,7 @@ class UserGalleryGetCollectionTest extends ApiTestCase
             'slug' => 'user-1-gallery',
             'description' => 'User 1 Description',
             'status' => Gallery::STATUS_DRAFT,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T10:00:00+00:00'),
         ]);
 
         GalleryFactory::new()->create([

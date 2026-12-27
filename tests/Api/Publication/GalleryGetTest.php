@@ -22,9 +22,9 @@ class GalleryGetTest extends ApiTestCase
         $author = UserFactory::new()->asAdminUser()->create();
         $gallery = GalleryFactory::new([
             'author'              => $author,
-            'creationDatetime'    => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
-            'updateDatetime'     => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime'    => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'updateDatetime'     => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'description'    => 'Petite description de la gallery',
             'slug'                => 'titre-de-la-gallery',
             'status'              => Gallery::STATUS_ONLINE,

@@ -82,7 +82,7 @@ class RecentForumTopicsTest extends ApiTestCase
             'slug' => 'sans-message',
             'postNumber' => 0,
             'author' => UserFactory::new()->create(),
-            'creationDatetime' => new \DateTime('2026-09-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-20 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/forums/recent-topics');
@@ -198,12 +198,12 @@ class RecentForumTopicsTest extends ApiTestCase
             'slug' => $slug,
             'postNumber' => $posts,
             'author' => UserFactory::new()->create(),
-            'creationDatetime' => new \DateTime('2026-08-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00'),
         ])->create();
         $topic->lastPost = ForumPostFactory::new([
             'topic' => $topic,
             'creator' => UserFactory::new()->create(),
-            'creationDatetime' => new \DateTime($lastActivity),
+            'creationDatetime' => new \DateTimeImmutable($lastActivity),
         ])->create();
         \Zenstruck\Foundry\Persistence\save($topic);
     }

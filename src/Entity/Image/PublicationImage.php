@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity\Image;
 
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use DateTimeImmutable;
-use DateTimeInterface;
 use App\Entity\Publication;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -34,8 +33,8 @@ class PublicationImage
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     public ?int $imageSize = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updatedAt = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $updatedAt = null;
 
     #[ORM\ManyToOne(targetEntity: Publication::class, inversedBy: 'images')]
     public ?Publication $publication = null;
@@ -53,7 +52,7 @@ class PublicationImage
         if ($image instanceof \Symfony\Component\HttpFoundation\File\File) {
             // It is required that at least one field changes if you are using doctrine
             // otherwise the event listeners won't be called and the file is lost
-            $this->updatedAt = new \DateTime();
+            $this->updatedAt = new DatePoint();
         }
     }
 }

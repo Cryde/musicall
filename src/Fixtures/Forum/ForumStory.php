@@ -151,7 +151,7 @@ class ForumStory extends Story
                 'title' => $title,
                 'slug' => $slug,
                 'author' => $users[array_rand($users)],
-                'creationDatetime' => new \DateTime('-' . rand(1, 60) . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . rand(1, 60) . ' days'),
             ])->create();
 
             if ($posts > 0) {
@@ -174,7 +174,7 @@ class ForumStory extends Story
             'title' => 'Bienvenue sur MusicAll ! Présente-toi ici',
             'slug' => 'bienvenue-sur-musicall-presente-toi-ici',
             'author' => UserStory::get(UserStory::ADMIN_USER),
-            'creationDatetime' => new \DateTime('-6 months'),
+            'creationDatetime' => new \DateTimeImmutable('-6 months'),
         ])->asPinned()->create();
 
         $this->createPostsForTopic($welcomeTopic, 15);
@@ -197,7 +197,7 @@ class ForumStory extends Story
                 'title' => $title,
                 'slug' => $slug,
                 'author' => $users[array_rand($users)],
-                'creationDatetime' => new \DateTime('-' . rand(1, 180) . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . rand(1, 180) . ' days'),
             ])->create();
 
             // Add posts to some topics only (about 1 in 3)
@@ -229,7 +229,7 @@ class ForumStory extends Story
                 'title' => $topicData['title'],
                 'slug' => $topicData['slug'],
                 'author' => $users[array_rand($users)],
-                'creationDatetime' => new \DateTime('-' . rand(1, 120) . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . rand(1, 120) . ' days'),
             ])->create();
 
             if ($topicData['posts'] > 0) {
@@ -252,7 +252,7 @@ class ForumStory extends Story
             'title' => '[FAQ] Questions fréquentes sur la théorie musicale',
             'slug' => 'faq-questions-frequentes-theorie-musicale',
             'author' => UserStory::get(UserStory::ADMIN_USER),
-            'creationDatetime' => new \DateTime('-1 year'),
+            'creationDatetime' => new \DateTimeImmutable('-1 year'),
         ])->asPinned()->create();
 
         $this->addToPool(self::TOPICS, $faqTopic);
@@ -270,7 +270,7 @@ class ForumStory extends Story
                 'title' => $topicData['title'],
                 'slug' => $topicData['slug'],
                 'author' => $users[array_rand($users)],
-                'creationDatetime' => new \DateTime('-' . rand(1, 90) . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . rand(1, 90) . ' days'),
             ])->create();
 
             if ($topicData['posts'] > 0) {
@@ -299,7 +299,7 @@ class ForumStory extends Story
                 'title' => $topicData['title'],
                 'slug' => $topicData['slug'],
                 'author' => $users[array_rand($users)],
-                'creationDatetime' => new \DateTime('-' . rand(1, 60) . ' days'),
+                'creationDatetime' => new \DateTimeImmutable('-' . rand(1, 60) . ' days'),
             ]);
 
             if ($topicData['locked']) {
@@ -321,16 +321,15 @@ class ForumStory extends Story
     private function createPostsForTopic(ForumTopic $topic, int $count): void
     {
         $users = UserStory::getPool(UserStory::POOL_USERS);
-        $topicCreationDate = \DateTime::createFromInterface($topic->creationDatetime);
         $lastPost = null;
 
         for ($i = 0; $i < $count; $i++) {
             $daysAfterTopic = $i * rand(1, 5);
-            $postDate = (clone $topicCreationDate)->modify('+' . $daysAfterTopic . ' days');
+            $postDate = $topic->creationDatetime->modify('+' . $daysAfterTopic . ' days');
 
             // Ensure post date is not in the future
-            if ($postDate > new \DateTime()) {
-                $postDate = new \DateTime('-' . rand(0, 30) . ' days');
+            if ($postDate > new \DateTimeImmutable()) {
+                $postDate = new \DateTimeImmutable('-' . rand(0, 30) . ' days');
             }
 
             $post = ForumPostFactory::new([

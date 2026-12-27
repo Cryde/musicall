@@ -13,7 +13,7 @@ final class ForumSourceFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'description' => self::faker()->text(255),
             'slug' => self::faker()->text(255),
         ];

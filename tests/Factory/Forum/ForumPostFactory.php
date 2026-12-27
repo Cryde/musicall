@@ -14,10 +14,10 @@ final class ForumPostFactory extends PersistentObjectFactory
     {
         return [
             'content' => self::faker()->text(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'creator' => UserFactory::new(),
             'topic' => ForumTopicFactory::new(),
-            'updateDatetime' => self::faker()->dateTime(),
+            'updateDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

@@ -16,7 +16,7 @@ final class ForumCategoryFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'forumSource' => ForumSourceFactory::new()->asRoot(),
             'locale' => 'fr',
             'position' => self::faker()->randomNumber(),

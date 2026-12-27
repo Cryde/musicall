@@ -22,7 +22,7 @@ final class ForumTopicFactory extends PersistentObjectFactory
 
         return [
             'author' => UserFactory::new(),
-            'creationDatetime' => self::faker()->dateTimeBetween('-1 year', 'now'),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTimeBetween('-1 year', 'now')),
             'forum' => ForumFactory::new(),
             'isLocked' => false,
             'isResolved' => false,

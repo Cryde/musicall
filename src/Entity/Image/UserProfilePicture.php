@@ -16,9 +16,9 @@ use App\State\Processor\User\UserProfilePictureDeleteProcessor;
 use App\State\Processor\User\UserProfilePictureProcessor;
 use App\State\Provider\User\UserProfilePictureDeleteProvider;
 use App\Validator\ImageMimeTypes;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -84,8 +84,8 @@ class UserProfilePicture
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     public ?int $imageSize = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updatedAt = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?\DateTimeImmutable $updatedAt = null;
 
     #[ORM\OneToOne(targetEntity: User::class)]
     public ?User $user = null;
@@ -105,7 +105,7 @@ class UserProfilePicture
         if ($image instanceof \Symfony\Component\HttpFoundation\File\File) {
             // It is required that at least one field changes if you are using doctrine
             // otherwise the event listeners won't be called and the file is lost
-            $this->updatedAt = new \DateTime();
+            $this->updatedAt = new DatePoint();
         }
 
         return $this;

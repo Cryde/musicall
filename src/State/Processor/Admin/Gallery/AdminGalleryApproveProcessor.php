@@ -13,6 +13,7 @@ use App\Event\GalleryModeratedEvent;
 use App\Repository\GalleryRepository;
 use App\Service\Publication\GallerySlug;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -29,6 +30,7 @@ readonly class AdminGalleryApproveProcessor implements ProcessorInterface
         private GallerySlug $gallerySlug,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -42,7 +44,7 @@ readonly class AdminGalleryApproveProcessor implements ProcessorInterface
             throw new BadRequestHttpException('Only pending galleries can be approved');
         }
 
-        $gallery->publicationDatetime = new \DateTime();
+        $gallery->publicationDatetime = $this->clock->now();
         $gallery->status = Gallery::STATUS_ONLINE;
         $gallery->slug = $this->gallerySlug->create($gallery->title);
 

@@ -43,27 +43,27 @@ class RecentActivityTest extends ApiTestCase
             'author' => $author,
             'title' => 'Older topic',
             'slug' => 'older-topic',
-            'creationDatetime' => new \DateTime('-2 days'),
+            'creationDatetime' => new \DateTimeImmutable('-2 days'),
         ])->create();
         $newerTopic = ForumTopicFactory::new([
             'author' => $author,
             'title' => 'Newer topic',
             'slug' => 'newer-topic',
-            'creationDatetime' => new \DateTime('-1 day'),
+            'creationDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
 
         ForumPostFactory::new([
             'topic' => $olderTopic,
             'creator' => $poster,
             'content' => '<p>An <strong>older</strong> reply with HTML</p>',
-            'creationDatetime' => new \DateTime('-2 days'),
+            'creationDatetime' => new \DateTimeImmutable('-2 days'),
             'updateDatetime' => null,
         ])->create();
         ForumPostFactory::new([
             'topic' => $newerTopic,
             'creator' => $poster,
             'content' => str_repeat('A very long message. ', 20),
-            'creationDatetime' => new \DateTime('-1 day'),
+            'creationDatetime' => new \DateTimeImmutable('-1 day'),
             'updateDatetime' => null,
         ])->create();
 
@@ -106,7 +106,7 @@ class RecentActivityTest extends ApiTestCase
             ForumPostFactory::new([
                 'topic' => $topic,
                 'creator' => $author,
-                'creationDatetime' => new \DateTime(sprintf('-%d hours', 100 - $i)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('-%d hours', 100 - $i)),
                 'updateDatetime' => null,
             ])->create();
         }
@@ -114,7 +114,7 @@ class RecentActivityTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $author,
             'content' => 'Latest reply',
-            'creationDatetime' => new \DateTime('-1 minute'),
+            'creationDatetime' => new \DateTimeImmutable('-1 minute'),
             'updateDatetime' => null,
         ])->create();
 
@@ -138,7 +138,7 @@ class RecentActivityTest extends ApiTestCase
                 'author' => $author,
                 'title' => 'Topic ' . $i,
                 'slug' => 'topic-' . $i,
-                'creationDatetime' => new \DateTime('-' . $i . ' hours'),
+                'creationDatetime' => new \DateTimeImmutable('-' . $i . ' hours'),
             ])->create();
         }
         $topicForPosts = ForumTopicFactory::new(['author' => $author, 'slug' => 'host-topic'])->create();
@@ -146,7 +146,7 @@ class RecentActivityTest extends ApiTestCase
             ForumPostFactory::new([
                 'topic' => $topicForPosts,
                 'creator' => $author,
-                'creationDatetime' => new \DateTime('-' . $i . ' hours'),
+                'creationDatetime' => new \DateTimeImmutable('-' . $i . ' hours'),
                 'updateDatetime' => null,
             ])->create();
         }

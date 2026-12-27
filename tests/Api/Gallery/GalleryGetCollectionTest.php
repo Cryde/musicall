@@ -27,7 +27,7 @@ class GalleryGetCollectionTest extends ApiTestCase
         $gallery1 = GalleryFactory::new([
             'author'              => $author,
             'description'         => 'Description gallery 1',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'slug'                => 'gallery-slug-1',
             'status'              => Gallery::STATUS_ONLINE,
             'title'               => 'Title gallery 1',
@@ -38,7 +38,7 @@ class GalleryGetCollectionTest extends ApiTestCase
         $gallery2 = GalleryFactory::new([
             'author'              => $author,
             'description'         => 'Description gallery 2',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2000-01-02T02:03:04+00:00'),
             'slug'                => 'gallery-slug-2',
             'status'              => Gallery::STATUS_ONLINE,
             'title'               => 'Title gallery 2',
@@ -133,7 +133,7 @@ class GalleryGetCollectionTest extends ApiTestCase
         foreach ([$named, $private, $departed] as $index => $author) {
             $galleries[] = GalleryFactory::new([
                 'author' => $author,
-                'publicationDatetime' => new \DateTime(sprintf('2022-01-0%d 10:00:00', $index + 1)),
+                'publicationDatetime' => new \DateTimeImmutable(sprintf('2022-01-0%d 10:00:00', $index + 1)),
                 'slug' => 'gallery-' . $index,
                 'status' => Gallery::STATUS_ONLINE,
                 'title' => 'Gallery ' . $index,
@@ -188,7 +188,7 @@ class GalleryGetCollectionTest extends ApiTestCase
             '@type' => 'Gallery',
             'id' => $gallery->id,
             'title' => $gallery->title,
-            'publication_datetime' => \DateTimeImmutable::createFromInterface($gallery->publicationDatetime)->format(\DateTimeInterface::ATOM),
+            'publication_datetime' => $gallery->publicationDatetime->format(\DateTimeInterface::ATOM),
             'author' => [
                 '@id' => '/api/users/' . $author->id,
                 '@type' => 'User',

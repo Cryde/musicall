@@ -7,6 +7,7 @@ use ApiPlatform\State\ProcessorInterface;
 use App\Entity\Image\GalleryImage;
 use App\Service\File\StoredFileRemover;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements ProcessorInterface<GalleryImage, null>
@@ -16,6 +17,7 @@ readonly class UserGalleryImageDeleteProcessor implements ProcessorInterface
     public function __construct(
         private EntityManagerInterface $entityManager,
         private StoredFileRemover $storedFileRemover,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -25,7 +27,7 @@ readonly class UserGalleryImageDeleteProcessor implements ProcessorInterface
         $files = $this->storedFileRemover->pathsOf($data);
         $gallery = $data->gallery;
         $gallery->removeImage($data);
-        $gallery->updateDatetime = new \DateTime();
+        $gallery->updateDatetime = $this->clock->now();
 
         $this->entityManager->remove($data);
         $this->entityManager->flush();

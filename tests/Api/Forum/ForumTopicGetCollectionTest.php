@@ -41,7 +41,7 @@ class ForumTopicGetCollectionTest extends ApiTestCase
             'isLocked' => false,
             'author' => $author1,
             'postNumber' => 5,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         // Create older regular topic
@@ -53,7 +53,7 @@ class ForumTopicGetCollectionTest extends ApiTestCase
             'isLocked' => true,
             'author' => $author2,
             'postNumber' => 10,
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
         ])->create();
 
         // Create newer regular topic with last post
@@ -65,13 +65,13 @@ class ForumTopicGetCollectionTest extends ApiTestCase
             'isLocked' => false,
             'author' => $author1,
             'postNumber' => 3,
-            'creationDatetime' => new \DateTime('2024-01-10 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-10 10:00:00'),
         ])->create();
 
         $lastPost = ForumPostFactory::new([
             'topic' => $newerTopic,
             'creator' => $lastPostCreator,
-            'creationDatetime' => new \DateTime('2024-01-15 15:30:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-15 15:30:00'),
         ])->create();
 
         $newerTopic->lastPost = $lastPost;

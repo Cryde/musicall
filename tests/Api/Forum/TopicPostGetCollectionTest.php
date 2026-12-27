@@ -45,7 +45,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster2,
             'content' => 'Second post content here',
-            'creationDatetime' => new \DateTime('2024-01-10 15:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-10 15:00:00'),
             'updateDatetime' => null,
         ])->create();
 
@@ -53,7 +53,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster1,
             'content' => 'First post content here',
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
             'updateDatetime' => null,
         ])->create();
 
@@ -61,7 +61,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster1,
             'content' => 'Third post content here',
-            'creationDatetime' => new \DateTime('2024-01-15 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-15 20:00:00'),
             'updateDatetime' => null,
         ])->create();
 
@@ -191,7 +191,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
                 'topic' => $topic,
                 'creator' => $poster,
                 'content' => 'Post content ' . $i,
-                'creationDatetime' => new \DateTime('2024-01-01 10:00:00 +' . $i . ' hours'),
+                'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00 +' . $i . ' hours'),
                 'updateDatetime' => null,
             ])->create();
         }
@@ -258,7 +258,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster,
             'content' => 'Post with no vote from viewer',
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
             'updateDatetime' => null,
             'voteCache' => $voteCache,
         ])->create();
@@ -316,7 +316,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster,
             'content' => 'Post upvoted by viewer',
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
             'updateDatetime' => null,
             'voteCache' => $voteCache,
         ])->create();
@@ -382,7 +382,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             'topic' => $topic,
             'creator' => $poster,
             'content' => 'Post seen by anonymous',
-            'creationDatetime' => new \DateTime('2024-01-05 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-05 10:00:00'),
             'updateDatetime' => null,
             'voteCache' => $voteCache,
         ])->create();
@@ -444,7 +444,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
                 'topic' => $topic,
                 'creator' => $poster,
                 'content' => 'Post content ' . $i,
-                'creationDatetime' => new \DateTime('2024-01-01 10:00:00 +' . $i . ' hours'),
+                'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00 +' . $i . ' hours'),
                 'updateDatetime' => null,
             ])->create();
         }
@@ -516,7 +516,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
                 'topic' => $topic,
                 'creator' => $poster,
                 'content' => 'Post ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2024-01-0%d 10:00:00', $index + 1)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2024-01-0%d 10:00:00', $index + 1)),
                 'updateDatetime' => null,
             ])->create();
         }
@@ -551,7 +551,7 @@ class TopicPostGetCollectionTest extends ApiTestCase
             '@id' => '/api/topic_posts/' . $post->id,
             '@type' => 'TopicPost',
             'id' => $post->id,
-            'creation_datetime' => \DateTimeImmutable::createFromInterface($post->creationDatetime)->format(\DateTimeInterface::ATOM),
+            'creation_datetime' => $post->creationDatetime->format(\DateTimeInterface::ATOM),
             'update_datetime' => null,
             'content' => $post->content,
             'creator' => [

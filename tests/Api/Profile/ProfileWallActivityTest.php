@@ -58,7 +58,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'publicationDatetime' => new \DateTime('2026-10-04T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-04T10:00:00+00:00'),
         ]);
         $course = PublicationFactory::new()->create([
             'author' => $owner,
@@ -69,7 +69,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'publicationDatetime' => new \DateTime('2026-10-03T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-03T10:00:00+00:00'),
         ]);
         $musicianMedia = MusicianProfileMediaFactory::new()->create([
             'musicianProfile' => MusicianProfileFactory::new(['user' => $owner]),
@@ -93,7 +93,7 @@ class ProfileWallActivityTest extends ApiTestCase
                 'status' => $status,
                 'type' => Publication::TYPE_TEXT,
                 'language' => $language,
-                'publicationDatetime' => new \DateTime('2026-10-07T10:00:00+00:00'),
+                'publicationDatetime' => new \DateTimeImmutable('2026-10-07T10:00:00+00:00'),
             ]);
         }
         MusicianAnnounceFactory::new()->create(['author' => $this->member('chloe')]);
@@ -248,7 +248,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'publicationDatetime' => new \DateTime('2026-10-04T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-04T10:00:00+00:00'),
         ]);
         $course = PublicationFactory::new()->create([
             'author' => $owner,
@@ -259,7 +259,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'publicationDatetime' => new \DateTime('2026-10-03T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-03T10:00:00+00:00'),
         ]);
         $musicianMedia = MusicianProfileMediaFactory::new()->create([
             'musicianProfile' => MusicianProfileFactory::new(['user' => $owner]),
@@ -283,7 +283,7 @@ class ProfileWallActivityTest extends ApiTestCase
                 'status' => $status,
                 'type' => Publication::TYPE_TEXT,
                 'language' => $language,
-                'publicationDatetime' => new \DateTime('2026-10-07T10:00:00+00:00'),
+                'publicationDatetime' => new \DateTimeImmutable('2026-10-07T10:00:00+00:00'),
             ]);
         }
         MusicianAnnounceFactory::new()->create(['author' => $this->member('chloe')]);
@@ -618,7 +618,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'fr',
-            'publicationDatetime' => new \DateTime('2026-10-04T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-04T10:00:00+00:00'),
         ]);
         $english = PublicationFactory::new()->create([
             'author' => $owner,
@@ -629,7 +629,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT,
             'language' => 'en',
-            'publicationDatetime' => new \DateTime('2026-10-03T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-03T10:00:00+00:00'),
         ]);
         // A video has no language: every listing shows it.
         $video = PublicationFactory::new()->create([
@@ -640,7 +640,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO,
             'language' => null,
-            'publicationDatetime' => new \DateTime('2026-10-02T10:00:00+00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2026-10-02T10:00:00+00:00'),
         ]);
 
         $this->client->request('GET', '/api/user/profile/julien/wall', server: ['HTTP_X_LOCALE' => 'en']);
@@ -708,7 +708,7 @@ class ProfileWallActivityTest extends ApiTestCase
                 'status' => Publication::STATUS_ONLINE,
                 'type' => Publication::TYPE_TEXT,
                 'language' => 'fr',
-                'publicationDatetime' => \DateTime::createFromImmutable($second),
+                'publicationDatetime' => $second,
             ]);
         }
         // Ranked below a publication, in the same second: it follows the last one.

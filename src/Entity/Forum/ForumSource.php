@@ -3,14 +3,13 @@
 namespace App\Entity\Forum;
 
 use Doctrine\DBAL\Types\Types;
-use DateTimeInterface;
-use DateTime;
 use ApiPlatform\Metadata\ApiProperty;
 use App\Repository\Forum\ForumSourceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: ForumSourceRepository::class)]
 class ForumSource
@@ -35,12 +34,12 @@ class ForumSource
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     public ?string $description = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public \DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->forumCategories = new ArrayCollection();
     }
 

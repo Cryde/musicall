@@ -55,7 +55,7 @@ class AdminPublicationDeleteTest extends ApiTestCase
         $publication = PublicationFactory::new([
             'author'              => $author,
             'content'             => 'doomed content',
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
             'shortDescription'    => 'doomed description',
             'slug'                => 'doomed-publication',
             'status'              => Publication::STATUS_ONLINE,

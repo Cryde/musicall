@@ -9,12 +9,14 @@ use App\Entity\Forum\ForumTopicParticipation;
 use App\Entity\User;
 use App\Repository\Forum\ForumTopicParticipationRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 readonly class ForumTopicParticipationService
 {
     public function __construct(
         private EntityManagerInterface             $entityManager,
         private ForumTopicParticipationRepository  $participationRepository,
+        private ClockInterface                     $clock,
     ) {
     }
 
@@ -35,7 +37,7 @@ readonly class ForumTopicParticipationService
             $participation->topic = $topic;
             $this->entityManager->persist($participation);
         }
-        $participation->readDatetime = new \DateTime();
+        $participation->readDatetime = $this->clock->now();
         $participation->removedDatetime = null;
     }
 
@@ -45,7 +47,7 @@ readonly class ForumTopicParticipationService
         if (!$participation instanceof ForumTopicParticipation) {
             return;
         }
-        $participation->readDatetime = new \DateTime();
+        $participation->readDatetime = $this->clock->now();
         $this->entityManager->flush();
     }
 }

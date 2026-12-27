@@ -28,7 +28,7 @@ class PublicationRelatedTest extends ApiTestCase
 
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Current publication',
             'slug'                => 'current-publication',
             'status'              => Publication::STATUS_ONLINE,
@@ -40,7 +40,7 @@ class PublicationRelatedTest extends ApiTestCase
 
         $related1 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Related 1',
             'slug'                => 'related-1',
             'status'              => Publication::STATUS_ONLINE,
@@ -52,7 +52,7 @@ class PublicationRelatedTest extends ApiTestCase
 
         $related2 = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Related 2',
             'slug'                => 'related-2',
             'status'              => Publication::STATUS_ONLINE,
@@ -65,7 +65,7 @@ class PublicationRelatedTest extends ApiTestCase
         // Different subcategory — must NOT appear
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-06-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-06-01T00:00:00+00:00'),
             'shortDescription'    => 'Different category',
             'slug'                => 'different-category',
             'status'              => Publication::STATUS_ONLINE,
@@ -161,7 +161,7 @@ class PublicationRelatedTest extends ApiTestCase
 
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2025-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Current',
             'slug'                => 'current',
             'status'              => Publication::STATUS_ONLINE,
@@ -175,7 +175,7 @@ class PublicationRelatedTest extends ApiTestCase
         // Shares 2 tags (Metal + Jazz) — should rank first
         $twoShared = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Two shared',
             'slug'                => 'two-shared',
             'status'              => Publication::STATUS_ONLINE,
@@ -189,7 +189,7 @@ class PublicationRelatedTest extends ApiTestCase
         // Shares 1 tag (Metal) — should rank second
         $oneShared = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-06-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-06-01T00:00:00+00:00'),
             'shortDescription'    => 'One shared',
             'slug'                => 'one-shared',
             'status'              => Publication::STATUS_ONLINE,
@@ -203,7 +203,7 @@ class PublicationRelatedTest extends ApiTestCase
         // No shared tag but same subcategory — fills the 3rd slot via fallback
         $categoryFallback = PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Category fallback',
             'slug'                => 'category-fallback',
             'status'              => Publication::STATUS_ONLINE,
@@ -217,7 +217,7 @@ class PublicationRelatedTest extends ApiTestCase
         // No shared tag and different subcategory — must NOT appear
         PublicationFactory::new([
             'author'              => $author,
-            'publicationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
+            'publicationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-01T00:00:00+00:00'),
             'shortDescription'    => 'Excluded',
             'slug'                => 'excluded',
             'status'              => Publication::STATUS_ONLINE,
@@ -341,23 +341,23 @@ class PublicationRelatedTest extends ApiTestCase
         $current = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'slug' => 'current-article',
-            'publicationDatetime' => new \DateTime('2022-01-04 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-04 10:00:00'),
         ])->create();
         // The newest of the rest, so leaving it out is the filter's doing, not the limit's.
         PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'slug' => 'un-article',
-            'publicationDatetime' => new \DateTime('2022-01-03 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-03 10:00:00'),
         ])->create();
         $english = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'title' => 'An article', 'slug' => 'an-article',
-            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTime('2022-01-02 10:00:00'),
+            'shortDescription' => 'In English', 'publicationDatetime' => new \DateTimeImmutable('2022-01-02 10:00:00'),
         ])->create();
         $video = PublicationFactory::new([
             'author' => $author, 'subCategory' => $news, 'status' => Publication::STATUS_ONLINE,
             'type' => Publication::TYPE_VIDEO, 'title' => 'Une video', 'slug' => 'v-une-video',
-            'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ])->create();
 
         $this->client->request('GET', '/api/publications/current-article/related', [], [], ['HTTP_X_LOCALE' => 'en']);
@@ -442,28 +442,28 @@ class PublicationRelatedTest extends ApiTestCase
 
         $publication([
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'slug' => 'current-article',
-            'publicationDatetime' => new \DateTime('2025-01-01 10:00:00'), 'tags' => new ArrayCollection([$metal]),
+            'publicationDatetime' => new \DateTimeImmutable('2025-01-01 10:00:00'), 'tags' => new ArrayCollection([$metal]),
         ]);
         $publication([
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'slug' => 'une-critique-metal',
-            'publicationDatetime' => new \DateTime('2024-06-01 10:00:00'), 'tags' => new ArrayCollection([$metal]),
+            'publicationDatetime' => new \DateTimeImmutable('2024-06-01 10:00:00'), 'tags' => new ArrayCollection([$metal]),
         ]);
         $englishTagged = $publication([
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'slug' => 'a-metal-review', 'title' => 'A metal review',
-            'shortDescription' => 'Shares the tag', 'publicationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'shortDescription' => 'Shares the tag', 'publicationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
             'tags' => new ArrayCollection([$metal]),
         ]);
         $publication([
             'type' => Publication::TYPE_TEXT, 'language' => 'fr', 'slug' => 'un-autre-article',
-            'publicationDatetime' => new \DateTime('2024-05-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2024-05-01 10:00:00'),
         ]);
         $englishUntagged = $publication([
             'type' => Publication::TYPE_TEXT, 'language' => 'en', 'slug' => 'another-article', 'title' => 'Another article',
-            'shortDescription' => 'Same category', 'publicationDatetime' => new \DateTime('2023-01-01 10:00:00'),
+            'shortDescription' => 'Same category', 'publicationDatetime' => new \DateTimeImmutable('2023-01-01 10:00:00'),
         ]);
         $video = $publication([
             'type' => Publication::TYPE_VIDEO, 'slug' => 'v-une-video', 'title' => 'Une video',
-            'publicationDatetime' => new \DateTime('2022-01-01 10:00:00'),
+            'publicationDatetime' => new \DateTimeImmutable('2022-01-01 10:00:00'),
         ]);
 
         $this->client->request('GET', '/api/publications/current-article/related', [], [], ['HTTP_X_LOCALE' => 'en']);

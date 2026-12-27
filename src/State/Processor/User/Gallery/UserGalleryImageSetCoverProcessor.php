@@ -9,6 +9,7 @@ use App\Entity\Image\GalleryImage;
 use App\Repository\GalleryImageRepository;
 use App\Service\Builder\User\Gallery\UserGalleryBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * @implements ProcessorInterface<UserGalleryImage, mixed>
@@ -19,6 +20,7 @@ readonly class UserGalleryImageSetCoverProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private GalleryImageRepository $galleryImageRepository,
         private UserGalleryBuilder $userGalleryBuilder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -30,7 +32,7 @@ readonly class UserGalleryImageSetCoverProcessor implements ProcessorInterface
 
         $gallery = $image->gallery;
         $gallery->coverImage = $image;
-        $gallery->updateDatetime = new \DateTime();
+        $gallery->updateDatetime = $this->clock->now();
 
         $this->entityManager->flush();
 

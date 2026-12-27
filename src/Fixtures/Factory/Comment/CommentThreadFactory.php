@@ -16,7 +16,7 @@ final class CommentThreadFactory extends PersistentObjectFactory
     {
         return [
             'commentNumber' => self::faker()->randomNumber(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'isActive' => self::faker()->boolean(),
         ];
     }

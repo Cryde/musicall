@@ -64,7 +64,7 @@ class ContentOverviewMetricsTest extends ApiTestCase
             'type' => Publication::TYPE_TEXT,
             'status' => Publication::STATUS_ONLINE,
             'subCategory' => $sub,
-            'publicationDatetime' => new \DateTime(),
+            'publicationDatetime' => new \DateTimeImmutable(),
             'viewCache' => $viewCache,
         ])->create();
 
@@ -105,14 +105,14 @@ class ContentOverviewMetricsTest extends ApiTestCase
         $today = (new \DateTimeImmutable())->format('Y-m-d');
 
         // Forum data: 2 topics today, 3 posts today (assigned to a shared topic)
-        $topic = ForumTopicFactory::new(['creationDatetime' => new \DateTime()])->create();
-        ForumTopicFactory::new(['creationDatetime' => new \DateTime()])->create();
+        $topic = ForumTopicFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
+        ForumTopicFactory::new(['creationDatetime' => new \DateTimeImmutable()])->create();
         // 1 topic outside range (should be excluded)
-        ForumTopicFactory::new(['creationDatetime' => new \DateTime('-10 days')])->create();
+        ForumTopicFactory::new(['creationDatetime' => new \DateTimeImmutable('-10 days')])->create();
 
-        ForumPostFactory::new(['creationDatetime' => new \DateTime(), 'topic' => $topic])->create();
-        ForumPostFactory::new(['creationDatetime' => new \DateTime(), 'topic' => $topic])->create();
-        ForumPostFactory::new(['creationDatetime' => new \DateTime(), 'topic' => $topic])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable(), 'topic' => $topic])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable(), 'topic' => $topic])->create();
+        ForumPostFactory::new(['creationDatetime' => new \DateTimeImmutable(), 'topic' => $topic])->create();
 
         // Musician announces: 2 musicians + 1 band, with instruments and styles
         $guitar = InstrumentFactory::new()->asGuitar()->create();

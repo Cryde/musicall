@@ -9,13 +9,15 @@ use App\Entity\User;
 use App\Repository\PublicationSubCategoryRepository;
 use App\Service\Google\YoutubeUrlHelper;
 use App\Service\Publication\PublicationSlug;
+use Psr\Clock\ClockInterface;
 
 class PublicationDirector
 {
     public function __construct(
         private readonly YoutubeUrlHelper                 $youtubeUrlHelper,
         private readonly PublicationSubCategoryRepository $publicationSubCategoryRepository,
-        private readonly PublicationSlug                  $publicationSlug
+        private readonly PublicationSlug                  $publicationSlug,
+        private readonly ClockInterface                   $clock,
     ) {
     }
 
@@ -52,7 +54,7 @@ class PublicationDirector
         $publication->subCategory = $category;
         $publication->author = $user;
         $publication->assignType(Publication::TYPE_VIDEO);
-        $publication->publicationDatetime = new \DateTime();
+        $publication->publicationDatetime = $this->clock->now();
         $publication->slug = $this->publicationSlug->create('v-' . $addVideo->title);
 
         return $publication;

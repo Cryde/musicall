@@ -10,8 +10,8 @@ use App\Repository\PublicationRepository;
 use App\Repository\PublicationSubCategoryRepository;
 use App\Service\Builder\User\Publication\UserPublicationEditBuilder;
 use App\Service\Publication\TagService;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -25,6 +25,7 @@ class UserPublicationEditProcessor implements ProcessorInterface
         private readonly PublicationSubCategoryRepository $subCategoryRepository,
         private readonly UserPublicationEditBuilder $builder,
         private readonly TagService $tagService,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -60,7 +61,7 @@ class UserPublicationEditProcessor implements ProcessorInterface
             }
         }
 
-        $publication->editionDatetime = new DateTime();
+        $publication->editionDatetime = $this->clock->now();
 
         $this->entityManager->flush();
 
