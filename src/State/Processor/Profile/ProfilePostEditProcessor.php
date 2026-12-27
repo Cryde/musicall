@@ -11,8 +11,8 @@ use App\Entity\Profile\ProfilePost;
 use App\Entity\User;
 use App\Repository\Profile\ProfilePostRepository;
 use App\Service\Builder\Profile\ProfilePostResourceBuilder;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -27,6 +27,7 @@ readonly class ProfilePostEditProcessor implements ProcessorInterface
         private ProfilePostRepository $profilePostRepository,
         private EntityManagerInterface $entityManager,
         private ProfilePostResourceBuilder $postBuilder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -46,7 +47,7 @@ readonly class ProfilePostEditProcessor implements ProcessorInterface
         // An identical text is not an edit: « modifié » would say something that did not happen.
         if ($content !== $post->content) {
             $post->content = $content;
-            $post->updateDatetime = new DateTimeImmutable();
+            $post->updateDatetime = $this->clock->now();
         }
 
         $this->entityManager->wrapInTransaction(function () use ($post, $data, $user): void {

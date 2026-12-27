@@ -17,6 +17,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
 use SortDirection;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: MusicianProfileRepository::class)]
 #[ORM\Table(name: 'user_musician_profile')]
@@ -78,7 +79,7 @@ class MusicianProfile implements ViewableInterface
         $this->instruments = new ArrayCollection();
         $this->styles = new ArrayCollection();
         $this->media = new ArrayCollection();
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function addInstrument(MusicianProfileInstrument $instrument): self

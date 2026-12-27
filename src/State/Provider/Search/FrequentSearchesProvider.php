@@ -10,6 +10,7 @@ use App\ApiResource\Search\Frequent\FrequentSearch;
 use App\ApiResource\Search\Frequent\FrequentSearches;
 use App\Repository\Search\MusicianSearchLogRepository;
 use App\Translation\ReferenceNameTranslator;
+use Psr\Clock\ClockInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
@@ -30,6 +31,7 @@ readonly class FrequentSearchesProvider implements ProviderInterface
         private MusicianSearchLogRepository $musicianSearchLogRepository,
         private CacheInterface $cache,
         private ReferenceNameTranslator $referenceNames,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -39,7 +41,7 @@ readonly class FrequentSearchesProvider implements ProviderInterface
             $item->expiresAfter(self::CACHE_TTL);
 
             return $this->musicianSearchLogRepository->findFrequentSearches(
-                new \DateTimeImmutable(sprintf('-%d days', self::WINDOW_DAYS)),
+                $this->clock->now()->modify(sprintf('-%d days', self::WINDOW_DAYS)),
                 self::MIN_VISITORS,
                 self::LIMIT,
             );

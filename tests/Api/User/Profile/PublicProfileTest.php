@@ -132,7 +132,7 @@ class PublicProfileTest extends ApiTestCase
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
             'locationName' => 'Paris',
             'styles' => [$style],
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2024-01-15T10:30:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2024-01-15T10:30:00+00:00'),
         ]);
 
         $this->client->request('GET', '/api/user/profile/musician');

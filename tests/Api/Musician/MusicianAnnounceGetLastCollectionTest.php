@@ -30,7 +30,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
 
         $user1Announce1 = MusicianAnnounceFactory::new()->create([
             'author' => $user1,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'instrument' => $instrument1,
             'locationName' => 'Mons',
             'note' => 'note announce 1',
@@ -40,7 +40,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
 
         $user1Announce2 = MusicianAnnounceFactory::new()->create([
             'author' => $user1,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'instrument' => $instrument2,
             'locationName' => 'Paris',
             'note' => 'note announce 2',
@@ -158,7 +158,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
 
         $newest = MusicianAnnounceFactory::new()->create([
             'author' => $author3,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-03-03T03:03:03+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-03-03T03:03:03+00:00'),
             'instrument' => $guitar,
             'locationName' => 'Lyon',
             'note' => 'newest announce',
@@ -167,7 +167,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         ]);
         $middle = MusicianAnnounceFactory::new()->create([
             'author' => $author2,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-02-02T02:02:02+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-02-02T02:02:02+00:00'),
             'instrument' => $drum,
             'locationName' => 'Nantes',
             'note' => 'middle announce',
@@ -176,7 +176,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         ]);
         $oldest = MusicianAnnounceFactory::new()->create([
             'author' => $authorWithProfile,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-01T01:01:01+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-01T01:01:01+00:00'),
             'instrument' => $drum,
             'locationName' => 'Brest',
             'note' => 'oldest announce',
@@ -304,7 +304,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         $drum = InstrumentFactory::new()->asDrum()->create();
         $bandAnnounce = MusicianAnnounceFactory::new()->create([
             'author' => $author,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'instrument' => $drum,
             'locationName' => 'Mons',
             'note' => 'a band looking for a drummer',
@@ -313,7 +313,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         ]);
         MusicianAnnounceFactory::new()->create([
             'author' => $author,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'instrument' => $drum,
             'locationName' => 'Paris',
             'note' => 'a drummer looking for a band',
@@ -380,7 +380,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         $drum = InstrumentFactory::new()->asDrum()->create();
         MusicianAnnounceFactory::new()->create([
             'author' => $author,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'instrument' => $drum,
             'locationName' => 'Mons',
             'note' => 'a band looking for a drummer',
@@ -389,7 +389,7 @@ class MusicianAnnounceGetLastCollectionTest extends ApiTestCase
         ]);
         $musicianAnnounce = MusicianAnnounceFactory::new()->create([
             'author' => $author,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
             'instrument' => $drum,
             'locationName' => 'Paris',
             'note' => 'a drummer looking for a band',

@@ -24,7 +24,7 @@ class MusicianAnnounceDeleteCollectionTest extends ApiTestCase
         $instrument1 = InstrumentFactory::new()->asDrum()->create();
         $user1Announce1 = MusicianAnnounceFactory::new()->create([
             'author' => $user1,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'instrument' => $instrument1,
             'locationName' => 'Mons',
             'note' => 'note announce 1',
@@ -47,7 +47,7 @@ class MusicianAnnounceDeleteCollectionTest extends ApiTestCase
 
         $user1Announce1 = MusicianAnnounceFactory::new()->create([
             'author' => $user1,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
             'instrument' => $instrument1,
             'locationName' => 'Mons',
             'note' => 'note announce 1',

@@ -22,6 +22,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * What a member offers, one per kind (#683, #1318). What every kind has is a column or a table; what one kind
@@ -165,7 +166,7 @@ class Service implements ViewableInterface
         $this->links = new ArrayCollection();
         $this->audio = new ArrayCollection();
         $this->works = new ArrayCollection();
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function addInstrument(ServiceInstrument $instrument): self

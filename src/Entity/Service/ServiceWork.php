@@ -13,6 +13,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /** One of a service's « Réalisations » (#1407): what was made, for whom, and how to see it. */
 #[ORM\Entity(repositoryClass: ServiceWorkRepository::class)]
@@ -75,7 +76,7 @@ class ServiceWork
     public function __construct()
     {
         $this->images = new ArrayCollection();
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function image(string $id): ?ServiceWorkImage

@@ -46,7 +46,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'instrument' => InstrumentFactory::new()->asDrum(),
             'styles' => [StyleFactory::new()->asRock()],
             'locationName' => 'Bruxelles',
-            'creationDatetime' => new \DateTime('2026-10-05T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-05T10:00:00+00:00'),
         ]);
         $articles = PublicationSubCategoryFactory::new()->asArticle()->create();
         $article = PublicationFactory::new()->create([
@@ -236,7 +236,7 @@ class ProfileWallActivityTest extends ApiTestCase
             'instrument' => InstrumentFactory::new()->asDrum(),
             'styles' => [StyleFactory::new()->asRock()],
             'locationName' => 'Bruxelles',
-            'creationDatetime' => new \DateTime('2026-10-05T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-05T10:00:00+00:00'),
         ]);
         $articles = PublicationSubCategoryFactory::new()->asArticle()->create();
         $article = PublicationFactory::new()->create([
@@ -430,7 +430,7 @@ class ProfileWallActivityTest extends ApiTestCase
         foreach (range(1, 11) as $day) {
             $announces[$day] = MusicianAnnounceFactory::new()->create([
                 'author' => $owner,
-                'creationDatetime' => new \DateTime(sprintf('2026-10-%02dT10:00:00+00:00', $day * 2)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-10-%02dT10:00:00+00:00', $day * 2)),
             ]);
             ProfilePostFactory::new()->create(['author' => $owner, 'creationDatetime' => new \DateTimeImmutable(sprintf('2026-10-%02dT10:00:00+00:00', $day * 2 - 1))]);
         }
@@ -510,7 +510,7 @@ class ProfileWallActivityTest extends ApiTestCase
         $announces = [];
         foreach (range(1, 6) as $index) {
             $posts[] = ProfilePostFactory::new()->create(['author' => $owner, 'content' => 'Post ' . $index, 'creationDatetime' => $second]);
-            $announces[] = MusicianAnnounceFactory::new()->create(['author' => $owner, 'creationDatetime' => \DateTime::createFromImmutable($second)]);
+            $announces[] = MusicianAnnounceFactory::new()->create(['author' => $owner, 'creationDatetime' => $second]);
         }
         // An older line, so the second page shows the order goes on past the shared second.
         $older = MusicianProfileMediaFactory::new()->create([

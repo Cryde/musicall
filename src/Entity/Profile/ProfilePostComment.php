@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /** A comment on a wall post (#1316), or a reply to one: one level only. */
 #[ORM\Entity(repositoryClass: ProfilePostCommentRepository::class)]
@@ -54,6 +55,6 @@ class ProfilePostComment
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

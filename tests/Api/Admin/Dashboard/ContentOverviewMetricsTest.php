@@ -121,20 +121,20 @@ class ContentOverviewMetricsTest extends ApiTestCase
         $jazz = StyleFactory::new()->asJazz()->create();
 
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
         ])->withInstrument($guitar)->withStyles([$rock])->create();
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
         ])->withInstrument($guitar)->withStyles([$rock])->create();
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'type' => MusicianAnnounce::TYPE_BAND,
         ])->withInstrument($drum)->withStyles([$jazz])->create();
         // 1 announce outside range (should be excluded)
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime('-10 days'),
+            'creationDatetime' => new \DateTimeImmutable('-10 days'),
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
         ])->withInstrument($guitar)->create();
 

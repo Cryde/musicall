@@ -16,6 +16,7 @@ use App\Tests\Factory\Profile\ProfilePostCommentLikeFactory;
 use App\Tests\Factory\Profile\ProfilePostFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -24,9 +25,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ProfilePostCommentLikeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_like_a_comment(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $comment = $this->commentOn($this->postOf($this->member('julien')), $this->member('marc'), 1);
         $this->likedBy($comment, [$this->member('lea')]);
         $chloe = $this->member('chloe');
@@ -47,6 +50,8 @@ class ProfilePostCommentLikeTest extends ApiTestCase
             'has_liked' => true,
         ]);
         $this->assertSame(['stored' => 2, 'likes' => 2], $this->likesOf($comment));
+        $like = self::getContainer()->get(ProfilePostCommentLikeRepository::class)->findOneBy(['comment' => $comment->id, 'user' => $chloe->id]);
+        $this->assertSame('2026-06-15 10:00:00', $like?->creationDatetime->format('Y-m-d H:i:s'));
     }
 
     public function test_liking_twice_keeps_one_like_and_counts_it_once(): void

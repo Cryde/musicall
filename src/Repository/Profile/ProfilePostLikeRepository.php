@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Service\Profile\Wall\DatedPosition;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -17,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
  */
 class ProfilePostLikeRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly ClockInterface $clock)
     {
         parent::__construct($registry, ProfilePostLike::class);
     }
@@ -31,13 +32,14 @@ class ProfilePostLikeRepository extends ServiceEntityRepository
         $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
                 INSERT INTO profile_post_like (id, post_id, user_id, creation_datetime)
-                VALUES (:id, :post, :user, NOW())
+                VALUES (:id, :post, :user, :now)
                 ON DUPLICATE KEY UPDATE id = id
                 SQL,
             [
                 'id' => Uuid::v7()->toRfc4122(),
                 'post' => (string) $post->id,
                 'user' => (string) $user->id,
+                'now' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         );
     }

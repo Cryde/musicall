@@ -17,8 +17,8 @@ use App\Repository\Attribute\InstrumentRepository;
 use App\Repository\Attribute\StyleRepository;
 use App\Service\Musician\MusicianBandWriter;
 use App\State\Provider\Musician\MusicianProfileEditProvider;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -34,6 +34,7 @@ readonly class MusicianProfileEditProcessor implements ProcessorInterface
         private StyleRepository $styleRepository,
         private MusicianProfileEditProvider $provider,
         private MusicianBandWriter $bandWriter,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -69,7 +70,7 @@ readonly class MusicianProfileEditProcessor implements ProcessorInterface
             $this->replaceStyles($profile, $data->styleIds);
         }
 
-        $profile->updateDatetime = new DateTimeImmutable();
+        $profile->updateDatetime = $this->clock->now();
         $this->entityManager->flush();
     }
 

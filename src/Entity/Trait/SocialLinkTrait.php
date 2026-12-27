@@ -8,6 +8,7 @@ use App\Enum\SocialPlatform;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Validator\Constraints as Assert;
 
 trait SocialLinkTrait
@@ -26,6 +27,6 @@ trait SocialLinkTrait
 
     protected function initializeSocialLinkTrait(): void
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

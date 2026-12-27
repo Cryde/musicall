@@ -14,6 +14,7 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /** A post a member writes on their own profile wall (#1316): a text, up to 4 photos or one media link. */
 #[ORM\Entity(repositoryClass: ProfilePostRepository::class)]
@@ -66,7 +67,7 @@ class ProfilePost
     public function __construct()
     {
         $this->images = new ArrayCollection();
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function addImage(ProfilePostImage $image): void

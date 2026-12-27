@@ -16,7 +16,7 @@ final class InstrumentFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'musicianName' => self::faker()->text(255),
             'name' => self::faker()->text(255),
             'slug' => self::faker()->text(255),

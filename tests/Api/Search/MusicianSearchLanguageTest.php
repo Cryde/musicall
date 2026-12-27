@@ -291,7 +291,7 @@ class MusicianSearchLanguageTest extends ApiTestCase
                 'languages' => $languages,
                 'locationName' => 'Bruxelles',
                 'note' => 'Annonce de ' . $username,
-                'creationDatetime' => new \DateTime($day . 'T10:00:00+00:00'),
+                'creationDatetime' => new \DateTimeImmutable($day . 'T10:00:00+00:00'),
             ]);
     }
 }

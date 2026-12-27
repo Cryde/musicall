@@ -9,6 +9,7 @@ use App\Entity\Profile\ProfilePostCommentLike;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -16,7 +17,7 @@ use Symfony\Component\Uid\Uuid;
  */
 class ProfilePostCommentLikeRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly ClockInterface $clock)
     {
         parent::__construct($registry, ProfilePostCommentLike::class);
     }
@@ -32,13 +33,14 @@ class ProfilePostCommentLikeRepository extends ServiceEntityRepository
         return $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
                 INSERT INTO profile_post_comment_like (id, comment_id, user_id, creation_datetime)
-                VALUES (:id, :comment, :user, NOW())
+                VALUES (:id, :comment, :user, :now)
                 ON DUPLICATE KEY UPDATE id = id
                 SQL,
             [
                 'id' => Uuid::v7()->toRfc4122(),
                 'comment' => (string) $comment->id,
                 'user' => (string) $user->id,
+                'now' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         ) > 0;
     }

@@ -258,7 +258,7 @@ class MusicianSearchGuidedTest extends ApiTestCase
                 'latitude' => $point['latitude'],
                 'longitude' => $point['longitude'],
                 'note' => 'Annonce de ' . $username,
-                'creationDatetime' => new \DateTime('2026-09-01T10:00:00+00:00'),
+                'creationDatetime' => new \DateTimeImmutable('2026-09-01T10:00:00+00:00'),
             ]);
     }
 
