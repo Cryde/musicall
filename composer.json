@@ -20,7 +20,6 @@
         "gesdinet/jwt-refresh-token-bundle": "^3.0",
         "google/apiclient": "^2.18.4",
         "google/apiclient-services": "^0.462.0",
-        "jolicode/elastically": "^2.0",
         "knpuniversity/oauth2-client-bundle": "^2.20",
         "kreait/firebase-php": "^8.5",
         "league/flysystem-aws-s3-v3": "^3.30.1",
@@ -107,8 +106,7 @@
         "allow-plugins": {
             "phpstan/extension-installer": true,
             "symfony/flex": true,
-            "symfony/runtime": true,
-            "php-http/discovery": true
+            "symfony/runtime": true
         }
     },
     "autoload": {
