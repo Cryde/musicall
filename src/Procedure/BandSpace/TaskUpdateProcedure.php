@@ -18,9 +18,9 @@ use App\Repository\UserRepository;
 use App\Security\BandSpace\TaskWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
-use DateTime;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -38,6 +38,7 @@ readonly class TaskUpdateProcedure
         private EventDispatcherInterface $eventDispatcher,
         private TaskWriteGuard $taskWriteGuard,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -55,6 +56,7 @@ readonly class TaskUpdateProcedure
         $this->assertPositionIsNotWritable($payload);
         $this->refuseATextWriteFromAStaleCopy($task, $payload, $data->expectedTextVersion);
 
+        $now = $this->clock->now();
         $oldTitle = $task->title;
         $oldDescription = $task->description;
 
@@ -71,7 +73,7 @@ readonly class TaskUpdateProcedure
         }
 
         if (array_key_exists('status', $payload)) {
-            $this->applyStatusChange($task, $data->status, $user);
+            $this->applyStatusChange($task, $data->status, $user, $now);
         }
 
         if (array_key_exists('priority', $payload)) {
@@ -91,10 +93,10 @@ readonly class TaskUpdateProcedure
             : [];
 
         if (array_key_exists('archived', $payload)) {
-            $this->applyArchivedChange($task, (bool) $payload['archived'], $user);
+            $this->applyArchivedChange($task, (bool) $payload['archived'], $user, $now);
         }
 
-        $task->updateDatetime = new DateTime();
+        $task->updateDatetime = $now;
 
         $this->changeSignal->changed($bandSpace, BandSpaceModule::Task);
 
@@ -152,7 +154,7 @@ readonly class TaskUpdateProcedure
         );
     }
 
-    private function applyStatusChange(Task $task, string $newStatus, User $user): void
+    private function applyStatusChange(Task $task, string $newStatus, User $user, DateTimeImmutable $now): void
     {
         $oldStatus = $task->status->value;
         if ($oldStatus === $newStatus) {
@@ -160,7 +162,7 @@ readonly class TaskUpdateProcedure
         }
 
         $task->status = TaskStatus::from($newStatus);
-        $task->completedDatetime = $task->status === TaskStatus::Done ? new DateTimeImmutable() : null;
+        $task->completedDatetime = $task->status === TaskStatus::Done ? $now : null;
         $this->bandSpaceActivityRecorder->record(
             bandSpace: $task->bandSpace,
             module: BandSpaceModule::Task,
@@ -289,7 +291,7 @@ readonly class TaskUpdateProcedure
         return $addedUsers;
     }
 
-    private function applyArchivedChange(Task $task, bool $archived, User $user): void
+    private function applyArchivedChange(Task $task, bool $archived, User $user, DateTimeImmutable $now): void
     {
         if ($archived) {
             if ($task->archiveDatetime instanceof \DateTimeImmutable) {
@@ -298,7 +300,7 @@ readonly class TaskUpdateProcedure
             if ($task->status !== TaskStatus::Done) {
                 throw new UnprocessableEntityHttpException('band_space.task.archive_requires_done');
             }
-            $task->archiveDatetime = new DateTimeImmutable();
+            $task->archiveDatetime = $now;
             $this->bandSpaceActivityRecorder->record(
                 bandSpace: $task->bandSpace,
                 module: BandSpaceModule::Task,

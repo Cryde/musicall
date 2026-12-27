@@ -12,13 +12,14 @@ use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<Task>
  */
 class TaskRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly ClockInterface $clock)
     {
         parent::__construct($registry, Task::class);
     }
@@ -389,7 +390,7 @@ class TaskRepository extends ServiceEntityRepository
     {
         return $qb->andWhere('t.dueDate < :today')
             ->andWhere('t.status != :doneStatus')
-            ->setParameter('today', new DateTimeImmutable('today'))
+            ->setParameter('today', $this->clock->now()->modify('today'))
             ->setParameter('doneStatus', TaskStatus::Done->value);
     }
 

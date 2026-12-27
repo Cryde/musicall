@@ -176,7 +176,7 @@ class TaskCommentNotificationTest extends ApiTestCase
             'task' => $task,
             'author' => $author,
             'content' => 'Premier jet',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -248,7 +248,7 @@ class TaskCommentNotificationTest extends ApiTestCase
             'task' => $task,
             'author' => $author,
             'content' => 'Salut @[' . $alice->id . ']',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($author);
@@ -298,7 +298,7 @@ class TaskCommentNotificationTest extends ApiTestCase
         TaskCommentFactory::new([
             'task' => $task,
             'author' => $carol,
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;
@@ -432,7 +432,7 @@ class TaskCommentNotificationTest extends ApiTestCase
         TaskCommentFactory::new([
             'task' => $task,
             'author' => $gone,
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $bandSpaceId = (string) $bandSpace->id;

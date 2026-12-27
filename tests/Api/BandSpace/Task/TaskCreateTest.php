@@ -12,6 +12,7 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TaskCategoryFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -20,6 +21,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TaskCreateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_create_task_minimal(): void
     {
@@ -64,6 +66,52 @@ class TaskCreateTest extends ApiTestCase
             'completed_datetime' => null,
             'position' => 0,
             'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
+            'update_datetime' => null,
+            'comment_count' => 0,
+            'file_count' => 0,
+            'linked_message_id' => null,
+        ]);
+    }
+
+    public function test_a_task_created_done_is_completed_at_its_creation(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/tasks',
+            ['title' => 'Acheter des cordes', 'status' => 'done'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $task = self::getContainer()->get(TaskRepository::class)->findByBandSpace($bandSpace, new TaskFilter())[0];
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/tasks/' . $task->id,
+            '@type' => 'Task',
+            'id' => $task->id,
+            'band_space_id' => $bandSpace->id,
+            'title' => 'Acheter des cordes',
+            'description' => null,
+            'text_version' => 1,
+            'status' => 'done',
+            'priority' => 'normal',
+            'due_date' => null,
+            'created_by_id' => $user->id,
+            'created_by_username' => $user->username,
+            'created_by_display_name' => $user->username,
+            'category_id' => null,
+            'category_name' => null,
+            'assignees' => [],
+            'archive_datetime' => null,
+            'completed_datetime' => '2026-06-15T10:00:00+00:00',
+            'position' => 0,
+            'creation_datetime' => '2026-06-15T10:00:00+00:00',
             'update_datetime' => null,
             'comment_count' => 0,
             'file_count' => 0,

@@ -19,7 +19,7 @@ final class TaskCommentFactory extends PersistentObjectFactory
             'task' => TaskFactory::new(),
             'author' => UserFactory::new(),
             'content' => self::faker()->paragraph(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

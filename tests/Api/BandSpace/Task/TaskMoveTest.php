@@ -13,6 +13,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TaskFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -21,6 +22,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TaskMoveTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_move_task_cross_column(): void
     {
@@ -150,6 +152,7 @@ class TaskMoveTest extends ApiTestCase
 
     public function test_move_task_to_done_sets_completed_datetime(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -171,7 +174,9 @@ class TaskMoveTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         self::getContainer()->get(EntityManagerInterface::class)->clear();
         $taskRepo = self::getContainer()->get(TaskRepository::class);
-        $this->assertNotNull($taskRepo->find($taskId)->completedDatetime);
+        $moved = $taskRepo->find($taskId);
+        $this->assertSame('2026-06-15 10:00:00', $moved->completedDatetime->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-06-15 10:00:00', $moved->updateDatetime->format('Y-m-d H:i:s'));
     }
 
     /**

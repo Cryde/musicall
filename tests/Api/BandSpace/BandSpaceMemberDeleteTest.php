@@ -118,7 +118,7 @@ class BandSpaceMemberDeleteTest extends ApiTestCase
             'task' => $sharedTask,
             'author' => $member,
             'content' => 'Je m\'y mets demain',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $sharedTaskId = (string) $sharedTask->id;

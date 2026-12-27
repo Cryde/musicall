@@ -696,7 +696,7 @@ class ChatMessageTaskCreateTest extends ApiTestCase
             'bandSpace' => $space,
             'title' => 'Ramener le câble XLR',
             'createdBy' => $member,
-            'creationDatetime' => new \DateTime('2026-09-10 20:01:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:01:00'),
         ]);
         $source = $this->message($channel, $member, 'Faut penser à ramener le câble XLR');
         // A later message pointing at the same task: the drawer must still name the first one.
