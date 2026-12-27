@@ -9,6 +9,7 @@ use App\Enum\BandSpace\AvailabilityAnswer;
 use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -16,8 +17,10 @@ use Symfony\Component\Uid\Uuid;
  */
 class AgendaEntryAvailabilityRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct($registry, AgendaEntryAvailability::class);
     }
 
@@ -38,7 +41,7 @@ class AgendaEntryAvailabilityRepository extends ServiceEntityRepository
                 'date' => $occurrenceDate->format('Y-m-d'),
                 'membership' => (string) $membership->id,
                 'answer' => $answer->value,
-                'answeredAt' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
+                'answeredAt' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         );
     }
@@ -53,7 +56,7 @@ class AgendaEntryAvailabilityRepository extends ServiceEntityRepository
         $this->getEntityManager()
             ->createQuery('DELETE FROM ' . AgendaEntryAvailability::class . ' a WHERE a.agendaEntry = :entry AND a.occurrenceDate >= :today')
             ->setParameter('entry', (string) $entry->id)
-            ->setParameter('today', (new DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d'))
+            ->setParameter('today', $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d'))
             ->execute();
     }
 

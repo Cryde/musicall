@@ -16,6 +16,7 @@ use App\Service\BandSpace\AgendaSeriesReconciler;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -43,6 +44,7 @@ readonly class AgendaEntryFromOccurrenceDeleteProcessor implements ProcessorInte
         private Security $security,
         private RequestStack $requestStack,
         private CalendarDay $calendarDay,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -102,7 +104,7 @@ readonly class AgendaEntryFromOccurrenceDeleteProcessor implements ProcessorInte
         }
 
         // Cutting the series short changes the entry, so it counts as an edit of it (#1046).
-        $entry->updateDatetime = new \DateTime();
+        $entry->updateDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             bandSpace: $bandSpace,

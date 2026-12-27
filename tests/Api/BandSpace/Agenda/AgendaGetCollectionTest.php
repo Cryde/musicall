@@ -2,6 +2,7 @@
 
 namespace App\Tests\Api\BandSpace\Agenda;
 
+use App\Entity\BandSpace\AgendaEntry;
 use App\Enum\BandSpace\TaskPriority;
 use App\Enum\BandSpace\TaskStatus;
 use App\Tests\ApiTestAssertionsTrait;
@@ -16,6 +17,8 @@ use App\Tests\Factory\BandSpace\TaskFactory;
 use Doctrine\Common\Collections\ArrayCollection;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Date;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -25,6 +28,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class AgendaGetCollectionTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_aggregates_mixed_sources_in_window(): void
     {
@@ -397,40 +401,70 @@ class AgendaGetCollectionTest extends ApiTestCase
         ]);
     }
 
-    public function test_default_window_when_no_params(): void
+    #[DataProvider('defaultWindows')]
+    public function test_the_default_window_runs_from_the_utc_today_to_the_end_of_the_thirtieth_day(string $now, string $firstDay, string $lastDay): void
     {
+        self::mockTime($now);
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
-
-        $tomorrow = new DateTimeImmutable('tomorrow noon');
-        AgendaEntryFactory::new([
+        $entryAt = static fn (DateTimeImmutable $start): AgendaEntry => AgendaEntryFactory::new([
             'bandSpace' => $bandSpace,
             'creator' => $user,
-            'title' => 'Demain',
-            'eventDatetime' => $tomorrow,
+            'title' => 'Concert',
+            'eventDatetime' => $start,
         ])->create();
 
-        $farFuture = (new DateTimeImmutable('today'))->modify('+90 days');
-        AgendaEntryFactory::new([
-            'bandSpace' => $bandSpace,
-            'creator' => $user,
-            'title' => 'Trop loin',
-            'eventDatetime' => $farFuture,
-        ])->create();
+        $entryAt(new DateTimeImmutable($firstDay)->modify('-1 second'));
+        $first = $entryAt(new DateTimeImmutable($firstDay));
+        $last = $entryAt(new DateTimeImmutable($lastDay . ' 23:59:59'));
+        $entryAt(new DateTimeImmutable($lastDay)->modify('+1 day'));
 
         $this->client->loginUser($user);
-        $this->client->jsonRequest(
-            'GET',
-            '/api/band_spaces/' . $bandSpace->id . '/agenda',
-            [],
-            ['HTTP_ACCEPT' => 'application/ld+json']
-        );
+        $this->client->jsonRequest('GET', '/api/band_spaces/' . $bandSpace->id . '/agenda', [], ['HTTP_ACCEPT' => 'application/ld+json']);
 
         $this->assertResponseIsSuccessful();
-        $payload = $this->getResponseAsArray();
-        $this->assertSame(1, $payload['totalItems']);
-        $this->assertSame('Demain', $payload['member'][0]['title']);
+        $member = static fn (AgendaEntry $entry, string $day, string $time): array => [
+            '@id' => '/api/agenda_items/id=manual-' . $entry->id . ';bandSpaceId=' . $bandSpace->id,
+            '@type' => 'AgendaItem',
+            'id' => 'manual-' . $entry->id,
+            'band_space_id' => $bandSpace->id,
+            'source' => 'manual',
+            'source_id' => $entry->id,
+            'datetime' => $day . 'T' . $time . '+00:00',
+            'end_datetime' => null,
+            'is_all_day' => false,
+            'title' => 'Concert',
+            'description' => null,
+            'metadata' => [
+                'location' => null,
+                'is_recurring_occurrence' => false,
+                'recurrence_frequency' => null,
+                'recurrence_monthly_mode' => null,
+                'recurrence_until_date' => null,
+                'series_id' => null,
+                'series_start_datetime' => null,
+                'occurrence_date' => $day,
+                'ask_availability' => true,
+                'availability' => ['yes' => 0, 'no' => 0, 'absent' => 0, 'pending' => 1],
+                'my_availability' => null,
+            ],
+        ];
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/AgendaItem',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/agenda',
+            '@type' => 'Collection',
+            'totalItems' => 2,
+            'member' => [$member($first, $firstDay, '00:00:00'), $member($last, $lastDay, '23:59:59')],
+        ]);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function defaultWindows(): iterable
+    {
+        yield 'just after midnight in Paris, still the day before in UTC' => ['2026-06-14 22:30:00', '2026-06-14', '2026-07-14'];
+        yield 'last second of the UTC day' => ['2026-06-14 23:59:59', '2026-06-14', '2026-07-14'];
+        yield 'first second of the UTC day' => ['2026-06-15 00:00:00', '2026-06-15', '2026-07-15'];
     }
 
     public function test_weekly_recurrence_expanded_within_window(): void

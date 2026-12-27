@@ -13,8 +13,8 @@ use App\Repository\BandSpace\AgendaFeedTokenRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\ShareTokenService;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -34,6 +34,7 @@ readonly class AgendaFeedGenerateProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private UrlGeneratorInterface $urlGenerator,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -60,7 +61,7 @@ readonly class AgendaFeedGenerateProcessor implements ProcessorInterface
         // Every counter on the row describes a URL, and the URL has just changed, so they are reset
         // with it. Carried over, a link generated seconds ago would report itself as created last
         // month and already fetched forty times, which is the retired one's history.
-        $feedToken->creationDatetime = new DateTimeImmutable();
+        $feedToken->creationDatetime = $this->clock->now();
         $feedToken->accessCount = 0;
         $feedToken->lastAccessDatetime = null;
 

@@ -10,6 +10,7 @@ use App\Repository\BandSpace\MemberAbsenceRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\MemberAbsenceBuilder;
 use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -25,6 +26,7 @@ readonly class MemberAbsenceCollectionProvider implements ProviderInterface
         private MemberAbsenceRepository $memberAbsenceRepository,
         private MemberAbsenceBuilder $memberAbsenceBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -51,7 +53,7 @@ readonly class MemberAbsenceCollectionProvider implements ProviderInterface
         $fromFilter = ($filters['from'] ?? null) ?: null;
         $toFilter = ($filters['to'] ?? null) ?: null;
 
-        $from = $fromFilter !== null ? new DateTimeImmutable($fromFilter) : new DateTimeImmutable('today');
+        $from = $fromFilter !== null ? new DateTimeImmutable($fromFilter) : $this->clock->now()->modify('today');
         $to = $toFilter !== null
             ? new DateTimeImmutable($toFilter)
             : $from->modify('+' . self::DEFAULT_WINDOW_DAYS . ' days');

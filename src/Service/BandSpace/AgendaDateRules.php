@@ -6,6 +6,7 @@ use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\AgendaEntryException;
 use DateTimeImmutable;
 use DateTimeZone;
+use Psr\Clock\ClockInterface;
 
 /** Which calendar an agenda date is read on, and the date an occurrence is known by. */
 readonly class AgendaDateRules
@@ -16,6 +17,11 @@ readonly class AgendaDateRules
      */
     private const string CIVIL_TIMEZONE = 'Europe/Paris';
 
+    public function __construct(
+        private ClockInterface $clock,
+    ) {
+    }
+
     /** The UTC date of the occurrence's start, the key cancellations and availability answers share. */
     public function occurrenceDateOf(DateTimeImmutable $occurrenceStart): string
     {
@@ -25,7 +31,7 @@ readonly class AgendaDateRules
     /** Same UTC key as the occurrence date, so "today" and "that date" are compared on one calendar. */
     public function isPast(string $occurrenceDate): bool
     {
-        return $occurrenceDate < (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
+        return $occurrenceDate < $this->occurrenceDateOf($this->clock->now());
     }
 
     /** Whether this date of a recurring entry has been removed. A one-off is never cancelled, only deleted. */

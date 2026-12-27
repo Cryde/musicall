@@ -19,6 +19,7 @@ use App\Service\BandSpace\AgendaSeriesReconciler;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -48,6 +49,7 @@ readonly class AgendaEntryOccurrenceDeleteProcessor implements ProcessorInterfac
         private Security $security,
         private RequestStack $requestStack,
         private CalendarDay $calendarDay,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -109,7 +111,7 @@ readonly class AgendaEntryOccurrenceDeleteProcessor implements ProcessorInterfac
 
         $this->entityManager->persist($exception);
         // Cancelling one date changes the series, so it counts as an edit of the entry (#1046).
-        $entry->updateDatetime = new \DateTime();
+        $entry->updateDatetime = $this->clock->now();
 
         $occurrenceStart = $this->agendaAggregator->occurrenceStartOn($entry, $occurrenceDate->format('Y-m-d'));
         $this->activityRecorder->record(

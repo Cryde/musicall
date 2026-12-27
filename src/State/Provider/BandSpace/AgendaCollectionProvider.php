@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\AgendaAggregator;
 use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -23,6 +24,7 @@ readonly class AgendaCollectionProvider implements ProviderInterface
         private BandSpaceMemberChecker $memberChecker,
         private AgendaAggregator $agendaAggregator,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -46,7 +48,7 @@ readonly class AgendaCollectionProvider implements ProviderInterface
         $fromFilter = ($filters['from'] ?? null) ?: null;
         $toFilter = ($filters['to'] ?? null) ?: null;
 
-        $from = $fromFilter !== null ? new DateTimeImmutable($fromFilter) : new DateTimeImmutable('today');
+        $from = $fromFilter !== null ? new DateTimeImmutable($fromFilter) : $this->clock->now()->modify('today');
         // Entries are instants, so an inclusive `to` has to run to the end of its day: a bound that
         // stopped at midnight would drop an evening rehearsal on the last day of the window.
         $to = $toFilter !== null

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Api\BandSpace\Agenda;
 
+use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\AgendaFeedToken;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Enum\BandSpace\TaskPriority;
@@ -20,6 +21,8 @@ use App\Tests\Factory\BandSpace\TaskFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use DateTimeZone;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -27,6 +30,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class AgendaFeedTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const string KNOWN_TOKEN = 'a-token-only-this-test-knows';
 
@@ -67,6 +71,7 @@ class AgendaFeedTest extends ApiTestCase
 
     public function test_generating_twice_rotates_the_token_in_place(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -91,10 +96,7 @@ class AgendaFeedTest extends ApiTestCase
         // link minted a second ago would report itself as already fetched nine times.
         $this->assertSame(0, $tokens[0]->accessCount);
         $this->assertNull($tokens[0]->lastAccessDatetime);
-        $this->assertGreaterThan(
-            new DateTimeImmutable('-1 hour'),
-            $tokens[0]->creationDatetime,
-        );
+        $this->assertSame('2026-06-15 10:00:00', $tokens[0]->creationDatetime->format('Y-m-d H:i:s'));
     }
 
     public function test_a_non_member_cannot_generate_a_feed(): void
@@ -353,8 +355,72 @@ class AgendaFeedTest extends ApiTestCase
         $this->assertStringNotContainsString('indisponible', $feed);
     }
 
+    /** The current time as Paris reads it: the window is built from the day it is in UTC. */
+    #[DataProvider('feedWindows')]
+    public function test_the_feed_runs_from_twelve_months_before_the_utc_today_to_twenty_four_months_after(
+        string $nowInParis,
+        string $today,
+        string $firstDay,
+        string $lastDay,
+    ): void {
+        self::mockTime(new DateTimeImmutable($nowInParis, new DateTimeZone('Europe/Paris')));
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new(['name' => 'Les Copains'])->create();
+        $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        AgendaFeedTokenFactory::new(['membership' => $membership])->withPlainToken(self::KNOWN_TOKEN)->create();
+        $entryAt = static fn (DateTimeImmutable $start): AgendaEntry => AgendaEntryFactory::new([
+            'bandSpace' => $bandSpace,
+            'creator' => $user,
+            'title' => 'Concert',
+            'eventDatetime' => $start,
+        ])->create();
+
+        $first = new DateTimeImmutable($firstDay);
+        $last = new DateTimeImmutable($lastDay);
+        $entryAt($first->modify('-1 second'));
+        $oldest = $entryAt($first);
+        $furthest = $entryAt($last);
+        $entryAt($last->modify('+1 second'));
+
+        $this->client->request('GET', '/api/shares/agenda/' . self::KNOWN_TOKEN . '.ics');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame(implode("\r\n", [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//MusicAll//Band Space Agenda//FR',
+            'CALSCALE:GREGORIAN',
+            'X-WR-CALNAME:Les Copains',
+            'X-PUBLISHED-TTL:PT12H',
+            'REFRESH-INTERVAL;VALUE=DURATION:PT12H',
+            'BEGIN:VEVENT',
+            'UID:manual-' . $oldest->id . '@musicall.com',
+            'DTSTAMP:' . $today . 'T000000Z',
+            'DTSTART:' . $first->format('Ymd') . 'T000000Z',
+            'SUMMARY:Concert',
+            'END:VEVENT',
+            'BEGIN:VEVENT',
+            'UID:manual-' . $furthest->id . '@musicall.com',
+            'DTSTAMP:' . $today . 'T000000Z',
+            'DTSTART:' . $last->format('Ymd') . 'T000000Z',
+            'SUMMARY:Concert',
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ]), $this->client->getResponse()->getContent());
+    }
+
+    /** @return iterable<string, array{string, string, string, string}> */
+    public static function feedWindows(): iterable
+    {
+        yield 'just after midnight in Paris, still the day before in UTC' => ['2026-06-15 00:30:00', '20260614', '2025-06-14', '2028-06-14'];
+        yield 'last second of the UTC day' => ['2026-06-15 01:59:59', '20260614', '2025-06-14', '2028-06-14'];
+        yield 'first second of the UTC day' => ['2026-06-15 02:00:00', '20260615', '2025-06-15', '2028-06-15'];
+    }
+
     public function test_fetching_the_feed_records_the_access(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -368,7 +434,7 @@ class AgendaFeedTest extends ApiTestCase
 
         $tokens = $this->feedTokenRepository()->findBy(['membership' => $membership]);
         $this->assertSame(5, $tokens[0]->accessCount);
-        $this->assertInstanceOf(DateTimeImmutable::class, $tokens[0]->lastAccessDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $tokens[0]->lastAccessDatetime?->format('Y-m-d H:i:s'));
     }
 
     public function test_a_matching_etag_is_answered_with_a_304(): void

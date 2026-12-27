@@ -12,9 +12,9 @@ use App\Repository\BandSpace\AgendaFeedTokenRepository;
 use App\Service\BandSpace\AgendaAggregator;
 use App\Service\BandSpace\IcalFeedBuilder;
 use App\Service\BandSpace\ShareTokenService;
-use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -53,6 +53,7 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
         #[Target('band_space_agenda_feed_miss')]
         private RateLimiterFactoryInterface $feedMissLimiter,
         private RateLimitedAccess $rateLimitedAccess,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -85,10 +86,11 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
             throw new NotFoundHttpException('band_space.agenda.feed.not_found');
         }
 
+        $now = $this->clock->now();
         // Snapped to midnight rather than computed to the second, so two polls on the same day
         // expand the same occurrences and produce the same bytes. Without that the ETag below would
         // change on every request and never save anything.
-        $today = new DateTimeImmutable('today', new DateTimeZone('UTC'));
+        $today = $now->setTimezone(new DateTimeZone('UTC'))->modify('today');
         $bandSpace = $membership->bandSpace;
 
         $items = array_filter(
@@ -106,7 +108,7 @@ readonly class AgendaFeedDownloadProvider implements ProviderInterface
         $body = $this->icalFeedBuilder->build($items, $bandSpace->name, $today);
 
         $feedToken->accessCount += 1;
-        $feedToken->lastAccessDatetime = new DateTimeImmutable();
+        $feedToken->lastAccessDatetime = $now;
         $this->entityManager->flush();
 
         return $this->respond($body, $request);
