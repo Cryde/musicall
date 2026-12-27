@@ -37,7 +37,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -109,7 +109,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Concerts',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -172,7 +172,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Perso',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -262,7 +262,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($otherUser);
@@ -300,7 +300,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -332,7 +332,7 @@ class FinanceEntryCreateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

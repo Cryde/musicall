@@ -30,7 +30,7 @@ class FinanceCategoryGetItemTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

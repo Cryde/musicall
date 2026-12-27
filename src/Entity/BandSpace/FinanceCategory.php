@@ -3,14 +3,14 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\FinanceCategoryRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: FinanceCategoryRepository::class)]
 #[ORM\Table(name: 'finance_category')]
@@ -43,15 +43,15 @@ class FinanceCategory
     #[ORM\Column(type: Types::INTEGER)]
     public int $position = 0;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->children = new ArrayCollection();
     }
 }

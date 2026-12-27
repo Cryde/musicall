@@ -207,13 +207,13 @@ class FinanceBootstrapTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Clips',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $gear = FinanceCategoryFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Gear',
             'position' => 1,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

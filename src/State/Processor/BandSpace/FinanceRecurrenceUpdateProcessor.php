@@ -24,9 +24,9 @@ use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\File\BandSpaceFileSourceDetacher;
 use App\Service\BandSpace\RecurrenceEntryGenerator;
 use App\Service\Builder\BandSpace\FinanceRecurrenceBuilder;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -63,6 +63,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -90,7 +91,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
 
         $this->assertScheduleUnchanged($recurrence, $data, $requestPayload);
 
-        $now = new DateTime();
+        $now = $this->clock->now();
         $oldLabel = $recurrence->label;
         $oldType = $recurrence->type;
         $oldAmount = $recurrence->amount;
@@ -145,7 +146,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
                 $extendedFrom = null;
                 if (array_key_exists('end_date', $requestPayload)) {
                     $oldEndDate = $recurrence->endDate;
-                    $newEndDate = new DateTime($data->endDate);
+                    $newEndDate = new DateTimeImmutable($data->endDate);
 
                     $recurrence->endDate = $newEndDate;
                     $newEndDateString = $newEndDate->format('Y-m-d');
@@ -171,7 +172,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
                 // reactivating in the same PATCH would double every occurrence they both cover. And a
                 // stopped recurrence must not refill the budget just because its end date moved.
                 $materialiseFrom = $this->earlierOf($extendedFrom, $reactivated ? $now : null);
-                if ($recurrence->isActive && $materialiseFrom instanceof DateTimeInterface) {
+                if ($recurrence->isActive && $materialiseFrom instanceof DateTimeImmutable) {
                     $createdEntries = $this->materialiseAfter($recurrence, $ownerMembership, $materialiseFrom);
                 }
 
@@ -192,7 +193,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
                     ? $this->syncFutureForecasts($recurrence, $ownerMembership, $now)
                     : 0;
 
-                $recurrence->updateDatetime = new DateTime();
+                $recurrence->updateDatetime = $now;
 
                 $this->recordChanges(
                     $recurrence,
@@ -236,7 +237,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
     {
         if (
             array_key_exists('start_date', $requestPayload)
-            && (new DateTime($data->startDate))->format('Y-m-d') !== $recurrence->startDate->format('Y-m-d')
+            && (new DateTimeImmutable($data->startDate))->format('Y-m-d') !== $recurrence->startDate->format('Y-m-d')
         ) {
             throw new UnprocessableEntityHttpException(
                 'band_space.finance.recurrence.start_date_locked'
@@ -267,7 +268,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
         FinanceRecurrence $recurrence,
         BandSpace $bandSpace,
         User $user,
-        DateTimeInterface $after,
+        DateTimeImmutable $after,
     ): int {
         $this->fileSourceDetacher->detachDeletedSources(
             $bandSpace,
@@ -280,13 +281,13 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
     }
 
     /** The earlier of two optional moments, or null when neither is set. */
-    private function earlierOf(?DateTimeInterface $first, ?DateTimeInterface $second): ?DateTimeInterface
+    private function earlierOf(?DateTimeImmutable $first, ?DateTimeImmutable $second): ?DateTimeImmutable
     {
-        if (!$first instanceof DateTimeInterface) {
+        if (!$first instanceof DateTimeImmutable) {
             return $second;
         }
 
-        if (!$second instanceof DateTimeInterface) {
+        if (!$second instanceof DateTimeImmutable) {
             return $first;
         }
 
@@ -296,7 +297,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
     /**
      * @return FinanceEntry[]
      */
-    private function materialiseAfter(FinanceRecurrence $recurrence, BandSpaceMembership $ownerMembership, DateTimeInterface $after): array
+    private function materialiseAfter(FinanceRecurrence $recurrence, BandSpaceMembership $ownerMembership, DateTimeImmutable $after): array
     {
         $takenDates = array_map(
             static fn (FinanceEntry $entry): string => $entry->date->format('Y-m-d'),
@@ -318,7 +319,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
      * An entry is left exactly as it is when it already matches, which is what makes an edit that changes
      * nothing on the recurrence change nothing on the entries.
      */
-    private function syncFutureForecasts(FinanceRecurrence $recurrence, BandSpaceMembership $ownerMembership, DateTimeInterface $now): int
+    private function syncFutureForecasts(FinanceRecurrence $recurrence, BandSpaceMembership $ownerMembership, DateTimeImmutable $now): int
     {
         $updatedEntryCount = 0;
 
@@ -348,7 +349,7 @@ readonly class FinanceRecurrenceUpdateProcessor implements ProcessorInterface
             $entry->amountMax = null;
             $entry->scope = $recurrence->scope;
             $entry->member = $member;
-            $entry->updateDatetime = new DateTime();
+            $entry->updateDatetime = $now;
 
             ++$updatedEntryCount;
         }

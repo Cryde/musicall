@@ -326,7 +326,7 @@ class AgendaFeedTest extends ApiTestCase
         FinanceEntryFactory::new([
             'category' => $financeCategory,
             'label' => 'Location salle',
-            'date' => new \DateTime('+13 days', new DateTimeZone('UTC')),
+            'date' => new \DateTimeImmutable('+13 days', new DateTimeZone('UTC')),
         ])->create();
 
         MemberAbsenceFactory::new([

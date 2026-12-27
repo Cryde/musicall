@@ -22,8 +22,9 @@ use App\Repository\BandSpace\FinanceEntrySplitRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\FinanceEntryBuilder;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -47,6 +48,7 @@ readonly class FinanceEntryUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -121,7 +123,7 @@ readonly class FinanceEntryUpdateProcessor implements ProcessorInterface
         }
 
         if (array_key_exists('date', $requestPayload)) {
-            $entry->date = new DateTime($data->date);
+            $entry->date = new DateTimeImmutable($data->date);
         }
 
         if (array_key_exists('scope', $requestPayload)) {
@@ -152,7 +154,7 @@ readonly class FinanceEntryUpdateProcessor implements ProcessorInterface
             $entry->member = $currentMembership;
         }
 
-        $entry->updateDatetime = new DateTime();
+        $entry->updateDatetime = $this->clock->now();
 
         $this->recordChanges(
             $entry,

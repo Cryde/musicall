@@ -9,7 +9,7 @@ use App\Entity\User;
 use App\Repository\BandSpace\FinanceEntryRepository;
 use App\Repository\BandSpace\FinanceRecurrenceRepository;
 use App\Service\BandSpace\File\BandSpaceFileSourceDetacher;
-use DateTime;
+use Psr\Clock\ClockInterface;
 
 /**
  * Stops the personal finance recurrences of a member who is on their way out, whether they left, were
@@ -27,6 +27,7 @@ readonly class PersonalRecurrenceDeactivator
         private FinanceRecurrenceRepository $financeRecurrenceRepository,
         private FinanceEntryRepository $financeEntryRepository,
         private BandSpaceFileSourceDetacher $fileSourceDetacher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -37,11 +38,11 @@ readonly class PersonalRecurrenceDeactivator
      */
     public function deactivateForMember(BandSpaceMembership $membership, User $actor): void
     {
-        $now = new DateTime();
+        $now = $this->clock->now();
 
         foreach ($this->financeRecurrenceRepository->findActivePersonalByMember($membership) as $recurrence) {
             $recurrence->isActive = false;
-            $recurrence->updateDatetime = new DateTime();
+            $recurrence->updateDatetime = $now;
 
             $this->fileSourceDetacher->detachDeletedSources(
                 $membership->bandSpace,

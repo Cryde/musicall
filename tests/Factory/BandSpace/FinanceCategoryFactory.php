@@ -16,7 +16,7 @@ final class FinanceCategoryFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'name' => self::faker()->sentence(2),
             'position' => 0,
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

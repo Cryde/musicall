@@ -60,8 +60,8 @@ readonly class FinanceRecurrenceCreateProcessor implements ProcessorInterface
         $recurrence->amount = $data->amount;
         $recurrence->scope = FinanceEntryScope::from($data->scope);
         $recurrence->interval = RecurrenceInterval::from($data->interval);
-        $recurrence->startDate = new \DateTime($data->startDate);
-        $recurrence->endDate = new \DateTime($data->endDate);
+        $recurrence->startDate = new \DateTimeImmutable($data->startDate);
+        $recurrence->endDate = new \DateTimeImmutable($data->endDate);
 
         $this->entityManager->persist($recurrence);
 

@@ -22,10 +22,10 @@ final class FinanceRecurrenceFactory extends PersistentObjectFactory
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => self::faker()->numberBetween(1000, 50000),
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-12-31'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-12-31'),
             'isActive' => true,
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

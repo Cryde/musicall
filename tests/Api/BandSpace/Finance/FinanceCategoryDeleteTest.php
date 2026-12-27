@@ -86,7 +86,7 @@ class FinanceCategoryDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 12000,
-            'date' => new \DateTime('2026-03-01'),
+            'date' => new \DateTimeImmutable('2026-03-01'),
         ])->create();
         $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
         $attachment = BandSpaceFileAttachmentFactory::createOne([
@@ -137,7 +137,7 @@ class FinanceCategoryDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $membership,
             'amount' => 12000,
-            'date' => new \DateTime('2026-03-01'),
+            'date' => new \DateTimeImmutable('2026-03-01'),
         ])->create();
         $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
         BandSpaceFileAttachmentFactory::createOne([
@@ -259,7 +259,7 @@ class FinanceCategoryDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 42000,
-            'date' => new \DateTime('2026-03-01'),
+            'date' => new \DateTimeImmutable('2026-03-01'),
         ])->create();
         $categoryId = (string) $category->id;
         $paidEntryId = (string) $paidEntry->id;
@@ -304,7 +304,7 @@ class FinanceCategoryDeleteTest extends ApiTestCase
                 'status' => FinanceEntryStatus::Paid,
                 'scope' => FinanceEntryScope::Band,
                 'amount' => 42000,
-                'date' => new \DateTime('2026-03-0' . ($index + 1)),
+                'date' => new \DateTimeImmutable('2026-03-0' . ($index + 1)),
             ])->create();
         }
 

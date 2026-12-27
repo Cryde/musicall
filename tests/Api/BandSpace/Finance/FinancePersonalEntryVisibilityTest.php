@@ -355,8 +355,8 @@ class FinancePersonalEntryVisibilityTest extends ApiTestCase
             'scope' => $scope,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 8000,
-            'startDate' => new \DateTime('2026-01-01'),
-            'endDate' => new \DateTime('2026-12-01'),
+            'startDate' => new \DateTimeImmutable('2026-01-01'),
+            'endDate' => new \DateTimeImmutable('2026-12-01'),
             'isActive' => true,
         ])->create();
     }
@@ -389,7 +389,7 @@ class FinancePersonalEntryVisibilityTest extends ApiTestCase
             'scope' => $member instanceof BandSpaceMembership ? FinanceEntryScope::Personal : FinanceEntryScope::Band,
             'member' => $member,
             'amount' => $amount,
-            'date' => new \DateTime($date),
+            'date' => new \DateTimeImmutable($date),
             'recurrence' => $recurrence,
         ])->create();
     }

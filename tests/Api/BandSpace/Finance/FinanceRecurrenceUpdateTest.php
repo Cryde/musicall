@@ -542,7 +542,7 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $category = $this->createCategory($bandSpace);
-        $recurrence = $this->createRecurrence($category, new \DateTime('2024-01-01'), new \DateTime('2024-12-31'));
+        $recurrence = $this->createRecurrence($category, new \DateTimeImmutable('2024-01-01'), new \DateTimeImmutable('2024-12-31'));
 
         $this->patchRecurrence($user, $bandSpace, (string) $recurrence->id, ['end_date' => '2028-01-01']);
 
@@ -572,7 +572,7 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $category = $this->createCategory($bandSpace);
-        $recurrence = $this->createRecurrence($category, new \DateTime('2024-01-01'), new \DateTime('2024-12-31'));
+        $recurrence = $this->createRecurrence($category, new \DateTimeImmutable('2024-01-01'), new \DateTimeImmutable('2024-12-31'));
 
         $this->patchRecurrence($user, $bandSpace, (string) $recurrence->id, ['end_date' => '2023-06-01']);
 
@@ -992,16 +992,9 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
      * The first of a month relative to today, so an occurrence never lands on the boundary between
      * "already due" and "still to come".
      */
-    private static function monthStart(int $monthOffset): \DateTime
+    private static function monthStart(int $monthOffset): \DateTimeImmutable
     {
-        $date = new \DateTime('first day of this month');
-        $date->setTime(0, 0);
-
-        if ($monthOffset !== 0) {
-            $date->modify(sprintf('%+d months', $monthOffset));
-        }
-
-        return $date;
+        return new \DateTimeImmutable('first day of this month midnight')->modify(sprintf('%+d months', $monthOffset));
     }
 
     /**
@@ -1072,14 +1065,14 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
     }
 
     private function createRecurrence(
         FinanceCategory $category,
-        \DateTime $startDate,
-        \DateTime $endDate,
+        \DateTimeImmutable $startDate,
+        \DateTimeImmutable $endDate,
         FinanceEntryScope $scope = FinanceEntryScope::Band,
     ): FinanceRecurrence {
         return FinanceRecurrenceFactory::new([
@@ -1092,7 +1085,7 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
             'startDate' => $startDate,
             'endDate' => $endDate,
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
     }
 
@@ -1100,7 +1093,7 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
     private function createEntry(
         FinanceCategory $category,
         FinanceRecurrence $recurrence,
-        \DateTime $date,
+        \DateTimeImmutable $date,
         FinanceEntryStatus $status,
         ?BandSpaceMembership $member = null,
     ): FinanceEntry {
@@ -1114,7 +1107,7 @@ class FinanceRecurrenceUpdateTest extends ApiTestCase
             'amount' => 30000,
             'date' => $date,
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
     }
 

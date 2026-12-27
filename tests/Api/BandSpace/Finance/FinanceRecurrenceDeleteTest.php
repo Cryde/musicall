@@ -42,7 +42,7 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrence = FinanceRecurrenceFactory::new([
@@ -52,10 +52,10 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 50000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         // Create planned entries linked to the recurrence
@@ -66,9 +66,9 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-01-01'),
+            'date' => new \DateTimeImmutable('2024-01-01'),
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         FinanceEntryFactory::new([
@@ -78,9 +78,9 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Planned,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-02-01'),
+            'date' => new \DateTimeImmutable('2024-02-01'),
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         // Create a paid entry linked to the recurrence (should survive deletion)
@@ -91,9 +91,9 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'status' => FinanceEntryStatus::Paid,
             'scope' => FinanceEntryScope::Band,
             'amount' => 50000,
-            'date' => new \DateTime('2024-03-01'),
+            'date' => new \DateTimeImmutable('2024-03-01'),
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $recurrenceId = (string) $recurrence->id;
         $paidEntryId = (string) $paidEntry->id;
@@ -141,7 +141,7 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrence = FinanceRecurrenceFactory::new([
@@ -151,10 +151,10 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 50000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($otherUser);
@@ -179,7 +179,7 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrence = FinanceRecurrenceFactory::new([
@@ -189,10 +189,10 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Band,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 50000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -227,10 +227,10 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 3000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $forecast = FinanceEntryFactory::new([
@@ -241,9 +241,9 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $ownerMembership,
             'amount' => 3000,
-            'date' => new \DateTime('2024-02-01'),
+            'date' => new \DateTimeImmutable('2024-02-01'),
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrenceId = (string) $recurrence->id;
@@ -298,10 +298,10 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'interval' => RecurrenceInterval::Monthly,
             'amount' => 3000,
-            'startDate' => new \DateTime('2024-01-01'),
-            'endDate' => new \DateTime('2024-06-30'),
+            'startDate' => new \DateTimeImmutable('2024-01-01'),
+            'endDate' => new \DateTimeImmutable('2024-06-30'),
             'isActive' => true,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $forecast = FinanceEntryFactory::new([
@@ -312,9 +312,9 @@ class FinanceRecurrenceDeleteTest extends ApiTestCase
             'scope' => FinanceEntryScope::Personal,
             'member' => $ownerMembership,
             'amount' => 3000,
-            'date' => new \DateTime('2024-02-01'),
+            'date' => new \DateTimeImmutable('2024-02-01'),
             'recurrence' => $recurrence,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $recurrenceId = (string) $recurrence->id;

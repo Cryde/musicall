@@ -34,13 +34,13 @@ class FinanceCategoryGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Clips',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $category2 = FinanceCategoryFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Concerts',
             'position' => 1,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -98,13 +98,13 @@ class FinanceCategoryGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'name' => 'Studio',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
         $empty = FinanceCategoryFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Transport',
             'position' => 1,
-            'creationDatetime' => new \DateTime('2024-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-02 10:00:00'),
         ])->create();
 
         foreach ([FinanceEntryStatus::Paid, FinanceEntryStatus::Planned, FinanceEntryStatus::Committed] as $index => $status) {
@@ -115,7 +115,7 @@ class FinanceCategoryGetCollectionTest extends ApiTestCase
                 'status' => $status,
                 'scope' => FinanceEntryScope::Band,
                 'amount' => 10000,
-                'date' => new \DateTime('2026-03-0' . ($index + 1)),
+                'date' => new \DateTimeImmutable('2026-03-0' . ($index + 1)),
             ])->create();
         }
 
