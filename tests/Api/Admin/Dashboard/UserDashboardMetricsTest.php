@@ -58,19 +58,19 @@ class UserDashboardMetricsTest extends ApiTestCase
         $admin = UserFactory::new()->asAdminUser()->create();
 
         $user1 = UserFactory::new()->with([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'email' => 'today1@test.com',
             'username' => 'today_user_1',
             'password' => UserFactory::DEFAULT_PASSWORD,
-            'confirmationDatetime' => new \DateTime(),
+            'confirmationDatetime' => new \DateTimeImmutable(),
         ])->create();
 
         $user2 = UserFactory::new()->with([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'email' => 'today2@test.com',
             'username' => 'today_user_2',
             'password' => UserFactory::DEFAULT_PASSWORD,
-            'confirmationDatetime' => new \DateTime(),
+            'confirmationDatetime' => new \DateTimeImmutable(),
         ])->create();
 
         $today = (new \DateTimeImmutable())->format('Y-m-d');
@@ -106,11 +106,11 @@ class UserDashboardMetricsTest extends ApiTestCase
         $admin = UserFactory::new()->asAdminUser()->create();
 
         $messager = UserFactory::new()->with([
-            'creationDatetime' => new \DateTime('-30 days'),
+            'creationDatetime' => new \DateTimeImmutable('-30 days'),
             'email' => 'messager@test.com',
             'username' => 'top_messager',
             'password' => UserFactory::DEFAULT_PASSWORD,
-            'confirmationDatetime' => new \DateTime('-30 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-30 days'),
         ])->create();
 
         $thread = MessageThreadFactory::new()->create();
@@ -161,7 +161,7 @@ class UserDashboardMetricsTest extends ApiTestCase
         $today = (new \DateTimeImmutable())->format('Y-m-d');
 
         UserFactory::new()->with([
-            'creationDatetime' => new \DateTime('2024-01-10 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-10 09:00:00'),
             'email' => 'unconfirmed@test.com',
             'username' => 'unconfirmed_user',
             'password' => UserFactory::DEFAULT_PASSWORD,
@@ -249,15 +249,15 @@ class UserDashboardMetricsTest extends ApiTestCase
         $today = (new \DateTimeImmutable())->format('Y-m-d');
         $musiciens = ['registrationUtmCampaign' => 'pmax-musiciens', 'registrationUtmSource' => 'google', 'registrationUtmMedium' => 'cpc'];
 
-        $this->createUserRegisteredOn(new \DateTime(), $musiciens);
-        $this->createUserRegisteredOn(new \DateTime(), [...$musiciens, 'registrationReferrerHost' => 'www.google.com']);
-        $this->createUserRegisteredOn(new \DateTime(), ['registrationUtmCampaign' => 'pmax-band-space', 'registrationUtmSource' => 'google', 'registrationUtmMedium' => 'cpc']);
-        $this->createUserRegisteredOn(new \DateTime(), ['registrationUtmSource' => 'newsletter', 'registrationUtmMedium' => 'email']);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), $musiciens);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), [...$musiciens, 'registrationReferrerHost' => 'www.google.com']);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), ['registrationUtmCampaign' => 'pmax-band-space', 'registrationUtmSource' => 'google', 'registrationUtmMedium' => 'cpc']);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), ['registrationUtmSource' => 'newsletter', 'registrationUtmMedium' => 'email']);
         // Neither a campaign nor any utm_*: not in the table
-        $this->createUserRegisteredOn(new \DateTime(), ['registrationReferrerHost' => 'www.facebook.com']);
-        $this->createUserRegisteredOn(new \DateTime(), []);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), ['registrationReferrerHost' => 'www.facebook.com']);
+        $this->createUserRegisteredOn(new \DateTimeImmutable(), []);
         // Outside the range
-        $this->createUserRegisteredOn(new \DateTime('-10 days'), $musiciens);
+        $this->createUserRegisteredOn(new \DateTimeImmutable('-10 days'), $musiciens);
 
         $this->client->loginUser($admin);
         $this->client->request('GET', '/api/admin/dashboard/users?from=' . $today . '&to=' . $today);
@@ -328,7 +328,7 @@ class UserDashboardMetricsTest extends ApiTestCase
     }
 
     /** @param array<string, ?string> $campaign */
-    private function createUserRegisteredOn(\DateTime $creationDatetime, array $campaign): void
+    private function createUserRegisteredOn(\DateTimeImmutable $creationDatetime, array $campaign): void
     {
         UserFactory::new()->create(['creationDatetime' => $creationDatetime, 'confirmationDatetime' => $creationDatetime, ...$campaign]);
     }

@@ -20,6 +20,7 @@ use App\Service\Procedure\BandSpace\AcceptPendingInvitationsProcedure;
 use App\Service\User\RegistrationCampaign;
 use App\Service\User\RegistrationOriginRecorder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use function Symfony\Component\String\u;
@@ -37,6 +38,7 @@ readonly class OAuthUserService
         private AcceptPendingInvitationsProcedure $acceptPendingInvitationsProcedure,
         private BandSpaceChangeSignal             $bandSpaceChangeSignal,
         private RegistrationOriginRecorder        $registrationOriginRecorder,
+        private ClockInterface                    $clock,
     ) {
     }
 
@@ -57,7 +59,7 @@ readonly class OAuthUserService
         if ($socialAccount instanceof \App\Entity\SocialAccount) {
             // User already linked this social account - this is a login
             $user = $socialAccount->user;
-            $user->lastLoginDatetime = new \DateTime();
+            $user->lastLoginDatetime = $this->clock->now();
             $this->entityManager->flush();
 
             return new OAuthResult($user, false);
@@ -116,8 +118,9 @@ readonly class OAuthUserService
         $user->email = $email;
         $user->username = $finalUsername;
         $user->password = null; // Social-only user, no password
-        $user->confirmationDatetime = new \DateTime(); // Auto-confirmed
-        $user->lastLoginDatetime = new \DateTime(); // First login
+        $now = $this->clock->now();
+        $user->confirmationDatetime = $now; // Auto-confirmed
+        $user->lastLoginDatetime = $now; // First login
         $this->registrationOriginRecorder->record($user, $method, $pageLocale ?? $this->requestLocale($user), $platformWithoutHeader, $campaign);
 
         $profile = new UserProfile();

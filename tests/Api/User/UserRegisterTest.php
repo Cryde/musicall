@@ -38,6 +38,7 @@ class UserRegisterTest extends ApiTestCase
 
     public function test_register(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $userRepository = static::getContainer()->get(UserRepository::class);
         $verificationCodeRepository = static::getContainer()->get(EmailVerificationCodeRepository::class);
 
@@ -62,7 +63,7 @@ class UserRegisterTest extends ApiTestCase
         $verificationCode = $verificationCodeRepository->findLatestUnusedForUser($results[0]);
         $this->assertNotNull($verificationCode);
         $this->assertSame(0, $verificationCode->attempts);
-        $this->assertFalse($verificationCode->isExpired());
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:15:00'), $verificationCode->expirationDatetime);
         $this->assertFalse($verificationCode->isUsed());
 
         // OTP email was sent

@@ -13,6 +13,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\ORM\NonUniqueResultException;
+use Psr\Clock\ClockInterface;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 
 /**
@@ -30,6 +31,7 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
         ManagerRegistry $registry,
         private readonly UserVisibilityCondition $visibility,
         private readonly UserBlockCondition $blocks,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct($registry, User::class);
     }
@@ -56,16 +58,13 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
             ->getResult();
     }
 
-    public function findByTokenAndLimitDatetime(
-        string $token,
-        \DateTime $limitDatetime = new \DateTime(User::PASSWORD_RESET_LIFETIME_MINUTES . ' minutes ago')
-    ): ?User
+    public function findByValidResetToken(string $token): ?User
     {
         return $this->createQueryBuilder('user')
             ->where('user.token = :token')
             ->andWhere('user.resetRequestDatetime > :limit_datetime')
             ->setParameter('token', $token)
-            ->setParameter('limit_datetime', $limitDatetime)
+            ->setParameter('limit_datetime', $this->clock->now()->modify(User::PASSWORD_RESET_LIFETIME_MINUTES . ' minutes ago'))
             ->getQuery()
             ->getOneOrNullResult();
     }
@@ -260,8 +259,9 @@ class UserRepository extends ServiceEntityRepository implements UserLoaderInterf
      */
     public function calculateRetentionRate(int $daysAgo): ?float
     {
-        $registrationStart = new \DateTimeImmutable("-{$daysAgo} days midnight");
-        $registrationEnd = new \DateTimeImmutable("-" . ($daysAgo - 1) . " days midnight");
+        $now = $this->clock->now();
+        $registrationStart = $now->modify("-{$daysAgo} days midnight");
+        $registrationEnd = $now->modify("-" . ($daysAgo - 1) . " days midnight");
 
         // Count users registered on that day
         $totalRegistered = (int) $this->createQueryBuilder('user')

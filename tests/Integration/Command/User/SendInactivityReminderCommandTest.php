@@ -15,9 +15,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -25,6 +27,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class SendInactivityReminderCommandTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     private CommandTester $commandTester;
     private InactivityReminderEmail&Stub $reminderEmail;
 
@@ -62,6 +66,29 @@ class SendInactivityReminderCommandTest extends KernelTestCase
         $output = $this->commandTester->getDisplay();
         $this->assertStringContainsString('Found 1 inactive users', $output);
         $this->assertStringContainsString('[DRY-RUN] Would send to:', $output);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function lastVisitsAround60DaysAgo(): iterable
+    {
+        yield 'a second less than 60 days' => ['2026-04-16 10:00:01', 0];
+        yield 'exactly 60 days' => ['2026-04-16 10:00:00', 0];
+        yield 'a second more' => ['2026-04-16 09:59:59', 1];
+    }
+
+    #[DataProvider('lastVisitsAround60DaysAgo')]
+    public function test_a_member_is_inactive_after_more_than_60_days(string $lastSeen, int $found): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        UserFactory::new()->create([
+            'confirmationDatetime' => new DateTimeImmutable('2026-01-01 10:00:00'),
+            'lastActivityDatetime' => new DateTimeImmutable($lastSeen),
+        ]);
+
+        $this->commandTester->execute(['--dry-run' => true]);
+
+        $this->commandTester->assertCommandIsSuccessful();
+        $this->assertStringContainsString(sprintf('Found %d inactive users', $found), $this->commandTester->getDisplay());
     }
 
     public function test_command_respects_since_days_option(): void
@@ -142,7 +169,7 @@ class SendInactivityReminderCommandTest extends KernelTestCase
         // Create unconfirmed user (inactive)
         UserFactory::new()->create([
             'confirmationDatetime' => null,
-            'lastLoginDatetime' => new \DateTime('-90 days'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-90 days'),
         ]);
 
         $this->commandTester->execute(['--dry-run' => true]);
@@ -155,7 +182,7 @@ class SendInactivityReminderCommandTest extends KernelTestCase
     {
         // Create user who never logged in
         UserFactory::new()->create([
-            'confirmationDatetime' => new \DateTime('-90 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-90 days'),
             'lastLoginDatetime' => null,
         ]);
 
@@ -169,8 +196,8 @@ class SendInactivityReminderCommandTest extends KernelTestCase
     public function test_command_skips_a_member_active_long_after_their_last_login(): void
     {
         UserFactory::new()->create([
-            'confirmationDatetime' => new \DateTime('-1 year'),
-            'lastLoginDatetime' => new \DateTime('-200 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-1 year'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-200 days'),
             'lastActivityDatetime' => new DateTimeImmutable('-2 days'),
         ]);
 
@@ -184,8 +211,8 @@ class SendInactivityReminderCommandTest extends KernelTestCase
     {
         $lastSeen = new DateTimeImmutable('-90 days');
         $user = UserFactory::new()->create([
-            'confirmationDatetime' => new \DateTime('-1 year'),
-            'lastLoginDatetime' => new \DateTime('-200 days'),
+            'confirmationDatetime' => new \DateTimeImmutable('-1 year'),
+            'lastLoginDatetime' => new \DateTimeImmutable('-200 days'),
             'lastActivityDatetime' => $lastSeen,
         ]);
 
@@ -251,8 +278,8 @@ class SendInactivityReminderCommandTest extends KernelTestCase
     private function createInactiveUser(int $daysAgo): \App\Entity\User
     {
         return UserFactory::new()->create([
-            'confirmationDatetime' => new \DateTime('-1 year'),
-            'lastLoginDatetime' => new \DateTime(sprintf('-%d days', $daysAgo)),
+            'confirmationDatetime' => new \DateTimeImmutable('-1 year'),
+            'lastLoginDatetime' => new \DateTimeImmutable(sprintf('-%d days', $daysAgo)),
         ]);
     }
 }

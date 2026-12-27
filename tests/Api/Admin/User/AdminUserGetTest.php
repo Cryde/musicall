@@ -51,9 +51,9 @@ class AdminUserGetTest extends ApiTestCase
             'username' => 'jean_michel',
             'email' => 'jm@email.com',
             'roles' => ['ROLE_TESTER'],
-            'creationDatetime' => new \DateTime('2026-01-15 09:00:00'),
-            'lastLoginDatetime' => new \DateTime('2026-09-01 08:00:00'),
-            'confirmationDatetime' => new \DateTime('2026-01-15 09:30:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-15 09:00:00'),
+            'lastLoginDatetime' => new \DateTimeImmutable('2026-09-01 08:00:00'),
+            'confirmationDatetime' => new \DateTimeImmutable('2026-01-15 09:30:00'),
         ]);
         PublicationFactory::new()->create(['author' => $target, 'slug' => 'une-publication']);
         PublicationFactory::new()->create(['author' => $target, 'slug' => 'une-autre-publication']);
@@ -99,8 +99,8 @@ class AdminUserGetTest extends ApiTestCase
             'username' => 'compte_ferme',
             'email' => 'ferme@email.com',
             'roles' => [],
-            'creationDatetime' => new \DateTime('2026-01-15 09:00:00'),
-            'lastLoginDatetime' => new \DateTime('2026-02-01 08:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-15 09:00:00'),
+            'lastLoginDatetime' => new \DateTimeImmutable('2026-02-01 08:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00'),
         ]);
 

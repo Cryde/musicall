@@ -25,7 +25,7 @@ final class FeedbackFactory extends PersistentObjectFactory
             'status' => FeedbackStatus::New,
             // Pinned rather than faked: the admin list orders on it, and faker ties have flipped
             // sort order in CI before.
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ];
     }
 

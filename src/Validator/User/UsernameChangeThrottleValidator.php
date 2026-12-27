@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Validator\User;
 
 use App\Entity\User;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -17,6 +18,7 @@ class UsernameChangeThrottleValidator extends ConstraintValidator
 
     public function __construct(
         private readonly Security $security,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -38,7 +40,7 @@ class UsernameChangeThrottleValidator extends ConstraintValidator
         }
 
         $cooldownEnd = $lastChangeDate->modify('+' . self::COOLDOWN_DAYS . ' days');
-        $now = new \DateTimeImmutable();
+        $now = $this->clock->now();
 
         if ($now < $cooldownEnd) {
             $this->context->buildViolation($constraint->message)

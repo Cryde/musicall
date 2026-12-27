@@ -13,7 +13,7 @@ final class ViewCacheFactory extends PersistentObjectFactory
     {
         return [
             'count' => self::faker()->randomNumber(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

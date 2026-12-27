@@ -12,6 +12,8 @@ use App\Tests\Factory\User\UserFactory;
 use App\Tests\JwtPayload;
 use App\Tests\SessionCookies;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -20,11 +22,13 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class UserChangeUsernameTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array SERVER_PARAMS = ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'];
 
     public function test_change_username(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $oldUsername = $user->username;
 
@@ -38,7 +42,7 @@ class UserChangeUsernameTest extends ApiTestCase
         $updatedUser = static::getContainer()->get(UserRepository::class)->find($user->id);
         $this->assertSame('new_username', $updatedUser->username);
         $this->assertNotSame($oldUsername, $updatedUser->username);
-        $this->assertNotNull($updatedUser->usernameChangedDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $updatedUser->usernameChangedDatetime);
     }
 
     /**
@@ -227,10 +231,11 @@ class UserChangeUsernameTest extends ApiTestCase
         ]);
     }
 
-    public function test_change_username_throttled(): void
+    public function test_change_username_throttled_until_the_last_second_of_the_30_days(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create([
-            'usernameChangedDatetime' => new \DateTimeImmutable('-10 days'),
+            'usernameChangedDatetime' => new \DateTimeImmutable('2026-05-16 10:00:01'),
         ]);
 
         $this->client->loginUser($user);
@@ -256,10 +261,19 @@ class UserChangeUsernameTest extends ApiTestCase
         ]);
     }
 
-    public function test_change_username_after_cooldown(): void
+    /** @return iterable<string, array{string}> */
+    public static function changesPastTheirCooldown(): iterable
     {
+        yield 'exactly 30 days' => ['2026-05-16 10:00:00'];
+        yield 'a second more' => ['2026-05-16 09:59:59'];
+    }
+
+    #[DataProvider('changesPastTheirCooldown')]
+    public function test_change_username_after_cooldown(string $lastChange): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create([
-            'usernameChangedDatetime' => new \DateTimeImmutable('-31 days'),
+            'usernameChangedDatetime' => new \DateTimeImmutable($lastChange),
         ]);
 
         $this->client->loginUser($user);

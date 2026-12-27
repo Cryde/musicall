@@ -5,12 +5,15 @@ namespace App\EventListener;
 use App\Entity\User;
 use Gesdinet\JWTRefreshTokenBundle\Security\Http\Authenticator\Token\PostRefreshTokenAuthenticationToken;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 readonly class AuthenticationSuccessListener
 {
-    public function __construct(private TokenStorageInterface $tokenStorage)
-    {
+    public function __construct(
+        private TokenStorageInterface $tokenStorage,
+        private ClockInterface $clock,
+    ) {
     }
 
     public function onAuthenticationSuccessResponse(AuthenticationSuccessEvent $event): void
@@ -27,6 +30,6 @@ readonly class AuthenticationSuccessListener
             return;
         }
 
-        $user->lastLoginDatetime = new \DateTime();
+        $user->lastLoginDatetime = $this->clock->now();
     }
 }

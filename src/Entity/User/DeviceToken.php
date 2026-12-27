@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * One device's FCM registration token. The token is unique across users: a phone signed into a new
@@ -47,7 +48,7 @@ class DeviceToken
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
         $this->lastSeenDatetime = $this->creationDatetime;
     }
 }

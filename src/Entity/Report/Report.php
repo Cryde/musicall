@@ -11,6 +11,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * A user flagging content or another user to the moderators (#1116). The target is named by type and
@@ -75,7 +76,7 @@ class Report
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function isPending(): bool

@@ -9,7 +9,7 @@ use App\Repository\UserRepository;
 use App\Service\Mail\User\InactivityReminderEmail;
 use App\Service\User\UserEmailLogService;
 use App\Service\User\UserNotificationPreferenceChecker;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -29,6 +29,7 @@ class SendInactivityReminderCommand extends Command
         private readonly UserEmailLogService $userEmailLogService,
         private readonly UserNotificationPreferenceChecker $notificationPreferenceChecker,
         private readonly LoggerInterface $logger,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct();
     }
@@ -53,7 +54,7 @@ class SendInactivityReminderCommand extends Command
             return Command::FAILURE;
         }
 
-        $cutoffDate = new DateTimeImmutable(sprintf('-%d days', $sinceDays));
+        $cutoffDate = $this->clock->now()->modify(sprintf('-%d days', $sinceDays));
         $output->writeln(sprintf(
             '<info>Finding users inactive since %s (%d days ago)...</info>',
             $cutoffDate->format('Y-m-d'),

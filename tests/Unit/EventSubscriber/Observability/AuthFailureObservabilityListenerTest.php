@@ -23,6 +23,7 @@ use Lexik\Bundle\JWTAuthenticationBundle\Exception\MissingTokenException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -94,8 +95,10 @@ class AuthFailureObservabilityListenerTest extends TestCase
         $request = Request::create('/api/token/refresh', 'POST');
         $request->cookies->set('refresh_token', 'a-spent-token');
 
-        $registry = new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class));
+        $clock = new MockClock('2026-06-15 10:00:00');
+        $registry = new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class), $clock);
         $registry->remember(substr(hash('sha256', 'a-spent-token'), 0, 16), 'the-replacement', 'a-user-id', 'req-1');
+        $clock->sleep(1.5);
 
         $this->listenerFor($request, $registry)
             ->onRefreshFailure(new RefreshAuthenticationFailureEvent(new TokenNotFoundException(), new Response()));
@@ -103,7 +106,7 @@ class AuthFailureObservabilityListenerTest extends TestCase
         $context = $this->records[0][1];
         $this->assertSame('auth.refresh.failure', $this->records[0][0]);
         $this->assertTrue($context['previously_consumed']);
-        $this->assertIsInt($context['consumed_ago_ms']);
+        $this->assertSame(1500, $context['consumed_ago_ms']);
         $this->assertSame('req-1', $context['consumed_request_id']);
     }
 
@@ -178,7 +181,7 @@ class AuthFailureObservabilityListenerTest extends TestCase
             new AuthLogger($logger, $builder, $enabled),
             $builder,
             new AuthFailureReason(),
-            $registry ?? new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class)),
+            $registry ?? new ConsumedRefreshTokenRegistry($this->pool, $this->createStub(LoggerInterface::class), new MockClock('2026-06-15 10:00:00')),
             $stack,
             'refresh_token',
         );

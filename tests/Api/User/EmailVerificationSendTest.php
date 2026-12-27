@@ -10,6 +10,9 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\EmailVerificationCodeFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -20,6 +23,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class EmailVerificationSendTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_send_code(): void
     {
@@ -47,16 +51,17 @@ class EmailVerificationSendTest extends ApiTestCase
 
     public function test_send_code_invalidates_previous_codes(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create([
             'confirmationDatetime' => null,
             'email' => 'user@email.com',
         ]);
 
-        // create an old code (cooldown expired)
-        EmailVerificationCodeFactory::createOne([
+        // create an old code, a second past the one minute cooldown
+        $oldCode = EmailVerificationCodeFactory::createOne([
             'user' => $user,
             'hashedCode' => 'old_hash',
-            'creationDatetime' => new DateTimeImmutable('-5 minutes'),
+            'creationDatetime' => new DateTimeImmutable('2026-06-15 09:58:59'),
         ]);
 
         $this->client->jsonRequest('POST', '/api/email/verify/send', [
@@ -73,10 +78,24 @@ class EmailVerificationSendTest extends ApiTestCase
         $unusedCode = $verificationCodeRepository->findLatestUnusedForUser($user);
         $this->assertNotNull($unusedCode);
         $this->assertSame(0, $unusedCode->attempts);
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:00:00'), $unusedCode->creationDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:15:00'), $unusedCode->expirationDatetime);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:00:00'), $verificationCodeRepository->find($oldCode->id)?->usedDatetime);
     }
 
-    public function test_send_code_cooldown_not_expired(): void
+    /** @return iterable<string, array{string}> */
+    public static function codesStillInTheirCooldown(): iterable
     {
+        yield 'a second before its end' => ['2026-06-15 09:59:01'];
+        yield 'at the second it ends' => ['2026-06-15 09:59:00'];
+    }
+
+    #[DataProvider('codesStillInTheirCooldown')]
+    public function test_send_code_cooldown_not_expired(string $codeCreation): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create([
             'confirmationDatetime' => null,
             'email' => 'user@email.com',
@@ -86,7 +105,7 @@ class EmailVerificationSendTest extends ApiTestCase
         EmailVerificationCodeFactory::createOne([
             'user' => $user,
             'hashedCode' => 'recent_hash',
-            'creationDatetime' => new DateTimeImmutable('-30 seconds'),
+            'creationDatetime' => new DateTimeImmutable($codeCreation),
         ]);
 
         $this->client->jsonRequest('POST', '/api/email/verify/send', [

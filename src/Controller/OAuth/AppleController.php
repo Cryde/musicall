@@ -17,6 +17,7 @@ use App\Service\OAuth\OAuthUserService;
 use App\Service\OAuth\OAuthWebSignIn;
 use App\Service\User\RegistrationCampaign;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -56,6 +57,7 @@ final class AppleController extends AbstractController
         private readonly CacheItemPoolInterface $cache,
         private readonly RequestLocaleResolver $requestLocaleResolver,
         private readonly AppleUserDataMapper $userDataMapper,
+        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -88,7 +90,7 @@ final class AppleController extends AbstractController
         $response->headers->setCookie(
             Cookie::create(self::ATTEMPT_COOKIE)
                 ->withValue($attempt->toCookie())
-                ->withExpires(time() + self::ATTEMPT_LIFETIME)
+                ->withExpires($this->clock->now()->getTimestamp() + self::ATTEMPT_LIFETIME)
                 ->withPath(self::ATTEMPT_COOKIE_PATH)
                 ->withSecure(true)
                 ->withHttpOnly(true)

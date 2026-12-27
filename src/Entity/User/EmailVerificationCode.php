@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: EmailVerificationCodeRepository::class)]
 #[ORM\Table(name: 'email_verification_code')]
@@ -42,12 +43,12 @@ class EmailVerificationCode
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
-    public function isExpired(): bool
+    public function isExpired(DateTimeImmutable $now): bool
     {
-        return $this->expirationDatetime < new DateTimeImmutable();
+        return $this->expirationDatetime < $now;
     }
 
     public function isUsed(): bool

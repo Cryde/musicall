@@ -45,7 +45,7 @@ class AdminFeedbackListTest extends ApiTestCase
 
         // The newer one is created first, so the order can only come from the datetime: new ids sort by creation.
         $newer = FeedbackFactory::new()->create([
-            'creationDatetime' => new \DateTime('2026-09-02 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-02 09:00:00'),
             'type' => FeedbackType::Suggestion,
             'module' => FeedbackModule::Forum,
             'message' => 'Le plus récent des deux retours.',
@@ -54,7 +54,7 @@ class AdminFeedbackListTest extends ApiTestCase
             'user' => $author,
         ]);
         $older = FeedbackFactory::new()->create([
-            'creationDatetime' => new \DateTime('2026-09-01 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 09:00:00'),
             'message' => 'Le plus ancien des deux retours.',
         ]);
 
@@ -117,7 +117,7 @@ class AdminFeedbackListTest extends ApiTestCase
 
         FeedbackFactory::new()->create(['message' => 'Un retour encore à trier.']);
         $triaged = FeedbackFactory::new()->asTriaged()->create([
-            'creationDatetime' => new \DateTime('2026-09-03 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-03 09:00:00'),
             'message' => 'Un retour déjà traité.',
         ]);
 
@@ -193,11 +193,11 @@ class AdminFeedbackListTest extends ApiTestCase
         $admin = UserFactory::new()->asAdminUser()->create();
 
         $untriaged = FeedbackFactory::new()->create([
-            'creationDatetime' => new \DateTime('2026-09-02 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-02 09:00:00'),
             'message' => 'Un retour encore à trier.',
         ]);
         $inProgress = FeedbackFactory::new()->create([
-            'creationDatetime' => new \DateTime('2026-09-01 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 09:00:00'),
             'status' => FeedbackStatus::InProgress,
             'message' => 'Un retour en cours.',
         ]);

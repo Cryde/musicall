@@ -18,7 +18,7 @@ final class VoteFactory extends PersistentObjectFactory
             'voteCache' => VoteCacheFactory::new(),
             'identifier' => self::faker()->sha256(),
             'value' => self::faker()->randomElement([1, -1]),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

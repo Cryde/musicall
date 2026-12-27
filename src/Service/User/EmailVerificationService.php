@@ -10,6 +10,7 @@ use App\Exception\User\EmailVerificationException;
 use App\Repository\User\EmailVerificationCodeRepository;
 use App\Service\Mail\User\EmailVerificationCodeEmail;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 
 readonly class EmailVerificationService
@@ -21,6 +22,7 @@ readonly class EmailVerificationService
         private UserEmailLogService             $userEmailLogService,
         private EmailVerificationCodeGenerator   $codeGenerator,
         private PasswordHasherFactoryInterface   $passwordHasherFactory,
+        private ClockInterface                  $clock,
     ) {
     }
 
@@ -43,7 +45,8 @@ readonly class EmailVerificationService
             throw new EmailVerificationException('no_code_found');
         }
 
-        if ($verificationCode->isExpired()) {
+        $now = $this->clock->now();
+        if ($verificationCode->isExpired($now)) {
             throw new EmailVerificationException('code_expired');
         }
 
@@ -63,8 +66,8 @@ readonly class EmailVerificationService
             throw new EmailVerificationException('invalid_code');
         }
 
-        $verificationCode->usedDatetime = new \DateTimeImmutable();
-        $user->confirmationDatetime = new \DateTime();
+        $verificationCode->usedDatetime = $now;
+        $user->confirmationDatetime = $now;
         $user->token = null;
         $this->entityManager->flush();
     }

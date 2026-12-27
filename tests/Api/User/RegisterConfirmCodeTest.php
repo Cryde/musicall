@@ -22,6 +22,8 @@ use App\Tests\Factory\User\EmailVerificationCodeFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mercure\Update;
@@ -34,6 +36,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class RegisterConfirmCodeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private function hashCode(string $plainCode): string
     {
@@ -45,6 +48,7 @@ class RegisterConfirmCodeTest extends ApiTestCase
 
     public function test_verify_code_success(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create([
             'confirmationDatetime' => null,
             'email' => 'user@email.com',
@@ -53,6 +57,7 @@ class RegisterConfirmCodeTest extends ApiTestCase
         EmailVerificationCodeFactory::createOne([
             'user' => $user,
             'hashedCode' => $this->hashCode('123456'),
+            'expirationDatetime' => new DateTimeImmutable('2026-06-15 10:10:00'),
         ]);
 
         $this->client->jsonRequest('POST', '/api/email/verify/check', [
@@ -63,12 +68,12 @@ class RegisterConfirmCodeTest extends ApiTestCase
 
         // user is now confirmed
         $userRefreshed = static::getContainer()->get(UserRepository::class)->find($user->id);
-        $this->assertNotNull($userRefreshed->confirmationDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:00:00'), $userRefreshed->confirmationDatetime);
 
         // verification code is marked as used
         $verificationCodeRepository = static::getContainer()->get(EmailVerificationCodeRepository::class);
         $verificationCode = $verificationCodeRepository->findOneBy(['user' => $user]);
-        $this->assertNotNull($verificationCode->usedDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-06-15 10:00:00'), $verificationCode->usedDatetime);
 
         // welcome email was sent
         $this->assertEmailCount(1);
@@ -152,8 +157,40 @@ class RegisterConfirmCodeTest extends ApiTestCase
         $this->assertEmailCount(0);
     }
 
-    public function test_verify_code_expired(): void
+    /** @return iterable<string, array{string}> */
+    public static function beforeTheCodeExpires(): iterable
     {
+        yield 'a second before' => ['2026-06-15 10:14:59'];
+        yield 'at the second it expires' => ['2026-06-15 10:15:00'];
+    }
+
+    #[DataProvider('beforeTheCodeExpires')]
+    public function test_a_code_works_until_the_second_it_expires(string $now): void
+    {
+        self::mockTime($now);
+        $user = UserFactory::new()->asBaseUser()->create([
+            'confirmationDatetime' => null,
+            'email' => 'user@email.com',
+        ]);
+        EmailVerificationCodeFactory::createOne([
+            'user' => $user,
+            'hashedCode' => $this->hashCode('123456'),
+            'expirationDatetime' => new DateTimeImmutable('2026-06-15 10:15:00'),
+        ]);
+
+        $this->client->jsonRequest('POST', '/api/email/verify/check', [
+            'email' => 'user@email.com',
+            'code' => '123456',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('null', $this->client->getResponse()->getContent());
+        $this->assertEquals(new DateTimeImmutable($now), $user->confirmationDatetime);
+    }
+
+    public function test_a_code_is_refused_a_second_after_it_expired(): void
+    {
+        self::mockTime('2026-06-15 10:15:01');
         $user = UserFactory::new()->asBaseUser()->create([
             'confirmationDatetime' => null,
             'email' => 'user@email.com',
@@ -162,7 +199,7 @@ class RegisterConfirmCodeTest extends ApiTestCase
         EmailVerificationCodeFactory::createOne([
             'user' => $user,
             'hashedCode' => $this->hashCode('123456'),
-            'expirationDatetime' => new DateTimeImmutable('-1 minute'),
+            'expirationDatetime' => new DateTimeImmutable('2026-06-15 10:15:00'),
         ]);
 
         $this->client->jsonRequest('POST', '/api/email/verify/check', [

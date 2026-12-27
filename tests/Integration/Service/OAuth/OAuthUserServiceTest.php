@@ -19,6 +19,7 @@ use App\Tests\Factory\User\SocialAccountFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -27,6 +28,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class OAuthUserServiceTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     protected function setUp(): void
     {
         self::bootKernel();
@@ -35,7 +38,8 @@ class OAuthUserServiceTest extends KernelTestCase
 
     public function test_find_or_create_user_returns_existing_user_when_social_account_exists(): void
     {
-        $existingUser = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTime('2026-08-01 10:00:00')]);
+        self::mockTime('2026-08-02 10:00:00');
+        $existingUser = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')]);
         SocialAccountFactory::new()->create([
             'user' => $existingUser,
             'provider' => SocialAccount::PROVIDER_GOOGLE,
@@ -63,7 +67,7 @@ class OAuthUserServiceTest extends KernelTestCase
         $this->assertSame(1, $this->getSocialAccountRepository()->count());
         // A social sign-in is a login, so it advances the last login a token refresh leaves alone (#1024)
         self::getContainer()->get(EntityManagerInterface::class)->clear();
-        $this->assertGreaterThan(new \DateTime('-1 minute'), $this->getUserRepository()->find($existingUser->id)?->lastLoginDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-08-02 10:00:00'), $this->getUserRepository()->find($existingUser->id)?->lastLoginDatetime);
     }
 
     public function test_find_or_create_user_links_social_account_to_logged_in_user(): void
@@ -155,6 +159,7 @@ class OAuthUserServiceTest extends KernelTestCase
 
     public function test_find_or_create_user_creates_new_user(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $this->mockProfilePictureImporter();
 
         // pretest
@@ -175,7 +180,8 @@ class OAuthUserServiceTest extends KernelTestCase
         $this->assertSame('newuser@example.com', $result->user->email);
         $this->assertSame('newuser', $result->user->username);
         $this->assertNull($result->user->password);
-        $this->assertNotNull($result->user->confirmationDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $result->user->confirmationDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $result->user->lastLoginDatetime);
         $this->assertSame(1, $this->getUserRepository()->count());
         $this->assertSame(1, $this->getSocialAccountRepository()->count());
 

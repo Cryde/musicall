@@ -19,6 +19,7 @@ use App\Service\OAuth\Apple\AppleTokenRevoker;
 use App\Service\Procedure\BandSpace\WithdrawUserFromBandSpacesProcedure;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 readonly class DeleteAccountProcedure
@@ -38,6 +39,7 @@ readonly class DeleteAccountProcedure
         private UserDailyActivityRepository $userDailyActivityRepository,
         private ServiceRepository $serviceRepository,
         private StoredFileRemover $storedFileRemover,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -88,7 +90,7 @@ readonly class DeleteAccountProcedure
         $user->lastPlatform = null;
         $user->lastAppVersion = null;
         $user->usernameChangedDatetime = null;
-        $user->deletionDatetime = new \DateTimeImmutable();
+        $user->deletionDatetime = $this->clock->now();
 
         // Unlink the profile picture
         $user->profilePicture = null;

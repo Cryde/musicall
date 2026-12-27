@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Procedure\Moderation;
 
 use App\Entity\RefreshToken;
+use App\Entity\User;
 use App\Enum\Moderation\ModerationActionType;
 use App\Repository\Moderation\ModerationActionRepository;
 use App\Repository\RefreshTokenRepository;
@@ -14,15 +15,20 @@ use App\Tests\Factory\User\DeviceTokenFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
 class AccountSuspensionProcedureTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     public function test_suspending_ends_sessions_and_push_and_is_recorded(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $moderator = UserFactory::new()->asAdminUser()->create();
         $account = UserFactory::new()->create(['username' => 'spammer', 'email' => 'spammer@test.com']);
         DeviceTokenFactory::new(['user' => $account])->create();
@@ -41,6 +47,8 @@ class AccountSuspensionProcedureTest extends KernelTestCase
         $this->assertSame(ModerationActionType::AccountSuspended, $actions[0]->type);
         $this->assertSame('Spam répété', $actions[0]->reason);
         $this->assertSame($moderator->id, $actions[0]->moderator->id);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $actions[0]->creationDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $entityManager->find(User::class, $account->id)?->suspensionDatetime);
     }
 
     public function test_lifting_restores_the_account_and_is_recorded(): void
@@ -92,6 +100,7 @@ class AccountSuspensionProcedureTest extends KernelTestCase
             self::getContainer()->get(EntityManagerInterface::class),
             new RefreshTokenRepository(self::getContainer()->get(ManagerRegistry::class)),
             self::getContainer()->get(DeviceTokenRepository::class),
+            self::getContainer()->get(ClockInterface::class),
         );
     }
 }

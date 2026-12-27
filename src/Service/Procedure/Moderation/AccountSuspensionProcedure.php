@@ -9,6 +9,7 @@ use App\Enum\Moderation\ModerationActionType;
 use App\Repository\RefreshTokenRepository;
 use App\Repository\User\DeviceTokenRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /** Suspending an account and lifting it, each recorded (#1116). */
@@ -18,6 +19,7 @@ readonly class AccountSuspensionProcedure
         private EntityManagerInterface $entityManager,
         private RefreshTokenRepository $refreshTokenRepository,
         private DeviceTokenRepository $deviceTokenRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -33,7 +35,7 @@ readonly class AccountSuspensionProcedure
     {
         // Nested transactions are fine with Doctrine: inside ReportResolutionProcedure this joins it.
         $this->entityManager->wrapInTransaction(function () use ($account, $reason, $moderator, $report): void {
-            $account->suspensionDatetime = new \DateTimeImmutable();
+            $account->suspensionDatetime = $this->clock->now();
             $account->suspensionReason = $reason;
             // Sessions end now; the JWT already issued is refused by SuspensionChecker. A Mercure
             // subscriber cookie taken before keeps working until it expires, an hour at most: accepted.

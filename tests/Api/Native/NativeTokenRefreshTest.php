@@ -143,7 +143,7 @@ class NativeTokenRefreshTest extends ApiTestCase
      */
     public function test_a_web_refresh_leaves_the_last_login_and_the_user_row_alone(): void
     {
-        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTime('2026-08-01 10:00:00')]);
+        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')]);
         $this->seedRefreshToken('a-refresh-token', $user);
 
         $this->client->getCookieJar()->set(
@@ -160,7 +160,7 @@ class NativeTokenRefreshTest extends ApiTestCase
 
     public function test_a_native_refresh_leaves_the_last_login_and_the_user_row_alone(): void
     {
-        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTime('2026-08-01 10:00:00')]);
+        $user = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')]);
         $this->seedRefreshToken('a-refresh-token', $user);
 
         $this->client->enableProfiler();

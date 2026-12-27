@@ -9,7 +9,7 @@ use App\Repository\UserRepository;
 use App\Service\Mail\User\EmailVerificationReminderEmail;
 use App\Service\User\EmailVerificationCodeGenerator;
 use App\Service\User\UserEmailLogService;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -33,6 +33,7 @@ class SendEmailConfirmationReminderCommand extends Command
         private readonly EmailVerificationCodeGenerator $codeGenerator,
         private readonly string $frontendUrl,
         private readonly LoggerInterface $logger,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct();
     }
@@ -57,7 +58,8 @@ class SendEmailConfirmationReminderCommand extends Command
             return Command::FAILURE;
         }
 
-        $cutoffDate = new DateTimeImmutable(sprintf('-%d days', $sinceDays));
+        $now = $this->clock->now();
+        $cutoffDate = $now->modify(sprintf('-%d days', $sinceDays));
         $output->writeln(sprintf(
             '<info>Finding users who registered before %s (%d days ago) and have not confirmed their email...</info>',
             $cutoffDate->format('Y-m-d'),
@@ -78,7 +80,7 @@ class SendEmailConfirmationReminderCommand extends Command
         $skippedRecentReminderCount = 0;
         $errorCount = 0;
 
-        $minDaysSince = new DateTimeImmutable(sprintf('-%d days', self::MIN_DAYS_BETWEEN_REMINDERS));
+        $minDaysSince = $now->modify(sprintf('-%d days', self::MIN_DAYS_BETWEEN_REMINDERS));
 
         foreach ($usersWithUnconfirmedEmail as $user) {
             if ($limit > 0 && $sentCount >= $limit) {

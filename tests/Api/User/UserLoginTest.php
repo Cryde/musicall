@@ -51,7 +51,8 @@ class UserLoginTest extends ApiTestCase
     /** A real login still advances it, unlike a token refresh (#1024, NativeTokenRefreshTest). */
     public function test_a_login_stamps_the_last_login(): void
     {
-        $user1 = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTime('2026-08-01 10:00:00')]);
+        self::mockTime('2026-08-02 10:00:00');
+        $user1 = UserFactory::new()->asBaseUser()->create(['lastLoginDatetime' => new \DateTimeImmutable('2026-08-01 10:00:00')]);
 
         $this->client->jsonRequest('POST', '/api/login_check', [
             'username' => $user1->username,
@@ -61,7 +62,7 @@ class UserLoginTest extends ApiTestCase
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
-        $this->assertGreaterThan(new \DateTime('-1 minute'), $entityManager->find(User::class, $user1->id)->lastLoginDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-08-02 10:00:00'), $entityManager->find(User::class, $user1->id)->lastLoginDatetime);
     }
 
     public function test_login_unverified_user_with_bad_password_returns_generic_error(): void

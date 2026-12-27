@@ -8,6 +8,8 @@ use App\Entity\User;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -16,10 +18,12 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class UserPasswordChangeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
-    public function test_password_change(): void
+    public function test_password_change_until_the_last_second_of_the_link(): void
     {
-        $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com', 'token' => 'token-abc', 'resetRequestDatetime' => new \DateTime('2 minutes ago')]);
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com', 'token' => 'token-abc', 'resetRequestDatetime' => new \DateTimeImmutable('2026-06-15 09:45:01')]);
 
         $this->assertSame(UserFactory::DEFAULT_PASSWORD, $user->password);
 
@@ -33,9 +37,18 @@ class UserPasswordChangeTest extends ApiTestCase
         $this->assertNull($user->token);
     }
 
-    public function test_password_change_with_too_old_token(): void
+    /** @return iterable<string, array{string}> */
+    public static function resetRequestsTooOld(): iterable
     {
-        $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com', 'token' => 'token-abc', 'resetRequestDatetime' => new \DateTime('17 minutes ago')]);
+        yield 'exactly 15 minutes' => ['2026-06-15 09:45:00'];
+        yield 'a second more' => ['2026-06-15 09:44:59'];
+    }
+
+    #[DataProvider('resetRequestsTooOld')]
+    public function test_password_change_with_too_old_token(string $requestedAt): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $user = UserFactory::new()->asBaseUser()->create(['username' => 'base_user_1', 'email' => 'base_user1@email.com', 'token' => 'token-abc', 'resetRequestDatetime' => new \DateTimeImmutable($requestedAt)]);
 
         $this->assertSame(UserFactory::DEFAULT_PASSWORD, $user->password);
 
@@ -55,7 +68,7 @@ class UserPasswordChangeTest extends ApiTestCase
         ]);
 
         $this->assertSame(UserFactory::DEFAULT_PASSWORD, $user->password);
-        $this->assertNotNull($user->resetRequestDatetime);
+        $this->assertEquals(new \DateTimeImmutable($requestedAt), $user->resetRequestDatetime);
         $this->assertNotNull($user->token);
     }
 

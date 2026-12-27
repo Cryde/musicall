@@ -25,6 +25,7 @@ use App\Tests\JwtPayload;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\BrowserKit\Cookie as BrowserCookie;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mercure\Update;
@@ -37,6 +38,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class AppleOAuthTest extends ApiTestCase
 {
+    use ClockSensitiveTrait;
+
     private const string APPLE_ID = '001234.0123456789abcdef.1234';
     private const string WEB_CLIENT_ID = 'com.musicall.web';
     private const string FRONTEND_URL = 'http://localhost';
@@ -73,6 +76,7 @@ class AppleOAuthTest extends ApiTestCase
     /** Sent with Apple's cross-site POST, and a `__Host-` cookie, which no sibling subdomain can plant. */
     public function test_the_attempt_cookie_survives_apples_cross_site_post(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $this->client->request('GET', '/oauth/apple');
 
         $cookie = $this->attemptCookie();
@@ -82,7 +86,7 @@ class AppleOAuthTest extends ApiTestCase
         $this->assertTrue($cookie->isSecure());
         $this->assertTrue($cookie->isHttpOnly());
         $this->assertSame(Cookie::SAMESITE_NONE, $cookie->getSameSite());
-        $this->assertEqualsWithDelta(time() + 600, $cookie->getExpiresTime(), 5);
+        $this->assertSame(new \DateTimeImmutable('2026-06-15 10:10:00')->getTimestamp(), $cookie->getExpiresTime());
     }
 
     public function test_start_keeps_no_return_url_that_leaves_the_origin_or_outgrows_a_cookie(): void
@@ -214,6 +218,7 @@ class AppleOAuthTest extends ApiTestCase
 
     public function test_a_first_sign_in_creates_an_account_named_after_the_person(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $attempt = AppleSignInAttempt::start('/band-space/abc');
         $this->apple()->accept('an-id-token', $this->claims('x7k2@privaterelay.appleid.com', $attempt->nonce), self::WEB_CLIENT_ID);
         $this->appleTokens()->willExchange('a-code', self::APPLE_ID, 'r.apple-refresh-token');
@@ -230,7 +235,7 @@ class AppleOAuthTest extends ApiTestCase
         $this->assertInstanceOf(User::class, $user);
         $this->assertSame('elodiedupre', $user->username);
         $this->assertSame('Élodie Dupré', $user->profile->displayName);
-        $this->assertNotNull($user->confirmationDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 10:00:00'), $user->confirmationDatetime);
         $this->assertSignedInAs('elodiedupre');
         $this->assertSame(['refresh_token' => 'r.apple-refresh-token', 'refresh_token_client_id' => self::WEB_CLIENT_ID], $this->storedRefreshToken());
         $this->assertSame([['code' => 'a-code', 'client_id' => self::WEB_CLIENT_ID]], $this->appleTokens()->exchanges);

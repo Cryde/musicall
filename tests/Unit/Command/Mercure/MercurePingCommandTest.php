@@ -10,6 +10,7 @@ use App\Mercure\MercureTopic;
 use App\Repository\UserRepository;
 use App\Tests\Double\RecordingHub;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Mercure\HubInterface;
@@ -34,6 +35,7 @@ class MercurePingCommandTest extends TestCase
         // The flag is the isolation, not the token: the hub only checks a subscriber's selectors for
         // private updates, so a public one here would reach every signed-in browser that asked.
         $this->assertTrue($update->isPrivate());
+        $this->assertSame('{"type":"ping","sent_at":"2026-06-15T10:00:00+00:00"}', $update->getData());
         $this->assertStringContainsString('/users/d1be73fc-b0c4-4530-a30a-d41f43e6ebea/notifications', $tester->getDisplay());
     }
 
@@ -52,6 +54,6 @@ class MercurePingCommandTest extends TestCase
         $userRepository = $this->createStub(UserRepository::class);
         $userRepository->method('findOneBy')->willReturn($user);
 
-        return new MercurePingCommand($hub, $userRepository, new MercureTopic());
+        return new MercurePingCommand($hub, $userRepository, new MercureTopic(), new MockClock('2026-06-15 10:00:00'));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\OAuth\Apple;
 
 use Firebase\JWT\JWT;
+use Psr\Clock\ClockInterface;
 
 /**
  * The `client_secret` Apple's token endpoints want: a short-lived JWT signed ES256 with our .p8 key
@@ -19,6 +20,7 @@ readonly class AppleClientSecret
         private string $teamId,
         private string $keyId,
         private string $privateKeyPath,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -32,7 +34,7 @@ readonly class AppleClientSecret
             throw new AppleTokenRequestException('The Apple private key is not readable');
         }
 
-        $issuedAt = time();
+        $issuedAt = $this->clock->now()->getTimestamp();
         try {
             return JWT::encode([
                 'iss' => $this->teamId,
