@@ -25,6 +25,17 @@ describe('isCardOnlyMessage', () => {
     assert.equal(isCardOnlyMessage(message()), true)
   })
 
+  it('is a poll, whose card says the question and what it answers', () => {
+    const poll = { question: 'On en est où ?' }
+
+    assert.equal(
+      isCardOnlyMessage(
+        message({ attachments: [], poll, content: 'On en est où ?', reply_to: { id: '01a1' } })
+      ),
+      true
+    )
+  })
+
   it('is not one with something for the bubble to hold', () => {
     assert.equal(isCardOnlyMessage(message({ content: 'On en est où ?' })), false)
     assert.equal(isCardOnlyMessage(message({ image: { file_id: '01a1' } })), false)

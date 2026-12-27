@@ -5,6 +5,7 @@ namespace App\ApiResource\BandSpace\Chat;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Entity\Message\ChatPoll;
 use App\Serializer\Encoder\MultipartDecoder;
 use App\Service\BandSpace\Chat\ChatImageConverter;
 use App\Service\BandSpace\Chat\ChatVoiceNoteConverter;
@@ -48,11 +49,18 @@ class ChatMessageCreate
      * Optional once the message names an attachment or carries an image or a voice note: each is a
      * message on its own. Wrapped rather than replaced, so an empty attachment list is refused with exactly the
      * violation it always was. Defaults to empty so a body carrying only attachments reaches the
-     * processor.
+     * processor. With a poll, it is the question.
      */
     #[Assert\When(
-        expression: 'this.attachments == [] and this.image === null and this.voiceNote === null',
+        expression: 'this.attachments == [] and this.image === null and this.voiceNote === null and this.poll === null',
         constraints: [new Assert\NotBlank(message: 'band_space.chat.content_required')],
+    )]
+    #[Assert\When(
+        expression: 'this.poll !== null',
+        constraints: [
+            new Assert\NotBlank(message: 'band_space.chat.poll_question_required', normalizer: 'mb_trim'),
+            new Assert\Length(max: ChatPoll::MAX_QUESTION_LENGTH, maxMessage: 'band_space.chat.poll_question_too_long'),
+        ],
     )]
     #[Assert\Length(max: 5000, maxMessage: 'band_space.chat.content_too_long')]
     public string $content = '';
@@ -105,6 +113,17 @@ class ChatMessageCreate
         )],
     )]
     public ?File $voiceNote = null;
+
+    /** A poll (#1644), asked on its own like a voice note, `content` being its question. */
+    #[Assert\Valid]
+    #[Assert\When(
+        expression: 'value !== null',
+        constraints: [new Assert\Expression(
+            expression: 'this.image === null and this.voiceNote === null and this.attachments == []',
+            message: 'band_space.chat.poll_must_be_alone',
+        )],
+    )]
+    public ?ChatPollCreate $poll = null;
 
     /** The id of the message this one answers (#1377), checked by ChatMessagePostProcessor against the channel. */
     public ?string $replyTo = null;

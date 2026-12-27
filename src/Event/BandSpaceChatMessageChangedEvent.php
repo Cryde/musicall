@@ -10,7 +10,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * A message of a Band Space channel changed in place (#1056): a reaction added or taken back, an
- * edit, a delete, a pin or an unpin. Dispatched after the write, and only when something changed.
+ * edit, a delete, a pin or an unpin, a vote on its poll. Dispatched after the write, and only when
+ * something changed.
  */
 class BandSpaceChatMessageChangedEvent extends Event
 {

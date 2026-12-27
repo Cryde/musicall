@@ -739,6 +739,7 @@ class ChatAgendaCardTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
             'is_deleted' => false,
             'update_datetime' => null,
             'editable_content' => $content,

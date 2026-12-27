@@ -169,6 +169,18 @@ class ChatMessageResource
      */
     public ?array $replyTo = null;
 
+    /**
+     * The poll this message asks (#1644), null when it asks none. Every member in it is
+     * `{id, display_name, profile_picture_url}`, `id` being the user's, in the order they joined.
+     *
+     * While `are_results_hidden` is true, `vote_count` and `voters` are null for everybody, the creator
+     * included; `is_my_vote`, `answered` and `not_answered` stay. Once shown, the results stay shown.
+     * `added_by` is null for the creator's own answers. A poll with a `closed_datetime` takes no vote.
+     *
+     * @var array{kind: string, question: string, allows_multiple: bool, allows_member_options: bool, hides_results: bool, are_results_hidden: bool, options: list<array{id: string, label: string, added_by: array{id: string, display_name: string, profile_picture_url: string|null}|null, is_my_vote: bool, vote_count: int|null, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, closed_datetime: string|null}|null
+     */
+    public ?array $poll = null;
+
     /** Null until the author edits it, which is what the « modifié » marker reads (#966). */
     public ?DateTimeInterface $updateDatetime = null;
 

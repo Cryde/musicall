@@ -6,6 +6,7 @@ namespace App\Service\Procedure\User;
 
 use App\Entity\User;
 use App\Event\BandSpaceMemberRoleChangedEvent;
+use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\Message\MessageFileRepository;
 use App\Repository\Profile\ProfilePostCommentLikeRepository;
 use App\Repository\Profile\ProfilePostLikeRepository;
@@ -16,6 +17,7 @@ use App\Repository\User\Relation\UserBlockRepository;
 use App\Repository\User\UserDailyActivityRepository;
 use App\Service\File\StoredFileRemover;
 use App\Service\OAuth\Apple\AppleTokenRevoker;
+use App\Service\BandSpace\Chat\ChatPollVoteRevoker;
 use App\Service\Procedure\BandSpace\WithdrawUserFromBandSpacesProcedure;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +30,8 @@ readonly class DeleteAccountProcedure
         private EntityManagerInterface $entityManager,
         private Connection $connection,
         private WithdrawUserFromBandSpacesProcedure $withdrawUserFromBandSpacesProcedure,
+        private BandSpaceMembershipRepository $bandSpaceMembershipRepository,
+        private ChatPollVoteRevoker $chatPollVoteRevoker,
         private EventDispatcherInterface $eventDispatcher,
         private DeviceTokenRepository $deviceTokenRepository,
         private UserBlockRepository $userBlockRepository,
@@ -47,6 +51,8 @@ readonly class DeleteAccountProcedure
     {
         // Read before the anonymization clears the social accounts that hold them.
         $appleRefreshTokens = $this->appleTokenRevoker->refreshTokensOf($user);
+        // And these before the withdrawal ends them.
+        $endedMemberships = $this->bandSpaceMembershipRepository->findActiveByUser($user);
 
         // One transaction, because not every step below waits for the flush: the band space
         // withdrawal deletes future planned finance entries with a bulk DQL query and the refresh
@@ -62,6 +68,9 @@ readonly class DeleteAccountProcedure
         // Best-effort notifications dispatched after the commit (epic #689 contract).
         foreach ($promotions as $promotion) {
             $this->eventDispatcher->dispatch($promotion);
+        }
+        foreach ($endedMemberships as $endedMembership) {
+            $this->chatPollVoteRevoker->revokeForMember($endedMembership);
         }
 
         // Revoked only once the deletion is committed, and last, so a slow Apple delays nothing else (#1270).

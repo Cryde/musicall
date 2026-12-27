@@ -123,11 +123,57 @@
     "rate_limited": "Too many messages sent. Please wait a moment.",
     "send_failed": "The message could not be sent."
   },
+  "composer_menu": {
+    "open": "Add to the message",
+    "attach": "Band Space item",
+    "attach_hint": "Date, task, file, song",
+    "photo": "Photo",
+    "poll": "Poll"
+  },
   "composer_attachments": {
     "label": "Items attached to this message",
     "fallback_title": "this item",
     "remove": "Remove {title}",
     "remove_untitled": "Remove this item"
+  },
+  "poll": {
+    "kind": "Poll",
+    "closed": "Closed",
+    "single_answer": "One answer only",
+    "multiple_answers": "Several answers allowed",
+    "results_hidden": "Results hidden until everyone has answered",
+    "added_by": "Added by {name}",
+    "votes": "{count} vote | {count} votes",
+    "votes_by": "{votes}: {people}",
+    "answered_count": "{count} answer out of {total} | {count} answers out of {total}",
+    "vote_failed": "Your vote could not be saved",
+    "add_option": "Add an answer",
+    "new_option": "New answer",
+    "new_option_placeholder": "Your answer",
+    "add": "Add",
+    "add_failed": "The answer could not be added"
+  },
+  "poll_voters": {
+    "header": "Who voted",
+    "answered": "Answered",
+    "not_answered": "No answer yet"
+  },
+  "poll_create": {
+    "header": "New poll",
+    "question": "Question",
+    "question_placeholder": "Which song do we record first?",
+    "options": "Answers",
+    "option_label": "Answer {number}",
+    "remove_option": "Remove answer {number}",
+    "add_option": "Add an answer",
+    "allows_multiple": "Several answers allowed",
+    "allows_multiple_hint": "To rank options, let everyone tick more than one.",
+    "allows_member_options": "Let members add answers",
+    "allows_member_options_hint": "As long as the poll is open.",
+    "hides_results": "Hide the results",
+    "hides_results_hint": "Until everyone has answered, or the poll is closed.",
+    "cancel": "Cancel",
+    "send": "Send"
   },
   "message_attachments": {
     "deleted": "(deleted)",

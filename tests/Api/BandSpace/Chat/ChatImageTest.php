@@ -541,6 +541,7 @@ class ChatImageTest extends ApiTestCase
             'reply_to' => null,
             'image' => $image,
             'voice_note' => null,
+            'poll' => null,
         ];
 
         return $withContext ? ['@context' => '/api/contexts/ChatMessage'] + $expected : $expected;

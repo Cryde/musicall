@@ -11,8 +11,10 @@ use App\Repository\BandSpace\BandSpaceRepository;
 use App\Tests\Double\RecordedLogs;
 use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
+use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileVersionFactory;
+use App\Tests\Factory\Message\ChatPollFactory;
 use App\Tests\Factory\Message\MessageAttachmentFactory;
 use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageParticipantFactory;
@@ -218,6 +220,12 @@ class PurgeBandSpaceStorageCommandTest extends KernelTestCase
         // A reply points at a message of the same channel (#1377), which the one DELETE removes along with it.
         $reply = MessageFactory::new(['thread' => $channel, 'author' => $member, 'replyTo' => $message])->create();
 
+        // And a poll with a vote (#1644), three tables deep and holding on to the membership as well.
+        $membership = BandSpaceMembershipFactory::new(['bandSpace' => $dueSpace, 'user' => $member])->create();
+        $poll = ChatPollFactory::new(['message' => $reply])->withOptions('Oui', 'Non')->create();
+        $poll->answer($membership, [$poll->optionIds()[0]]);
+        \Zenstruck\Foundry\Persistence\save($poll);
+
         $channel->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($channel);
 
@@ -229,6 +237,8 @@ class PurgeBandSpaceStorageCommandTest extends KernelTestCase
         $channelId = (string) $channel->id;
         $messageId = (string) $message->id;
         $replyId = (string) $reply->id;
+        $pollId = (string) $poll->id;
+        $membershipId = (string) $membership->id;
         $directThreadId = (string) $directThread->id;
         $directMessageId = (string) $directMessage->id;
 
@@ -244,6 +254,9 @@ class PurgeBandSpaceStorageCommandTest extends KernelTestCase
         $this->assertSame(0, $this->countRows('message_mention', 'message_id', $messageId));
         $this->assertSame(0, $this->countRows('message_reaction', 'message_id', $messageId));
         $this->assertSame(0, $this->countRows('message_attachment', 'message_id', $messageId));
+        $this->assertSame(0, $this->countRows('chat_poll', 'id', $pollId));
+        $this->assertSame(0, $this->countRows('chat_poll_option', 'poll_id', $pollId));
+        $this->assertSame(0, $this->countRows('chat_poll_vote', 'membership_id', $membershipId));
 
         $this->assertSame(1, $this->countRows('message_thread', 'id', $directThreadId));
         $this->assertSame(1, $this->countRows('message', 'id', $directMessageId));

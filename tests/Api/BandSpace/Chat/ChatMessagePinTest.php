@@ -93,6 +93,7 @@ class ChatMessagePinTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ]);
     }
 
@@ -145,6 +146,7 @@ class ChatMessagePinTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ]);
     }
 
@@ -193,6 +195,7 @@ class ChatMessagePinTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ]);
         $unpinned = self::getContainer()->get(MessageRepository::class)->find($message->id);
         $this->assertNull($unpinned->pinnedDatetime);
@@ -248,6 +251,7 @@ class ChatMessagePinTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ]);
     }
 
@@ -569,6 +573,7 @@ class ChatMessagePinTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ]);
     }
 

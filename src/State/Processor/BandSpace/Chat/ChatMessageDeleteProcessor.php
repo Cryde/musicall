@@ -11,6 +11,7 @@ use App\Enum\BandSpace\Role;
 use App\Enum\Message\MessageChange;
 use App\Event\BandSpaceChatMessageChangedEvent;
 use App\Repository\BandSpace\BandSpaceFileRepository;
+use App\Repository\Message\ChatPollRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Repository\Message\MessageRepository;
@@ -41,6 +42,7 @@ readonly class ChatMessageDeleteProcessor implements ProcessorInterface
         private MessageRepository $messageRepository,
         private MessageMentionRepository $messageMentionRepository,
         private MessageAttachmentRepository $messageAttachmentRepository,
+        private ChatPollRepository $chatPollRepository,
         private BandSpaceFileRepository $bandSpaceFileRepository,
         private ChatMediaStore $chatMediaStore,
         private LoggerInterface $logger,
@@ -88,7 +90,11 @@ readonly class ChatMessageDeleteProcessor implements ProcessorInterface
         $message->voiceNoteFileId = null;
         $message->voiceNoteDurationSeconds = null;
         $message->voiceNotePeaks = null;
-        $this->entityManager->flush();
+        // Its poll in the same commit (#1644): left behind, it would still be read and voted on.
+        $this->entityManager->wrapInTransaction(function () use ($message): void {
+            $this->entityManager->flush();
+            $this->chatPollRepository->deleteByMessage($message);
+        });
 
         $this->messageMentionRepository->deleteByMessage($message);
         // And what it pointed at (#970). An attachment names a task or a file, so leaving the rows

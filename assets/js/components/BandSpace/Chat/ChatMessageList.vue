@@ -50,7 +50,14 @@
         class="mt-1"
       />
 
-      <div class="min-w-0 max-w-[75%]" :class="{ 'text-right': isMine(block.messages[0]) }">
+      <!-- A poll takes the whole column on a phone: its answers need the room (#1644). -->
+      <div
+        class="min-w-0"
+        :class="[
+          block.messages.some((message) => message.poll) ? 'sm:max-w-[75%]' : 'max-w-[75%]',
+          { 'text-right': isMine(block.messages[0]) }
+        ]"
+      >
         <div
           class="flex items-baseline gap-2 mb-1 text-xs text-surface-500 dark:text-surface-400"
           :class="{ 'flex-row-reverse': isMine(block.messages[0]) }"
@@ -111,6 +118,12 @@
                 @cancel="cancelEdit"
               />
               <template #attachments>
+                <ChatPollCard
+                  v-if="message.poll"
+                  :message="message"
+                  :band-space-id="bandSpaceId"
+                  @open-reply="chatStore.jumpToMessage(bandSpaceId, message.reply_to.id)"
+                />
                 <ChatMessageAttachments
                   v-if="message.attachments?.length"
                   :attachments="message.attachments"
@@ -213,6 +226,7 @@ import UserName from '../../User/UserName.vue'
 import ChatMessageAttachments from './ChatMessageAttachments.vue'
 import ChatMessageBubble from './ChatMessageBubble.vue'
 import ChatMessageEditBox from './ChatMessageEditBox.vue'
+import ChatPollCard from './ChatPollCard.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
 
 const props = defineProps({

@@ -1,0 +1,135 @@
+<?php declare(strict_types=1);
+
+namespace App\Repository\Message;
+
+use App\Entity\BandSpace\BandSpace;
+use App\Entity\Message\ChatPoll;
+use App\Entity\Message\Message;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query;
+use Doctrine\ORM\QueryBuilder;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<ChatPoll>
+ */
+class ChatPollRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, ChatPoll::class);
+    }
+
+    public function existsForMessage(Message $message): bool
+    {
+        return $this->count(['message' => $message]) > 0;
+    }
+
+    /** Through the ORM, whose cascade takes the answers and the votes along. */
+    public function deleteByMessage(Message $message): void
+    {
+        $this->getEntityManager()->wrapInTransaction(function (EntityManagerInterface $entityManager) use ($message): void {
+            $poll = $this->findOneByMessageForUpdate($message);
+            if ($poll instanceof ChatPoll) {
+                $entityManager->remove($poll);
+            }
+        });
+    }
+
+    /**
+     * The polls of a page of messages, answers and votes included, in one query.
+     *
+     * @param list<string> $messageIds
+     *
+     * @return array<string, ChatPoll> message id => its poll
+     */
+    public function findByMessageIds(array $messageIds): array
+    {
+        if ($messageIds === []) {
+            return [];
+        }
+
+        $polls = [];
+        foreach ($this->withAnswers($messageIds)->getQuery()->getResult() as $poll) {
+            $polls[(string) $poll->message->id] = $poll;
+        }
+
+        return $polls;
+    }
+
+    /**
+     * The messages of the space's polls that still take votes. Not locked: a locking read of this query would
+     * hold every row it scans, other bands' polls and the thread included.
+     *
+     * @return list<string>
+     */
+    public function findOpenMessageIdsByBandSpace(BandSpace $bandSpace): array
+    {
+        $messageIds = $this->createQueryBuilder('poll')
+            ->select('IDENTITY(poll.message)')
+            ->join('poll.message', 'message')
+            ->join('message.thread', 'thread')
+            ->where('thread.bandSpace = :band_space')
+            ->andWhere('poll.closedDatetime IS NULL')
+            ->setParameter('band_space', $bandSpace)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_values(array_map(strval(...), $messageIds));
+    }
+
+    /** The message's poll, under the same rules as findByMessageIdsForUpdate(). */
+    public function findOneByMessageForUpdate(Message $message): ?ChatPoll
+    {
+        return $this->findByMessageIdsForUpdate([(string) $message->id])[0] ?? null;
+    }
+
+    /**
+     * These messages' polls, locked until the transaction ends, of which it has to be the first read: an
+     * earlier one fixes the snapshot, and a vote committed while the lock was awaited is then missed, or
+     * fails the transaction (error 1020).
+     *
+     * The poll rows alone are locked: every write to a poll takes its row first, so that is enough to run
+     * them one after the other, and locking the votes too would block other polls through their index gaps.
+     *
+     * @param list<string> $messageIds
+     *
+     * @return list<ChatPoll>
+     */
+    public function findByMessageIdsForUpdate(array $messageIds): array
+    {
+        $lockedIds = $this->createQueryBuilder('poll')
+            ->select('poll.id')
+            ->where('poll.message IN (:message_ids)')
+            ->setParameter('message_ids', $messageIds)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getSingleColumnResult();
+        if ($lockedIds === []) {
+            return [];
+        }
+
+        // Refreshed, because a copy already in memory may predate the lock.
+        return $this->withAnswers($messageIds)
+            ->addSelect('message')
+            ->join('poll.message', 'message')
+            ->getQuery()
+            ->setHint(Query::HINT_REFRESH, true)
+            ->getResult();
+    }
+
+    /** @param list<string> $messageIds */
+    private function withAnswers(array $messageIds): QueryBuilder
+    {
+        return $this->createQueryBuilder('poll')
+            ->addSelect('answer', 'vote')
+            ->join('poll.options', 'answer')
+            ->leftJoin('answer.votes', 'vote')
+            ->where('poll.message IN (:message_ids)')
+            ->orderBy('poll.id', 'ASC')
+            ->addOrderBy('answer.position', 'ASC')
+            ->setParameter('message_ids', $messageIds);
+    }
+}

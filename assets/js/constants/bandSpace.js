@@ -53,6 +53,12 @@ export const RIDER_TESTER_ONLY = true
 export const TABS_TESTER_ONLY = true
 
 /**
+ * Only testers can ask a poll in the band chat (#1644) while the app builds in use still draw one as a
+ * plain message. RELEASING IT IS THIS ONE FLIP. Reading a poll and voting on it are never hidden.
+ */
+export const POLLS_TESTER_ONLY = true
+
+/**
  * The modules a Band Space is described by, shared between the public presentation page and the
  * empty state a member lands on with no space, so the pitch cannot drift between the two.
  *

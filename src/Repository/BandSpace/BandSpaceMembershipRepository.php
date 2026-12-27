@@ -349,6 +349,35 @@ class BandSpaceMembershipRepository extends ServiceEntityRepository
     }
 
     /**
+     * Everybody a chat poll may name, former members included since a closed poll keeps their votes
+     * (#1644), in the order they joined. Scalars only, as findDisplayNamesByUserId().
+     *
+     * @return list<array{membershipId: string, userId: string, username: string, isDeleted: bool, isActive: bool, profilePictureName: string|null}>
+     */
+    public function findChatPollRoster(string $bandSpaceId): array
+    {
+        $rows = $this->createQueryBuilder('m')
+            ->select('m.id AS membershipId', 'm.status', 'u.id AS userId', 'u.username', 'u.deletionDatetime', 'picture.imageName AS profilePictureName')
+            ->innerJoin('m.user', 'u')
+            ->leftJoin('u.profilePicture', 'picture')
+            ->where('m.bandSpace = :bandSpace')
+            ->setParameter('bandSpace', $bandSpaceId)
+            ->orderBy('m.creationDatetime', 'ASC')
+            ->addOrderBy('m.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_values(array_map(static fn (array $row): array => [
+            'membershipId' => (string) $row['membershipId'],
+            'userId' => (string) $row['userId'],
+            'username' => $row['username'],
+            'isDeleted' => $row['deletionDatetime'] !== null,
+            'isActive' => $row['status'] === MembershipStatus::Active,
+            'profilePictureName' => $row['profilePictureName'],
+        ], $rows));
+    }
+
+    /**
      * Every membership that chose a stage name, with its user, for the display name audit.
      *
      * @return BandSpaceMembership[]

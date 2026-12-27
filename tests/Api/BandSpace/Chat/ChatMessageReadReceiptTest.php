@@ -456,6 +456,7 @@ class ChatMessageReadReceiptTest extends ApiTestCase
             'reply_to' => null,
             'image' => null,
             'voice_note' => null,
+            'poll' => null,
         ];
     }
 
