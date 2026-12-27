@@ -25,13 +25,13 @@ class SetlistGetCollectionTest extends ApiTestCase
         $active = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Active list',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Archived list',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -74,13 +74,13 @@ class SetlistGetCollectionTest extends ApiTestCase
         SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Active list',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         $archived = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Archived list',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -128,13 +128,13 @@ class SetlistGetCollectionTest extends ApiTestCase
         SetlistFactory::new([
             'bandSpace' => $myBand,
             'name' => 'My live list',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SetlistFactory::new([
             'bandSpace' => $otherBand,
             'name' => 'Their archived list',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -164,7 +164,7 @@ class SetlistGetCollectionTest extends ApiTestCase
         $mine = SetlistFactory::new([
             'bandSpace' => $myBand,
             'name' => 'Mine',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SetlistFactory::new(['bandSpace' => $otherBand, 'name' => 'Theirs'])->create();
 

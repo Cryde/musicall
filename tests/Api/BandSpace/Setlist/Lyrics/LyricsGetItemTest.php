@@ -9,7 +9,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -26,8 +26,8 @@ class LyricsGetItemTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $song = SongFactory::new()->create(['bandSpace' => $space, 'title' => 'Au clair de la lune', 'tonality' => 'C']);
         $content = "[C]Au clair <span singer=\"@[{$member->id}]\">de la lune</span>";
-        $created = new DateTime('2026-10-01 10:00:00');
-        $updated = new DateTime('2026-10-02 11:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
+        $updated = new DateTimeImmutable('2026-10-02 11:00:00');
         $lyrics = LyricsFactory::createOne([
             'bandSpace' => $space,
             'song' => $song,

@@ -17,7 +17,7 @@ final class SetlistFactory extends PersistentObjectFactory
         return [
             'bandSpace' => BandSpaceFactory::new(),
             'name' => self::faker()->sentence(3),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

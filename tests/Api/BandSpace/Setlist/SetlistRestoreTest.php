@@ -19,7 +19,6 @@ use App\Tests\Factory\BandSpace\SetlistFactory;
 use App\Tests\Factory\BandSpace\SetlistItemFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -149,7 +148,7 @@ class SetlistRestoreTest extends ApiTestCase
             'referenceDuration' => 210,
             'tempo' => 128,
             'tonality' => 'Am',
-            'creationDatetime' => new DateTime('2026-01-05T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-05T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-06-10T09:00:00+00:00'),
         ])->create();
         $archivedSongId = (string) $archivedSong->id;
@@ -226,7 +225,7 @@ class SetlistRestoreTest extends ApiTestCase
         $setlist = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Still live',
-            'creationDatetime' => new DateTime('2026-06-01T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-06-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -348,7 +347,7 @@ class SetlistRestoreTest extends ApiTestCase
         return SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => $name,
-            'creationDatetime' => new DateTime('2026-06-01T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-06-01T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-06-13T09:00:00+00:00'),
         ])->create();
     }

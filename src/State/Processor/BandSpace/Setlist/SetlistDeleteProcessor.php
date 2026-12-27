@@ -12,8 +12,8 @@ use App\Enum\BandSpace\BandSpaceSetlistActivityType;
 use App\Repository\BandSpace\SetlistRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -29,6 +29,7 @@ readonly class SetlistDeleteProcessor implements ProcessorInterface
         private SetlistRepository $setlistRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -55,7 +56,7 @@ readonly class SetlistDeleteProcessor implements ProcessorInterface
             return;
         }
 
-        $setlist->archiveDatetime = new DateTimeImmutable();
+        $setlist->archiveDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             bandSpace: $bandSpace,

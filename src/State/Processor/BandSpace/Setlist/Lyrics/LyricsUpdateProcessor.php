@@ -14,8 +14,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Security\BandSpace\LyricsWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\LyricsBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -38,6 +38,7 @@ readonly class LyricsUpdateProcessor implements ProcessorInterface
         private LyricsBuilder $lyricsBuilder,
         private Security $security,
         private RequestStack $requestStack,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -62,12 +63,13 @@ readonly class LyricsUpdateProcessor implements ProcessorInterface
 
         $sent = $this->requestStack->getCurrentRequest()?->toArray() ?? [];
         $changed = false;
+        $now = $this->clock->now();
 
         if (array_key_exists('content', $sent)) {
             $this->lyricsWriteGuard->assertVersion($lyrics, $data->expectedVersion);
-            if ($lyrics->replaceContent($data->content)) {
+            if ($lyrics->replaceContent($data->content, $now)) {
                 if ($lyrics->song !== null) {
-                    $lyrics->song->updateDatetime = new DateTime();
+                    $lyrics->song->updateDatetime = $now;
                 }
                 $changed = true;
             }
@@ -79,7 +81,7 @@ readonly class LyricsUpdateProcessor implements ProcessorInterface
         }
 
         if ($changed) {
-            $lyrics->updateDatetime = new DateTime();
+            $lyrics->updateDatetime = $now;
             // Coalesced: the editor autosaves, so one writing session is one line in the feed.
             $this->activityRecorder->recordCoalesced(
                 bandSpace: $bandSpace,

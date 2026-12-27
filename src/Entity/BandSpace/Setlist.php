@@ -3,15 +3,14 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\SetlistRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: SetlistRepository::class)]
 #[ORM\Table(name: 'band_space_setlist')]
@@ -38,11 +37,11 @@ class Setlist
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $archiveDatetime = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     /** @var Collection<int, SetlistItem> */
     #[ORM\OneToMany(targetEntity: SetlistItem::class, mappedBy: 'setlist', cascade: ['persist', 'remove'], orphanRemoval: true)]
@@ -51,7 +50,7 @@ class Setlist
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->items = new ArrayCollection();
     }
 }

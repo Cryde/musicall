@@ -22,6 +22,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class SongLyricsUpdateProcessorTest extends TestCase
@@ -61,6 +62,7 @@ class SongLyricsUpdateProcessorTest extends TestCase
             $this->createStub(BandSpaceActivityRecorder::class),
             $this->createStub(SongLyricsBuilder::class),
             $security,
+            new MockClock('2026-06-15 10:00:00'),
         );
 
         $input = new SongLyrics();

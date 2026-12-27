@@ -9,7 +9,6 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,7 +30,7 @@ class LyricsGetCollectionTest extends ApiTestCase
             'tonality' => 'Em',
             'archiveDatetime' => new DateTimeImmutable('2026-09-01 08:00:00'),
         ]);
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $draft = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Brouillon', 'content' => null, 'creationDatetime' => $created]);
         $linked = LyricsFactory::createOne(['bandSpace' => $space, 'song' => $retired, 'title' => 'Au clair', 'content' => '[C]La', 'creationDatetime' => $created]);
         LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'À la corbeille', 'archiveDatetime' => new DateTimeImmutable()]);
@@ -87,7 +86,7 @@ class LyricsGetCollectionTest extends ApiTestCase
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Vivantes']);
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $archived = new DateTimeImmutable('2026-10-20 18:30:00');
         $binned = LyricsFactory::createOne([
             'bandSpace' => $space,

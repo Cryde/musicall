@@ -14,8 +14,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Security\BandSpace\SongWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\SongBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -44,6 +44,7 @@ readonly class SongUpdateProcessor implements ProcessorInterface
         private SongBuilder $songBuilder,
         private Security $security,
         private RequestStack $requestStack,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,7 +82,7 @@ readonly class SongUpdateProcessor implements ProcessorInterface
         // A save that changes nothing is not an edit. Coalesced, because the drawer saves one field at
         // a time: filling in a song is one entry in the feed, not five.
         if ($changed) {
-            $song->updateDatetime = new DateTime();
+            $song->updateDatetime = $this->clock->now();
             $this->activityRecorder->recordCoalesced(
                 bandSpace: $bandSpace,
                 module: BandSpaceModule::Setlist,

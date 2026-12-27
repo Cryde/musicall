@@ -13,7 +13,6 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,7 +33,7 @@ class LyricsUnlinkTest extends ApiTestCase
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $song = SongFactory::new()->create(['bandSpace' => $space, 'title' => 'Plus jouée', 'archiveDatetime' => new DateTimeImmutable()]);
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'song' => $song, 'title' => 'Beau texte', 'content' => 'La', 'version' => 2, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
@@ -74,7 +73,7 @@ class LyricsUnlinkTest extends ApiTestCase
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Seules', 'content' => null, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);

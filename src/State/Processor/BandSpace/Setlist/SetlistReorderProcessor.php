@@ -17,6 +17,7 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Security\BandSpace\SetlistWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -36,6 +37,7 @@ readonly class SetlistReorderProcessor implements ProcessorInterface
         private SetlistItemRepository $itemRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -89,7 +91,7 @@ readonly class SetlistReorderProcessor implements ProcessorInterface
 
         // Its running order is what a setlist is, so changing it is changing the setlist, and is what
         // makes it come up among the palette's recents before a gig (#1046).
-        $setlist->updateDatetime = new \DateTime();
+        $setlist->updateDatetime = $this->clock->now();
         $this->entityManager->flush();
     }
 }

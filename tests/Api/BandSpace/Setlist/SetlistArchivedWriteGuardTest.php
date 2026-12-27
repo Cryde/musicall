@@ -15,7 +15,6 @@ use App\Tests\Factory\BandSpace\SetlistFactory;
 use App\Tests\Factory\BandSpace\SetlistItemFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -237,7 +236,7 @@ class SetlistArchivedWriteGuardTest extends ApiTestCase
         $setlist = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Concert 12/06',
-            'creationDatetime' => new DateTime('2026-06-01T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-06-01T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-06-13T09:00:00+00:00'),
         ])->create();
         $item = SetlistItemFactory::new([
@@ -325,7 +324,7 @@ class SetlistArchivedWriteGuardTest extends ApiTestCase
         return SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => $name,
-            'creationDatetime' => new DateTime('2026-06-01T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-06-01T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-06-13T09:00:00+00:00'),
         ])->create();
     }
