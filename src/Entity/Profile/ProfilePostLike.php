@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /** A member's like on a wall post (#1316): one per member and post. */
 #[ORM\Entity(repositoryClass: ProfilePostLikeRepository::class)]
@@ -37,6 +38,6 @@ class ProfilePostLike
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

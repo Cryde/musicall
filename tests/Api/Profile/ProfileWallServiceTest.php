@@ -56,7 +56,7 @@ class ProfileWallServiceTest extends ApiTestCase
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
             'instrument' => InstrumentFactory::new()->asDrum(),
             'locationName' => 'Bruxelles',
-            'creationDatetime' => new \DateTime('2026-10-03T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-03T10:00:00+00:00'),
         ]);
         ServiceFactory::new()->soundEngineering()->create([
             'user' => $this->member('chloe'),

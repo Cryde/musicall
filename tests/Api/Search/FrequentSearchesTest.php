@@ -11,6 +11,7 @@ use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Factory\Attribute\InstrumentFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /** « Recherches fréquentes » (#1075): what enough different people searched for lately. */
@@ -18,6 +19,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class FrequentSearchesTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_the_searches_enough_people_ran_are_listed_most_people_first(): void
     {
@@ -124,6 +126,48 @@ class FrequentSearchesTest extends ApiTestCase
             '@id' => '/api/musicians/search/frequent',
             '@type' => 'FrequentSearches',
             'searches' => [],
+        ]);
+    }
+
+    public function test_a_search_counts_until_it_is_thirty_days_old_to_the_second(): void
+    {
+        // Thirty days before it is 2026-05-16 10:00:00.
+        self::mockTime('2026-06-15 10:00:00');
+        $drum = InstrumentFactory::new()->asDrum()->create();
+        $guitar = InstrumentFactory::new()->asGuitar()->create();
+        foreach (['a', 'b', 'c'] as $visitor) {
+            $this->seed(2, $drum, 'Liège', 50.63, 5.57, $visitor, new \DateTimeImmutable('2026-05-16 09:59:59'));
+            $this->seed(2, $drum, 'Bruxelles', 50.84, 4.35, $visitor, new \DateTimeImmutable('2026-05-16 10:00:00'));
+            $this->seed(1, $guitar, 'Paris', 48.85, 2.35, $visitor, new \DateTimeImmutable('2026-05-16 10:00:01'));
+        }
+
+        $this->client->request('GET', '/api/musicians/search/frequent');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/FrequentSearches',
+            '@id' => '/api/musicians/search/frequent',
+            '@type' => 'FrequentSearches',
+            'searches' => [
+                [
+                    '@type' => 'FrequentSearch',
+                    'type' => 2,
+                    'instrument_id' => (string) $drum->id,
+                    'instrument_name' => 'Batteur',
+                    'location_name' => 'Bruxelles',
+                    'latitude' => 50.84,
+                    'longitude' => 4.35,
+                ],
+                [
+                    '@type' => 'FrequentSearch',
+                    'type' => 1,
+                    'instrument_id' => (string) $guitar->id,
+                    'instrument_name' => 'Guitariste',
+                    'location_name' => 'Paris',
+                    'latitude' => 48.85,
+                    'longitude' => 2.35,
+                ],
+            ],
         ]);
     }
 

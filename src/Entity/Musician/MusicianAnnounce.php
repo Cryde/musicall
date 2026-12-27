@@ -8,13 +8,13 @@ use App\Entity\Attribute\Instrument;
 use App\Entity\Attribute\Style;
 use App\Entity\User;
 use App\Repository\Musician\MusicianAnnounceRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: MusicianAnnounceRepository::class)]
 class MusicianAnnounce
@@ -38,8 +38,8 @@ class MusicianAnnounce
     #[ORM\CustomIdGenerator(class: UuidGenerator::class)]
     public ?string $id = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -80,7 +80,7 @@ class MusicianAnnounce
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->styles = new ArrayCollection();
     }
 

@@ -321,16 +321,16 @@ class TimeSeriesMetricsTest extends ApiTestCase
 
         // 1 musician announce today + 1 band announce today (both count)
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
         ])->create();
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
             'type' => MusicianAnnounce::TYPE_BAND,
         ])->create();
         // 1 outside range (should be excluded)
         MusicianAnnounceFactory::new([
-            'creationDatetime' => new \DateTime('-7 days'),
+            'creationDatetime' => new \DateTimeImmutable('-7 days'),
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
         ])->create();
 

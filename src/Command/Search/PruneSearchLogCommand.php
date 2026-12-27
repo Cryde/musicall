@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Command\Search;
 
 use App\Repository\Search\MusicianSearchLogRepository;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,8 +21,10 @@ class PruneSearchLogCommand extends Command
     /** Six months, as the privacy policy says (#1075). */
     private const int DEFAULT_DAYS = 183;
 
-    public function __construct(private readonly MusicianSearchLogRepository $musicianSearchLogRepository)
-    {
+    public function __construct(
+        private readonly MusicianSearchLogRepository $musicianSearchLogRepository,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct();
     }
 
@@ -40,7 +42,7 @@ class PruneSearchLogCommand extends Command
             return Command::FAILURE;
         }
 
-        $cutoff = new DateTimeImmutable(sprintf('-%d days', $days));
+        $cutoff = $this->clock->now()->modify(sprintf('-%d days', $days));
         $deleted = $this->musicianSearchLogRepository->deleteOlderThan($cutoff);
 
         $output->writeln(sprintf('<info>Deleted %d search(es) made before %s</info>', $deleted, $cutoff->format('Y-m-d H:i:s')));

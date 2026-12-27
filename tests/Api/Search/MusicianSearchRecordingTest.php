@@ -24,6 +24,7 @@ use Symfony\AI\Platform\Result\ObjectResult;
 use Symfony\AI\Platform\Result\ResultInterface;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -34,6 +35,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MusicianSearchRecordingTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_a_filters_search_is_recorded_with_its_criteria(): void
     {
@@ -278,6 +280,37 @@ class MusicianSearchRecordingTest extends ApiTestCase
         $log = $this->logs()[0];
         $this->assertSame(AiSearchOutcome::Failed, $log->aiOutcome);
         $this->assertSame('Je cherche un groupe de jazz', $log->aiQuery);
+    }
+
+    public function test_a_visitor_is_the_same_until_midnight_utc_and_someone_else_from_then_on(): void
+    {
+        $justBefore = $this->visitorHashOfASearchAt('2026-06-14 23:59:59');
+        $midnight = $this->visitorHashOfASearchAt('2026-06-15 00:00:00');
+        $justAfter = $this->visitorHashOfASearchAt('2026-06-15 00:00:01');
+
+        $this->assertNotSame($justBefore, $midnight);
+        $this->assertSame($midnight, $justAfter);
+    }
+
+    public function test_just_after_midnight_in_paris_a_visitor_is_still_the_one_of_the_day_before(): void
+    {
+        $lateEvening = $this->visitorHashOfASearchAt('2026-06-14 21:30:00');
+        // 00:30 on the 15th in Paris.
+        $pastMidnightInParis = $this->visitorHashOfASearchAt('2026-06-14 22:30:00');
+
+        $this->assertSame($lateEvening, $pastMidnightInParis);
+    }
+
+    private function visitorHashOfASearchAt(string $time): string
+    {
+        self::mockTime($time);
+        $this->client->request('GET', '/api/musicians/search?type=1');
+        $this->assertResponseIsSuccessful();
+
+        $log = self::getContainer()->get(MusicianSearchLogRepository::class)->findOneBy(['searchDatetime' => new \DateTimeImmutable($time)]);
+        $this->assertInstanceOf(MusicianSearchLog::class, $log);
+
+        return $log->visitorHash;
     }
 
     /**

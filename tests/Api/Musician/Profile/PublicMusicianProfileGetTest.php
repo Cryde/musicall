@@ -56,7 +56,7 @@ class PublicMusicianProfileGetTest extends ApiTestCase
             'author' => $user,
             'instrument' => $drum,
             'locationName' => 'Paris',
-            'creationDatetime' => new \DateTime('2024-06-01T12:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-06-01T12:00:00+00:00'),
             'styles' => [$rock, $jazz],
         ]);
 

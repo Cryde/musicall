@@ -10,8 +10,8 @@ use App\ApiResource\User\Profile\UserProfileEdit;
 use App\Entity\User;
 use App\Entity\User\UserProfile;
 use App\State\Provider\User\Profile\UserProfileEditProvider;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -26,6 +26,7 @@ readonly class UserProfileEditProcessor implements ProcessorInterface
         private Security $security,
         private EntityManagerInterface $entityManager,
         private UserProfileEditProvider $userProfileEditProvider,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -41,7 +42,7 @@ readonly class UserProfileEditProcessor implements ProcessorInterface
         [$profile->latitude, $profile->longitude] = $this->resolveCoordinates($data, $profile);
         $profile->location = $data->location;
         $profile->isPublic = $data->isPublic;
-        $profile->updateDatetime = new DateTimeImmutable();
+        $profile->updateDatetime = $this->clock->now();
 
         $this->entityManager->flush();
 

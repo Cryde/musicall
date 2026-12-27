@@ -116,7 +116,7 @@ class BlockedUserListingTest extends ApiTestCase
             'type' => MusicianAnnounce::TYPE_MUSICIAN,
             'locationName' => 'Mons',
             'note' => 'Annonce de ' . $author->username,
-            'creationDatetime' => new \DateTime($creation),
+            'creationDatetime' => new \DateTimeImmutable($creation),
         ]);
     }
 

@@ -15,6 +15,7 @@ use App\Tests\Factory\Profile\ProfilePostLikeFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -23,9 +24,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ProfilePostLikeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_like_a_post(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $post = ProfilePostFactory::new()->create(['author' => $this->member('julien')]);
         ProfilePostLikeFactory::new()->create(['post' => $post, 'user' => $this->member('marc')]);
         $chloe = $this->member('chloe');
@@ -45,6 +48,8 @@ class ProfilePostLikeTest extends ApiTestCase
             'like_count' => 2,
             'has_liked' => true,
         ]);
+        $like = self::getContainer()->get(ProfilePostLikeRepository::class)->findOneBy(['post' => $post->id, 'user' => $chloe->id]);
+        $this->assertSame('2026-06-15 10:00:00', $like?->creationDatetime->format('Y-m-d H:i:s'));
     }
 
     public function test_liking_twice_keeps_one_like(): void

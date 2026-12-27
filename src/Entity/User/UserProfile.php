@@ -14,6 +14,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: UserProfileRepository::class)]
 class UserProfile implements ViewableInterface
@@ -66,7 +67,7 @@ class UserProfile implements ViewableInterface
     public function __construct()
     {
         $this->socialLinks = new ArrayCollection();
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function addSocialLink(UserSocialLink $socialLink): self

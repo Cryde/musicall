@@ -28,6 +28,7 @@ use App\Service\Service\ServiceWriter;
 use App\Service\Service\YearsOfExperience;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * Writes a teaching service from the teacher profile's create and edit request. A field left out (null) is not
@@ -41,6 +42,7 @@ readonly class TeacherProfileWriter
         private TeacherLessonContentWriter $lessonContentWriter,
         private ServiceWriter $serviceWriter,
         private YearsOfExperience $yearsOfExperience,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,7 +83,7 @@ readonly class TeacherProfileWriter
             $this->writeSocialLinks($profile, $data->socialLinks);
         }
 
-        $profile->updateDatetime = new DateTimeImmutable();
+        $profile->updateDatetime = $this->clock->now();
     }
 
     private function writeDetails(Service $profile, TeacherProfileInput $data): void

@@ -16,8 +16,8 @@ use App\Repository\Attribute\InstrumentRepository;
 use App\Repository\Attribute\StyleRepository;
 use App\Service\Builder\Musician\MusicianBandResourceBuilder;
 use App\Service\Musician\MusicianBandWriter;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -34,6 +34,7 @@ readonly class MusicianProfileCreateProcessor implements ProcessorInterface
         private StyleRepository $styleRepository,
         private MusicianBandWriter $bandWriter,
         private MusicianBandResourceBuilder $bandResourceBuilder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -110,6 +111,6 @@ readonly class MusicianProfileCreateProcessor implements ProcessorInterface
             }
         }
 
-        $profile->updateDatetime = new DateTimeImmutable();
+        $profile->updateDatetime = $this->clock->now();
     }
 }

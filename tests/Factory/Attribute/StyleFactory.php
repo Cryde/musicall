@@ -13,7 +13,7 @@ final class StyleFactory extends PersistentObjectFactory
     protected function defaults(): array
     {
         return [
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
             'name' => self::faker()->text(255),
             'slug' => self::faker()->text(255),
         ];
@@ -22,7 +22,7 @@ final class StyleFactory extends PersistentObjectFactory
     public function asRock(): \App\Tests\Factory\Attribute\StyleFactory
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'name' => 'Rock',
             'slug' => 'rock',
         ]);
@@ -31,7 +31,7 @@ final class StyleFactory extends PersistentObjectFactory
     public function asPop(): \App\Tests\Factory\Attribute\StyleFactory
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'name' => 'Pop',
             'slug' => 'pop',
         ]);
@@ -48,7 +48,7 @@ final class StyleFactory extends PersistentObjectFactory
     public function asMetal(): \App\Tests\Factory\Attribute\StyleFactory
     {
         return $this->with([
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '1990-01-02T02:03:04+00:00'),
             'name' => 'Metal',
             'slug' => 'metal',
         ]);

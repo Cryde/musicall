@@ -25,7 +25,7 @@ class MusicianAnnounceGetItemTest extends ApiTestCase
         $instrument = InstrumentFactory::new()->asDrum()->create();
         $announce = MusicianAnnounceFactory::new()->create([
             'author' => $author,
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-10-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-10-01T10:00:00+00:00'),
             'instrument' => $instrument,
             'locationName' => 'Bruxelles',
             'note' => 'Batteur francophone ou anglophone',

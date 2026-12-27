@@ -13,8 +13,8 @@ use App\Model\Search\MusicianSearch;
 use App\Repository\Search\MusicianSearchLogRepository;
 use App\Service\Bot\BotDetector;
 use App\Service\Identifier\DailyVisitorIdentifier;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -44,6 +44,7 @@ readonly class MusicianSearchRecorder
         private BotDetector $botDetector,
         private Security $security,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -110,7 +111,7 @@ readonly class MusicianSearchRecorder
         }
 
         try {
-            $now = new DateTimeImmutable();
+            $now = $this->clock->now();
             $log = new MusicianSearchLog($kind, $this->visitorIdentifier->fromRequest($request, $now), $now);
             $log->authenticated = $this->security->getUser() !== null;
             $fill($log);

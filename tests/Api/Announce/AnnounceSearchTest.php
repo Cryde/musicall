@@ -36,7 +36,7 @@ class AnnounceSearchTest extends ApiTestCase
                 'latitude' => '48.8566',
                 'longitude' => '2.3522',
                 'note' => 'Guitariste rock cherche groupe',
-                'creationDatetime' => new \DateTime('2020-01-01T00:00:00+00:00')
+                'creationDatetime' => new \DateTimeImmutable('2020-01-01T00:00:00+00:00')
             ]);
 
         $announce2 = MusicianAnnounceFactory::new()
@@ -49,7 +49,7 @@ class AnnounceSearchTest extends ApiTestCase
                 'latitude' => '45.7640',
                 'longitude' => '4.8357',
                 'note' => 'Guitariste rock cherche groupe 2',
-                'creationDatetime' => new \DateTime('2022-01-01T00:00:00+00:00')
+                'creationDatetime' => new \DateTimeImmutable('2022-01-01T00:00:00+00:00')
             ]);
 
         // This announce should NOT be returned (different instrument)
@@ -159,7 +159,7 @@ class AnnounceSearchTest extends ApiTestCase
                 'latitude' => '48.8566',
                 'longitude' => '2.3522',
                 'note' => 'Batteur metal à Paris',
-                'creationDatetime' => new \DateTime('2020-01-01T00:00:00+00:00')
+                'creationDatetime' => new \DateTimeImmutable('2020-01-01T00:00:00+00:00')
             ]);
 
         MusicianAnnounceFactory::new()
@@ -172,7 +172,7 @@ class AnnounceSearchTest extends ApiTestCase
                 'latitude' => '43.2965',
                 'longitude' => '5.3698',
                 'note' => 'Batteur metal à Marseille',
-                'creationDatetime' => new \DateTime('2022-01-01T00:00:00+00:00')
+                'creationDatetime' => new \DateTimeImmutable('2022-01-01T00:00:00+00:00')
             ]);
 
         $this->client->loginUser($user);
