@@ -41,16 +41,16 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
 
         $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
 
-        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTime('2026-01-02 10:00:00')])->create();
+        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00')])->create();
 
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTimeImmutable('2026-01-03 10:00:00')])->create();
 
         $setlist = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Samedi', 'creationDatetime' => new \DateTime('2026-01-04 10:00:00')])->create();
         $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Intro', 'tonality' => 'E', 'creationDatetime' => new \DateTime('2026-01-05 10:00:00')])->create();
 
-        $openedLongAgo = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte il y a longtemps', 'creationDatetime' => new \DateTime('2026-01-06 10:00:00')])->create();
+        $openedLongAgo = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte il y a longtemps', 'creationDatetime' => new \DateTimeImmutable('2026-01-06 10:00:00')])->create();
         // The band's latest change, never opened by this member.
-        TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Créée hier', 'creationDatetime' => new \DateTime('2026-10-10 10:00:00')])->create();
+        TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Créée hier', 'creationDatetime' => new \DateTimeImmutable('2026-10-10 10:00:00')])->create();
 
         $this->opened($membership, BandSpaceSearchResultType::Task, $openedLongAgo->id, '2026-10-01 09:00:00');
         $this->opened($membership, BandSpaceSearchResultType::Song, $song->id, '2026-10-02 09:00:00');
@@ -150,7 +150,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
         $admin = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']), 'role' => Role::Admin])->create();
         $tasks = [];
         foreach (['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'] as $index => $title) {
-            $tasks[] = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => $title, 'creationDatetime' => new \DateTime('2026-01-0' . ($index + 1) . ' 10:00:00')])->create();
+            $tasks[] = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => $title, 'creationDatetime' => new \DateTimeImmutable('2026-01-0' . ($index + 1) . ' 10:00:00')])->create();
             $this->opened($membership, BandSpaceSearchResultType::Task, $tasks[$index]->id, '2026-10-0' . ($index + 1) . ' 09:00:00');
         }
         $theirs = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte par le batteur', 'creationDatetime' => new \DateTimeImmutable('2026-01-09 10:00:00')])->create();
@@ -247,8 +247,8 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
 
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Renommée depuis', 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
 
-        $archived = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Archivée', 'creationDatetime' => new \DateTime('2026-01-02 10:00:00'), 'archiveDatetime' => new \DateTime('2026-01-03 10:00:00')])->create();
-        $elsewhere = TaskFactory::new(['bandSpace' => BandSpaceFactory::new(), 'createdBy' => $user, 'title' => 'Dans un autre groupe', 'creationDatetime' => new \DateTime('2026-01-04 10:00:00')])->create();
+        $archived = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Archivée', 'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'), 'archiveDatetime' => new \DateTimeImmutable('2026-01-03 10:00:00')])->create();
+        $elsewhere = TaskFactory::new(['bandSpace' => BandSpaceFactory::new(), 'createdBy' => $user, 'title' => 'Dans un autre groupe', 'creationDatetime' => new \DateTimeImmutable('2026-01-04 10:00:00')])->create();
 
         $this->opened($membership, BandSpaceSearchResultType::Note, $note->id, '2026-10-01 09:00:00');
         $this->opened($membership, BandSpaceSearchResultType::Task, $archived->id, '2026-10-02 09:00:00');
@@ -359,7 +359,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
-        $opened = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte', 'creationDatetime' => new \DateTime('2026-09-03 10:00:00')])->create();
+        $opened = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte', 'creationDatetime' => new \DateTimeImmutable('2026-09-03 10:00:00')])->create();
 
         $older = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Plus ancienne', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
 
@@ -433,7 +433,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
-        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
 
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
         $this->opened($membership, BandSpaceSearchResultType::Task, $task->id, '2026-10-01 09:00:00');
@@ -487,7 +487,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
-        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
+        $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
 
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Van : état des lieux', 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
         $this->opened($membership, BandSpaceSearchResultType::Note, $note->id, '2026-10-02 09:00:00');

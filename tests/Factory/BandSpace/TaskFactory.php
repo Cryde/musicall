@@ -23,7 +23,7 @@ final class TaskFactory extends PersistentObjectFactory
             'status' => TaskStatus::Todo,
             'priority' => TaskPriority::Normal,
             'createdBy' => UserFactory::new(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

@@ -14,9 +14,8 @@ use App\Security\BandSpace\TaskWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\TaskColumnPositionsGuard;
-use DateTime;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 readonly class TaskMoveProcedure
@@ -28,6 +27,7 @@ readonly class TaskMoveProcedure
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
         private TaskWriteGuard $taskWriteGuard,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,10 +81,11 @@ readonly class TaskMoveProcedure
 
         return $this->entityManager->wrapInTransaction(
             function () use ($bandSpace, $task, $targetStatus, $positions, $user): Task {
+                $now = $this->clock->now();
                 $oldStatus = $task->status->value;
                 if ($oldStatus !== $targetStatus->value) {
                     $task->status = $targetStatus;
-                    $task->completedDatetime = $task->status === TaskStatus::Done ? new DateTimeImmutable() : null;
+                    $task->completedDatetime = $task->status === TaskStatus::Done ? $now : null;
                     $this->bandSpaceActivityRecorder->record(
                         bandSpace: $task->bandSpace,
                         module: BandSpaceModule::Task,
@@ -111,7 +112,7 @@ readonly class TaskMoveProcedure
                     $this->taskRepository->bulkUpdatePositions($positions);
                 }
 
-                $task->updateDatetime = new DateTime();
+                $task->updateDatetime = $now;
 
                 $this->changeSignal->changed($bandSpace, BandSpaceModule::Task);
 

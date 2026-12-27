@@ -20,6 +20,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -41,6 +42,7 @@ readonly class TaskCreateProcedure
         private BandSpaceActivityRecorder $bandSpaceActivityRecorder,
         private EventDispatcherInterface $eventDispatcher,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -52,7 +54,7 @@ readonly class TaskCreateProcedure
         $task->description = $input->description;
         $task->status = TaskStatus::from($input->status);
         if ($task->status === TaskStatus::Done) {
-            $task->completedDatetime = new DateTimeImmutable();
+            $task->completedDatetime = $this->clock->now();
         }
         $task->priority = TaskPriority::from($input->priority);
         $task->createdBy = $author;

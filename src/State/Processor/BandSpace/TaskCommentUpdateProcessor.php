@@ -15,8 +15,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\TaskCommentMentionRecorder;
 use App\Service\Builder\BandSpace\TaskCommentBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -37,6 +37,7 @@ readonly class TaskCommentUpdateProcessor implements ProcessorInterface
         private TaskCommentBuilder $taskCommentBuilder,
         private Security $security,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -68,7 +69,7 @@ readonly class TaskCommentUpdateProcessor implements ProcessorInterface
 
         $previousContent = $comment->content;
         $comment->content = $data->content;
-        $comment->updateDatetime = new DateTime();
+        $comment->updateDatetime = $this->clock->now();
 
         $this->bandSpaceActivityRecorder->record(
             bandSpace: $task->bandSpace,

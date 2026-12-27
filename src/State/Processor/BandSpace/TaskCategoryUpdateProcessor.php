@@ -11,8 +11,8 @@ use App\Repository\BandSpace\TaskCategoryRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\TaskCategoryBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -31,6 +31,7 @@ readonly class TaskCategoryUpdateProcessor implements ProcessorInterface
         private Security $security,
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -61,7 +62,7 @@ readonly class TaskCategoryUpdateProcessor implements ProcessorInterface
             $category->color = $data->color;
         }
 
-        $category->updateDatetime = new DateTime();
+        $category->updateDatetime = $this->clock->now();
 
         $this->changeSignal->changed($bandSpace, BandSpaceModule::Task);
 

@@ -20,6 +20,8 @@ use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\Common\Collections\ArrayCollection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Date;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -29,6 +31,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TaskGetCollectionTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_get_tasks(): void
     {
@@ -39,7 +42,7 @@ class TaskGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'title' => 'Ma tâche',
-            'creationDatetime' => new \DateTime('2024-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2024-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -165,14 +168,14 @@ class TaskGetCollectionTest extends ApiTestCase
             'createdBy' => $user,
             'title' => 'With comments',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
         $taskWithoutComments = TaskFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'title' => 'No comments',
             'position' => 1,
-            'creationDatetime' => new \DateTime('2026-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'),
         ])->create();
         TaskCommentFactory::new(['task' => $taskWithComments, 'author' => $user])->create();
         TaskCommentFactory::new(['task' => $taskWithComments, 'author' => $user])->create();
@@ -210,14 +213,14 @@ class TaskGetCollectionTest extends ApiTestCase
             'createdBy' => $user,
             'title' => 'With files',
             'position' => 0,
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
         $taskWithoutFiles = TaskFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'title' => 'No files',
             'position' => 1,
-            'creationDatetime' => new \DateTime('2026-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'),
         ])->create();
 
         $activeFile1 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user])->create();
@@ -292,7 +295,7 @@ class TaskGetCollectionTest extends ApiTestCase
                 'createdBy' => $user,
                 'title' => $title,
                 'position' => $position,
-                'creationDatetime' => new \DateTime(sprintf('2026-01-0%d 10:00:00', $position + 1)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-01-0%d 10:00:00', $position + 1)),
             ])->create();
         }
 
@@ -677,6 +680,60 @@ class TaskGetCollectionTest extends ApiTestCase
         ]);
     }
 
+    /**
+     * A due date is a day of the server, which runs in UTC.
+     *
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function timesAroundTheEndOfTheDueDay(): iterable
+    {
+        yield 'last second of the due day' => ['2026-06-14 23:59:59', false];
+        yield 'midnight' => ['2026-06-15 00:00:00', true];
+        yield 'first second after midnight' => ['2026-06-15 00:00:01', true];
+        yield 'already the day after in Paris, not yet in UTC' => ['2026-06-14 22:30:00', false];
+    }
+
+    #[DataProvider('timesAroundTheEndOfTheDueDay')]
+    public function test_a_task_is_overdue_from_the_day_after_its_due_date(string $now, bool $isOverdue): void
+    {
+        self::mockTime($now);
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $dueOnThe14th = TaskFactory::new([
+            'bandSpace' => $bandSpace,
+            'createdBy' => $user,
+            'dueDate' => new \DateTimeImmutable('2026-06-14'),
+        ])->create();
+        TaskFactory::new([
+            'bandSpace' => $bandSpace,
+            'createdBy' => $user,
+            'dueDate' => new \DateTimeImmutable('2026-06-15'),
+        ])->create();
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest(
+            'GET',
+            '/api/band_spaces/' . $bandSpace->id . '/tasks?overdue=1',
+            [],
+            ['HTTP_ACCEPT' => 'application/ld+json']
+        );
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Task',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/tasks',
+            '@type' => 'Collection',
+            'totalItems' => $isOverdue ? 1 : 0,
+            'member' => $isOverdue ? [$this->buildTaskShape($bandSpace, $user, $dueOnThe14th)] : [],
+            'search' => $this->buildTaskSearchShape($bandSpace),
+            'view' => [
+                '@id' => '/api/band_spaces/' . $bandSpace->id . '/tasks?overdue=1',
+                '@type' => 'PartialCollectionView',
+            ],
+        ]);
+    }
+
     public function test_get_tasks_filter_due_date_range(): void
     {
         $user = UserFactory::new()->asBaseUser()->create();
@@ -692,13 +749,13 @@ class TaskGetCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'dueDate' => new \DateTimeImmutable('2026-05-01 00:00:00'),
-            'creationDatetime' => new \DateTime('2026-04-02 00:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 00:00:00'),
         ])->create();
         $inRangeEnd = TaskFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'dueDate' => new \DateTimeImmutable('2026-05-31 23:59:00'),
-            'creationDatetime' => new \DateTime('2026-04-01 00:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 00:00:00'),
         ])->create();
         TaskFactory::new([
             'bandSpace' => $bandSpace,
@@ -813,7 +870,7 @@ class TaskGetCollectionTest extends ApiTestCase
             'archive_datetime' => $task->archiveDatetime?->format(\DateTimeInterface::ATOM),
             'completed_datetime' => $task->completedDatetime?->format(\DateTimeInterface::ATOM),
             'position' => $task->position,
-            'creation_datetime' => \DateTimeImmutable::createFromInterface($task->creationDatetime)->format(\DateTimeInterface::ATOM),
+            'creation_datetime' => $task->creationDatetime->format(\DateTimeInterface::ATOM),
             'update_datetime' => $task->updateDatetime?->format(\DateTimeInterface::ATOM),
             'comment_count' => 0,
             'file_count' => 0,

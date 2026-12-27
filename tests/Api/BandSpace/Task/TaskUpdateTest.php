@@ -15,6 +15,7 @@ use App\Tests\Factory\BandSpace\File\BandSpaceFileAttachmentFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\TaskFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -23,6 +24,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TaskUpdateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_update_task_status(): void
     {
@@ -192,6 +194,7 @@ class TaskUpdateTest extends ApiTestCase
 
     public function test_completed_datetime_set_when_moving_to_done(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -212,7 +215,8 @@ class TaskUpdateTest extends ApiTestCase
         $this->assertResponseIsSuccessful();
         $repo = self::getContainer()->get(\App\Repository\BandSpace\TaskRepository::class);
         $refreshed = $repo->find($task->id);
-        $this->assertNotNull($refreshed->completedDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $refreshed->completedDatetime->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-06-15 10:00:00', $refreshed->updateDatetime->format('Y-m-d H:i:s'));
     }
 
     public function test_completed_datetime_cleared_when_leaving_done(): void
@@ -243,6 +247,7 @@ class TaskUpdateTest extends ApiTestCase
 
     public function test_archive_done_task_records_activity(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -265,7 +270,7 @@ class TaskUpdateTest extends ApiTestCase
 
         $repo = self::getContainer()->get(\App\Repository\BandSpace\TaskRepository::class);
         $refreshed = $repo->find($task->id);
-        $this->assertNotNull($refreshed->archiveDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $refreshed->archiveDatetime->format('Y-m-d H:i:s'));
 
         $this->assertJsonEquals([
             '@context' => '/api/contexts/Task',

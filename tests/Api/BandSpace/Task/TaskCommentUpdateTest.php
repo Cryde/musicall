@@ -13,6 +13,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\TaskCommentFactory;
 use App\Tests\Factory\BandSpace\TaskFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -21,9 +22,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class TaskCommentUpdateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_author_can_edit_own_comment(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -62,7 +65,7 @@ class TaskCommentUpdateTest extends ApiTestCase
             'update_datetime' => $refreshed->updateDatetime->format(\DateTimeInterface::ATOM),
         ]);
         $this->assertSame('Version corrigée', $refreshed->content);
-        $this->assertNotNull($refreshed->updateDatetime);
+        $this->assertSame('2026-06-15 10:00:00', $refreshed->updateDatetime->format('Y-m-d H:i:s'));
 
         $activityRepo = self::getContainer()->get(BandSpaceActivityRepository::class);
         $activities = $activityRepo->findForResource($bandSpace, BandSpaceModule::Task, $task->id);
@@ -83,7 +86,7 @@ class TaskCommentUpdateTest extends ApiTestCase
             'task' => $task,
             'author' => $author,
             'content' => 'Premier jet',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         // The editor highlights the name as soon as it is typed, so the author leaves believing the
@@ -142,7 +145,7 @@ class TaskCommentUpdateTest extends ApiTestCase
             'task' => $task,
             'author' => $author,
             'content' => 'Salut @[' . $alice->id . ']',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($author);

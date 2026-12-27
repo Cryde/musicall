@@ -18,7 +18,7 @@ final class TaskCategoryFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'name' => self::faker()->word(),
             'color' => '#FF6B6B',
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 
