@@ -4,17 +4,17 @@ import { computed, readonly, ref } from 'vue'
 import securityApi from '../../api/user/security.js'
 import { i18n } from '../../i18n/index.js'
 import router from '../../router/index.js'
+import { verifyEmailRoute } from '../../utils/emailVerificationVisit.js'
 import { clearPendingAction, openPendingActionStorage } from '../../utils/pendingAction.js'
 import { clearRequestDrafts, openRequestDraftStorage } from '../../utils/requestDraft.js'
+import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { isSafeReturnUrl } from '../../utils/returnUrl.js'
 import { grantsAdmin, grantsTester } from '../../utils/roles.js'
 import { createSessionKeeper } from '../../utils/sessionKeeper.js'
 import { hasLiveToken } from '../../utils/sessionRefresh.js'
-import { routeReturningTo } from '../../utils/unauthenticatedRedirect.js'
 import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
 
 export const useUserSecurityStore = defineStore('userSecurity', () => {
-  const loginErrors = ref([])
   const isAuthenticated = ref(false)
   // Who is signed in is not known yet: true until the first checkAuthInfo() settles, never again, so a
   // renewal mid-session does not blank everything keyed on it (#1022).
@@ -46,8 +46,8 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
     }
   })
 
+  /** @returns {Promise<string>} why the login was refused, empty when they are on their way to another page */
   async function login(login, password, returnUrl = null) {
-    loginErrors.value = []
     authError.value = null
     try {
       await securityApi.login(login, password)
@@ -56,21 +56,20 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
       // prevents any stale data from a prior session (different user on the same browser,
       // expired token) from surviving into the new one.
       window.location.href = signedInUrl(returnUrl)
+      return ''
     } catch (e) {
-      if (e?.response?.status === 401) {
-        const data = e.response.data
-        if (data.message === 'account_not_verified' && data.email) {
-          await router.replace(
-            routeReturningTo('app_verify_email', returnUrl, { email: data.email })
-          )
-          return
-        }
-        loginErrors.value = [
-          data.message === 'account_suspended'
-            ? i18n.global.t('auth.session.account_suspended')
-            : data.message
-        ]
+      if (e?.response?.status !== 401) {
+        return requestFailureMessage(e)
       }
+
+      const data = e.response.data
+      if (data.message === 'account_not_verified' && data.email) {
+        await router.replace(verifyEmailRoute(data.email, returnUrl))
+        return ''
+      }
+      return data.message === 'account_suspended'
+        ? i18n.global.t('auth.session.account_suspended')
+        : data.message
     }
   }
 
@@ -202,7 +201,6 @@ export const useUserSecurityStore = defineStore('userSecurity', () => {
     isTester,
     isAuthenticated: readonly(isAuthenticated),
     isAuthenticatedLoading: readonly(isAuthenticatedLoading),
-    loginErrors: readonly(loginErrors),
     authError: readonly(authError)
   }
 })

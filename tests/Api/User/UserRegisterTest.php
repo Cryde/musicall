@@ -6,6 +6,7 @@ use App\Entity\BandSpace\BandSpaceInvitation;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\User;
 use App\Enum\BandSpace\Role;
+use App\Http\RateLimitedAccess;
 use App\Repository\User\EmailVerificationCodeRepository;
 use App\Repository\UserRepository;
 use App\Security\EmailConfirmation\EmailConfirmationCookie;
@@ -18,10 +19,13 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bridge\PhpUnit\Attribute\TimeSensitive;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\RateLimiter\Policy\FixedWindowLimiter;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -443,6 +447,38 @@ password: Le mot de passe doit au moins contenir 8 caractères',
             'type' => '/errors/429',
             'description' => 'Rate Limit Exceeded',
         ]);
+    }
+
+    /** The page says in how many minutes to try again (#1622). Installed apps read this body, so only the header is new. */
+    #[TimeSensitive(FixedWindowLimiter::class)]
+    #[TimeSensitive(RateLimitedAccess::class)]
+    public function test_the_fourth_sign_up_of_the_hour_says_when_to_try_again(): void
+    {
+        ClockMock::withClockMock(strtotime('2026-12-27 10:00:00'));
+        /** @var RateLimiterFactoryInterface $limiter */
+        $limiter = self::getContainer()->get('limiter.registration');
+        $limiter->create('127.0.0.1')->consume(3);
+        ClockMock::sleep(600);
+
+        $this->client->jsonRequest('POST', '/api/users/register', [
+            'username' => 'fourth_member',
+            'password' => 'password',
+            'email' => 'fourth@mail.com',
+        ], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        $this->assertResponseHeaderSame('Retry-After', '3000');
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/429',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Rate Limit Exceeded',
+            'status' => 429,
+            'type' => '/errors/429',
+            'description' => 'Rate Limit Exceeded',
+        ]);
+        $this->assertEmailCount(0);
     }
 
     public function test_register_with_logged_user(): void

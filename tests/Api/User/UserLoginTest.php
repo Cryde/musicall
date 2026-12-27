@@ -11,8 +11,14 @@ use App\Tests\ApiTestCase;
 use App\Tests\Factory\User\UserFactory;
 use App\Tests\SessionCookies;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bridge\PhpUnit\Attribute\TimeSensitive;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\Policy\SlidingWindowLimiter;
+use Symfony\Component\Security\Http\EventListener\LoginThrottlingListener;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 
@@ -146,6 +152,63 @@ class UserLoginTest extends ApiTestCase
         $this->assertJsonEquals([
             'code' => 401,
             'message' => 'Identifiants invalides.',
+        ]);
+    }
+
+    /** The firewall answers before the request's locale is set (#1622). */
+    public function test_a_bad_password_is_refused_in_the_language_of_the_page(): void
+    {
+        $user1 = UserFactory::new()->asBaseUser()->create();
+
+        $this->client->jsonRequest('POST', '/api/login_check', [
+            'username' => $user1->username,
+            'password' => 'bad',
+        ], ['HTTP_X_LOCALE' => 'en']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertJsonEquals([
+            'code' => 401,
+            'message' => 'Invalid credentials.',
+        ]);
+    }
+
+    /** The mobile app sends no X-Locale, and keeps the sentence it has always had. */
+    public function test_a_bad_password_stays_in_french_without_a_page_language(): void
+    {
+        $user1 = UserFactory::new()->asBaseUser()->create();
+
+        $this->client->jsonRequest('POST', '/api/native/login_check', [
+            'username' => $user1->username,
+            'password' => 'bad',
+        ], ['HTTP_ACCEPT_LANGUAGE' => 'en']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertJsonEquals([
+            'code' => 401,
+            'message' => 'Identifiants invalides.',
+        ]);
+    }
+
+    /** NativeLoginThrottlingTest says why the budget is spent through the service. */
+    #[TimeSensitive(SlidingWindowLimiter::class)]
+    #[TimeSensitive(LoginThrottlingListener::class)]
+    public function test_too_many_attempts_are_refused_in_the_language_of_the_page(): void
+    {
+        ClockMock::withClockMock(strtotime('2026-12-27 10:00:00'));
+        $user1 = UserFactory::new()->asBaseUser()->create();
+        $attempt = Request::create('/api/login_check', 'POST');
+        $attempt->attributes->set(SecurityRequestAttributes::LAST_USERNAME, $user1->username);
+        $limiter = self::getContainer()->get('security.login_throttling.login.limiter');
+        for ($i = 0; $i < 5; ++$i) {
+            $limiter->consume($attempt);
+        }
+
+        $this->client->jsonRequest('POST', '/api/login_check', [
+            'username' => $user1->username,
+            'password' => 'password',
+        ], ['HTTP_X_LOCALE' => 'en']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+        $this->assertJsonEquals([
+            'code' => 401,
+            'message' => 'Too many failed login attempts, please try again in 1 minute.',
         ]);
     }
 

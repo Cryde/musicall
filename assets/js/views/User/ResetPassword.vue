@@ -62,10 +62,6 @@
           </p>
         </div>
 
-        <Message v-if="globalError" severity="error" :closable="false" class="w-full">
-          {{ globalError }}
-        </Message>
-
         <form @submit.prevent="handleSubmit" class="flex flex-col gap-6 w-full">
           <div class="flex flex-col gap-2">
             <label for="password" class="text-surface-900 dark:text-surface-0 font-medium">
@@ -86,7 +82,7 @@
               @input="clearFieldError('password')"
             />
             <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
-            <small v-else class="text-surface-500">{{ t('auth.common.password_hint') }}</small>
+            <small v-else class="text-surface-500">{{ t('auth.common.password_hint', { min: MIN_PASSWORD_LENGTH }) }}</small>
           </div>
 
           <div class="flex flex-col gap-2">
@@ -106,6 +102,8 @@
             />
             <small v-if="errors.confirmPassword" class="text-red-500">{{ errors.confirmPassword }}</small>
           </div>
+
+          <FormErrorMessage :message="globalError" />
 
           <Button
             type="submit"
@@ -133,12 +131,14 @@
 <script setup>
 import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import Password from 'primevue/password'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import securityApi from '../../api/user/security.js'
+import FormErrorMessage from '../../components/Auth/FormErrorMessage.vue'
+import { MIN_PASSWORD_LENGTH } from '../../constants/password.js'
+import { requestFailureMessage } from '../../utils/requestFailure.js'
 import { signInRouteFrom } from '../../utils/unauthenticatedRedirect.js'
 
 const { t } = useI18n()
@@ -171,8 +171,8 @@ function validatePassword() {
     errors.password = t('auth.common.password_required')
     return false
   }
-  if (form.password.length < 6) {
-    errors.password = t('auth.reset_password.password_too_short')
+  if (form.password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = t('auth.reset_password.password_too_short', { min: MIN_PASSWORD_LENGTH })
     return false
   }
   return true
@@ -223,7 +223,7 @@ async function handleSubmit() {
     } else if (error.isValidationError && error.violationsByField?.password) {
       errors.password = error.violationsByField.password[0].message
     } else {
-      globalError.value = error.message || t('auth.reset_password.generic_error')
+      globalError.value = requestFailureMessage(error)
     }
   } finally {
     isSubmitting.value = false

@@ -60,13 +60,10 @@ export function loginRouteReturningTo(returnPath) {
  *
  * @param {string} name
  * @param {unknown} returnPath
- * @param {Record<string, string>} [query] what the route needs besides the return
- * @returns {{name: string, query?: Record<string, string>}}
+ * @returns {{name: string, query?: {return_url: string}}}
  */
-export function routeReturningTo(name, returnPath, query = {}) {
-  const withReturn = isSafeReturnUrl(returnPath) ? { ...query, return_url: returnPath } : query
-
-  return Object.keys(withReturn).length > 0 ? { name, query: withReturn } : { name }
+export function routeReturningTo(name, returnPath) {
+  return isSafeReturnUrl(returnPath) ? { name, query: { return_url: returnPath } } : { name }
 }
 
 /**

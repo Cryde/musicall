@@ -105,21 +105,15 @@ describe('resolveSignedInRedirect', () => {
 })
 
 describe('routeReturningTo', () => {
-  it('adds the return to what the route already needs', () => {
-    assert.deepEqual(
-      routeReturningTo('app_verify_email', '/messages', { email: 'a@example.com' }),
-      {
-        name: 'app_verify_email',
-        query: { email: 'a@example.com', return_url: '/messages' }
-      }
-    )
+  it('tells the route where to come back to', () => {
+    assert.deepEqual(routeReturningTo('app_register', '/messages'), {
+      name: 'app_register',
+      query: { return_url: '/messages' }
+    })
   })
 
-  it('keeps what the route needs when there is no return', () => {
-    assert.deepEqual(routeReturningTo('app_verify_email', null, { email: 'a@example.com' }), {
-      name: 'app_verify_email',
-      query: { email: 'a@example.com' }
-    })
+  it('names the route alone when there is no return', () => {
+    assert.deepEqual(routeReturningTo('app_register', null), { name: 'app_register' })
   })
 
   // Validated at each hop: a crafted return_url on one page is not handed on to the next.
