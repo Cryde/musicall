@@ -482,7 +482,7 @@ class ChatImageTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
         $message->imageFileId = (string) $file->id;
         BandSpaceFileAttachmentFactory::new([

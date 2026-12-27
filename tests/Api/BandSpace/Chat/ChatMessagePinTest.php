@@ -16,6 +16,7 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -23,6 +24,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessagePinTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_not_logged_cannot_pin(): void
     {
@@ -54,13 +56,14 @@ class ChatMessagePinTest extends ApiTestCase
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $message = $this->message($this->channelOf($space), $member, 'code de la porte 4512');
+        self::mockTime('2026-09-11 09:00:00');
 
         $this->client->loginUser($member);
         $this->client->request('POST', $this->pinUrl($space, $message));
 
         $this->assertResponseStatusCodeSame(Response::HTTP_OK);
         $pinned = self::getContainer()->get(MessageRepository::class)->find($message->id);
-        $this->assertNotNull($pinned->pinnedDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), $pinned->pinnedDatetime);
         $this->assertJsonEquals([
             '@context' => '/api/contexts/ChatMessage',
             '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
@@ -342,7 +345,7 @@ class ChatMessagePinTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $member,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-11 09:00:00'),
         ])->create();
 
@@ -641,7 +644,7 @@ class ChatMessagePinTest extends ApiTestCase
             'author' => $author,
             'content' => $content,
             // Pinned rather than left to faker: the response body is asserted whole.
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'pinnedDatetime' => $pinnedDatetime,
             'pinnedBy' => $pinnedBy,
         ])->create();

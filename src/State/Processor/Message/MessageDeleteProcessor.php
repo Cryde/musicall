@@ -13,6 +13,7 @@ use App\Repository\Message\MessageFileRepository;
 use App\Security\Message\DirectThreadChecker;
 use App\Service\Message\DirectMessageMediaStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -37,6 +38,7 @@ readonly class MessageDeleteProcessor implements ProcessorInterface
         private MessageFileRepository $messageFileRepository,
         private DirectMessageMediaStore $mediaStore,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -62,7 +64,7 @@ readonly class MessageDeleteProcessor implements ProcessorInterface
         }
 
         $mediaIds = array_values(array_filter([$message->imageFileId, $message->voiceNoteFileId]));
-        $message->deletionDatetime = new \DateTimeImmutable();
+        $message->deletionDatetime = $this->clock->now();
         $message->content = '';
         $message->imageFileId = null;
         $message->voiceNoteFileId = null;

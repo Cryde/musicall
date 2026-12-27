@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Service\Message\ReactionEmoji;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @phpstan-type Reactor array{userId: string, username: string, isDeleted: bool, profileName: ?string, profileIsPublic: bool, reactedAt: \DateTimeImmutable}
@@ -16,8 +17,10 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class MessageReactionRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly ClockInterface $clock,
+    ) {
         parent::__construct($registry, MessageReaction::class);
     }
 
@@ -119,13 +122,14 @@ class MessageReactionRepository extends ServiceEntityRepository
         return $this->getEntityManager()->getConnection()->executeStatement(
             <<<'SQL'
                 INSERT INTO message_reaction (id, message_id, user_id, emoji, creation_datetime)
-                VALUES (UUID(), :message, :user, :emoji, NOW())
+                VALUES (UUID(), :message, :user, :emoji, :now)
                 ON DUPLICATE KEY UPDATE emoji = emoji
                 SQL,
             [
                 'message' => (string) $message->id,
                 'user' => (string) $user->id,
                 'emoji' => $emoji->key,
+                'now' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         ) > 0;
     }

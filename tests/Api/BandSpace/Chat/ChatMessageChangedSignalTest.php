@@ -254,7 +254,7 @@ class ChatMessageChangedSignalTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'pinnedDatetime' => $pinnedBy !== null ? new \DateTimeImmutable('2026-09-11 08:00:00') : null,
             'pinnedBy' => $pinnedBy,
         ])->create();

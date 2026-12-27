@@ -6,12 +6,11 @@ namespace App\Entity\Message;
 
 use App\Entity\User;
 use App\Repository\Message\MessageRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: MessageRepository::class)]
 #[ORM\Index(name: 'idx_message_thread_creation', columns: ['thread_id', 'creation_datetime'])]
@@ -24,8 +23,8 @@ class Message
     #[ORM\CustomIdGenerator(class: UuidGenerator::class)]
     public ?string $id = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -40,9 +39,6 @@ class Message
 
     /**
      * Null until the author edits the message (#966), which is what the « modifié » marker reads.
-     *
-     * Immutable where creationDatetime above is mutable: that one predates the convention and is
-     * written by MessageSenderProcedure, so it stays as it is rather than being migrated here.
      */
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $updateDatetime = null;
@@ -104,7 +100,7 @@ class Message
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 
     public function isDeleted(): bool

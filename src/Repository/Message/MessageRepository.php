@@ -14,6 +14,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<Message>
@@ -24,6 +25,7 @@ class MessageRepository extends ServiceEntityRepository
         ManagerRegistry $registry,
         private readonly ConversationPageJoin $conversationPageJoin,
         private readonly UserBlockCondition $blocks,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct($registry, Message::class);
     }
@@ -669,7 +671,7 @@ class MessageRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
 
-        $now = new \DateTimeImmutable();
+        $now = $this->clock->now();
 
         return array_map(function (array $row) use ($now): array {
             $creationDate = \DateTimeImmutable::createFromInterface($row['creation_datetime']);

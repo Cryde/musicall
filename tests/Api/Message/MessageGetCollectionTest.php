@@ -40,29 +40,29 @@ class MessageGetCollectionTest extends ApiTestCase
         $message1 = MessageFactory::new([
             'author'           => $user1, 'thread' => $thread,
             'content'          => 'last message from user 1',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2020-01-02T02:03:04+00:00'),
         ])->create(); // should be the last message in the order
         $thread->lastMessage = $message1;
         \Zenstruck\Foundry\Persistence\save($thread);
         $message2 = MessageFactory::new([
             'author'           => $user1, 'thread' => $thread,
             'content'          => 'first message from user 1',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2023-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2023-01-02T02:03:04+00:00'),
         ])->create();// should be the first
         $message3 = MessageFactory::new([
             'author'           => $user2, 'thread' => $thread,
             'content'          => 'second message from user 2',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2022-01-02T02:03:04+00:00'),
         ])->create();// should be the second
         $message4 = MessageFactory::new([
             'author'           => $user1, 'thread' => $thread,
             'content'          => 'third message from user 1',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
         ])->create(); // should be the third
         $otherMessage = MessageFactory::new([
             'author'           => $user1, 'thread' => $thread2,
             'content'          => 'other message',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2021-01-02T02:03:04+00:00'),
         ])->create(); // this message is in another thread
         $thread2->lastMessage = $otherMessage;
         MessageParticipantFactory::new(['thread' => $thread, 'participant' => $user1])->create();
@@ -204,7 +204,7 @@ class MessageGetCollectionTest extends ApiTestCase
             'author' => $gone,
             'thread' => $thread,
             'content' => 'salut',
-            'creationDatetime' => \DateTime::createFromFormat(\DateTimeInterface::ATOM, '2026-08-01T10:00:00+00:00'),
+            'creationDatetime' => \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, '2026-08-01T10:00:00+00:00'),
         ])->create();
         MessageParticipantFactory::new(['thread' => $thread, 'participant' => $reader])->create();
         MessageParticipantFactory::new(['thread' => $thread, 'participant' => $gone])->create();
@@ -494,7 +494,7 @@ class MessageGetCollectionTest extends ApiTestCase
                 'author' => $writer,
                 'thread' => $thread,
                 'content' => 'message ' . $minute,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-11 10:%02d:00', $minute)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-11 10:%02d:00', $minute)),
             ])->create();
         }
 

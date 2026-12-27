@@ -237,7 +237,7 @@ class ChatAgendaCardTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $viewer,
             'content' => 'trois cartes',
-            'creationDatetime' => new \DateTime('2026-12-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-12-20 10:00:00'),
         ])->create();
         $deletedId = 'c0ffee00-0000-4000-8000-000000000001';
         foreach ([[$deletedId, 'Showcase Fnac'], [(string) $elsewhere->id, 'Ailleurs'], [(string) $series->id, 'Répétition']] as [$targetId, $label]) {
@@ -641,7 +641,7 @@ class ChatAgendaCardTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $author,
             'content' => 'regarde',
-            'creationDatetime' => new \DateTime('2026-12-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-12-20 10:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,

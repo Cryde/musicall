@@ -60,7 +60,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $user2,
             'thread' => $thread,
             'content' => 'something to read',
-            'creationDatetime' => new \DateTime('2026-08-01 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-08-01 09:00:00'),
         ])->create();
         $meta = MessageThreadMetaFactory::new(['user' => $user1, 'thread' => $thread])->create();
 
@@ -153,7 +153,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $user,
             'thread' => $channel,
             'content' => 'dans le groupe',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
         $channel->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($channel);
@@ -217,7 +217,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $user,
             'thread' => $channel,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-01 11:00:00'),
         ])->create();
         $channel->lastMessage = $message;
@@ -283,7 +283,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $user,
             'thread' => $channel,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,
@@ -363,7 +363,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'thread' => $thread,
             'content' => '',
             'imageFileId' => $isDeleted ? null : '0199a3b4-0000-7000-8000-000000000001',
-            'creationDatetime' => new \DateTime('2026-10-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 10:00:00'),
             'deletionDatetime' => $isDeleted ? new \DateTimeImmutable('2026-10-20 11:00:00') : null,
         ])->create();
         $thread->lastMessage = $message;
@@ -454,7 +454,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $writer,
             'thread' => $channel,
             'content' => 'salut @[' . $user->id . '], on répète @[tous] ?',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
         MessageMentionFactory::new(['message' => $message, 'mentionedUser' => $user])->create();
         $channel->lastMessage = $message;
@@ -522,7 +522,7 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             'author' => $other,
             'thread' => $thread,
             'content' => 'regarde @[' . $user->id . ']',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);

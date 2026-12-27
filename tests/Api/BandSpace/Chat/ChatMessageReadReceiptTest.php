@@ -266,7 +266,7 @@ class ChatMessageReadReceiptTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime(self::SENT_AT),
+            'creationDatetime' => new \DateTimeImmutable(self::SENT_AT),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-10 20:10:00'),
         ])->create();
         $this->readPosition($channel, $reader, '2026-09-10 20:20:00');
@@ -344,7 +344,7 @@ class ChatMessageReadReceiptTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $author,
                 'content' => 'message ' . $minute,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $minute)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $minute)),
             ])->create();
         }
 
@@ -401,7 +401,7 @@ class ChatMessageReadReceiptTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => $content,
-            'creationDatetime' => new \DateTime(self::SENT_AT),
+            'creationDatetime' => new \DateTimeImmutable(self::SENT_AT),
         ])->create();
     }
 

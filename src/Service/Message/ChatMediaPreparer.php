@@ -4,6 +4,7 @@ namespace App\Service\Message;
 
 use App\Service\BandSpace\Chat\ChatImageConverter;
 use App\Service\BandSpace\Chat\ChatVoiceNoteConverter;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -18,6 +19,7 @@ readonly class ChatMediaPreparer
     public function __construct(
         private ChatImageConverter $imageConverter,
         private ChatVoiceNoteConverter $voiceNoteConverter,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -53,7 +55,7 @@ readonly class ChatMediaPreparer
         $converted = $this->voiceNoteConverter->convert($recording, $recording->getMimeType() ?? '');
 
         try {
-            $name = sprintf('note-vocale-%s.m4a', (new \DateTimeImmutable())->format('Y-m-d-His'));
+            $name = sprintf('note-vocale-%s.m4a', $this->clock->now()->format('Y-m-d-His'));
 
             return new StoredVoiceNote(
                 $persist($converted->file, ChatVoiceNoteConverter::OUTPUT_MIME_TYPE, $name),

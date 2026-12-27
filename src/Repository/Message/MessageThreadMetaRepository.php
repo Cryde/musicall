@@ -12,6 +12,7 @@ use App\Repository\User\Relation\UserBlockCondition;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Clock\ClockInterface;
 
 /**
  * @extends ServiceEntityRepository<MessageThreadMeta>
@@ -21,6 +22,7 @@ class MessageThreadMetaRepository extends ServiceEntityRepository
     public function __construct(
         ManagerRegistry $registry,
         private readonly UserBlockCondition $blocks,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct($registry, MessageThreadMeta::class);
     }
@@ -88,7 +90,7 @@ class MessageThreadMetaRepository extends ServiceEntityRepository
             [
                 'user' => (string) $user->id,
                 'band_space' => (string) $bandSpace->id,
-                'now' => (new \DateTimeImmutable())->format('Y-m-d H:i:s'),
+                'now' => $this->clock->now()->format('Y-m-d H:i:s'),
             ],
         );
     }

@@ -553,7 +553,7 @@ class MessageImageTest extends ApiTestCase
             'thread' => $thread,
             'author' => $other,
             'content' => 'oui, envoie une photo',
-            'creationDatetime' => new \DateTime('2026-10-20 19:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 19:00:00'),
         ])->create();
 
         return [$thread, $me, $other];
@@ -579,7 +579,7 @@ class MessageImageTest extends ApiTestCase
             'author' => $author,
             'content' => '',
             'imageFileId' => (string) $file->id,
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
 
         /** @var FilesystemOperator $filesystem */

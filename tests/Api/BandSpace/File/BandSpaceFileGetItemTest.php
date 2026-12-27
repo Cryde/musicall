@@ -88,7 +88,7 @@ class BandSpaceFileGetItemTest extends ApiTestCase
             'thread' => $channel,
             'author' => $user,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
 
         $file = BandSpaceFileFactory::new([

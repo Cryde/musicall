@@ -129,7 +129,7 @@ class ChatMessageTaskCreateTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $member,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-10 20:05:00'),
         ])->create();
 
@@ -704,7 +704,7 @@ class ChatMessageTaskCreateTest extends ApiTestCase
             'thread' => $channel,
             'author' => $member,
             'content' => 'et cette tâche alors',
-            'creationDatetime' => new \DateTime('2026-09-12 09:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-12 09:00:00'),
         ])->create();
         foreach ([$source, $later] as $linked) {
             MessageAttachmentFactory::new([
@@ -768,7 +768,7 @@ class ChatMessageTaskCreateTest extends ApiTestCase
             'author' => $author,
             'content' => $content,
             // Pinned rather than left to faker: the response body is asserted whole.
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
     }
 

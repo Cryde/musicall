@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Event\ChatPresenceChangedEvent;
 use App\Service\User\UserNotificationPreferenceChecker;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -30,6 +31,7 @@ readonly class ChatPresenceTracker
         private ThreadMemberResolver $threadMemberResolver,
         private UserNotificationPreferenceChecker $preferenceChecker,
         private EventDispatcherInterface $eventDispatcher,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -44,12 +46,13 @@ readonly class ChatPresenceTracker
      */
     public function beat(MessageThread $thread, User $member, string $tab): array
     {
+        $now = $this->clock->now()->getTimestamp();
         $item = $this->cache->getItem($this->key($thread, $member));
-        $tabs = $this->liveTabs($item->isHit() ? $item->get() : null);
+        $tabs = $this->liveTabs($item->isHit() ? $item->get() : null, $now);
         $wasHere = $tabs !== [];
 
         if ($this->preferenceChecker->showsOnlinePresence($member)) {
-            $tabs[$tab] = time() + self::TTL_SECONDS;
+            $tabs[$tab] = $now + self::TTL_SECONDS;
             $this->cache->save($item->set($tabs)->expiresAfter(self::TTL_SECONDS));
             if (!$wasHere) {
                 $this->changed($thread, $member);
@@ -59,7 +62,7 @@ readonly class ChatPresenceTracker
             $this->changed($thread, $member);
         }
 
-        return $this->othersOnline($thread, $member);
+        return $this->othersOnline($thread, $member, $now);
     }
 
     /** Best effort, sent as the tab goes away; the TTL catches the tabs that never say it. */
@@ -67,7 +70,7 @@ readonly class ChatPresenceTracker
     {
         $key = $this->key($thread, $member);
         $item = $this->cache->getItem($key);
-        $tabs = $this->liveTabs($item->isHit() ? $item->get() : null);
+        $tabs = $this->liveTabs($item->isHit() ? $item->get() : null, $this->clock->now()->getTimestamp());
         if (!isset($tabs[$tab])) {
             return;
         }
@@ -89,12 +92,11 @@ readonly class ChatPresenceTracker
      *
      * @return array<string, int> tab id to the second it stops counting
      */
-    private function liveTabs(mixed $stored): array
+    private function liveTabs(mixed $stored, int $now): array
     {
         if (!is_array($stored)) {
             return [];
         }
-        $now = time();
 
         return array_filter(
             $stored,
@@ -110,7 +112,7 @@ readonly class ChatPresenceTracker
      *
      * @return list<string>
      */
-    private function othersOnline(MessageThread $thread, User $member): array
+    private function othersOnline(MessageThread $thread, User $member, int $now): array
     {
         $others = array_values(array_filter(
             $this->threadMemberResolver->activeMembersOf($thread),
@@ -129,7 +131,7 @@ readonly class ChatPresenceTracker
 
         $online = [];
         foreach ($this->cache->getItems(array_keys($byKey)) as $key => $item) {
-            if ($item->isHit() && $this->liveTabs($item->get()) !== []) {
+            if ($item->isHit() && $this->liveTabs($item->get(), $now) !== []) {
                 $online[] = $byKey[$key];
             }
         }

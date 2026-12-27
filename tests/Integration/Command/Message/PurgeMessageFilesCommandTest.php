@@ -13,12 +13,15 @@ use App\Tests\Factory\Message\MessageFileFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 #[ResetDatabase]
 class PurgeMessageFilesCommandTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     private UnreliableStorageAdapter $storage;
 
     private MessageThread $thread;
@@ -44,6 +47,21 @@ class PurgeMessageFilesCommandTest extends KernelTestCase
         $this->assertSame("Deleted 1 file(s)\n", $command->getDisplay());
         $this->assertSame(['being-sent.webp', 'sent.webm', 'sent.webp'], $this->filesInDatabase());
         $this->assertSame(['being-sent.webp', 'sent.webm', 'sent.webp'], $this->filesInStorage());
+    }
+
+    public function test_a_file_stored_exactly_a_day_ago_is_kept_and_one_a_second_earlier_is_deleted(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $this->storeFile('past-the-limit.webp', '2026-06-14 09:59:59');
+        $this->storeFile('at-the-limit.webp', '2026-06-14 10:00:00');
+        $this->storeFile('within-the-day.webp', '2026-06-14 10:00:01');
+
+        $command = $this->purge([]);
+
+        $command->assertCommandIsSuccessful();
+        $this->assertSame("Deleted 1 file(s)\n", $command->getDisplay());
+        $this->assertSame(['at-the-limit.webp', 'within-the-day.webp'], $this->filesInDatabase());
+        $this->assertSame(['at-the-limit.webp', 'within-the-day.webp'], $this->filesInStorage());
     }
 
     public function test_a_dry_run_deletes_nothing(): void

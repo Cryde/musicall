@@ -6,11 +6,11 @@ namespace App\Entity\Message;
 
 use App\Entity\User;
 use App\Repository\Message\MessageThreadMetaRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: MessageThreadMetaRepository::class)]
 #[ORM\UniqueConstraint(name: 'message_thread_meta_unique', columns: ['thread_id', 'user_id'])]
@@ -30,8 +30,8 @@ class MessageThreadMeta
     #[ORM\JoinColumn(nullable: false)]
     public User $user;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     /**
      * How far this user has read in the thread, or null when they have read nothing. An unread count
@@ -78,7 +78,7 @@ class MessageThreadMeta
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 
     /**

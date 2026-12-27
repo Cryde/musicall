@@ -20,6 +20,7 @@ use App\Tests\Factory\Message\MessageReactionFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -27,6 +28,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class ChatMessageReactionTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     /** As many distinct emojis as a message takes (#1477), 🎹 among them. */
     private const array TWENTY_EMOJIS = [
@@ -54,11 +56,13 @@ class ChatMessageReactionTest extends ApiTestCase
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $message = $this->messageIn($this->channelOf($space), $member);
+        self::mockTime('2026-09-11 09:00:00');
 
         $this->client->loginUser($member);
         $this->react($space, $message, 'thumbs_up');
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertEquals(new \DateTimeImmutable('2026-09-11 09:00:00'), MessageReactionFactory::first()->creationDatetime);
         $this->assertJsonEquals([
             '@context' => '/api/contexts/ChatMessage',
             '@id' => '/api/chat_messages/id=' . $message->id . ';bandSpaceId=' . $space->id,
@@ -954,7 +958,7 @@ class ChatMessageReactionTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $viewer,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-10 20:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-10 20:%02d:00', $index)),
             ])->create();
 
             foreach ($reactors as $position => $reactor) {
@@ -1160,7 +1164,7 @@ class ChatMessageReactionTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $viewer,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-11 08:00:00'),
         ])->create();
         MessageReactionFactory::new(['message' => $message, 'user' => $guitarist, 'emoji' => MessageReactionEmoji::ThumbsUp->value])->create();
@@ -1226,7 +1230,7 @@ class ChatMessageReactionTest extends ApiTestCase
             'thread' => $channel,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-09-10 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-10 20:00:00'),
         ])->create();
     }
 

@@ -302,7 +302,7 @@ class TaskGetCollectionTest extends ApiTestCase
                 'thread' => $channel,
                 'author' => $user,
                 'content' => 'faut penser à ' . $titles[$index],
-                'creationDatetime' => new \DateTime(sprintf('2026-01-0%d 09:00:00', $index + 1)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-01-0%d 09:00:00', $index + 1)),
             ])->create();
             MessageAttachmentFactory::new([
                 'message' => $messages[$index],

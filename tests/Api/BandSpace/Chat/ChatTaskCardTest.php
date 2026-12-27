@@ -193,7 +193,7 @@ class ChatTaskCardTest extends ApiTestCase
                 'thread' => $this->channelOf($space),
                 'author' => $member,
                 'content' => 'message ' . $index,
-                'creationDatetime' => new \DateTime(sprintf('2026-12-20 10:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-12-20 10:%02d:00', $index)),
             ])->create();
             foreach ($tasks as $task) {
                 MessageAttachmentFactory::new(['message' => $message, 'targetType' => BandSpaceSearchResultType::Task, 'targetId' => (string) $task->id, 'label' => $task->title])->create();
@@ -251,7 +251,7 @@ class ChatTaskCardTest extends ApiTestCase
             'thread' => $this->channelOf($space),
             'author' => $author,
             'content' => 'tu peux regarder ?',
-            'creationDatetime' => new \DateTime('2026-12-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-12-20 10:00:00'),
         ])->create();
         MessageAttachmentFactory::new([
             'message' => $message,

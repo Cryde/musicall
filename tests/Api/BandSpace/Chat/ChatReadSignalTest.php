@@ -145,7 +145,7 @@ class ChatReadSignalTest extends ApiTestCase
             'thread' => $channel,
             'author' => $writer,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-09-02 10:01:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:01:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-09-02 10:02:00'),
         ])->create();
         $this->readerPositionAt($channel, $reader, '2026-09-02 09:00:00');
@@ -238,7 +238,7 @@ class ChatReadSignalTest extends ApiTestCase
         MessageFactory::new([
             'thread' => $channel,
             'author' => $author,
-            'creationDatetime' => new \DateTime($at),
+            'creationDatetime' => new \DateTimeImmutable($at),
         ])->create();
     }
 }

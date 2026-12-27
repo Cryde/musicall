@@ -20,6 +20,7 @@ use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\Message\MessageThreadMetaFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -30,6 +31,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MessagePatchTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_not_logged(): void
     {
@@ -50,12 +52,13 @@ class MessagePatchTest extends ApiTestCase
         $message = $this->message($thread, $author, 'on répète mardi');
         $messageId = (string) $message->id;
 
+        self::mockTime('2026-10-21 09:00:00');
         $this->client->loginUser($author);
         $this->patch($thread, $message, "on répète mercredi\nà 20h");
 
         $this->assertResponseIsSuccessful();
         $edited = self::getContainer()->get(MessageRepository::class)->find($messageId);
-        $this->assertNotNull($edited->updateDatetime);
+        $this->assertEquals(new \DateTimeImmutable('2026-10-21 09:00:00'), $edited->updateDatetime);
         $this->assertJsonEquals([
             '@context' => '/api/contexts/Message',
             '@id' => '/api/messages/' . $messageId,
@@ -462,7 +465,7 @@ class MessagePatchTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => $content,
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
     }
 }

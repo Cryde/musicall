@@ -17,6 +17,7 @@ use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\Message\MessageThreadMetaFactory;
 use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -27,6 +28,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MessageDeleteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_not_logged(): void
     {
@@ -46,6 +48,7 @@ class MessageDeleteTest extends ApiTestCase
         $thread = $this->directThread($author, $this->user('bob_bass'));
         $message = $this->message($thread, $author);
         $messageId = (string) $message->id;
+        self::mockTime('2026-10-21 09:00:00');
 
         $this->client->loginUser($author);
         $this->delete($thread, $message);
@@ -55,6 +58,7 @@ class MessageDeleteTest extends ApiTestCase
         $deleted = self::getContainer()->get(MessageRepository::class)->find($messageId);
         $this->assertNotNull($deleted, 'A tombstone keeps the row');
         $this->assertTrue($deleted->isDeleted());
+        $this->assertEquals(new \DateTimeImmutable('2026-10-21 09:00:00'), $deleted->deletionDatetime);
         $this->assertSame('', $deleted->content);
     }
 
@@ -67,7 +71,7 @@ class MessageDeleteTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-10-21 08:00:00'),
         ])->create();
         MessageContactOriginFactory::new(['message' => $message])->create();
@@ -132,7 +136,7 @@ class MessageDeleteTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => '',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
             'deletionDatetime' => new \DateTimeImmutable('2026-10-21 08:00:00'),
         ])->create();
         MessageContactOriginFactory::new(['message' => $message])->create();
@@ -336,7 +340,7 @@ class MessageDeleteTest extends ApiTestCase
             'thread' => $thread,
             'author' => $author,
             'content' => 'on répète mardi',
-            'creationDatetime' => new \DateTime('2026-10-20 20:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-10-20 20:00:00'),
         ])->create();
     }
 }

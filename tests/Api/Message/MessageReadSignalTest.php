@@ -21,6 +21,7 @@ use App\Tests\Factory\User\UserBlockFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
 /**
@@ -31,6 +32,9 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MessageReadSignalTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
+
+    private const string READ_AT = '2026-10-20 12:00:00';
 
     public function test_a_read_that_reaches_their_message_signals_them(): void
     {
@@ -50,7 +54,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertCount(1, $hub->updates);
         $this->assertSame(['/users/' . $writer->id . '/notifications'], $hub->updates[0]->getTopics());
@@ -78,7 +82,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertSame([], $hub->updates);
     }
@@ -101,7 +105,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertSame([], $hub->updates);
     }
@@ -169,7 +173,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertSame([], $hub->updates);
     }
@@ -194,7 +198,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertNull($stored->lastSeenDatetime);
         $this->assertSame([], $hub->updates);
     }
@@ -220,7 +224,7 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
         $this->assertSame([], $hub->updates);
     }
@@ -243,12 +247,13 @@ class MessageReadSignalTest extends ApiTestCase
             'unread_count' => 0,
         ]);
         $stored = $this->reload($meta);
-        $this->assertNotNull($stored->lastReadDatetime);
+        $this->assertEquals(new \DateTimeImmutable(self::READ_AT), $stored->lastReadDatetime);
         $this->assertEquals($stored->lastReadDatetime, $stored->lastSeenDatetime);
     }
 
     private function markRead(User $reader, MessageThreadMeta $meta, bool $isRead): void
     {
+        self::mockTime(self::READ_AT);
         $this->client->loginUser($reader);
         $this->client->jsonRequest('PATCH', '/api/message_thread_metas/' . $meta->id, [
             'is_read' => $isRead,
@@ -292,7 +297,7 @@ class MessageReadSignalTest extends ApiTestCase
             'author' => $author,
             'thread' => $thread,
             'content' => 'salut',
-            'creationDatetime' => new \DateTime($at),
+            'creationDatetime' => new \DateTimeImmutable($at),
         ])->create();
         $thread->lastMessage = $message;
         \Zenstruck\Foundry\Persistence\save($thread);

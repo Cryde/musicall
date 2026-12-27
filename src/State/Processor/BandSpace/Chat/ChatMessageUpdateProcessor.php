@@ -18,6 +18,7 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\ChatMentionResolver;
 use App\Service\Builder\BandSpace\ChatMessageBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,6 +44,7 @@ readonly class ChatMessageUpdateProcessor implements ProcessorInterface
         private EntityManagerInterface $entityManager,
         private EventDispatcherInterface $eventDispatcher,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,7 +83,7 @@ readonly class ChatMessageUpdateProcessor implements ProcessorInterface
         }
 
         $message->content = $data->content;
-        $message->updateDatetime = new \DateTimeImmutable();
+        $message->updateDatetime = $this->clock->now();
         $newlyMentionedUsers = $this->reconcileMentions(
             $message,
             $data->content,

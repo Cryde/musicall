@@ -433,13 +433,13 @@ class TimeSeriesMetricsTest extends ApiTestCase
         $yesterdayStr = $today->modify('-1 day')->format('Y-m-d');
 
         $channel = MessageThreadFactory::new()->create(['bandSpace' => BandSpaceFactory::new()->create(), 'name' => 'general']);
-        MessageFactory::new()->many(2)->create(['thread' => $channel, 'creationDatetime' => new \DateTime()]);
+        MessageFactory::new()->many(2)->create(['thread' => $channel, 'creationDatetime' => new \DateTimeImmutable()]);
         // A direct message, and a space pending deletion.
-        MessageFactory::new()->create(['creationDatetime' => new \DateTime()]);
+        MessageFactory::new()->create(['creationDatetime' => new \DateTimeImmutable()]);
         $leaving = BandSpaceFactory::new()->create(['deletionScheduledDatetime' => new \DateTimeImmutable('+20 days')]);
         MessageFactory::new()->create([
             'thread' => MessageThreadFactory::new()->create(['bandSpace' => $leaving, 'name' => 'general']),
-            'creationDatetime' => new \DateTime(),
+            'creationDatetime' => new \DateTimeImmutable(),
         ]);
 
         $this->client->loginUser($admin);

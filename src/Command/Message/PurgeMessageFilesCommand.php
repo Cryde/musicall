@@ -6,6 +6,7 @@ namespace App\Command\Message;
 
 use App\Repository\Message\MessageFileRepository;
 use App\Service\Message\DirectMessageMediaStore;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -30,6 +31,7 @@ class PurgeMessageFilesCommand extends Command
         private readonly MessageFileRepository $messageFileRepository,
         private readonly DirectMessageMediaStore $mediaStore,
         private readonly LoggerInterface $logger,
+        private readonly ClockInterface $clock,
     ) {
         parent::__construct();
     }
@@ -42,7 +44,7 @@ class PurgeMessageFilesCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $isDryRun = (bool) $input->getOption('dry-run');
-        $files = $this->messageFileRepository->findCarriedByNoMessage(new \DateTimeImmutable(self::LEFT_ALONE_SINCE));
+        $files = $this->messageFileRepository->findCarriedByNoMessage($this->clock->now()->modify(self::LEFT_ALONE_SINCE));
         $failures = 0;
 
         foreach ($files as $file) {

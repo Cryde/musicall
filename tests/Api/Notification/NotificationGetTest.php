@@ -46,16 +46,16 @@ class NotificationGetTest extends ApiTestCase
         // The answer is therefore 3 messages across 2 threads: under the boolean it was 2, because it
         // counted threads and called them messages (#954).
         $twoUnread = MessageThreadFactory::new()->create();
-        MessageFactory::new(['thread' => $twoUnread, 'author' => $user2, 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
-        MessageFactory::new(['thread' => $twoUnread, 'author' => $user2, 'creationDatetime' => new \DateTime('2026-09-01 10:01:00')])->create();
+        MessageFactory::new(['thread' => $twoUnread, 'author' => $user2, 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
+        MessageFactory::new(['thread' => $twoUnread, 'author' => $user2, 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:01:00')])->create();
         MessageThreadMetaFactory::new(['user' => $user1, 'thread' => $twoUnread, 'lastReadDatetime' => null])->create();
 
         $oneUnread = MessageThreadFactory::new()->create();
-        MessageFactory::new(['thread' => $oneUnread, 'author' => $user2, 'creationDatetime' => new \DateTime('2026-09-02 10:00:00')])->create();
+        MessageFactory::new(['thread' => $oneUnread, 'author' => $user2, 'creationDatetime' => new \DateTimeImmutable('2026-09-02 10:00:00')])->create();
         MessageThreadMetaFactory::new(['user' => $user1, 'thread' => $oneUnread, 'lastReadDatetime' => null])->create();
 
         $caughtUp = MessageThreadFactory::new()->create();
-        MessageFactory::new(['thread' => $caughtUp, 'author' => $user2, 'creationDatetime' => new \DateTime('2026-09-03 10:00:00')])->create();
+        MessageFactory::new(['thread' => $caughtUp, 'author' => $user2, 'creationDatetime' => new \DateTimeImmutable('2026-09-03 10:00:00')])->create();
         MessageThreadMetaFactory::new([
             'user' => $user1,
             'thread' => $caughtUp,
@@ -64,7 +64,7 @@ class NotificationGetTest extends ApiTestCase
 
         // Somebody else's unread message in a thread of their own, which must not leak into the count.
         $otherPersons = MessageThreadFactory::new()->create();
-        MessageFactory::new(['thread' => $otherPersons, 'author' => $user1, 'creationDatetime' => new \DateTime('2026-09-04 10:00:00')])->create();
+        MessageFactory::new(['thread' => $otherPersons, 'author' => $user1, 'creationDatetime' => new \DateTimeImmutable('2026-09-04 10:00:00')])->create();
         MessageThreadMetaFactory::new(['user' => $user2, 'thread' => $otherPersons, 'lastReadDatetime' => null])->create();
 
         $this->client->loginUser($user1);
@@ -138,7 +138,7 @@ class NotificationGetTest extends ApiTestCase
             MessageFactory::new([
                 'thread' => $channel,
                 'author' => $writer,
-                'creationDatetime' => new \DateTime(sprintf('2026-09-02 10:%02d:00', $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-09-02 10:%02d:00', $index)),
             ])->create();
         }
         MessageThreadMetaFactory::new(['thread' => $channel, 'user' => $member, 'lastReadDatetime' => null])->create();

@@ -26,6 +26,7 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
+use Psr\Clock\ClockInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class MessageSenderProcedure
@@ -43,6 +44,7 @@ class MessageSenderProcedure
         private readonly ThreadMemberResolver             $threadMemberResolver,
         private readonly MessageContactOriginDirector     $messageContactOriginDirector,
         private readonly MessageContactOriginRepository   $messageContactOriginRepository,
+        private readonly ClockInterface                   $clock,
     ) {
     }
 
@@ -66,7 +68,7 @@ class MessageSenderProcedure
             if (!$thread = $this->messageThreadRepository->findByParticipants($recipient, $sender)) {
                 $thread = $this->messageThreadDirector->create();
                 // The sender has read their own opening message; the recipient has read nothing.
-                $threadMetaSender = $this->messageThreadMetaDirector->create($thread, $sender, new \DateTimeImmutable());
+                $threadMetaSender = $this->messageThreadMetaDirector->create($thread, $sender, $this->clock->now());
                 $threadMetaRecipient = $this->messageThreadMetaDirector->create($thread, $recipient, null);
                 $participantSender = $this->messageParticipantDirector->create($thread, $sender);
                 $participantRecipient = $this->messageParticipantDirector->create($thread, $recipient);
@@ -318,7 +320,7 @@ class MessageSenderProcedure
         // the forum already uses, see ForumTopicParticipationService::recordPost(), which is likewise
         // find-or-create plus your own position to now.
         $senderMeta = $this->findOrCreateMetaFor($thread, $sender, $metas);
-        $senderMeta->markReadAt(new \DateTimeImmutable(), $this->preferenceChecker->showsReadReceipts($sender));
+        $senderMeta->markReadAt($this->clock->now(), $this->preferenceChecker->showsReadReceipts($sender));
         // And it clears their own throttle flag, which used to be the one way of catching up that
         // did not (problem 4 of #957). Without this, somebody who was emailed and then replied kept
         // the flag set, so the *next* message to them sent no email, and the direct message UI has no
@@ -403,7 +405,7 @@ class MessageSenderProcedure
             return false;
         }
 
-        return (new \DateTimeImmutable())->getTimestamp() - $recipient->lastActivityDatetime->getTimestamp()
+        return $this->clock->now()->getTimestamp() - $recipient->lastActivityDatetime->getTimestamp()
             < self::ACTIVE_WINDOW_SECONDS;
     }
 }
