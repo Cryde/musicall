@@ -16,7 +16,6 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -137,7 +136,7 @@ class SongRestoreTest extends ApiTestCase
         $song = SongFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Still live',
-            'creationDatetime' => new DateTime('2026-01-05T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-05T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -262,7 +261,7 @@ class SongRestoreTest extends ApiTestCase
             'tempo' => 128,
             'tonality' => 'Am',
             'referenceDuration' => 210,
-            'creationDatetime' => new DateTime('2026-01-05T10:00:00+00:00'),
+            'creationDatetime' => new DateTimeImmutable('2026-01-05T10:00:00+00:00'),
             'archiveDatetime' => new DateTimeImmutable('2026-06-10T09:00:00+00:00'),
         ])->create();
     }

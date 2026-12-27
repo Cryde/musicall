@@ -13,10 +13,10 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -24,16 +24,18 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class LyricsTransposeTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     private const array HEADERS = ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'];
 
     public function test_linked_lyrics_move_with_their_song_key(): void
     {
+        self::mockTime('2026-10-02 09:30:00');
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $song = SongFactory::new()->create(['bandSpace' => $space, 'title' => 'Montée', 'tonality' => 'C']);
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'song' => $song, 'title' => 'Montée', 'content' => '[C]La [G]la', 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
@@ -55,19 +57,21 @@ class LyricsTransposeTest extends ApiTestCase
             'singers' => [],
             'archive_datetime' => null,
             'creation_datetime' => $created->format(DateTimeInterface::ATOM),
-            'update_datetime' => $stored->updateDatetime?->format(DateTimeInterface::ATOM),
+            'update_datetime' => '2026-10-02T09:30:00+00:00',
         ]);
         $storedSong = self::getContainer()->get(SongRepository::class)->find((string) $song->id);
         $this->assertInstanceOf(Song::class, $storedSong);
         $this->assertSame('D', $storedSong->tonality);
+        $this->assertEquals([new DateTimeImmutable('2026-10-02 09:30:00'), new DateTimeImmutable('2026-10-02 09:30:00')], [$stored->updateDatetime, $storedSong->updateDatetime]);
     }
 
     public function test_unlinked_lyrics_move_only_their_chords(): void
     {
+        self::mockTime('2026-10-02 09:30:00');
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Esquisse', 'content' => '[Am]La [E]la', 'version' => 3, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
@@ -89,8 +93,9 @@ class LyricsTransposeTest extends ApiTestCase
             'singers' => [],
             'archive_datetime' => null,
             'creation_datetime' => $created->format(DateTimeInterface::ATOM),
-            'update_datetime' => $stored->updateDatetime?->format(DateTimeInterface::ATOM),
+            'update_datetime' => '2026-10-02T09:30:00+00:00',
         ]);
+        $this->assertEquals(new DateTimeImmutable('2026-10-02 09:30:00'), $stored->updateDatetime);
     }
 
     public function test_a_transposition_from_a_stale_copy_is_refused(): void
@@ -171,7 +176,7 @@ class LyricsTransposeTest extends ApiTestCase
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Vide', 'content' => null, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);

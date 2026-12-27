@@ -15,10 +15,10 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -26,13 +26,15 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class LyricsUpdateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_a_member_saves_new_content(): void
     {
+        self::mockTime('2026-10-02 09:30:00');
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Brouillon', 'content' => 'La', 'version' => 2, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
@@ -54,19 +56,52 @@ class LyricsUpdateTest extends ApiTestCase
             'singers' => [],
             'archive_datetime' => null,
             'creation_datetime' => $created->format(DateTimeInterface::ATOM),
-            'update_datetime' => $stored->updateDatetime?->format(DateTimeInterface::ATOM),
+            'update_datetime' => '2026-10-02T09:30:00+00:00',
         ]);
-        $this->assertNotNull($stored->updateDatetime);
+        $this->assertEquals(new DateTimeImmutable('2026-10-02 09:30:00'), $stored->updateDatetime);
         $this->assertSame([['lyrics_updated', ['title' => 'Brouillon']]], $this->activities($space, $lyrics));
+    }
+
+    public function test_new_content_also_stamps_the_song_it_is_linked_to(): void
+    {
+        self::mockTime('2026-10-02 09:30:00');
+        $member = UserFactory::new()->asBaseUser()->create();
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        $song = SongFactory::new()->create(['bandSpace' => $space, 'title' => 'Montée', 'tonality' => 'C']);
+        $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'song' => $song, 'title' => 'Montée', 'content' => 'La', 'creationDatetime' => new DateTimeImmutable('2026-10-01 10:00:00')]);
+
+        $this->client->loginUser($member);
+        $this->patch($space, $lyrics, ['content' => 'La la', 'expected_version' => 1]);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Lyrics',
+            '@id' => '/api/band_spaces/' . $space->id . '/lyrics/' . $lyrics->id,
+            '@type' => 'Lyrics',
+            'id' => $lyrics->id,
+            'band_space_id' => $space->id,
+            'title' => 'Montée',
+            'content' => 'La la',
+            'version' => 2,
+            'has_content' => true,
+            'song' => ['@type' => 'LyricsSongInfo', 'id' => $song->id, 'title' => 'Montée', 'tonality' => 'C', 'archive_datetime' => null],
+            'singers' => [],
+            'archive_datetime' => null,
+            'creation_datetime' => '2026-10-01T10:00:00+00:00',
+            'update_datetime' => '2026-10-02T09:30:00+00:00',
+        ]);
+        $this->assertEquals(new DateTimeImmutable('2026-10-02 09:30:00'), $this->stored($lyrics)->song?->updateDatetime);
     }
 
     /** A rename cannot wipe anyone's text, so it is not held to the revision and does not move it. */
     public function test_a_rename_needs_no_version(): void
     {
+        self::mockTime('2026-10-02 09:30:00');
         $member = UserFactory::new()->asBaseUser()->create();
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Brouillon', 'content' => 'La', 'version' => 4, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
@@ -88,9 +123,10 @@ class LyricsUpdateTest extends ApiTestCase
             'singers' => [],
             'archive_datetime' => null,
             'creation_datetime' => $created->format(DateTimeInterface::ATOM),
-            'update_datetime' => $stored->updateDatetime?->format(DateTimeInterface::ATOM),
+            'update_datetime' => '2026-10-02T09:30:00+00:00',
         ]);
         $this->assertSame(['Le vrai titre', 4], [$stored->title, $stored->version]);
+        $this->assertEquals(new DateTimeImmutable('2026-10-02 09:30:00'), $stored->updateDatetime);
     }
 
     public function test_content_without_a_version_is_refused(): void

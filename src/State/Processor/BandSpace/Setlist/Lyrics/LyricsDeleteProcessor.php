@@ -11,8 +11,8 @@ use App\Enum\BandSpace\BandSpaceSetlistActivityType;
 use App\Repository\BandSpace\LyricsRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -31,6 +31,7 @@ readonly class LyricsDeleteProcessor implements ProcessorInterface
         private LyricsRepository $lyricsRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -53,7 +54,7 @@ readonly class LyricsDeleteProcessor implements ProcessorInterface
             return;
         }
 
-        $lyrics->archiveDatetime = new DateTimeImmutable();
+        $lyrics->archiveDatetime = $this->clock->now();
         $lyrics->song = null;
 
         $this->activityRecorder->record(

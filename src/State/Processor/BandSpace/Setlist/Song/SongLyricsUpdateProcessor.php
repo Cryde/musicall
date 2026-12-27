@@ -17,9 +17,9 @@ use App\Security\BandSpace\LyricsWriteGuard;
 use App\Security\BandSpace\SongWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\SongLyricsBuilder;
-use DateTime;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -39,6 +39,7 @@ readonly class SongLyricsUpdateProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private SongLyricsBuilder $lyricsBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -68,8 +69,9 @@ readonly class SongLyricsUpdateProcessor implements ProcessorInterface
         // A song with no lyrics only gets a row once there is something to store.
         if ($content !== $lyrics?->content) {
             $lyrics ??= $this->createLyrics($song);
-            $lyrics->replaceContent($content);
-            $song->updateDatetime = new DateTime();
+            $now = $this->clock->now();
+            $lyrics->replaceContent($content, $now);
+            $song->updateDatetime = $now;
 
             $this->activityRecorder->recordCoalesced(
                 bandSpace: $bandSpace,

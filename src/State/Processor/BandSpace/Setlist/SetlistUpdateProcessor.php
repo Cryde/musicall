@@ -15,8 +15,8 @@ use App\Security\BandSpace\SetlistWriteGuard;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\SetlistBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -35,6 +35,7 @@ readonly class SetlistUpdateProcessor implements ProcessorInterface
         private SetlistBuilder $setlistBuilder,
         private Security $security,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -65,7 +66,7 @@ readonly class SetlistUpdateProcessor implements ProcessorInterface
         $isRename = $data->name !== $setlist->name;
         $setlist->name = $data->name;
         $setlist->targetDuration = $data->targetDuration;
-        $setlist->updateDatetime = new DateTime();
+        $setlist->updateDatetime = $this->clock->now();
 
         if ($isRename) {
             $this->activityRecorder->record(

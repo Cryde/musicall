@@ -22,6 +22,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\Setlist\SetlistRunningOrder;
 use App\Service\Builder\BandSpace\SetlistBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,6 +44,7 @@ readonly class SetlistItemsBulkCreateProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private SetlistBuilder $setlistBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -99,7 +101,7 @@ readonly class SetlistItemsBulkCreateProcessor implements ProcessorInterface
             payload: ['count' => count($items), 'name' => $setlist->name],
         );
 
-        $setlist->updateDatetime = new \DateTime();
+        $setlist->updateDatetime = $this->clock->now();
         $this->entityManager->flush();
 
         return $this->setlistBuilder->buildItem($setlist);

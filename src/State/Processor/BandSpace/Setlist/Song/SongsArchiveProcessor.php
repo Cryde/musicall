@@ -11,8 +11,8 @@ use App\Enum\BandSpace\BandSpaceSetlistActivityType;
 use App\Repository\BandSpace\SongRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -31,6 +31,7 @@ readonly class SongsArchiveProcessor implements ProcessorInterface
         private SongRepository $songRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -53,7 +54,7 @@ readonly class SongsArchiveProcessor implements ProcessorInterface
         }
 
         $archived = 0;
-        $now = new DateTimeImmutable();
+        $now = $this->clock->now();
         foreach ($songs as $song) {
             if ($song->archiveDatetime === null) {
                 $song->archiveDatetime = $now;

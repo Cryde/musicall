@@ -45,8 +45,8 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
 
         $note = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Compte rendu', 'creationDatetime' => new \DateTimeImmutable('2026-01-03 10:00:00')])->create();
 
-        $setlist = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Samedi', 'creationDatetime' => new \DateTime('2026-01-04 10:00:00')])->create();
-        $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Intro', 'tonality' => 'E', 'creationDatetime' => new \DateTime('2026-01-05 10:00:00')])->create();
+        $setlist = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Samedi', 'creationDatetime' => new \DateTimeImmutable('2026-01-04 10:00:00')])->create();
+        $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Intro', 'tonality' => 'E', 'creationDatetime' => new \DateTimeImmutable('2026-01-05 10:00:00')])->create();
 
         $openedLongAgo = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Ouverte il y a longtemps', 'creationDatetime' => new \DateTimeImmutable('2026-01-06 10:00:00')])->create();
         // The band's latest change, never opened by this member.
@@ -363,7 +363,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
 
         $older = BandSpaceNoteFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Plus ancienne', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
 
-        $newer = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Plus récente', 'creationDatetime' => new \DateTime('2026-09-05 10:00:00')])->create();
+        $newer = SetlistFactory::new(['bandSpace' => $bandSpace, 'name' => 'Plus récente', 'creationDatetime' => new \DateTimeImmutable('2026-09-05 10:00:00')])->create();
         $this->opened($membership, BandSpaceSearchResultType::Task, $opened->id, '2026-10-01 09:00:00');
 
         $this->client->loginUser($user);

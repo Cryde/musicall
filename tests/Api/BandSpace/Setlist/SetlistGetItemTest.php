@@ -29,7 +29,7 @@ class SetlistGetItemTest extends ApiTestCase
         $setlist = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Live set',
-            'creationDatetime' => new \DateTime('2026-05-15T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-15T10:00:00+00:00'),
         ])->create();
 
         // Song with refDur=180, no override -> contributes 180
@@ -187,7 +187,7 @@ class SetlistGetItemTest extends ApiTestCase
         $setlist = SetlistFactory::new([
             'bandSpace' => $bandSpace,
             'name' => 'Live set',
-            'creationDatetime' => new \DateTime('2026-05-15T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-15T10:00:00+00:00'),
         ])->create();
         $written = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Écrite'])->withLyrics('[C]La')->create();
         $cleared = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Effacée'])->create();

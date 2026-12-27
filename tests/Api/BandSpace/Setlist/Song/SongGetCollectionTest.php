@@ -27,13 +27,13 @@ class SongGetCollectionTest extends ApiTestCase
         $active = SongFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Active song',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SongFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Archived song',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -154,13 +154,13 @@ class SongGetCollectionTest extends ApiTestCase
         SongFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Toujours là',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         $archived = SongFactory::new([
             'bandSpace' => $bandSpace,
             'title' => 'Trop tard',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -211,13 +211,13 @@ class SongGetCollectionTest extends ApiTestCase
         SongFactory::new([
             'bandSpace' => $myBand,
             'title' => 'My live title',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SongFactory::new([
             'bandSpace' => $otherBand,
             'title' => 'Their archived title',
             'archiveDatetime' => new \DateTimeImmutable('2026-05-10T10:00:00+00:00'),
-            'creationDatetime' => new \DateTime('2026-04-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01T10:00:00+00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -247,7 +247,7 @@ class SongGetCollectionTest extends ApiTestCase
         $mine = SongFactory::new([
             'bandSpace' => $myBand,
             'title' => 'Mine',
-            'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00'),
         ])->create();
         SongFactory::new(['bandSpace' => $otherBand, 'title' => 'Theirs'])->create();
 
@@ -310,8 +310,8 @@ class SongGetCollectionTest extends ApiTestCase
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
-        $played = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Neon Tide', 'creationDatetime' => new \DateTime('2026-05-01T10:00:00+00:00')])->create();
-        $never = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Kite Season', 'creationDatetime' => new \DateTime('2026-05-02T10:00:00+00:00')])->create();
+        $played = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Neon Tide', 'creationDatetime' => new \DateTimeImmutable('2026-05-01T10:00:00+00:00')])->create();
+        $never = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Kite Season', 'creationDatetime' => new \DateTimeImmutable('2026-05-02T10:00:00+00:00')])->create();
         $tour = \App\Tests\Factory\BandSpace\SetlistFactory::new()->create(['bandSpace' => $bandSpace, 'name' => 'Tour 2026']);
         $acoustic = \App\Tests\Factory\BandSpace\SetlistFactory::new()->create(['bandSpace' => $bandSpace, 'name' => 'Set acoustique']);
         $trashed = \App\Tests\Factory\BandSpace\SetlistFactory::new()->create(['bandSpace' => $bandSpace, 'name' => 'Vieux set', 'archiveDatetime' => new \DateTimeImmutable('2026-05-10')]);

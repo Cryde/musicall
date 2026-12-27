@@ -3,12 +3,11 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\LyricsRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * A song's lyrics, apart from the song so a band can write them before the song exists (#1264).
@@ -47,15 +46,15 @@ class Lyrics
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     public ?DateTimeImmutable $archiveDatetime = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 
     /** Blank lyrics are stored as none, so they read as « no lyrics » everywhere, has_lyrics included. */
@@ -69,7 +68,7 @@ class Lyrics
      *
      * @return bool whether the text changed
      */
-    public function replaceContent(?string $content): bool
+    public function replaceContent(?string $content, \DateTimeImmutable $now): bool
     {
         $content = self::storedContent($content);
         if ($content === $this->content) {
@@ -78,7 +77,7 @@ class Lyrics
 
         $this->content = $content;
         ++$this->version;
-        $this->updateDatetime = new DateTime();
+        $this->updateDatetime = $now;
 
         return true;
     }

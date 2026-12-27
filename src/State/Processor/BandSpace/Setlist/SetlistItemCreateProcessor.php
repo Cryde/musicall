@@ -22,6 +22,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\Setlist\SetlistRunningOrder;
 use App\Service\Builder\BandSpace\SetlistItemBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,6 +44,7 @@ readonly class SetlistItemCreateProcessor implements ProcessorInterface
         private SetlistItemBuilder $itemBuilder,
         private SetlistRunningOrder $runningOrder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -111,7 +113,7 @@ readonly class SetlistItemCreateProcessor implements ProcessorInterface
 
         // Its running order is what a setlist is, so changing it is changing the setlist, and is what
         // makes it come up among the palette's recents before a gig (#1046).
-        $setlist->updateDatetime = new \DateTime();
+        $setlist->updateDatetime = $this->clock->now();
         $this->entityManager->flush();
 
         return $this->itemBuilder->buildItem($item);

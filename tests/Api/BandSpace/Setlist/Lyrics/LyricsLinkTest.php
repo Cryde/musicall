@@ -13,7 +13,6 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\LyricsFactory;
 use App\Tests\Factory\BandSpace\SongFactory;
 use App\Tests\Factory\User\UserFactory;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,7 +33,7 @@ class LyricsLinkTest extends ApiTestCase
         $space = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
         $song = SongFactory::new()->create(['bandSpace' => $space, 'title' => 'Enfin', 'tonality' => 'A']);
-        $created = new DateTime('2026-10-01 10:00:00');
+        $created = new DateTimeImmutable('2026-10-01 10:00:00');
         $lyrics = LyricsFactory::createOne(['bandSpace' => $space, 'title' => 'Idée', 'content' => 'La', 'version' => 6, 'creationDatetime' => $created]);
 
         $this->client->loginUser($member);
