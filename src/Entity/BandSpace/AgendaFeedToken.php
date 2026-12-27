@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * The secret half of one member's agenda iCal subscription URL.
@@ -54,6 +55,6 @@ class AgendaFeedToken
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTimeImmutable();
+        $this->creationDatetime = new DatePoint();
     }
 }

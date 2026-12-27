@@ -3,12 +3,11 @@
 namespace App\Entity\BandSpace;
 
 use App\Repository\BandSpace\MemberAbsenceRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 /**
  * A period a band member is not available, so the calendar can answer "who can actually be there"
@@ -47,11 +46,11 @@ class MemberAbsence
     #[ORM\Column(type: Types::STRING, length: 120, nullable: true)]
     public ?string $reason = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
     }
 }

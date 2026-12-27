@@ -18,7 +18,7 @@ final class AgendaEntryFactory extends PersistentObjectFactory
             'creator' => UserFactory::new(),
             'title' => self::faker()->sentence(3),
             'eventDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTimeBetween('+1 day', '+30 days')),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

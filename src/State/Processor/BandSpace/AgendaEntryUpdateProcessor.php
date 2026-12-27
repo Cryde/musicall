@@ -22,6 +22,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -43,6 +44,7 @@ readonly class AgendaEntryUpdateProcessor implements ProcessorInterface
         private RequestStack $requestStack,
         private BandSpaceChangeSignal $changeSignal,
         private AgendaEntryAvailabilityRepository $availabilityRepository,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -153,7 +155,7 @@ readonly class AgendaEntryUpdateProcessor implements ProcessorInterface
         // the entries that carry no cancellation at all leave here without expanding anything.
         $this->agendaSeriesReconciler->dropExceptionsOutsideRule($entry);
         // What the command palette's recents sort on (#1046).
-        $entry->updateDatetime = new \DateTime();
+        $entry->updateDatetime = $this->clock->now();
 
         $this->recordChanges(
             $entry,

@@ -2,6 +2,7 @@
 
 namespace App\Tests\Api\BandSpace\Absence;
 
+use App\Entity\BandSpace\MemberAbsence;
 use App\Enum\BandSpace\Role;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -10,6 +11,8 @@ use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\MemberAbsenceFactory;
 use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Date;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -18,6 +21,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class MemberAbsenceGetCollectionTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_a_member_sees_every_member_absence_in_the_window(): void
     {
@@ -227,6 +231,76 @@ class MemberAbsenceGetCollectionTest extends ApiTestCase
                 '@type' => 'PartialCollectionView',
             ],
         ]);
+    }
+
+    #[DataProvider('defaultWindows')]
+    public function test_the_default_window_runs_from_the_utc_today_to_the_thirtieth_day(string $now, string $firstDay, string $lastDay): void
+    {
+        self::mockTime($now);
+        $user = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
+        $absence = static fn (DateTimeImmutable $start, DateTimeImmutable $end): MemberAbsence => MemberAbsenceFactory::new([
+            'member' => $membership,
+            'startDate' => $start,
+            'endDate' => $end,
+        ])->create();
+
+        $first = new DateTimeImmutable($firstDay);
+        $last = new DateTimeImmutable($lastDay);
+        $absence($first->modify('-10 days'), $first->modify('-1 day'));
+        $endingToday = $absence($first->modify('-9 days'), $first);
+        $startingOnTheLastDay = $absence($last, $last->modify('+9 days'));
+        $absence($last->modify('+1 day'), $last->modify('+10 days'));
+
+        $this->client->loginUser($user);
+        $this->client->jsonRequest('GET', '/api/band_spaces/' . $bandSpace->id . '/absences', [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/MemberAbsence',
+            '@id' => '/api/band_spaces/' . $bandSpace->id . '/absences',
+            '@type' => 'Collection',
+            'totalItems' => 2,
+            'member' => [
+                [
+                    '@id' => '/api/band_spaces/' . $bandSpace->id . '/absences/' . $endingToday->id,
+                    '@type' => 'MemberAbsence',
+                    'id' => $endingToday->id,
+                    'band_space_id' => $bandSpace->id,
+                    'member_id' => $membership->id,
+                    'display_name' => $user->username,
+                    'profile_picture_url' => null,
+                    'start_date' => $first->modify('-9 days')->format('Y-m-d'),
+                    'end_date' => $firstDay,
+                    'reason' => null,
+                    'can_manage' => true,
+                    'creation_datetime' => str_replace(' ', 'T', $now) . '+00:00',
+                ],
+                [
+                    '@id' => '/api/band_spaces/' . $bandSpace->id . '/absences/' . $startingOnTheLastDay->id,
+                    '@type' => 'MemberAbsence',
+                    'id' => $startingOnTheLastDay->id,
+                    'band_space_id' => $bandSpace->id,
+                    'member_id' => $membership->id,
+                    'display_name' => $user->username,
+                    'profile_picture_url' => null,
+                    'start_date' => $lastDay,
+                    'end_date' => $last->modify('+9 days')->format('Y-m-d'),
+                    'reason' => null,
+                    'can_manage' => true,
+                    'creation_datetime' => str_replace(' ', 'T', $now) . '+00:00',
+                ],
+            ],
+        ]);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function defaultWindows(): iterable
+    {
+        yield 'just after midnight in Paris, still the day before in UTC' => ['2026-06-14 22:30:00', '2026-06-14', '2026-07-14'];
+        yield 'last second of the UTC day' => ['2026-06-14 23:59:59', '2026-06-14', '2026-07-14'];
+        yield 'first second of the UTC day' => ['2026-06-15 00:00:00', '2026-06-15', '2026-07-15'];
     }
 
     public function test_another_band_space_absences_never_leak(): void

@@ -22,6 +22,7 @@ use App\Tests\Factory\User\UserFactory;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\Constraints\Type;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -31,9 +32,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class AgendaEntryUpdateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_update_agenda_entry_title_and_datetime(): void
     {
+        self::mockTime('2026-06-10 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         $viewerMembership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -86,7 +89,10 @@ class AgendaEntryUpdateTest extends ApiTestCase
         $this->assertEqualsCanonicalizing(['title_changed', 'event_datetime_changed'], $types);
 
         // What the command palette's recents sort on (#1046).
-        $this->assertNotNull(self::getContainer()->get(AgendaEntryRepository::class)->find((string) $entry->id)?->updateDatetime);
+        $this->assertSame(
+            '2026-06-10 10:00:00',
+            self::getContainer()->get(AgendaEntryRepository::class)->find((string) $entry->id)?->updateDatetime?->format('Y-m-d H:i:s'),
+        );
     }
 
     /**

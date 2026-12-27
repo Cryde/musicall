@@ -745,7 +745,7 @@ class BandSpaceSearchTest extends ApiTestCase
 
         $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-09-04 10:00:00')])->create();
 
-        $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTime('2026-09-05 10:00:00')])->create();
+        $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTimeImmutable('2026-09-05 10:00:00')])->create();
 
         $this->client->loginUser($user);
         $this->client->jsonRequest(

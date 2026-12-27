@@ -6,14 +6,13 @@ use App\Entity\User;
 use App\Enum\BandSpace\AgendaRecurrenceFrequency;
 use App\Enum\BandSpace\AgendaRecurrenceMonthlyMode;
 use App\Repository\BandSpace\AgendaEntryRepository;
-use DateTime;
 use DateTimeImmutable;
-use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: AgendaEntryRepository::class)]
 #[ORM\Table(name: 'agenda_entry')]
@@ -65,15 +64,15 @@ class AgendaEntry
     #[ORM\Column(type: Types::STRING, length: 20, nullable: true, enumType: AgendaRecurrenceMonthlyMode::class)]
     public ?AgendaRecurrenceMonthlyMode $recurrenceMonthlyMode = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $creationDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $creationDatetime;
 
     /**
      * Null until the first edit (#1046), like every other band space module. Set by the processors that
      * change the entry, which is what the command palette's recents sort on.
      */
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    public ?DateTimeInterface $updateDatetime = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $updateDatetime = null;
 
     /**
      * Cancelled occurrences for this recurring entry. Aggregator skips any
@@ -86,7 +85,7 @@ class AgendaEntry
 
     public function __construct()
     {
-        $this->creationDatetime = new DateTime();
+        $this->creationDatetime = new DatePoint();
         $this->exceptions = new ArrayCollection();
     }
 }

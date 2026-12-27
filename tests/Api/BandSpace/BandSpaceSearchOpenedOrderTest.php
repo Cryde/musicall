@@ -39,7 +39,7 @@ class BandSpaceSearchOpenedOrderTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         $membership = BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
-        $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
+        $agenda = AgendaEntryFactory::new(['bandSpace' => $bandSpace, 'creator' => $user, 'title' => 'Concert', 'eventDatetime' => new \DateTimeImmutable('2026-10-10 20:00:00'), 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
 
         $task = TaskFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'title' => 'Louer le van', 'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00')])->create();
 
