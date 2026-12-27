@@ -28,6 +28,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\File\SongFileFolderResolver;
 use App\Service\Builder\BandSpace\File\BandSpaceFileBuilder;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -55,6 +56,7 @@ readonly class BandSpaceFileAttachProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private BandSpaceFileBuilder $fileBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -107,7 +109,7 @@ readonly class BandSpaceFileAttachProcessor implements ProcessorInterface
         $attachment->attachedBy = $user;
         $this->entityManager->persist($attachment);
 
-        $file->updateDatetime = new \DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             $bandSpace,

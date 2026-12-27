@@ -20,7 +20,7 @@ final class BandSpaceFileVersionFactory extends PersistentObjectFactory
             'mimeType' => 'application/pdf',
             'size' => self::faker()->numberBetween(1024, 10_000_000),
             'storagePath' => self::faker()->uuid() . '.pdf',
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

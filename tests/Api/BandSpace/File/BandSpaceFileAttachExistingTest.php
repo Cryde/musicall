@@ -69,7 +69,7 @@ class BandSpaceFileAttachExistingTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'schema-ampli.pdf',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -167,7 +167,7 @@ class BandSpaceFileAttachExistingTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'kick.wav',
-            'creationDatetime' => new \DateTime('2026-09-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);

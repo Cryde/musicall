@@ -16,8 +16,8 @@ use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\File\BandSpaceFileAttachmentLabels;
 use App\Service\BandSpace\File\BandSpaceFileShareRevoker;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -37,6 +37,7 @@ readonly class BandSpaceFileDeleteProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private BandSpaceFileAttachmentLabels $attachmentLabels,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -68,7 +69,7 @@ readonly class BandSpaceFileDeleteProcessor implements ProcessorInterface
             );
         }
 
-        $file->archiveDatetime = new DateTimeImmutable();
+        $file->archiveDatetime = $this->clock->now();
 
         $this->shareRevoker->revokeForArchivedFiles($membership->bandSpace, [(string) $file->id], $user);
 

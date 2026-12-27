@@ -114,7 +114,7 @@ readonly class ChatMediaStore
      */
     private function handToPurge(BandSpaceFile $file): void
     {
-        $archivedAt = \DateTimeImmutable::createFromInterface($file->creationDatetime)->modify(sprintf('-%d days', $this->retentionDays));
+        $archivedAt = $file->creationDatetime->modify(sprintf('-%d days', $this->retentionDays));
         $this->fileRepository->archiveById((string) $file->id, $archivedAt);
     }
 

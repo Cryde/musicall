@@ -16,8 +16,8 @@ use App\Repository\BandSpace\BandSpaceFolderRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\Builder\BandSpace\File\BandSpaceFolderBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,6 +40,7 @@ readonly class BandSpaceFolderUpdateProcessor implements ProcessorInterface
         private BandSpaceActivityRecorder $activityRecorder,
         private Security $security,
         private RequestStack $requestStack,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -119,7 +120,7 @@ readonly class BandSpaceFolderUpdateProcessor implements ProcessorInterface
             }
         }
 
-        $folder->updateDatetime = new DateTime();
+        $folder->updateDatetime = $this->clock->now();
 
         if ($renamed) {
             $this->activityRecorder->record(

@@ -12,8 +12,8 @@ use App\Repository\BandSpace\SongFileFolderRepository;
 use App\Security\BandSpace\SongWriteChecker;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\File\SongFileFolderBuilder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -30,6 +30,7 @@ readonly class SongFileFolderRenameProcessor implements ProcessorInterface
         private BandSpaceChangeSignal $changeSignal,
         private EntityManagerInterface $entityManager,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -55,7 +56,7 @@ readonly class SongFileFolderRenameProcessor implements ProcessorInterface
             }
 
             $folder->name = $name;
-            $folder->updateDatetime = new DateTime();
+            $folder->updateDatetime = $this->clock->now();
             $this->entityManager->flush();
 
             $this->changeSignal->changed($bandSpace, BandSpaceModule::File);

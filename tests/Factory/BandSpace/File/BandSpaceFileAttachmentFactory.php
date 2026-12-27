@@ -19,7 +19,7 @@ final class BandSpaceFileAttachmentFactory extends PersistentObjectFactory
             'sourceType' => 'task',
             'sourceId' => Uuid::v7()->toRfc4122(),
             'attachedBy' => UserFactory::new(),
-            'attachedDatetime' => self::faker()->dateTime(),
+            'attachedDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

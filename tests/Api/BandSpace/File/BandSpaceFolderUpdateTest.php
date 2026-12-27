@@ -56,14 +56,14 @@ class BandSpaceFolderUpdateTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => 'Setlists',
-            'creationDatetime' => new \DateTime('2026-04-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-01 10:00:00'),
         ])->create();
         $child = BandSpaceFolderFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'name' => '2026',
             'parent' => $folder,
-            'creationDatetime' => new \DateTime('2026-04-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-04-02 10:00:00'),
         ])->create();
 
         BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $folder])->create();

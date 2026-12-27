@@ -16,7 +16,7 @@ final class BandSpaceFileTagFactory extends PersistentObjectFactory
         return [
             'bandSpace' => BandSpaceFactory::new(),
             'name' => self::faker()->word(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

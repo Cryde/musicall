@@ -952,8 +952,8 @@ class BandSpaceSearchTest extends ApiTestCase
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
 
-        $contract = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'contrat.pdf', 'creationDatetime' => new \DateTime('2026-09-01 10:00:00')])->create();
-        $voiceNote = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'note-vocale.m4a', 'creationDatetime' => new \DateTime('2026-09-10 10:00:00')])->create();
+        $contract = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'contrat.pdf', 'creationDatetime' => new \DateTimeImmutable('2026-09-01 10:00:00')])->create();
+        $voiceNote = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'note-vocale.m4a', 'creationDatetime' => new \DateTimeImmutable('2026-09-10 10:00:00')])->create();
         BandSpaceFileAttachmentFactory::new(['bandSpaceFile' => $voiceNote, 'sourceType' => 'message', 'attachedBy' => $user])->create();
 
         $this->client->loginUser($user);

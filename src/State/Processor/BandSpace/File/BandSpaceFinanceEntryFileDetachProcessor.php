@@ -17,6 +17,7 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\BandSpace\File\BandSpaceDetachedFileArchiver;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -38,6 +39,7 @@ readonly class BandSpaceFinanceEntryFileDetachProcessor implements ProcessorInte
         private RequestStack $requestStack,
         private BandSpaceDetachedFileArchiver $detachedFileArchiver,
         private BandSpaceChangeSignal $changeSignal,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -72,7 +74,7 @@ readonly class BandSpaceFinanceEntryFileDetachProcessor implements ProcessorInte
         $shouldArchive = $this->requestStack->getCurrentRequest()?->query->getBoolean('archive') ?? false;
 
         $this->entityManager->remove($attachment);
-        $file->updateDatetime = new \DateTime();
+        $file->updateDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             $bandSpace,

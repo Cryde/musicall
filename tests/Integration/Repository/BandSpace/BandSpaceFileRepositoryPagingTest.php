@@ -67,7 +67,7 @@ class BandSpaceFileRepositoryPagingTest extends KernelTestCase
                 'bandSpace' => $bandSpace,
                 'createdBy' => $user,
                 'originalName' => $name,
-                'creationDatetime' => new \DateTime($createdAt),
+                'creationDatetime' => new \DateTimeImmutable($createdAt),
                 'tags' => $tags,
             ])->create();
         }
@@ -96,7 +96,7 @@ class BandSpaceFileRepositoryPagingTest extends KernelTestCase
                 'bandSpace' => $bandSpace,
                 'createdBy' => $user,
                 'originalName' => $name,
-                'creationDatetime' => new \DateTime($createdAt),
+                'creationDatetime' => new \DateTimeImmutable($createdAt),
             ])->create();
         }
     }

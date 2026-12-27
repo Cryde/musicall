@@ -12,6 +12,8 @@ use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\User\UserFactory;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -20,6 +22,7 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class BandSpaceFileShareCreateTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_admin_creates_share_returns_one_time_share_url(): void
     {
@@ -203,6 +206,70 @@ class BandSpaceFileShareCreateTest extends ApiTestCase
             'status' => 422,
             'type' => '/errors/422',
             'description' => "La date d'expiration doit être dans le futur",
+        ]);
+    }
+
+    #[TestWith(['2026-06-15T09:59:59+00:00'], 'a second ago')]
+    #[TestWith(['2026-06-15T10:00:00+00:00'], 'now')]
+    public function test_an_expiry_that_is_not_after_now_returns_422(string $expiry): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $admin = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
+        $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/shares',
+            ['expiryDatetime' => $expiry],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/422',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => "La date d'expiration doit être dans le futur",
+            'status' => 422,
+            'type' => '/errors/422',
+            'description' => "La date d'expiration doit être dans le futur",
+        ]);
+    }
+
+    public function test_an_expiry_one_second_after_now_is_accepted(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $admin = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
+        $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest(
+            'POST',
+            '/api/band_spaces/' . $bandSpace->id . '/files/' . $file->id . '/shares',
+            ['expiryDatetime' => '2026-06-15T10:00:01+00:00'],
+            ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $share = self::getContainer()->get(BandSpaceFileShareRepository::class)->findOneBy(['bandSpaceFile' => $file]);
+        $this->assertSame('2026-06-15T10:00:00+00:00', $share->creationDatetime->format(\DATE_ATOM));
+        // Random on each call: the id of an output that has none, and the token of the link.
+        ['@id' => $generatedId, 'share_url' => $shareUrl] = $this->getResponseAsArray();
+        $this->assertSame($share->tokenHash, hash('sha256', basename($shareUrl)));
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/BandSpaceFileShareCreated',
+            '@id' => $generatedId,
+            '@type' => 'BandSpaceFileShareCreated',
+            'share_id' => (string) $share->id,
+            'share_url' => $shareUrl,
+            'expiry_datetime' => '2026-06-15T10:00:01+00:00',
+            'has_password' => false,
         ]);
     }
 

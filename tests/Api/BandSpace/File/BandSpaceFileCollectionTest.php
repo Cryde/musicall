@@ -91,7 +91,7 @@ class BandSpaceFileCollectionTest extends ApiTestCase
                 'createdBy' => $user,
                 'folder' => $parent,
                 'originalName' => 'chain-' . $index . '.pdf',
-                'creationDatetime' => new \DateTime(sprintf('2026-0%d-01T01:01:01+00:00', 3 - $index)),
+                'creationDatetime' => new \DateTimeImmutable(sprintf('2026-0%d-01T01:01:01+00:00', 3 - $index)),
             ])->create();
             $paths['chain-' . $index . '.pdf'] = $path;
         }
@@ -286,16 +286,16 @@ class BandSpaceFileCollectionTest extends ApiTestCase
         $emberRoad = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'Ember Road'])->create();
         $compo = BandSpaceFolderFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'name' => 'Compo'])->create();
 
-        $tab = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $compo, 'originalName' => 'New 45.gp', 'creationDatetime' => new \DateTime('2026-11-19 10:00:00')])->create();
-        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $tab, 'sourceType' => 'song', 'sourceId' => $new45->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTime('2026-11-19 10:00:00')]);
+        $tab = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $compo, 'originalName' => 'New 45.gp', 'creationDatetime' => new \DateTimeImmutable('2026-11-19 10:00:00')])->create();
+        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $tab, 'sourceType' => 'song', 'sourceId' => $new45->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTimeImmutable('2026-11-19 10:00:00')]);
 
-        $chart = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'grille.pdf', 'creationDatetime' => new \DateTime('2026-11-10 10:00:00')])->create();
-        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $chart, 'sourceType' => 'song', 'sourceId' => $emberRoad->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTime('2026-11-10 10:00:00')]);
-        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $chart, 'sourceType' => 'song', 'sourceId' => $new45->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTime('2026-11-11 10:00:00')]);
+        $chart = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'grille.pdf', 'creationDatetime' => new \DateTimeImmutable('2026-11-10 10:00:00')])->create();
+        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $chart, 'sourceType' => 'song', 'sourceId' => $emberRoad->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTimeImmutable('2026-11-10 10:00:00')]);
+        BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $chart, 'sourceType' => 'song', 'sourceId' => $new45->id, 'attachedBy' => $user, 'attachedDatetime' => new \DateTimeImmutable('2026-11-11 10:00:00')]);
 
-        $otherSong = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'Ember Road.gp', 'creationDatetime' => new \DateTime('2026-11-15 10:00:00')])->create();
+        $otherSong = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'Ember Road.gp', 'creationDatetime' => new \DateTimeImmutable('2026-11-15 10:00:00')])->create();
         BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $otherSong, 'sourceType' => 'song', 'sourceId' => $emberRoad->id, 'attachedBy' => $user]);
-        BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'rider.pdf', 'creationDatetime' => new \DateTime('2026-11-20 10:00:00')])->create();
+        BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'rider.pdf', 'creationDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00')])->create();
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('GET', '/api/band_spaces/' . $bandSpace->id . '/files?source=song&source_id=' . $new45->id, [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
@@ -381,7 +381,7 @@ class BandSpaceFileCollectionTest extends ApiTestCase
         $drums = SongFileFolderFactory::createOne(['song' => $new45, 'createdBy' => $user, 'name' => 'Batterie', 'parent' => $stems]);
         $otherStems = SongFileFolderFactory::createOne(['song' => $emberRoad, 'createdBy' => $user, 'name' => 'Stems']);
 
-        $bass = BandSpaceFileFactory::createOne(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'basse.wav', 'creationDatetime' => new \DateTime('2026-11-20 10:00:00')]);
+        $bass = BandSpaceFileFactory::createOne(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'basse.wav', 'creationDatetime' => new \DateTimeImmutable('2026-11-20 10:00:00')]);
         BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $bass, 'sourceType' => 'song', 'sourceId' => (string) $new45->id, 'songFolder' => $stems, 'attachedBy' => $user]);
         foreach ([['kick.wav', $new45, $drums], ['demo.mp3', $new45, null], ['ember-basse.wav', $emberRoad, $otherStems]] as [$name, $song, $folder]) {
             $file = BandSpaceFileFactory::createOne(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => $name]);
@@ -448,7 +448,7 @@ class BandSpaceFileCollectionTest extends ApiTestCase
         $song = SongFactory::new(['bandSpace' => $bandSpace, 'title' => 'New 45'])->create();
         $taskId = '11111111-1111-1111-1111-111111111111';
 
-        $tab = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'New 45.gp', 'creationDatetime' => new \DateTime('2026-11-19 10:00:00')])->create();
+        $tab = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'New 45.gp', 'creationDatetime' => new \DateTimeImmutable('2026-11-19 10:00:00')])->create();
         BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $tab, 'sourceType' => 'song', 'sourceId' => $song->id, 'attachedBy' => $user]);
         $quote = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'devis.pdf'])->create();
         BandSpaceFileAttachmentFactory::createOne(['bandSpaceFile' => $quote, 'sourceType' => 'task', 'sourceId' => $taskId, 'attachedBy' => $user]);
@@ -706,7 +706,7 @@ class BandSpaceFileCollectionTest extends ApiTestCase
                 'bandSpace' => $bandSpace,
                 'createdBy' => $user,
                 'originalName' => $name,
-                'creationDatetime' => new \DateTime($createdAt),
+                'creationDatetime' => new \DateTimeImmutable($createdAt),
                 'archiveDatetime' => new \DateTimeImmutable($createdAt),
             ])->create();
         }
@@ -778,17 +778,17 @@ class BandSpaceFileCollectionTest extends ApiTestCase
         $songs = BandSpaceFolderFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'name' => 'Morceaux'])->create();
         $year = BandSpaceFolderFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'name' => '2026', 'parent' => $songs])->create();
 
-        $gp3 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'intro.gp3', 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
-        $gp4 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'Solo.GP4', 'creationDatetime' => new \DateTime('2026-01-02 10:00:00')])->create();
-        $gp5 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $year, 'originalName' => 'riff.gp5', 'creationDatetime' => new \DateTime('2026-01-03 10:00:00')])->create();
-        $gpx = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'ballade.gpx', 'creationDatetime' => new \DateTime('2026-01-04 10:00:00')])->create();
-        $gp = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'nouvelle.gp', 'creationDatetime' => new \DateTime('2026-01-05 10:00:00')])->create();
+        $gp3 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'intro.gp3', 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
+        $gp4 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'Solo.GP4', 'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00')])->create();
+        $gp5 = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $year, 'originalName' => 'riff.gp5', 'creationDatetime' => new \DateTimeImmutable('2026-01-03 10:00:00')])->create();
+        $gpx = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'ballade.gpx', 'creationDatetime' => new \DateTimeImmutable('2026-01-04 10:00:00')])->create();
+        $gp = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'nouvelle.gp', 'creationDatetime' => new \DateTimeImmutable('2026-01-05 10:00:00')])->create();
         $gpVersion = BandSpaceFileVersionFactory::new(['bandSpaceFile' => $gp, 'createdBy' => $user, 'mimeType' => 'application/zip', 'size' => 2048])->create();
         $gp->currentVersion = $gpVersion;
         \Zenstruck\Foundry\Persistence\save($gp);
 
-        BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'rider.pdf', 'creationDatetime' => new \DateTime('2026-01-06 10:00:00')])->create();
-        $zip = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'stems.zip', 'creationDatetime' => new \DateTime('2026-01-07 10:00:00')])->create();
+        BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'rider.pdf', 'creationDatetime' => new \DateTimeImmutable('2026-01-06 10:00:00')])->create();
+        $zip = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'folder' => $songs, 'originalName' => 'stems.zip', 'creationDatetime' => new \DateTimeImmutable('2026-01-07 10:00:00')])->create();
         $zipVersion = BandSpaceFileVersionFactory::new(['bandSpaceFile' => $zip, 'createdBy' => $user, 'mimeType' => 'application/zip', 'size' => 4096])->create();
         $zip->currentVersion = $zipVersion;
         \Zenstruck\Foundry\Persistence\save($zip);
@@ -931,15 +931,15 @@ class BandSpaceFileCollectionTest extends ApiTestCase
         $otherSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $otherSpace, 'user' => $user])->create();
 
-        $live = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'live.gp5', 'creationDatetime' => new \DateTime('2026-01-01 10:00:00')])->create();
+        $live = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'live.gp5', 'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00')])->create();
         BandSpaceFileFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'trashed.gp5',
-            'creationDatetime' => new \DateTime('2026-01-02 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-02 10:00:00'),
             'archiveDatetime' => new \DateTimeImmutable('-1 day'),
         ])->create();
-        BandSpaceFileFactory::new(['bandSpace' => $otherSpace, 'createdBy' => $user, 'originalName' => 'elsewhere.gp5', 'creationDatetime' => new \DateTime('2026-01-03 10:00:00')])->create();
+        BandSpaceFileFactory::new(['bandSpace' => $otherSpace, 'createdBy' => $user, 'originalName' => 'elsewhere.gp5', 'creationDatetime' => new \DateTimeImmutable('2026-01-03 10:00:00')])->create();
 
         $this->client->loginUser($user);
         $this->client->jsonRequest('GET', '/api/band_spaces/' . $bandSpace->id . '/files?format=guitar_pro', [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
@@ -993,17 +993,17 @@ class BandSpaceFileCollectionTest extends ApiTestCase
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'reworked.gp',
-            'creationDatetime' => new \DateTime('2026-01-01 10:00:00'),
-            'updateDatetime' => new \DateTime('2026-03-01 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-01 10:00:00'),
+            'updateDatetime' => new \DateTimeImmutable('2026-03-01 10:00:00'),
             'tags' => new ArrayCollection([$tag]),
         ])->create();
-        $untouched = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'untouched.gp5', 'creationDatetime' => new \DateTime('2026-02-01 10:00:00')])->create();
+        $untouched = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $user, 'originalName' => 'untouched.gp5', 'creationDatetime' => new \DateTimeImmutable('2026-02-01 10:00:00')])->create();
         $older = BandSpaceFileFactory::new([
             'bandSpace' => $bandSpace,
             'createdBy' => $user,
             'originalName' => 'older.gpx',
-            'creationDatetime' => new \DateTime('2026-01-10 10:00:00'),
-            'updateDatetime' => new \DateTime('2026-01-20 10:00:00'),
+            'creationDatetime' => new \DateTimeImmutable('2026-01-10 10:00:00'),
+            'updateDatetime' => new \DateTimeImmutable('2026-01-20 10:00:00'),
         ])->create();
 
         $this->client->loginUser($user);
@@ -1157,7 +1157,7 @@ class BandSpaceFileCollectionTest extends ApiTestCase
                 'bandSpace' => $bandSpace,
                 'createdBy' => $user,
                 'originalName' => $name,
-                'creationDatetime' => new \DateTime($createdAt),
+                'creationDatetime' => new \DateTimeImmutable($createdAt),
             ])->create();
         }
 

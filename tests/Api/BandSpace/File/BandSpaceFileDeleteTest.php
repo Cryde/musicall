@@ -17,6 +17,7 @@ use App\Tests\Factory\BandSpace\File\BandSpaceFileFactory;
 use App\Tests\Factory\BandSpace\File\BandSpaceFileShareFactory;
 use App\Tests\Factory\User\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -26,9 +27,11 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 class BandSpaceFileDeleteTest extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
+    use ClockSensitiveTrait;
 
     public function test_delete_by_uploader_soft_deletes(): void
     {
+        self::mockTime('2026-06-15 10:00:00');
         $user = UserFactory::new()->asBaseUser()->create();
         $bandSpace = BandSpaceFactory::new()->create();
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
@@ -44,7 +47,7 @@ class BandSpaceFileDeleteTest extends ApiTestCase
         $repo = self::getContainer()->get(BandSpaceFileRepository::class);
         $reloaded = $repo->find($file->id);
         $this->assertNotNull($reloaded);
-        $this->assertNotNull($reloaded->archiveDatetime);
+        $this->assertSame('2026-06-15T10:00:00+00:00', $reloaded->archiveDatetime?->format(\DATE_ATOM));
     }
 
     public function test_delete_by_admin_soft_deletes(): void
@@ -131,6 +134,37 @@ class BandSpaceFileDeleteTest extends ApiTestCase
             [BandSpaceFileActivityType::Archived->value, BandSpaceFileActivityType::ShareRevoked->value],
             $types,
         );
+    }
+
+    /** An expiry can be read off the row, but only a revocation outlives a restore. */
+    public function test_delete_revokes_the_links_of_the_file_whether_they_expired_or_not(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $admin = UserFactory::new()->asBaseUser()->create();
+        $bandSpace = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $admin, 'role' => Role::Admin])->create();
+        $file = BandSpaceFileFactory::new(['bandSpace' => $bandSpace, 'createdBy' => $admin])->create();
+        foreach (['2026-06-15 09:59:59', '2026-06-15 10:00:00', '2026-06-15 10:00:01'] as $expiry) {
+            BandSpaceFileShareFactory::new(['bandSpaceFile' => $file, 'createdBy' => $admin, 'expiryDatetime' => new \DateTimeImmutable($expiry)])->create();
+        }
+        $fileId = (string) $file->id;
+
+        $this->client->loginUser($admin);
+        $this->client->jsonRequest('DELETE', '/api/band_spaces/' . $bandSpace->id . '/files/' . $fileId, [], ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        $revocations = [];
+        foreach (self::getContainer()->get(BandSpaceFileShareRepository::class)->findBy(['bandSpaceFile' => $fileId]) as $share) {
+            $revocations[(string) $share->expiryDatetime?->format('H:i:s')] = $share->revocationDatetime?->format(\DATE_ATOM);
+        }
+        ksort($revocations);
+        $this->assertSame([
+            '09:59:59' => '2026-06-15T10:00:00+00:00',
+            '10:00:00' => '2026-06-15T10:00:00+00:00',
+            '10:00:01' => '2026-06-15T10:00:00+00:00',
+        ], $revocations);
     }
 
     public function test_delete_by_random_member_returns_403(): void

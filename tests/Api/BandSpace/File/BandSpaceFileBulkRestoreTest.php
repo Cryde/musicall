@@ -237,7 +237,7 @@ class BandSpaceFileBulkRestoreTest extends ApiTestCase
         BandSpaceMembershipFactory::new(['bandSpace' => $bandSpace, 'user' => $user])->create();
         $own = $this->archivedFile($bandSpace, $user, 'ok.wav');
         $awaitingPurge = $this->archivedFile($bandSpace, $user, 'photo.webp');
-        $awaitingPurge->creationDatetime = new \DateTime(self::ARCHIVED_AT . ' +30 days');
+        $awaitingPurge->creationDatetime = new \DateTimeImmutable(self::ARCHIVED_AT . ' +30 days');
         \Zenstruck\Foundry\Persistence\save($awaitingPurge);
 
         $this->client->loginUser($user);

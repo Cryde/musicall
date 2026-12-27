@@ -17,7 +17,7 @@ final class BandSpaceFileShareFactory extends PersistentObjectFactory
             'bandSpaceFile' => BandSpaceFileFactory::new(),
             'createdBy' => UserFactory::new(),
             'tokenHash' => hash('sha256', bin2hex(random_bytes(32))),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

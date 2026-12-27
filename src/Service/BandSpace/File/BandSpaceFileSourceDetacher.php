@@ -8,8 +8,8 @@ use App\Enum\BandSpace\BandSpaceFileActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\BandSpaceFileAttachmentRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 /**
  * Cuts the file attachments of a source that is being hard-deleted (#818).
@@ -35,6 +35,7 @@ readonly class BandSpaceFileSourceDetacher
         private EntityManagerInterface $entityManager,
         private BandSpaceFileAttachmentRepository $attachmentRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -62,7 +63,7 @@ readonly class BandSpaceFileSourceDetacher
         }
 
         $attachments = $this->attachmentRepository->findBySource($sourceType, array_keys($labelsBySourceId));
-        $now = new DateTime();
+        $now = $this->clock->now();
 
         foreach ($attachments as $attachment) {
             $file = $attachment->bandSpaceFile;

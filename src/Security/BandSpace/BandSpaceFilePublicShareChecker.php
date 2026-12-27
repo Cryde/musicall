@@ -6,7 +6,7 @@ use App\Entity\BandSpace\BandSpaceFileShare;
 use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Repository\BandSpace\BandSpaceFileShareRepository;
 use App\Service\BandSpace\ShareTokenService;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\GoneHttpException;
@@ -25,6 +25,7 @@ readonly class BandSpaceFilePublicShareChecker
         private RequestStack $requestStack,
         #[Target('band_space_file_share_access')]
         private RateLimiterFactoryInterface $shareAccessLimiter,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -45,7 +46,7 @@ readonly class BandSpaceFilePublicShareChecker
             throw new GoneHttpException('band_space.file.share.revoked');
         }
 
-        if ($share->isExpired(new DateTimeImmutable())) {
+        if ($share->isExpired($this->clock->now())) {
             throw new GoneHttpException('band_space.file.share.expired');
         }
 

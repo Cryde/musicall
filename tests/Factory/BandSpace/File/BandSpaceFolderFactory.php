@@ -18,7 +18,7 @@ final class BandSpaceFolderFactory extends PersistentObjectFactory
             'bandSpace' => BandSpaceFactory::new(),
             'createdBy' => UserFactory::new(),
             'name' => self::faker()->word(),
-            'creationDatetime' => self::faker()->dateTime(),
+            'creationDatetime' => \DateTimeImmutable::createFromMutable(self::faker()->dateTime()),
         ];
     }
 

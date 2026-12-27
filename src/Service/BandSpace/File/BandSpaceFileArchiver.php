@@ -9,7 +9,7 @@ use App\Enum\BandSpace\BandSpaceFileActivityType;
 use App\Enum\BandSpace\BandSpaceModule;
 use App\Repository\BandSpace\BandSpaceFolderRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTimeImmutable;
+use Psr\Clock\ClockInterface;
 
 /**
  * Moves a set of files to the trash, the way the single file endpoint does it one at a time.
@@ -28,6 +28,7 @@ readonly class BandSpaceFileArchiver
         private BandSpaceFolderRepository $folderRepository,
         private BandSpaceActivityRecorder $activityRecorder,
         private BandSpaceFileShareRevoker $shareRevoker,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -48,7 +49,7 @@ readonly class BandSpaceFileArchiver
             return;
         }
 
-        $archivedAt = new DateTimeImmutable();
+        $archivedAt = $this->clock->now();
         $pathByFolderId = [];
 
         foreach ($files as $file) {

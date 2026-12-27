@@ -28,6 +28,7 @@ use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToDeleteDirectory;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -39,6 +40,8 @@ use Zenstruck\Foundry\Attribute\ResetDatabase;
 #[ResetDatabase]
 class PurgeBandSpaceStorageCommandTest extends KernelTestCase
 {
+    use ClockSensitiveTrait;
+
     private const string STORAGE_PREFIX = 'band_space_files';
 
     private ?CommandTester $tester = null;
@@ -103,6 +106,51 @@ class PurgeBandSpaceStorageCommandTest extends KernelTestCase
         // Never archived: untouched.
         $this->assertTrue($this->filesystem()->fileExists($livePath));
         $this->assertNotNull($this->findFile($liveFileId));
+    }
+
+    public function test_a_file_is_deleted_exactly_30_days_after_it_was_archived_and_not_a_second_sooner(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $bandSpace = BandSpaceFactory::new()->create();
+        [$pastTheCutoff, $pastPath] = $this->createFileWithObject($bandSpace, new DateTimeImmutable('2026-05-16 09:59:59'));
+        [$atTheCutoff, $atPath] = $this->createFileWithObject($bandSpace, new DateTimeImmutable('2026-05-16 10:00:00'));
+        [$beforeTheCutoff, $beforePath] = $this->createFileWithObject($bandSpace, new DateTimeImmutable('2026-05-16 10:00:01'));
+        $pastId = (string) $pastTheCutoff->id;
+        $atId = (string) $atTheCutoff->id;
+        $beforeId = (string) $beforeTheCutoff->id;
+
+        $this->commandTester()->execute([]);
+
+        $this->commandTester()->assertCommandIsSuccessful();
+        $this->assertSame(
+            "Deleted 2 archived file(s) older than 2026-05-16 10:00:00\nNo band space past its deletion grace period\n",
+            $this->commandTester()->getDisplay(),
+        );
+        $this->assertSame(0, $this->countRows('band_space_file', 'id', $pastId));
+        $this->assertFalse($this->filesystem()->fileExists($pastPath));
+        $this->assertSame(0, $this->countRows('band_space_file', 'id', $atId));
+        $this->assertFalse($this->filesystem()->fileExists($atPath));
+        $this->assertSame(1, $this->countRows('band_space_file', 'id', $beforeId));
+        $this->assertTrue($this->filesystem()->fileExists($beforePath));
+    }
+
+    public function test_a_band_space_is_deleted_exactly_when_its_grace_period_ends_and_not_a_second_sooner(): void
+    {
+        self::mockTime('2026-06-15 10:00:00');
+        $overId = (string) BandSpaceFactory::new()->create(['deletionScheduledDatetime' => new DateTimeImmutable('2026-06-15 09:59:59')])->id;
+        $endingId = (string) BandSpaceFactory::new()->create(['deletionScheduledDatetime' => new DateTimeImmutable('2026-06-15 10:00:00')])->id;
+        $stillPendingId = (string) BandSpaceFactory::new()->create(['deletionScheduledDatetime' => new DateTimeImmutable('2026-06-15 10:00:01')])->id;
+
+        $this->commandTester()->execute([]);
+
+        $this->commandTester()->assertCommandIsSuccessful();
+        $this->assertSame(
+            "No archived file older than 2026-05-16 10:00:00\nDeleted 2 band space(s) past their grace period\n",
+            $this->commandTester()->getDisplay(),
+        );
+        $this->assertSame(0, $this->countBandSpaceRows($overId));
+        $this->assertSame(0, $this->countBandSpaceRows($endingId));
+        $this->assertSame(1, $this->countBandSpaceRows($stillPendingId));
     }
 
     public function test_it_deletes_a_band_space_past_its_grace_period_with_all_its_objects(): void

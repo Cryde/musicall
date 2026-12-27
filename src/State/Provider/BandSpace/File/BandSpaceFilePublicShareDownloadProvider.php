@@ -11,6 +11,7 @@ use App\Security\BandSpace\BandSpaceFilePublicShareChecker;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\File\BandSpaceFileStreamer;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
@@ -28,6 +29,7 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
         private BandSpaceActivityRecorder $activityRecorder,
         private BandSpaceFileStreamer $fileStreamer,
         private RequestStack $requestStack,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -59,7 +61,7 @@ readonly class BandSpaceFilePublicShareDownloadProvider implements ProviderInter
         }
 
         $share->accessCount += 1;
-        $share->lastAccessDatetime = new \DateTimeImmutable();
+        $share->lastAccessDatetime = $this->clock->now();
 
         $this->activityRecorder->record(
             $file->bandSpace,

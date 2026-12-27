@@ -4,11 +4,11 @@ namespace App\Entity\BandSpace;
 
 use App\Entity\User;
 use App\Repository\BandSpace\BandSpaceFileAttachmentRepository;
-use DateTime;
-use DateTimeInterface;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\IdGenerator\UuidGenerator;
+use Symfony\Component\Clock\DatePoint;
 
 #[ORM\Entity(repositoryClass: BandSpaceFileAttachmentRepository::class)]
 #[ORM\Table(name: 'band_space_file_attachment')]
@@ -37,8 +37,8 @@ class BandSpaceFileAttachment
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     public ?SongFileFolder $songFolder = null;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE)]
-    public DateTimeInterface $attachedDatetime;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
+    public DateTimeImmutable $attachedDatetime;
 
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(nullable: false)]
@@ -46,6 +46,6 @@ class BandSpaceFileAttachment
 
     public function __construct()
     {
-        $this->attachedDatetime = new DateTime();
+        $this->attachedDatetime = new DatePoint();
     }
 }

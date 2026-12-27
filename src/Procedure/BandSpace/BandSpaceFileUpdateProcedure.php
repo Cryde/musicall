@@ -14,8 +14,8 @@ use App\Exception\TranslatableHttpException;
 use App\Repository\BandSpace\BandSpaceFileTagRepository;
 use App\Repository\BandSpace\BandSpaceFolderRepository;
 use App\Service\BandSpace\BandSpaceActivityRecorder;
-use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -29,6 +29,7 @@ readonly class BandSpaceFileUpdateProcedure
         private BandSpaceFolderRepository $folderRepository,
         private BandSpaceFileTagRepository $tagRepository,
         private BandSpaceActivityRecorder $activityRecorder,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -62,7 +63,7 @@ readonly class BandSpaceFileUpdateProcedure
         $this->guardForbiddenAttach($payload);
 
         if ($changed) {
-            $file->updateDatetime = new DateTime();
+            $file->updateDatetime = $this->clock->now();
         }
 
         $this->entityManager->flush();
