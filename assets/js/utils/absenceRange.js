@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { dateFnsLocale, rangeArrow } from '../i18n/formatLocale.js'
+import { i18n } from '../i18n/index.js'
 import { toAgendaDate } from './agendaDate.js'
 
 /**
@@ -46,6 +47,36 @@ export function formatAbsenceRange(startDate, endDate) {
   const pattern = sameYear ? 'd MMMM' : 'd MMMM yyyy'
 
   return `${format(start, pattern, options)} ${rangeArrow()} ${format(end, pattern, options)}`
+}
+
+/** The same range as a sentence: « Julien est absent du 4 au 8 janvier », or « le 4 janvier » for one day. */
+export function absenceSentence(absence) {
+  const start = toDate(absence.start_date)
+  const end = toDate(absence.end_date)
+  const options = { locale: dateFnsLocale() }
+  const to = format(end, 'd MMMM', options)
+  if (start.getTime() === end.getTime()) {
+    return i18n.global.t('band_space_agenda.absences.on_day', {
+      name: absence.display_name,
+      day: to
+    })
+  }
+
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()
+
+  return i18n.global.t('band_space_agenda.absences.on_days', {
+    name: absence.display_name,
+    from: format(start, sameMonth ? 'd' : 'd MMMM', options),
+    to
+  })
+}
+
+/** The absences that cover at least one day of a period, both ends being local days and included. */
+export function absencesBetween(absences, from, to) {
+  const firstDay = format(from, 'yyyy-MM-dd')
+  const lastDay = format(to, 'yyyy-MM-dd')
+
+  return absences.filter((absence) => absence.start_date <= lastDay && absence.end_date >= firstDay)
 }
 
 /**

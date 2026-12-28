@@ -1,4 +1,5 @@
 import { i18n } from '../i18n/index.js'
+import { absentLabel, slotLabel } from './chatPollSlot.js'
 import { nameInSentence } from './chatReactors.js'
 import { nameList } from './nameList.js'
 
@@ -23,6 +24,33 @@ export function isPollMessage(message) {
   return Boolean(message.poll || pollResultOf(message))
 }
 
+/** Whether it asks for a date (#1646): the answers of such a poll, and of its result, all carry a `slot`. */
+export function isDatePoll(poll) {
+  return poll.options[0].slot !== undefined
+}
+
+/** An answer in the reader's language, « Aucune ne me va » and the slots being the server's own words. */
+export function optionText(option) {
+  if (option.is_none) return i18n.global.t('band_space_chat.poll.none')
+
+  return option.slot ? slotLabel(option.slot) : option.label
+}
+
+/** Whether a member can propose one more answer. « Aucune ne me va » takes nobody's place. */
+export function canAddOption(poll) {
+  return (
+    poll.allows_member_options &&
+    poll.options.filter((option) => !option.is_none).length < POLL_MAX_OPTIONS
+  )
+}
+
+/** The answer a result puts first, or null on a tie and when nobody voted. */
+export function onlyWinner(result) {
+  const winners = result.options.filter((option) => option.is_winner)
+
+  return winners.length === 1 ? winners[0] : null
+}
+
 /** Whoever has not answered yet, all of them: nameList()'s « et 2 autres » would not say who to wait for. */
 export function notAnsweredNames(poll, viewerId) {
   return poll.not_answered.map((member) => nameInSentence(member, viewerId)).join(', ')
@@ -41,22 +69,28 @@ export function pollShare(poll, option) {
   return ((option.vote_count ?? 0) / pollMemberCount(poll)) * 100
 }
 
-/** The answers most chosen first. */
+/** The answers most chosen first, « Aucune ne me va » after them all: it cannot win. */
 export function optionsByVotes(poll) {
-  return poll.options.toSorted((a, b) => b.vote_count - a.vote_count)
+  return poll.options.toSorted(
+    (a, b) => Boolean(a.is_none) - Boolean(b.is_none) || b.vote_count - a.vote_count
+  )
 }
 
 /**
  * The answers of a closed poll most chosen first, each with its place (#1645): answers level on votes
- * share theirs, and none has one when nobody voted.
+ * share theirs, and none has one when nobody voted. Neither has a slot kept, which says so instead, nor
+ * « Aucune ne me va », left out when nobody chose it.
  */
 export function rankedOptions(poll) {
-  const options = optionsByVotes(poll)
+  const options = optionsByVotes(poll).filter((option) => !option.is_none || option.vote_count > 0)
   const hasVotes = options[0].vote_count > 0
 
   return options.map((option) => ({
     ...option,
-    rank: hasVotes ? options.findIndex((other) => other.vote_count === option.vote_count) + 1 : null
+    rank:
+      hasVotes && !option.is_none && !option.slot?.is_kept
+        ? options.findIndex((other) => other.vote_count === option.vote_count) + 1
+        : null
   }))
 }
 
@@ -71,7 +105,9 @@ export function addedByLabel(option, viewerId) {
 /** An answer's accessible name: the bar, the pictures and the count, which only the eye reads. */
 export function pollOptionLabel(option, viewerId) {
   const parts = [
-    option.label,
+    optionText(option),
+    option.slot ? absentLabel(option.slot.absent) : null,
+    option.slot?.is_kept ? i18n.global.t('band_space_chat.poll.kept') : null,
     option.is_winner ? i18n.global.t('band_space_chat.poll_result.winner') : null,
     addedByLabel(option, viewerId)
   ]
@@ -90,14 +126,20 @@ export function chosenOptionIds(poll) {
   return poll.options.filter((option) => option.is_my_vote).map((option) => option.id)
 }
 
-/** The viewer's whole answer once they tapped this one, which is what the server takes. */
+/**
+ * The viewer's whole answer once they tapped this one, which is what the server takes. « Aucune ne me va »
+ * and a slot take each other's place.
+ */
 export function choiceAfterTap(poll, optionId) {
   const chosen = chosenOptionIds(poll)
   if (chosen.includes(optionId)) {
     return chosen.filter((id) => id !== optionId)
   }
 
-  return poll.allows_multiple ? [...chosen, optionId] : [optionId]
+  const noneId = poll.options.find((option) => option.is_none)?.id
+  if (!poll.allows_multiple || optionId === noneId) return [optionId]
+
+  return [...chosen.filter((id) => id !== noneId), optionId]
 }
 
 /**

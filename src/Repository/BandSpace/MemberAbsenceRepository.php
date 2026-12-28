@@ -27,17 +27,44 @@ class MemberAbsenceRepository extends ServiceEntityRepository
      */
     public function findOverlappingForBand(BandSpace $bandSpace, DateTimeInterface $from, DateTimeInterface $to): array
     {
-        return $this->withMember()
+        return $this->overlapping($this->withMember(), $bandSpace, $from, $to)
+            ->orderBy('a.startDate', 'ASC')
+            ->addOrderBy('a.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Who is away on these days, both included, as `Y-m-d` strings. Scalars only: a User hydrated brings three
+     * profile tables along (#730), and the chat reads this for every page that holds a date poll (#1646).
+     *
+     * @return list<array{membershipId: string, startDate: string, endDate: string}>
+     */
+    public function findRangesByBandSpace(string $bandSpaceId, string $from, string $to): array
+    {
+        $ranges = $this->createQueryBuilder('a')
+            ->select('IDENTITY(a.member) AS membershipId', 'a.startDate', 'a.endDate')
+            ->innerJoin('a.member', 'm');
+        $rows = $this->overlapping($ranges, $bandSpaceId, $from, $to)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_values(array_map(static fn (array $row): array => [
+            'membershipId' => (string) $row['membershipId'],
+            'startDate' => $row['startDate']->format('Y-m-d'),
+            'endDate' => $row['endDate']->format('Y-m-d'),
+        ], $rows));
+    }
+
+    private function overlapping(QueryBuilder $absences, BandSpace|string $bandSpace, DateTimeInterface|string $from, DateTimeInterface|string $to): QueryBuilder
+    {
+        return $absences
             ->where('m.bandSpace = :bandSpace')
             ->andWhere('a.startDate <= :to')
             ->andWhere('a.endDate >= :from')
             ->setParameter('bandSpace', $bandSpace)
             ->setParameter('from', $from)
-            ->setParameter('to', $to)
-            ->orderBy('a.startDate', 'ASC')
-            ->addOrderBy('a.id', 'ASC')
-            ->getQuery()
-            ->getResult();
+            ->setParameter('to', $to);
     }
 
     /**

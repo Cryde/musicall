@@ -28,7 +28,7 @@ import Dialog from 'primevue/dialog'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSheetDialog } from '../../../composables/useSheetDialog.js'
-import { optionsByVotes } from '../../../utils/chatPoll.js'
+import { optionsByVotes, optionText } from '../../../utils/chatPoll.js'
 import { reactorName } from '../../../utils/chatReactors.js'
 import Avatar from '../../User/Avatar.vue'
 
@@ -49,7 +49,7 @@ const groups = computed(() =>
       ? [memberGroup('answered', t('band_space_chat.poll_voters.answered'), props.poll.answered)]
       : optionsByVotes(props.poll).map((option) => ({
           key: option.id,
-          title: option.label,
+          title: optionText(option),
           count: t('band_space_chat.poll.votes', option.vote_count),
           members: option.voters
         }))),

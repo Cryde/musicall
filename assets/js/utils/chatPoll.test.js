@@ -2,11 +2,16 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   addedByLabel,
+  canAddOption,
   choiceAfterTap,
   chosenOptionIds,
+  isDatePoll,
   isPollMessage,
   notAnsweredNames,
+  onlyWinner,
   optionsByVotes,
+  optionText,
+  POLL_MAX_OPTIONS,
   pollMemberCount,
   pollOptionLabel,
   pollResultOf,
@@ -17,11 +22,14 @@ import {
 } from './chatPoll.js'
 import {
   closedPollWith,
+  datePollWith,
   LEA,
   MAX,
   NINA,
+  noneOption,
   pollOption,
   pollWith,
+  slotOption,
   VIEWER_ID
 } from './chatPoll.testHelper.js'
 
@@ -96,6 +104,126 @@ describe('rankedOptions', () => {
       ['a', null],
       ['b', null]
     ])
+  })
+})
+
+describe('a date poll (#1646)', () => {
+  it('is told from a question by its answers, a result having no kind of its own', () => {
+    const { kind: _, ...result } = datePollWith([slotOption('a')])
+
+    assert.equal(isDatePoll(result), true)
+    assert.equal(isDatePoll(pollWith([pollOption('a')])), false)
+  })
+
+  it('says its answers in the words of the reader, not in those the server wrote', () => {
+    assert.equal(optionText(noneOption()), 'Aucune ne me va')
+    assert.equal(
+      optionText(
+        slotOption('Friday 8 January, all day', [], { is_all_day: true, end_datetime: null })
+      ),
+      'vendredi 8 janvier, toute la journée'
+    )
+    assert.equal(optionText(pollOption('Nuit blanche')), 'Nuit blanche')
+  })
+
+  it('leaves « Aucune ne me va » last and without a place, whatever its votes', () => {
+    const poll = closedPollWith([
+      noneOption([MAX, LEA, NINA]),
+      slotOption('a'),
+      slotOption('b', [LEA]),
+      slotOption('c', [LEA])
+    ])
+
+    assert.deepEqual(
+      rankedOptions(poll).map(({ id, rank }) => [id, rank]),
+      [
+        ['b', 1],
+        ['c', 1],
+        ['a', 3],
+        ['none', null]
+      ]
+    )
+  })
+
+  it('gives a slot kept no place, whether or not it came first', () => {
+    const poll = closedPollWith([
+      slotOption('a', [LEA, MAX]),
+      slotOption('b', [LEA], { is_kept: true })
+    ])
+
+    assert.deepEqual(
+      rankedOptions(poll).map(({ id, rank }) => [id, rank]),
+      [
+        ['a', 1],
+        ['b', null]
+      ]
+    )
+  })
+
+  it('drops « Aucune ne me va » from the ranking when nobody chose it', () => {
+    const poll = closedPollWith([slotOption('a', [LEA]), slotOption('b'), noneOption()])
+
+    assert.deepEqual(
+      rankedOptions(poll).map((option) => option.id),
+      ['a', 'b']
+    )
+  })
+
+  it('ranks no slot when nobody can make any', () => {
+    const poll = closedPollWith([slotOption('a'), slotOption('b'), noneOption([LEA])])
+
+    assert.deepEqual(
+      rankedOptions(poll).map(({ rank }) => rank),
+      [null, null, null]
+    )
+  })
+
+  it('swaps « Aucune ne me va » and the slots, which cannot go together', () => {
+    const available = pollWith([slotOption('a', [MAX]), slotOption('b', [MAX]), noneOption()])
+    const unavailable = pollWith([slotOption('a'), slotOption('b'), noneOption([MAX])])
+
+    assert.deepEqual(choiceAfterTap(available, 'none'), ['none'])
+    assert.deepEqual(choiceAfterTap(unavailable, 'a'), ['a'])
+    assert.deepEqual(choiceAfterTap(unavailable, 'none'), [])
+  })
+
+  it('reads out who is absent and which slot was kept', () => {
+    const kept = slotOption('a', [LEA], { is_kept: true, absent: [NINA], is_all_day: true })
+
+    assert.equal(
+      pollOptionLabel({ ...kept, slot: { ...kept.slot, end_datetime: null } }, VIEWER_ID),
+      'vendredi 8 janvier, toute la journée, Nina absent, Retenu, 1 voix : Léa'
+    )
+  })
+})
+
+describe('canAddOption', () => {
+  const slots = (count) => Array.from({ length: count }, (_, index) => slotOption(`s${index}`))
+
+  it('follows the setting of the poll', () => {
+    assert.equal(canAddOption(pollWith([pollOption('a')])), false)
+    assert.equal(canAddOption(pollWith([pollOption('a')], { allows_member_options: true })), true)
+  })
+
+  it('stops at the most a poll takes, « Aucune ne me va » not counted (#1646)', () => {
+    const adding = { allows_member_options: true }
+
+    assert.equal(canAddOption(datePollWith(slots(POLL_MAX_OPTIONS - 1), adding)), true)
+    assert.equal(canAddOption(datePollWith(slots(POLL_MAX_OPTIONS), adding)), false)
+  })
+})
+
+describe('onlyWinner (#1646)', () => {
+  const winner = (id) => pollOption(id, [LEA], { is_winner: true })
+  const loser = pollOption('z', [], { is_winner: false })
+
+  it('is the answer that came first alone', () => {
+    assert.equal(onlyWinner(pollWith([loser, winner('Nuit blanche')])).label, 'Nuit blanche')
+  })
+
+  it('is nothing on a tie, or when nobody voted', () => {
+    assert.equal(onlyWinner(pollWith([winner('a'), winner('b'), loser])), null)
+    assert.equal(onlyWinner(pollWith([loser])), null)
   })
 })
 

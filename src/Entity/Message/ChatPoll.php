@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity\Message;
 
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\User;
 use App\Enum\Message\ChatPollKind;
@@ -29,6 +30,7 @@ class ChatPoll
 {
     public const int MAX_QUESTION_LENGTH = 255;
     public const int MIN_OPTIONS = 2;
+    /** « Aucune ne me va » not counted, the server being the one that adds it. */
     public const int MAX_OPTIONS = 20;
 
     #[ORM\Id]
@@ -110,9 +112,71 @@ class ChatPoll
     }
 
     /** @param BandSpaceMembership|null $addedBy null for an answer of the poll's creator */
-    public function addOption(string $label, ?BandSpaceMembership $addedBy = null): void
+    public function addOption(string $label, ?BandSpaceMembership $addedBy = null): ChatPollOption
     {
-        $this->options->add(new ChatPollOption($this, $this->options->count(), $label, $addedBy));
+        $option = new ChatPollOption($this, $this->options->count(), $label, $addedBy);
+        $this->options->add($option);
+
+        return $option;
+    }
+
+    /** @param BandSpaceMembership|null $addedBy null for a slot of the poll's creator */
+    public function addSlot(AgendaSlot $slot, string $label, ?BandSpaceMembership $addedBy = null): void
+    {
+        $option = $this->addOption($label, $addedBy);
+        $option->startDatetime = $slot->start;
+        $option->endDatetime = $slot->end;
+        $option->isAllDay = $slot->isAllDay;
+    }
+
+    public function addNoneOption(string $label): void
+    {
+        $this->addOption($label)->isNone = true;
+    }
+
+    /** Null unless it is a date poll. */
+    public function noneOptionId(): ?string
+    {
+        $none = $this->options->findFirst(static fn (int $key, ChatPollOption $option): bool => $option->isNone);
+
+        return $none instanceof ChatPollOption ? (string) $none->id : null;
+    }
+
+    /** @return list<ChatPollOption> in the order they are read: slots by date, and « Aucune ne me va » last */
+    public function orderedOptions(): array
+    {
+        $options = $this->options->getValues();
+        usort($options, static fn (ChatPollOption $a, ChatPollOption $b): int => [$a->isNone, $a->startDatetime, $a->position] <=> [$b->isNone, $b->startDatetime, $b->position]);
+
+        return $options;
+    }
+
+    /** @return list<AgendaSlot> none unless it is a date poll */
+    public function slots(): array
+    {
+        return self::slotsOf($this->orderedOptions());
+    }
+
+    /** @return list<AgendaSlot> none unless it is a date poll */
+    public function winningSlots(): array
+    {
+        return self::slotsOf($this->winningOptions());
+    }
+
+    /** @return list<AgendaSlot> the ones that went to the agenda, by date */
+    public function keptSlots(): array
+    {
+        return self::slotsOf(array_values(array_filter($this->orderedOptions(), static fn (ChatPollOption $option): bool => $option->isKept)));
+    }
+
+    /**
+     * @param list<ChatPollOption> $options
+     *
+     * @return list<AgendaSlot>
+     */
+    private static function slotsOf(array $options): array
+    {
+        return array_values(array_filter(array_map(static fn (ChatPollOption $option): ?AgendaSlot => $option->slot(), $options)));
     }
 
     /** @return list<string> */
@@ -130,8 +194,8 @@ class ChatPoll
     /** @return list<ChatPollOption> the most chosen first, the poll's own order between two that are level */
     public function optionsByVotes(): array
     {
-        $options = $this->options->getValues();
-        usort($options, static fn (ChatPollOption $a, ChatPollOption $b): int => $b->votes->count() <=> $a->votes->count());
+        $options = $this->orderedOptions();
+        usort($options, static fn (ChatPollOption $a, ChatPollOption $b): int => [$a->isNone, $b->votes->count()] <=> [$b->isNone, $a->votes->count()]);
 
         return $options;
     }
@@ -145,8 +209,8 @@ class ChatPoll
     /** @return list<ChatPollOption> every answer at the top, none when nobody voted */
     public function winningOptions(): array
     {
-        $options = $this->optionsByVotes();
-        $most = max(1, $options[0]->votes->count());
+        $options = array_filter($this->optionsByVotes(), static fn (ChatPollOption $option): bool => !$option->isNone);
+        $most = max(1, ...array_map(static fn (ChatPollOption $option): int => $option->votes->count(), $options));
 
         return array_values(array_filter($options, static fn (ChatPollOption $option): bool => $option->votes->count() === $most));
     }
@@ -188,7 +252,13 @@ class ChatPoll
      */
     public function showResultsOnceAnsweredBy(array $membershipIds, DateTimeImmutable $now): bool
     {
-        if (!$this->areResultsHidden() || array_diff($membershipIds, $this->answeredMembershipIds()) !== []) {
+        return array_diff($membershipIds, $this->answeredMembershipIds()) === [] && $this->showResults($now);
+    }
+
+    /** @return bool whether this is what showed them */
+    public function showResults(DateTimeImmutable $now): bool
+    {
+        if (!$this->areResultsHidden()) {
             return false;
         }
         $this->resultsShownDatetime = $now;

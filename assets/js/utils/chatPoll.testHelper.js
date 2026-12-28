@@ -39,6 +39,37 @@ export function pollWith(options, overrides = {}) {
   }
 }
 
+/** An answer of a date poll (#1646): friday 8 January 2027 from 19:00 to 23:00 in Paris, unless told otherwise. */
+export function slotOption(id, voters = [], slot = {}, overrides = {}) {
+  return pollOption(id, voters, {
+    is_none: false,
+    slot: {
+      start_datetime: '2027-01-08T18:00:00+00:00',
+      end_datetime: '2027-01-08T22:00:00+00:00',
+      is_all_day: false,
+      is_past: false,
+      is_kept: false,
+      absent: [],
+      ...slot
+    },
+    ...overrides
+  })
+}
+
+/** « Aucune ne me va », in the words the server wrote. */
+export function noneOption(voters = [], overrides = {}) {
+  return pollOption('none', voters, { is_none: true, slot: null, ...overrides })
+}
+
+/** A date poll, whose answers always end with « Aucune ne me va ». */
+export function datePollWith(options, overrides = {}) {
+  return pollWith([...options, noneOption()], {
+    kind: 'dates',
+    question: 'Enregistrement : Nuit blanche',
+    ...overrides
+  })
+}
+
 /** The same poll once closed (#1645). */
 export function closedPollWith(options, overrides = {}) {
   return pollWith(options, {

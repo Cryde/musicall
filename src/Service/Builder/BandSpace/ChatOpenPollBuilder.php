@@ -53,13 +53,26 @@ readonly class ChatOpenPollBuilder
         $openPolls = [];
         foreach ($rows as $row) {
             // Absent when the poll was deleted between the two reads.
-            if (isset($cards[$row['messageId']])) {
-                $openPolls[] = $this->build($row, $cards[$row['messageId']], (string) $viewer->bandSpace->id);
+            $card = $cards[$row['messageId']] ?? null;
+            if ($card !== null && !$this->hasNoSlotLeft($card)) {
+                $openPolls[] = $this->build($row, $card, (string) $viewer->bandSpace->id);
             }
         }
         usort($openPolls, static fn (ChatOpenPoll $a, ChatOpenPoll $b): int => $a->hasAnswered <=> $b->hasAnswered);
 
         return $openPolls;
+    }
+
+    /**
+     * A date poll whose last slot has gone by (#1646): still open, but with nothing left to vote for.
+     *
+     * @param Poll $card
+     */
+    private function hasNoSlotLeft(array $card): bool
+    {
+        $slots = array_filter(array_column($card['options'], 'slot'));
+
+        return $slots !== [] && !in_array(false, array_column($slots, 'is_past'), true);
     }
 
     /**

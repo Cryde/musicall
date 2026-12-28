@@ -163,7 +163,9 @@
     "save_error": "Could not save the absence",
     "delete_error": "Could not delete the absence",
     "delete_confirm": "Delete the absence of {name} ({range})?",
-    "load_error": "Could not load the absences"
+    "load_error": "Could not load the absences",
+    "on_day": "{name} is away on {day}",
+    "on_days": "{name} is away from {from} to {to}"
   },
   "availability": {
     "answer": {

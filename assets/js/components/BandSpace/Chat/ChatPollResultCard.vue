@@ -18,10 +18,23 @@
 
     <ChatPollFooter :poll="result" :viewer-id="viewerId" />
 
-    <!-- Nothing to do came out of a poll nobody answered: the message's own actions still make a task of it. -->
-    <div v-if="hasAnswers" class="flex border-t border-surface-200 px-3 pt-2.5 pb-3 dark:border-surface-700">
+    <div
+      v-if="hasAnswers || offersDates"
+      class="flex flex-wrap gap-2 border-t border-surface-200 px-3 pt-2.5 pb-3 dark:border-surface-700"
+    >
       <Button
-        class="h-9 flex-1 max-md:h-11"
+        v-if="offersDates"
+        class="h-9 flex-auto whitespace-nowrap max-md:h-11"
+        :label="t('band_space_chat.poll_result.propose_dates')"
+        icon="pi pi-calendar-plus"
+        size="small"
+        aria-haspopup="dialog"
+        @click="emit('propose-dates')"
+      />
+      <!-- Nothing to do came out of a poll nobody answered: the message's own actions still make a task of it. -->
+      <Button
+        v-if="hasAnswers"
+        class="h-9 flex-auto whitespace-nowrap max-md:h-11"
         :label="t('band_space_chat.poll_result.create_task')"
         icon="pi pi-check-square"
         severity="secondary"
@@ -39,6 +52,7 @@ import Button from 'primevue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserSecurityStore } from '../../../store/user/security.js'
+import { isDatePoll } from '../../../utils/chatPoll.js'
 import ChatPollFooter from './ChatPollFooter.vue'
 import ChatPollRanking from './ChatPollRanking.vue'
 import ChatReplyQuote from './ChatReplyQuote.vue'
@@ -47,15 +61,17 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
 const props = defineProps({
   /** A ChatMessage carrying `poll_result`. */
   message: { type: Object, required: true },
-  isTaskPending: { type: Boolean, default: false }
+  isTaskPending: { type: Boolean, default: false },
+  canProposeDates: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['open-reply', 'create-task'])
+const emit = defineEmits(['open-reply', 'create-task', 'propose-dates'])
 
 const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
 
 const result = computed(() => props.message.poll_result)
 const hasAnswers = computed(() => result.value.answered.length > 0)
+const offersDates = computed(() => props.canProposeDates && !isDatePoll(result.value))
 const viewerId = computed(() => userSecurityStore.userProfile?.id)
 </script>

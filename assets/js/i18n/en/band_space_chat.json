@@ -163,7 +163,16 @@
     "close": "Close poll",
     "close_failed": "The poll could not be closed",
     "closed_count": "Closed, no answers | Closed, {count} answer | Closed, {count} answers",
-    "fold": "Collapse"
+    "fold": "Collapse",
+    "kind_dates": "Date poll",
+    "tick_dates": "Tick everything that works for you",
+    "none": "None works for me",
+    "slot_all_day": "{day}, all day",
+    "absent": "{names} away | {names} away",
+    "kept": "Chosen",
+    "add_slot": "Add a slot",
+    "add_slot_failed": "The slot could not be added",
+    "show_results_failed": "The results could not be shown"
   },
   "poll_voters": {
     "header": "Who voted",
@@ -177,12 +186,31 @@
     "cancel": "Cancel",
     "confirm": "Close poll"
   },
+  "poll_dates_close": {
+    "header": "Close the poll",
+    "show_results_question": "Show the results to everyone?",
+    "show_results_text": "They are hidden until everyone has answered. You need to see them to choose a slot.",
+    "show_results": "Show the results",
+    "slots": "Which slot do you keep?",
+    "slots_hint": "You can keep up to {max}, and each one becomes an event.",
+    "slot_votes": "{count} out of {total}",
+    "no_slot": "Every slot has passed.",
+    "event": "Event",
+    "location": "Location (optional)",
+    "result_note": "The result will be sent to the chat.",
+    "available_note": "Already marked as available: {names}. | Already marked as available: {names}.",
+    "available_each_note": "For each event, those who chose the slot will already be marked as available.",
+    "cancel": "Cancel",
+    "without_date": "Close without a date",
+    "create_events": "Create the event | Create the events"
+  },
   "poll_result": {
     "kind": "Result",
     "label": "Result: {question}",
     "winner": "In the lead",
     "none": "No answers",
-    "create_task": "Create a task"
+    "create_task": "Create a task",
+    "propose_dates": "Suggest dates"
   },
   "poll_create": {
     "header": "New poll",
@@ -199,7 +227,28 @@
     "hides_results": "Hide the results",
     "hides_results_hint": "Until everyone has answered, or the poll is closed.",
     "cancel": "Cancel",
-    "send": "Send"
+    "send": "Send",
+    "kind": "Type of poll",
+    "kind_question": "Question",
+    "kind_dates": "Dates",
+    "dates_header": "Suggest dates",
+    "event_name": "What is it for?",
+    "event_name_placeholder": "Rehearsal before the gig",
+    "event_name_hint": "This will be the name of the event.",
+    "event_name_from": "Taken from the poll: \"{answer}\". This will be the name of the event.",
+    "allows_member_slots": "Let members add slots",
+    "none_note": "\"None works for me\" is always offered."
+  },
+  "poll_slots": {
+    "days": "Pick the possible days",
+    "day": "Pick a day",
+    "hours": "Times",
+    "start": "Start, {day}",
+    "end": "End, {day}",
+    "remove": "Remove this slot, {day}",
+    "ends_next_day": "Ends the next day",
+    "cancel": "Cancel",
+    "add": "Add"
   },
   "message_attachments": {
     "deleted": "(deleted)",

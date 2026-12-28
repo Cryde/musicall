@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Entity\Message;
 
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\BandSpaceMembership;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -40,6 +42,24 @@ class ChatPollOption
     #[ORM\JoinColumn(nullable: true)]
     public ?BandSpaceMembership $addedBy;
 
+    /** When the slot of a date poll (#1646) starts, stored as AgendaEntry stores it. Null on any other answer. */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $startDatetime = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    public ?DateTimeImmutable $endDatetime = null;
+
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $isAllDay = false;
+
+    /** « Aucune ne me va »: every date poll offers it, it goes with no slot and it never wins. */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $isNone = false;
+
+    /** Whether closing the poll put this slot in the agenda. */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    public bool $isKept = false;
+
     /** @var Collection<int, ChatPollVote> */
     #[ORM\OneToMany(targetEntity: ChatPollVote::class, mappedBy: 'option', cascade: ['persist', 'remove'], orphanRemoval: true)]
     public Collection $votes;
@@ -57,6 +77,13 @@ class ChatPollOption
     public static function comparableLabel(string $label): string
     {
         return mb_strtolower(mb_trim($label));
+    }
+
+    public function slot(): ?AgendaSlot
+    {
+        return $this->startDatetime instanceof DateTimeImmutable
+            ? new AgendaSlot($this->startDatetime, $this->endDatetime, $this->isAllDay)
+            : null;
     }
 
     public function voteOf(BandSpaceMembership $membership): ?ChatPollVote

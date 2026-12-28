@@ -5,6 +5,7 @@ namespace App\State\Processor\BandSpace;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\BandSpace\AgendaEntryResource;
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\User;
 use App\Enum\BandSpace\AgendaRecurrenceFrequency;
@@ -19,7 +20,6 @@ use App\Service\BandSpace\BandSpaceActivityRecorder;
 use App\Service\BandSpace\BandSpaceChangeSignal;
 use App\Service\Builder\BandSpace\AgendaEntryBuilder;
 use DateTimeImmutable;
-use DateTimeZone;
 use DateTimeInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -102,18 +102,9 @@ readonly class AgendaEntryUpdateProcessor implements ProcessorInterface
             $entry->askAvailability = $data->askAvailability;
         }
 
-        if ($entry->isAllDay) {
-            // The caller's own date, read before any conversion: see AgendaEntryCreateProcessor.
-            $entry->eventDatetime = new DateTimeImmutable($entry->eventDatetime->format('Y-m-d') . 'T00:00:00+00:00');
-            $entry->endDatetime = $entry->endDatetime instanceof \DateTimeImmutable
-                ? new DateTimeImmutable($entry->endDatetime->format('Y-m-d') . 'T00:00:00+00:00')
-                : null;
-        } else {
-            // The column holds a wall clock with no timezone, so anything not already UTC has to be
-            // converted before it is written. A no-op for a value that came back from the database.
-            $entry->eventDatetime = $entry->eventDatetime->setTimezone(new DateTimeZone('UTC'));
-            $entry->endDatetime = $entry->endDatetime?->setTimezone(new DateTimeZone('UTC'));
-        }
+        $slot = new AgendaSlot($entry->eventDatetime, $entry->endDatetime, $entry->isAllDay);
+        $entry->eventDatetime = $slot->start;
+        $entry->endDatetime = $slot->end;
 
         // Each recurrence field accepts an independent PATCH. ValidRecurrence runs against
         // the merged DTO, so it sees the post-merge state regardless of which field(s) the

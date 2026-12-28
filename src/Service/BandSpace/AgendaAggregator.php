@@ -476,7 +476,7 @@ readonly class AgendaAggregator
      * the dates around it, not something anybody attends.
      *
      * The range is a pair of calendar dates and carries no instant, so both ends are pinned to
-     * midnight UTC the way an all day entry is - see AgendaEntryCreateProcessor for why that pin
+     * midnight UTC the way an all day entry is - see AgendaSlot for why that pin
      * matters, and assets/js/utils/agendaDate.js for how the front end unpins it.
      */
     private function buildAbsence(BandSpace $bandSpace, MemberAbsence $absence): AgendaItem
@@ -500,7 +500,7 @@ readonly class AgendaAggregator
 
     /**
      * A date-only column as an ATOM instant at midnight UTC, which is how every all day item on the
-     * agenda is carried - see AgendaEntryCreateProcessor for why the pin matters, and
+     * agenda is carried - see AgendaSlot for why the pin matters, and
      * assets/js/utils/agendaDate.js for how the front end takes it back off.
      *
      * Built by concatenation rather than by parsing: ATOM on a +00:00 date is

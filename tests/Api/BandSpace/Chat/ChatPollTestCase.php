@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\BandSpace\Chat;
 
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\Message\ChatPoll;
@@ -30,6 +31,9 @@ abstract class ChatPollTestCase extends ApiTestCase
 {
     use ApiTestAssertionsTrait;
 
+    /** The slots of datePoll(), as they are labelled. */
+    protected const string FRIDAY = 'vendredi 8 janvier, 19:00 → 23:00';
+    protected const string SATURDAY = 'samedi 9 janvier, 14:00 → 18:00';
     protected const array HEADERS = ['CONTENT_TYPE' => 'application/ld+json', 'HTTP_ACCEPT' => 'application/ld+json'];
 
     /**
@@ -76,13 +80,73 @@ abstract class ChatPollTestCase extends ApiTestCase
         string $question = 'On enregistre quoi en premier ?',
         string $creationDatetime = '2026-09-10 20:00:00',
     ): ChatPoll {
+        return $this->pollFrom(ChatPollFactory::new($attributes)->withOptions(...$labels), $channel, $author, $votes, $question, $creationDatetime);
+    }
+
+    /**
+     * A date poll (#1646), by default on the evenings of 8 and 9 January 2027.
+     *
+     * @param array<string, mixed>                  $attributes the poll's own
+     * @param array<string, AgendaSlot>|null        $slots label => slot
+     * @param array<int, list<BandSpaceMembership>> $votes option position => who chose it, « Aucune ne me va » last
+     */
+    protected function datePoll(
+        MessageThread $channel,
+        BandSpaceMembership $author,
+        array $attributes = [],
+        ?array $slots = null,
+        array $votes = [],
+        string $question = 'Enregistrement : Nuit blanche',
+        string $creationDatetime = '2026-12-27 20:00:00',
+    ): ChatPoll {
+        $slots ??= [
+            self::FRIDAY => self::slot('2027-01-08T19:00:00+01:00', '2027-01-08T23:00:00+01:00'),
+            self::SATURDAY => self::slot('2027-01-09T14:00:00+01:00', '2027-01-09T18:00:00+01:00'),
+        ];
+
+        return $this->pollFrom(ChatPollFactory::new($attributes)->withSlots($slots), $channel, $author, $votes, $question, $creationDatetime);
+    }
+
+    protected static function slot(string $start, ?string $end = null, bool $isAllDay = false): AgendaSlot
+    {
+        return new AgendaSlot(new \DateTimeImmutable($start), $end === null ? null : new \DateTimeImmutable($end), $isAllDay);
+    }
+
+    /**
+     * What a date poll adds to an answer, a slot in the evening of 8 January 2027 unless said otherwise.
+     *
+     * @param array<string, mixed> $slot
+     *
+     * @return array{is_none: false, slot: array<string, mixed>}
+     */
+    protected static function expectedSlot(array $slot = []): array
+    {
+        return ['is_none' => false, 'slot' => $slot + [
+            'start_datetime' => '2027-01-08T18:00:00+00:00',
+            'end_datetime' => '2027-01-08T22:00:00+00:00',
+            'is_all_day' => false,
+            'is_past' => false,
+            'is_kept' => false,
+            'absent' => [],
+        ]];
+    }
+
+    /** @return list<string> a date poll's answers as they are read: by date, « Aucune ne me va » last */
+    protected function orderedIds(ChatPoll $poll): array
+    {
+        return array_map(static fn (ChatPollOption $option): string => (string) $option->id, $poll->orderedOptions());
+    }
+
+    /** @param array<int, list<BandSpaceMembership>> $votes option position => who chose it */
+    private function pollFrom(ChatPollFactory $factory, MessageThread $channel, BandSpaceMembership $author, array $votes, string $question, string $creationDatetime): ChatPoll
+    {
         $message = MessageFactory::new([
             'thread' => $channel,
             'author' => $author->user,
             'content' => $question,
             'creationDatetime' => new \DateTimeImmutable($creationDatetime),
         ])->create();
-        $poll = ChatPollFactory::new(['message' => $message] + $attributes)->withOptions(...$labels)->create();
+        $poll = $factory->create(['message' => $message]);
 
         foreach ($votes as $position => $voters) {
             $option = $poll->options[$position];

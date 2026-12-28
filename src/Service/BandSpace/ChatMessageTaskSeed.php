@@ -5,6 +5,7 @@ namespace App\Service\BandSpace;
 use App\ApiResource\BandSpace\Task\TaskCreate;
 use App\Entity\Message\ChatPoll;
 use App\Entity\Message\Message;
+use App\Enum\Message\ChatPollKind;
 use App\Repository\Message\ChatPollRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
@@ -52,8 +53,10 @@ readonly class ChatMessageTaskSeed
         // The result of a poll (#1645) is worded for a push. What there is to do is the answer that won, and
         // why is the question; with no single winner, the question is what there is still to settle.
         $poll = $this->pollEndedBy($message);
-        $winningLabels = $poll?->winningLabels() ?? [];
+        $isDatePoll = $poll?->kind === ChatPollKind::Dates;
+        $winningLabels = $isDatePoll ? [] : $poll?->winningLabels() ?? [];
         $winningLabel = count($winningLabels) === 1 ? $winningLabels[0] : null;
+        $resultText = $message->content;
         $message = $poll->message ?? $message;
 
         $messageId = (string) $message->id;
@@ -74,6 +77,10 @@ readonly class ChatMessageTaskSeed
         $fullText = $this->plainTextExtractor->extract($content);
         if (count($winningLabels) > 1) {
             $fullText .= "\n\n" . $this->translator->trans('band_space.chat.task_poll_tie', ['answers' => implode(', ', $winningLabels)]);
+        }
+        // A date makes no title: the task keeps the name of the event, and what the poll said of its slots (#1646).
+        if ($isDatePoll) {
+            $fullText .= "\n\n" . $resultText;
         }
 
         $input = new TaskCreate();

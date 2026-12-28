@@ -6,11 +6,13 @@ import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
 import { chosenOptionIds, pollResultOf } from '../../utils/chatPoll.js'
 import {
   closedPollWith,
+  datePollWith,
   LEA,
   MAX,
   openPollOf,
   pollOption,
-  pollWith
+  pollWith,
+  slotOption
 } from '../../utils/chatPoll.testHelper.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
@@ -107,9 +109,9 @@ describe('a poll in the band chat (#1644)', () => {
     )
     store.votePoll(SPACE_ID, 'm1', 'b')
 
-    await store.addPollOption(SPACE_ID, 'm1', 'c')
+    await store.addPollOption(SPACE_ID, 'm1', { label: 'c' })
 
-    assert.deepEqual(add.mock.calls[0].arguments, [SPACE_ID, 'm1', 'c'])
+    assert.deepEqual(add.mock.calls[0].arguments, [SPACE_ID, 'm1', { label: 'c' }])
     assert.deepEqual(chosenOptionIds(shownPoll()), ['b'])
     assert.deepEqual(shownPoll().options[2], added)
   })
@@ -154,6 +156,33 @@ describe('a poll in the band chat (#1644)', () => {
     )
   })
 
+  it('answers the poll it follows, and leaves the reply being written alone (#1646)', async () => {
+    const dates = messageOf('m3', { poll: datePollWith([slotOption('x'), slotOption('y')]) })
+    const post = mock.method(bandSpaceChatApi, 'postPoll', async () => dates)
+    store.startReply(messageOf('m2'))
+    const replyTarget = store.replyTarget
+
+    await store.sendPoll(SPACE_ID, 'Répétition', { kind: 'dates' }, 'm1')
+
+    assert.equal(post.mock.calls[0].arguments[3], 'm1')
+    assert.deepEqual(store.replyTarget, replyTarget)
+  })
+
+  it('shows the hidden results without losing a vote still on its way (#1646)', async () => {
+    const hidden = { vote_count: null, voters: null }
+    await show(messageOf('m1', { poll: datePollWith([slotOption('a', [], {}, hidden)]) }))
+    mock.method(bandSpaceChatApi, 'putPollVotes', () => new Promise(() => {}))
+    const showResults = mock.method(bandSpaceChatApi, 'postPollShowResults', async () =>
+      messageOf('m1', { poll: datePollWith([slotOption('a', [LEA])]) })
+    )
+    store.votePoll(SPACE_ID, 'm1', 'a')
+
+    await store.showPollResults(SPACE_ID, 'm1')
+
+    assert.deepEqual(showResults.mock.calls[0].arguments, [SPACE_ID, 'm1'])
+    assert.deepEqual(shownPoll().options[0], slotOption('a', [LEA, MAX]))
+  })
+
   describe('closed (#1645)', () => {
     const closedMessage = messageOf('m1', {
       poll: closedPollWith([pollOption('a', [LEA]), pollOption('b')])
@@ -188,13 +217,23 @@ describe('a poll in the band chat (#1644)', () => {
 
       await store.closePoll(SPACE_ID, 'm1')
 
-      assert.deepEqual(close.mock.calls[0].arguments, [SPACE_ID, 'm1'])
+      assert.deepEqual(close.mock.calls[0].arguments, [SPACE_ID, 'm1', undefined])
       assert.deepEqual(shownPoll(), closedMessage.poll)
       assert.deepEqual(store.messages[1], resultMessage)
 
       lateRead.resolve({ member: [pollMessage(pollOption('a', [LEA]), pollOption('b'))] })
       await refetch
       assert.deepEqual(shownPoll(), closedMessage.poll)
+    })
+
+    it('names the slots to put in the agenda (#1646)', async () => {
+      const close = closing()
+      mock.method(bandSpaceChatApi, 'getMessages', async () => ({ member: [closedMessage] }))
+      const keptSlots = { option_ids: ['a'], title: 'Répétition', location: null }
+
+      await store.closePoll(SPACE_ID, 'm1', keptSlots)
+
+      assert.deepEqual(close.mock.calls[0].arguments, [SPACE_ID, 'm1', keptSlots])
     })
 
     it('brings nothing into the conversation of another space, opened meanwhile', async () => {

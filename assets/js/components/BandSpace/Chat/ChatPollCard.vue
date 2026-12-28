@@ -28,14 +28,14 @@
         <ChatReplyQuote v-if="message.reply_to" :quote="message.reply_to" @open="emit('open-reply')" />
         <p class="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-300">
           <i class="pi pi-chart-bar text-xs!" aria-hidden="true" />
-          {{ t('band_space_chat.poll.kind') }}
+          {{ isDates ? t('band_space_chat.poll.kind_dates') : t('band_space_chat.poll.kind') }}
           <span v-if="isClosed" class="ml-auto rounded-full bg-surface-100 px-2 py-0.5 dark:bg-surface-800">
             {{ t('band_space_chat.poll.closed') }}
           </span>
         </p>
         <p :id="questionId" class="m-0 text-base leading-snug font-bold [overflow-wrap:anywhere]">{{ poll.question }}</p>
         <p v-if="!isClosed" class="m-0 mt-0.5 text-[0.8125rem] text-surface-600 dark:text-surface-300">
-          {{ poll.allows_multiple ? t('band_space_chat.poll.multiple_answers') : t('band_space_chat.poll.single_answer') }}
+          {{ rule }}
         </p>
         <p
           v-if="poll.are_results_hidden"
@@ -59,11 +59,12 @@
             :key="option.id"
             type="button"
             class="relative flex min-h-11 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[0.5625rem] border px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-            :class="
+            :class="[
               option.is_my_vote
                 ? 'border-primary'
-                : 'border-surface-300 hover:border-surface-400 dark:border-surface-700 dark:hover:border-surface-500'
-            "
+                : 'border-surface-300 hover:border-surface-400 dark:border-surface-700 dark:hover:border-surface-500',
+              { 'border-dashed': option.is_none }
+            ]"
             :role="poll.allows_multiple ? 'checkbox' : 'radio'"
             :aria-checked="option.is_my_vote"
             :aria-label="pollOptionLabel(option, viewerId)"
@@ -85,22 +86,21 @@
             >
               <i v-if="option.is_my_vote" class="pi pi-check text-[0.6875rem]" />
             </span>
-            <span class="relative min-w-0 flex-1 leading-tight font-semibold [overflow-wrap:anywhere]">
-              {{ option.label }}
-              <small
-                v-if="option.added_by"
-                class="block text-[0.78125rem] font-normal text-surface-600 dark:text-surface-300"
-              >{{ addedByLabel(option, viewerId) }}</small>
-            </span>
+            <ChatPollOptionText
+              :option="option"
+              :viewer-id="viewerId"
+              class="relative"
+              :class="option.is_none ? 'text-surface-600 dark:text-surface-300' : 'font-semibold'"
+            />
             <ChatPollOptionVotes v-if="option.vote_count !== null" :option="option" />
           </button>
         </div>
 
         <!-- Its own long press pastes: the message's actions stay out of it. -->
         <form
-          v-if="isAddingOption && canAddOption"
+          v-if="isAddingOption && canAdd"
           class="flex items-center gap-2"
-          @submit.prevent="addOption"
+          @submit.prevent="addOption({ label: newOption.trim() })"
           @pointerdown.stop
           @contextmenu.stop
         >
@@ -122,14 +122,15 @@
           />
         </form>
         <button
-          v-else-if="canAddOption"
+          v-else-if="canAdd"
           :id="addOptionId"
           type="button"
+          :aria-haspopup="isDates ? 'dialog' : undefined"
           class="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded px-0.5 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500"
           @click="openOptionForm"
         >
           <i class="pi pi-plus text-xs" aria-hidden="true" />
-          {{ t('band_space_chat.poll.add_option') }}
+          {{ isDates ? t('band_space_chat.poll.add_slot') : t('band_space_chat.poll.add_option') }}
         </button>
       </div>
 
@@ -156,15 +157,36 @@
       </ChatPollFooter>
     </template>
 
-    <!-- Out of the open card, which is gone by the time it leaves. Built on the first opening. -->
-    <ChatPollCloseDialog
-      v-if="isCloseDialogOpen !== null"
-      v-model:visible="isCloseDialogOpen"
-      :poll="poll"
-      :viewer-id="viewerId"
-      :is-closing="isClosing"
-      @confirm="closePoll"
-      @after-hide="focusWhenLost(foldToggleId)"
+    <!-- Out of the open card, which is gone by the time they leave. Built on the first opening. -->
+    <template v-if="isCloseDialogOpen !== null">
+      <ChatDatePollCloseDialog
+        v-if="isDates"
+        v-model:visible="isCloseDialogOpen"
+        :poll="poll"
+        :viewer-id="viewerId"
+        :is-busy="isClosing"
+        @show-results="showResults"
+        @close-poll="closePoll"
+        @after-hide="focusWhenLost(foldToggleId)"
+      />
+      <ChatPollCloseDialog
+        v-else
+        v-model:visible="isCloseDialogOpen"
+        :poll="poll"
+        :viewer-id="viewerId"
+        :is-closing="isClosing"
+        @confirm="closePoll()"
+        @after-hide="focusWhenLost(foldToggleId)"
+      />
+    </template>
+    <!-- Gone once closed, which starts the next slot from an empty calendar. -->
+    <ChatPollSlotAddDialog
+      v-if="isSlotDialogOpen !== null"
+      v-model:visible="isSlotDialogOpen"
+      :band-space-id="bandSpaceId"
+      :is-saving="isSavingOption"
+      @add="(slot) => addOption({ slot })"
+      @after-hide="isSlotDialogOpen = null"
     />
   </article>
 </template>
@@ -179,22 +201,25 @@ import { apiErrorDetail } from '../../../api/utils/apiErrorDetail.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import {
-  addedByLabel,
-  POLL_MAX_OPTIONS,
+  canAddOption,
+  isDatePoll,
   POLL_OPTION_MAX_LENGTH,
   pollOptionLabel,
   pollShare
 } from '../../../utils/chatPoll.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
+import ChatDatePollCloseDialog from './ChatDatePollCloseDialog.vue'
 import ChatPollCloseDialog from './ChatPollCloseDialog.vue'
 import ChatPollFooter from './ChatPollFooter.vue'
+import ChatPollOptionText from './ChatPollOptionText.vue'
 import ChatPollOptionVotes from './ChatPollOptionVotes.vue'
 import ChatPollRanking from './ChatPollRanking.vue'
+import ChatPollSlotAddDialog from './ChatPollSlotAddDialog.vue'
 import ChatReplyQuote from './ChatReplyQuote.vue'
 
 /**
- * A question the band votes on (#1644), in place of the message's bubble: it says the question, and
- * what it answers. Once closed it folds to one line, its result being a message of its own (#1645).
+ * A question the band votes on (#1644), or dates (#1646), in place of the message's bubble: it says the
+ * question, and what it answers. Once closed it folds to one line, its result being a message of its own (#1645).
  */
 const props = defineProps({
   /** A ChatMessage carrying `poll`. */
@@ -222,6 +247,14 @@ const card = useTemplateRef('card')
 const poll = computed(() => props.message.poll)
 const viewerId = computed(() => userSecurityStore.userProfile?.id)
 const isClosed = computed(() => poll.value.closed_datetime !== null)
+const isDates = computed(() => isDatePoll(poll.value))
+const rule = computed(() => {
+  if (isDates.value) return t('band_space_chat.poll.tick_dates')
+
+  return poll.value.allows_multiple
+    ? t('band_space_chat.poll.multiple_answers')
+    : t('band_space_chat.poll.single_answer')
+})
 
 const isUnfolded = ref(false)
 const isFolded = computed(() => isClosed.value && !isUnfolded.value)
@@ -234,20 +267,36 @@ function setUnfolded(unfolded) {
 const isCloseDialogOpen = ref(null)
 const isClosing = ref(false)
 
-async function closePoll() {
+async function whileClosing(write, failure) {
   isClosing.value = true
   try {
-    await chatStore.closePoll(props.bandSpaceId, props.message.id)
+    await write()
   } catch (error) {
-    announceFailure(t('band_space_chat.poll.close_failed'), error)
+    announceFailure(failure, error)
   } finally {
     isClosing.value = false
   }
 }
 
+/** @param {object} [keptSlots] what a date poll puts in the agenda (#1646) */
+function closePoll(keptSlots) {
+  return whileClosing(
+    () => chatStore.closePoll(props.bandSpaceId, props.message.id, keptSlots),
+    t('band_space_chat.poll.close_failed')
+  )
+}
+
+function showResults() {
+  return whileClosing(
+    () => chatStore.showPollResults(props.bandSpaceId, props.message.id),
+    t('band_space_chat.poll.show_results_failed')
+  )
+}
+
 // Whoever closed it: another member may do so while the viewer is being asked, or is on an answer.
 watch(isClosed, () => {
   if (isCloseDialogOpen.value) isCloseDialogOpen.value = false
+  if (isSlotDialogOpen.value) isSlotDialogOpen.value = false
   if (card.value?.contains(document.activeElement)) focusWhenLost(foldToggleId)
 })
 
@@ -276,14 +325,17 @@ function moveBetweenOptions(event) {
   options[(index + options.length) % options.length].focus()
 }
 
-const canAddOption = computed(
-  () => poll.value.allows_member_options && poll.value.options.length < POLL_MAX_OPTIONS
-)
+const canAdd = computed(() => canAddOption(poll.value))
 const isAddingOption = ref(false)
 const newOption = ref('')
 const isSavingOption = ref(false)
+const isSlotDialogOpen = ref(null)
 
 function openOptionForm() {
+  if (isDates.value) {
+    isSlotDialogOpen.value = true
+    return
+  }
   isAddingOption.value = true
   focusWhenLost(newOptionId)
 }
@@ -294,15 +346,22 @@ function closeOptionForm() {
   focusWhenLost(addOptionId)
 }
 
-async function addOption() {
+/** @param {{label: string}|{slot: object}} option */
+async function addOption(option) {
   if (isSavingOption.value) return
 
   isSavingOption.value = true
   try {
-    await chatStore.addPollOption(props.bandSpaceId, props.message.id, newOption.value.trim())
+    await chatStore.addPollOption(props.bandSpaceId, props.message.id, option)
+    if (isSlotDialogOpen.value) isSlotDialogOpen.value = false
     closeOptionForm()
   } catch (error) {
-    announceFailure(t('band_space_chat.poll.add_failed'), error)
+    announceFailure(
+      isDates.value
+        ? t('band_space_chat.poll.add_slot_failed')
+        : t('band_space_chat.poll.add_failed'),
+      error
+    )
   } finally {
     isSavingOption.value = false
   }

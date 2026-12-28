@@ -2,6 +2,7 @@
 
 namespace App\Tests\Unit\Service\BandSpace;
 
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\AgendaEntryException;
 use App\Enum\BandSpace\AgendaRecurrenceFrequency;
@@ -50,6 +51,31 @@ class AgendaDateRulesTest extends TestCase
     public function test_a_one_off_is_never_cancelled(): void
     {
         $this->assertFalse($this->rules()->isCancelledOn($this->entryWithout('2030-07-08', null), '2030-07-08'));
+    }
+
+    /** @return iterable<string, array{string, string, bool, bool}> now in Paris, the slot's start, all day, whether it has passed */
+    public static function slots(): iterable
+    {
+        yield 'a minute before it begins' => ['2027-01-08 18:59:00', '2027-01-08T19:00:00+01:00', false, false];
+        yield 'as it begins' => ['2027-01-08 19:00:00', '2027-01-08T19:00:00+01:00', false, false];
+        yield 'a minute after' => ['2027-01-08 19:01:00', '2027-01-08T19:00:00+01:00', false, true];
+        yield 'a whole day until its last minute in Paris' => ['2027-01-08 23:59:00', '2027-01-08', true, false];
+        yield 'a whole day once Paris is on the next, still the same in UTC' => ['2027-01-09 00:30:00', '2027-01-08', true, true];
+        yield 'a summer day too' => ['2027-07-09 01:30:00', '2027-07-08', true, true];
+    }
+
+    #[DataProvider('slots')]
+    public function test_a_slot_has_passed_once_begun_or_once_its_day_is_over(string $nowInParis, string $start, bool $isAllDay, bool $expected): void
+    {
+        $slot = new AgendaSlot(new \DateTimeImmutable($start), null, $isAllDay);
+
+        $this->assertSame($expected, $this->rules(new MockClock($nowInParis, 'Europe/Paris'))->hasPassed($slot));
+    }
+
+    public function test_the_day_of_a_late_evening_is_the_one_the_band_reads(): void
+    {
+        $this->assertSame('2027-07-15', $this->rules()->dayOf(new \DateTimeImmutable('2027-07-14T22:30:00Z'), false));
+        $this->assertSame('2027-07-14', $this->rules()->dayOf(new \DateTimeImmutable('2027-07-14T00:00:00Z'), true));
     }
 
     public function test_a_timed_entry_is_read_in_the_bands_timezone_and_an_all_day_one_in_utc(): void

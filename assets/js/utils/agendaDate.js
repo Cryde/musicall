@@ -42,6 +42,13 @@ export function toAgendaDate(value, isAllDay) {
   return date
 }
 
+/** The way back, a local Date as the API takes it: the bare day when it covers one, the instant otherwise. */
+export function agendaDateForApi(date, isAllDay) {
+  if (!date) return null
+
+  return isAllDay ? format(date, 'yyyy-MM-dd') : date.toISOString()
+}
+
 /** The `yyyy-MM-dd` day an agenda datetime belongs to, or null when there is no usable date. */
 function agendaDayKey(value, isAllDay) {
   const date = toAgendaDate(value, isAllDay)
