@@ -1,7 +1,9 @@
 <template>
+  <!-- `relative` keeps the visually hidden texts inside: out of it, a jump also scrolls the panel around
+       and slides the bars above the list out of view. -->
   <div
     ref="messagesContainer"
-    class="@container flex-1 overflow-y-auto p-4 space-y-4"
+    class="@container relative flex-1 overflow-y-auto p-4 space-y-4"
     role="log"
     :aria-label="t('band_space_chat.message_list.label')"
   >

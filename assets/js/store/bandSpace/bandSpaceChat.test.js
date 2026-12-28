@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
 import { chosenOptionIds, pollResultOf } from '../../utils/chatPoll.js'
-import { closedPollWith, LEA, MAX, pollOption, pollWith } from '../../utils/chatPoll.testHelper.js'
+import {
+  closedPollWith,
+  LEA,
+  MAX,
+  openPollOf,
+  pollOption,
+  pollWith
+} from '../../utils/chatPoll.testHelper.js'
+import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
 import { useBandSpaceChatStore } from './bandSpaceChat.js'
 
@@ -32,10 +40,14 @@ describe('a poll in the band chat (#1644)', () => {
     // Read only on the store, and its own load asks for a session.
     Object.defineProperty(useUserSecurityStore(), 'userProfile', { value: { id: MAX.id } })
     store = useBandSpaceChatStore()
+    mock.method(bandSpaceChatApi, 'getOpenPolls', async () => [])
     await show(pollMessage(pollOption('a', [LEA]), pollOption('b')))
   })
 
-  afterEach(() => mock.restoreAll())
+  afterEach(() => {
+    store.clear()
+    mock.restoreAll()
+  })
 
   function show(...messages) {
     mock.method(bandSpaceChatApi, 'getMessages', async () => ({
@@ -46,6 +58,12 @@ describe('a poll in the band chat (#1644)', () => {
   }
 
   const shownPoll = () => store.messages[0].poll
+
+  /** A re-read is grouped, and not awaited by whoever asked for it. */
+  async function letTheRereadLand() {
+    mock.timers.tick(1000)
+    await new Promise(setImmediate)
+  }
 
   it('keeps the vote on a page read before the server had it', async () => {
     const voted = Promise.withResolvers()
@@ -156,12 +174,6 @@ describe('a poll in the band chat (#1644)', () => {
       return mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({ messages }))
     }
 
-    async function letTheRereadLand() {
-      mock.timers.tick(1000)
-      // The re-read is not awaited by whoever asked for it.
-      await new Promise(setImmediate)
-    }
-
     afterEach(() => mock.timers.reset())
 
     it('folds the poll, even on a page read before, and brings its result', async () => {
@@ -259,6 +271,204 @@ describe('a poll in the band chat (#1644)', () => {
 
       assert.equal(store.messages[1].poll_result, null)
       assert.deepEqual(shownPoll(), closedMessage.poll)
+    })
+  })
+
+  describe('on the bar of the open polls (#1647)', () => {
+    let reads
+
+    beforeEach(async () => {
+      mock.timers.enable({ apis: ['setTimeout'] })
+      mock.method(useNotificationStore(), 'loadNotifications', async () => {})
+      mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({ messages: [] }))
+      reads = listing(openPollOf('m1', { answered_count: 1 }))
+      await store.loadOpenPolls(SPACE_ID)
+      reads.mock.resetCalls()
+    })
+
+    afterEach(() => mock.timers.reset())
+
+    function listing(...openPolls) {
+      return mock.method(bandSpaceChatApi, 'getOpenPolls', async () => openPolls)
+    }
+
+    const listedIds = () => store.openPolls.map((openPoll) => openPoll.message_id)
+    const changed = (messageId, change) =>
+      store.handleMessageChanged({ bandSpaceId: SPACE_ID, messageId, change })
+
+    it('no longer waits for the viewer from the moment they answer', async () => {
+      mock.method(bandSpaceChatApi, 'putPollVotes', () => new Promise(() => {}))
+
+      store.votePoll(SPACE_ID, 'm1', 'a')
+
+      assert.deepEqual(store.openPolls, [
+        openPollOf('m1', { answered_count: 2, has_answered: true })
+      ])
+    })
+
+    it('waits for the viewer again when the server refuses the vote', async () => {
+      mock.method(bandSpaceChatApi, 'putPollVotes', async () => {
+        throw new Error('refused')
+      })
+
+      await assert.rejects(store.votePoll(SPACE_ID, 'm1', 'a'), /refused/)
+
+      assert.deepEqual(store.openPolls, [openPollOf('m1', { answered_count: 1 })])
+    })
+
+    it('is read again when a vote is refused after the viewer left for another message', async () => {
+      const refusal = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'putPollVotes', () => refusal.promise)
+      mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({
+        messages: [messageOf('old')]
+      }))
+      const vote = store.votePoll(SPACE_ID, 'm1', 'a')
+      await store.jumpToMessage(SPACE_ID, 'old')
+
+      refusal.reject(new Error('refused'))
+      await vote
+      await letTheRereadLand()
+
+      assert.deepEqual(store.openPolls, [openPollOf('m1', { answered_count: 1 })])
+    })
+
+    it('is read once for five votes in a row, on a poll far above the loaded messages', async () => {
+      reads = listing(openPollOf('m1'), openPollOf('far', { answered_count: 3 }))
+
+      for (let vote = 0; vote < 5; vote++) changed('far', 'poll')
+      await letTheRereadLand()
+
+      assert.equal(reads.mock.callCount(), 1)
+      assert.deepEqual(reads.mock.calls[0].arguments, [SPACE_ID])
+      assert.deepEqual(listedIds(), ['m1', 'far'])
+    })
+
+    it('is empty once its last poll is closed or deleted by the viewer', async () => {
+      mock.method(bandSpaceChatApi, 'postPollClose', async () =>
+        messageOf('m1', { poll: closedPollWith([pollOption('a')]) })
+      )
+      await store.closePoll(SPACE_ID, 'm1')
+      assert.deepEqual(store.openPolls, [])
+
+      await store.loadOpenPolls(SPACE_ID)
+      assert.deepEqual(listedIds(), ['m1'])
+      mock.method(bandSpaceChatApi, 'deleteMessage', async () => {})
+      await store.deleteMessage(SPACE_ID, 'm1')
+      assert.deepEqual(store.openPolls, [])
+    })
+
+    it('is read again when somebody else closes or deletes a poll', async () => {
+      for (const change of ['poll', 'delete']) {
+        listing(openPollOf('m1'))
+        await store.loadOpenPolls(SPACE_ID)
+        listing()
+
+        changed('m1', change)
+        await letTheRereadLand()
+
+        assert.deepEqual(store.openPolls, [], change)
+      }
+    })
+
+    it('is read again when the server refuses to close, somebody else having done it', async () => {
+      listing()
+      mock.method(bandSpaceChatApi, 'postPollClose', async () => {
+        throw new Error('Ce sondage est clôturé')
+      })
+
+      await assert.rejects(store.closePoll(SPACE_ID, 'm1'), /clôturé/)
+      await letTheRereadLand()
+
+      assert.deepEqual(store.openPolls, [])
+    })
+
+    it('is not read for a reaction, a pin, an edit, or the deletion of a text', async () => {
+      mock.method(bandSpaceChatApi, 'getPinnedMessages', async () => [])
+      for (const change of ['reaction', 'pin', 'edit']) changed('m1', change)
+      changed('text', 'delete')
+      await letTheRereadLand()
+
+      assert.equal(reads.mock.callCount(), 0)
+    })
+
+    it('is read when a poll arrives, not when a text does', async () => {
+      const held = store.messages[0]
+      show(messageOf('text', { creation_datetime: '2026-12-27T10:01:00+00:00' }), held)
+      await store.handleIncomingMessage(SPACE_ID)
+      await letTheRereadLand()
+      assert.equal(reads.mock.callCount(), 0)
+
+      const arrived = messageOf('m2', { poll: pollWith([pollOption('x'), pollOption('y')]) })
+      mock.method(bandSpaceChatApi, 'getMessages', async () => ({ member: [arrived, held] }))
+      reads = listing(openPollOf('m2'), openPollOf('m1'))
+      await store.handleIncomingMessage(SPACE_ID)
+      await letTheRereadLand()
+
+      assert.equal(reads.mock.callCount(), 1)
+      assert.deepEqual(listedIds(), ['m2', 'm1'])
+    })
+
+    it('is read when anything arrives below a window far up the history', async () => {
+      mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({
+        messages: [messageOf('old')],
+        has_older: true,
+        has_newer: true,
+        total_items: 200
+      }))
+      await store.jumpToMessage(SPACE_ID, 'old')
+      reads = listing(openPollOf('m2'), openPollOf('m1'))
+
+      await store.handleIncomingMessage(SPACE_ID)
+      await letTheRereadLand()
+
+      assert.equal(reads.mock.callCount(), 1)
+      assert.deepEqual(listedIds(), ['m2', 'm1'])
+    })
+
+    it('is read when the viewer posts a poll, and after the stream was down', async () => {
+      mock.method(bandSpaceChatApi, 'postPoll', async () =>
+        messageOf('m2', { poll: pollWith([pollOption('x'), pollOption('y')]) })
+      )
+      await store.sendPoll(SPACE_ID, 'Laquelle ?', { kind: 'question', options: ['x', 'y'] })
+      await letTheRereadLand()
+      assert.equal(reads.mock.callCount(), 1)
+
+      mock.method(bandSpaceChatApi, 'getPinnedMessages', async () => [])
+      reads = listing()
+      await store.handleIncomingMessage(null)
+      await letTheRereadLand()
+      assert.equal(reads.mock.callCount(), 1)
+      assert.deepEqual(store.openPolls, [])
+    })
+
+    it('keeps the latest of two reads, whichever lands last', async () => {
+      const slow = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'getOpenPolls', () => slow.promise)
+      const first = store.loadOpenPolls(SPACE_ID)
+      listing(openPollOf('m1', { answered_count: 3 }))
+      await store.loadOpenPolls(SPACE_ID)
+
+      slow.resolve([openPollOf('m1'), openPollOf('closed-since')])
+      await first
+
+      assert.deepEqual(store.openPolls, [openPollOf('m1', { answered_count: 3 })])
+    })
+
+    it('does not follow into another space, and stays as it was when a read fails', async () => {
+      mock.method(console, 'error', () => {})
+      mock.method(bandSpaceChatApi, 'getOpenPolls', async () => {
+        throw new Error('down')
+      })
+      await store.loadOpenPolls(SPACE_ID)
+      assert.deepEqual(listedIds(), ['m1'])
+
+      const late = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'getOpenPolls', () => late.promise)
+      const read = store.loadOpenPolls(SPACE_ID)
+      store.clear()
+      late.resolve([openPollOf('m1')])
+      await read
+      assert.deepEqual(store.openPolls, [])
     })
   })
 })

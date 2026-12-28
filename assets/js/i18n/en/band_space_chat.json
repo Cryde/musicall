@@ -65,6 +65,14 @@
     "go_to": "Go to {author}'s message",
     "unpin": "Unpin {author}'s message"
   },
+  "open_polls_bar": {
+    "waiting": "{count} poll is waiting for your answer | {count} polls are waiting for your answer",
+    "open": "{count} open poll | {count} open polls",
+    "hide": "{headline}, hide",
+    "show": "{headline}, show",
+    "answer": "Answer",
+    "answered": "Answered"
+  },
   "reply": {
     "action": "Reply",
     "banner": "Replying to {name}",

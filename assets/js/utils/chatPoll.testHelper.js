@@ -47,3 +47,18 @@ export function closedPollWith(options, overrides = {}) {
     ...overrides
   })
 }
+
+/** One line of the open polls bar (#1647), nobody having answered yet. */
+export function openPollOf(messageId, overrides = {}) {
+  return {
+    '@id': `/api/chat_open_polls/${messageId}`,
+    message_id: messageId,
+    question: 'Quelle chanson ?',
+    kind: 'question',
+    author_display_name: LEA.display_name,
+    answered_count: 0,
+    member_count: 3,
+    has_answered: false,
+    ...overrides
+  }
+}

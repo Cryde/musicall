@@ -45,6 +45,14 @@ export default {
       .catch(handleApiError)
   },
 
+  /** The polls that still take votes (#1647), those the member has not answered first. */
+  getOpenPolls(bandSpaceId) {
+    return axios
+      .get(Routing.generate('api_band_space_chat_open_polls_get_collection', { bandSpaceId }))
+      .then((resp) => resp.data.member)
+      .catch(handleApiError)
+  },
+
   /** Both answer with the message as it now stands, so the pane never has to guess what changed. */
   pinMessage(bandSpaceId, messageId) {
     return axios

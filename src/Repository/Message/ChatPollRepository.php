@@ -14,6 +14,8 @@ use Doctrine\Persistence\ManagerRegistry;
 
 /**
  * @extends ServiceEntityRepository<ChatPoll>
+ *
+ * @phpstan-type OpenPollRow array{messageId: string, content: string, authorId: string, authorUsername: string, authorIsDeleted: bool}
  */
 class ChatPollRepository extends ServiceEntityRepository
 {
@@ -67,17 +69,37 @@ class ChatPollRepository extends ServiceEntityRepository
      */
     public function findOpenMessageIdsByBandSpace(BandSpace $bandSpace): array
     {
-        $messageIds = $this->createQueryBuilder('poll')
+        $messageIds = $this->openInBandSpace($bandSpace)
             ->select('IDENTITY(poll.message)')
-            ->join('poll.message', 'message')
-            ->join('message.thread', 'thread')
-            ->where('thread.bandSpace = :band_space')
-            ->andWhere('poll.closedDatetime IS NULL')
-            ->setParameter('band_space', $bandSpace)
             ->getQuery()
             ->getSingleColumnResult();
 
         return array_values(array_map(strval(...), $messageIds));
+    }
+
+    /**
+     * What the open polls bar says of the space's polls that still take votes (#1647), newest first. Scalars
+     * only: a User hydrated brings three profile tables along (#730).
+     *
+     * @return list<OpenPollRow>
+     */
+    public function findOpenByBandSpace(BandSpace $bandSpace): array
+    {
+        $rows = $this->openInBandSpace($bandSpace)
+            ->select('message.id AS messageId', 'message.content', 'author.id AS authorId', 'author.username', 'author.deletionDatetime')
+            ->join('message.author', 'author')
+            ->orderBy('message.creationDatetime', 'DESC')
+            ->addOrderBy('message.id', 'DESC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_values(array_map(static fn (array $row): array => [
+            'messageId' => (string) $row['messageId'],
+            'content' => $row['content'],
+            'authorId' => (string) $row['authorId'],
+            'authorUsername' => $row['username'],
+            'authorIsDeleted' => $row['deletionDatetime'] !== null,
+        ], $rows));
     }
 
     /** The message's poll, under the same rules as findByMessageIdsForUpdate(). */
@@ -118,6 +140,16 @@ class ChatPollRepository extends ServiceEntityRepository
             ->getQuery()
             ->setHint(Query::HINT_REFRESH, true)
             ->getResult();
+    }
+
+    private function openInBandSpace(BandSpace $bandSpace): QueryBuilder
+    {
+        return $this->createQueryBuilder('poll')
+            ->join('poll.message', 'message')
+            ->join('message.thread', 'thread')
+            ->where('thread.bandSpace = :band_space')
+            ->andWhere('poll.closedDatetime IS NULL')
+            ->setParameter('band_space', $bandSpace);
     }
 
     /** @param list<string> $messageIds */

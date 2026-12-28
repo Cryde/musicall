@@ -17,7 +17,10 @@
       </ul>
     </div>
 
-    <ChatPinnedBar v-if="!chatStore.loadError" :band-space-id="bandSpaceId" />
+    <template v-if="!chatStore.loadError">
+      <ChatPinnedBar :band-space-id="bandSpaceId" />
+      <ChatOpenPollsBar :band-space-id="bandSpaceId" />
+    </template>
 
     <Message
       v-if="chatStore.jumpError"
@@ -135,6 +138,7 @@ import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatMessageList from './ChatMessageList.vue'
+import ChatOpenPollsBar from './ChatOpenPollsBar.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
@@ -181,8 +185,9 @@ async function load() {
   // Not awaited: the conversation is what the member came for, and a dropdown that is not usable for
   // another moment costs them nothing.
   settingsStore.loadMembers(bandSpaceId).catch(() => {})
-  // Not awaited either: the bar hides itself until it has something, so nothing on screen waits on it.
+  // Not awaited either: each bar hides itself until it has something, so nothing on screen waits on them.
   chatStore.loadPinnedMessages(bandSpaceId)
+  chatStore.loadOpenPolls(bandSpaceId)
   await chatStore.loadMessages(bandSpaceId)
   // Arriving on the tab is reading it, like the direct message inbox does on selecting a thread.
   // After the load rather than before, so a failed load does not claim the member read anything.
