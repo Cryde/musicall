@@ -117,24 +117,31 @@ class MessageSenderProcedure
     }
 
     /**
+     * @param string|\Closure(): string $content a closure when the text depends on a row it has to lock (#1645):
+     *                                           it runs right after the locks, before anything is read,
+     *                                           see ChatPollRepository::findByMessageIdsForUpdate()
      * @param (callable(Message): void)|null $complete sets what the message carries besides its text
      *                                                 (#1247) before the flush, so that a reader refetching
      *                                                 on the live signal already finds it
      * @param bool $pushesRecipients see MessagePostedEvent
      */
-    public function processByThread(MessageThread $thread, User $sender, string $content, ?callable $complete = null, bool $pushesRecipients = true): Message
+    public function processByThread(MessageThread $thread, User $sender, string|\Closure $content, ?callable $complete = null, bool $pushesRecipients = true): Message
     {
         /** @var MessageSentEvent[] $eventsToDispatch */
         $eventsToDispatch = [];
+        // Before the transaction: a plain read in it would fix its snapshot, and locking a row that another
+        // send has changed since then fails (error 1020).
+        $usersToLock = $this->threadMemberResolver->usersToLockFor($thread);
 
-        $message = $this->entityManager->wrapInTransaction(function () use ($thread, $sender, $content, $complete, &$eventsToDispatch): Message {
+        $message = $this->entityManager->wrapInTransaction(function () use ($thread, $usersToLock, $sender, $content, $complete, &$eventsToDispatch): Message {
             // Users first, then the thread, in the same order process() uses. See lockThread().
-            $this->lockUsers($this->threadMemberResolver->usersToLockFor($thread));
+            $this->lockUsers($usersToLock);
             $this->lockThread($thread);
+            $text = $content instanceof \Closure ? $content() : $content;
 
             $eventsToDispatch = $this->handleReadMessage($thread, $sender);
 
-            $message = $this->messageDirector->create($thread, $sender, $content);
+            $message = $this->messageDirector->create($thread, $sender, $text);
             if ($complete !== null) {
                 $complete($message);
             }

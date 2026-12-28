@@ -1,141 +1,170 @@
 <template>
   <article
-    class="w-[26.25rem] max-w-full overflow-hidden rounded-xl border border-surface-300 bg-surface-0 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0"
+    ref="card"
+    class="max-w-full overflow-hidden rounded-xl border border-surface-300 bg-surface-0 text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0"
+    :class="isFolded ? 'w-[21.25rem]' : 'w-[26.25rem]'"
     :aria-labelledby="questionId"
   >
-    <div class="px-3.5 pt-3 pb-2.5">
-      <ChatReplyQuote v-if="message.reply_to" :quote="message.reply_to" @open="emit('open-reply')" />
-      <p class="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-300">
-        <i class="pi pi-chart-bar text-xs" aria-hidden="true" />
-        {{ t('band_space_chat.poll.kind') }}
-        <span v-if="isClosed" class="ml-auto rounded-full bg-surface-100 px-2 py-0.5 dark:bg-surface-800">
-          {{ t('band_space_chat.poll.closed') }}
-        </span>
-      </p>
-      <p :id="questionId" class="m-0 text-base leading-snug font-bold [overflow-wrap:anywhere]">{{ poll.question }}</p>
-      <p class="m-0 mt-0.5 text-[0.8125rem] text-surface-600 dark:text-surface-300">
-        {{ poll.allows_multiple ? t('band_space_chat.poll.multiple_answers') : t('band_space_chat.poll.single_answer') }}
-      </p>
-      <p
-        v-if="poll.are_results_hidden"
-        class="m-0 mt-1.5 flex items-start gap-2 text-[0.8125rem] text-surface-600 dark:text-surface-300"
-      >
-        <i class="pi pi-eye-slash pt-0.5 text-[0.8125rem]" aria-hidden="true" />
-        {{ t('band_space_chat.poll.results_hidden') }}
-      </p>
-    </div>
+    <button
+      v-if="isFolded"
+      :id="foldToggleId"
+      type="button"
+      class="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500"
+      aria-expanded="false"
+      @click="setUnfolded(true)"
+    >
+      <i class="pi pi-lock text-[0.8125rem]! text-surface-600 dark:text-surface-300" aria-hidden="true" />
+      <span class="min-w-0 flex-1">
+        <span :id="questionId" class="block truncate font-semibold">{{ poll.question }}</span>
+        <small class="block truncate text-[0.78125rem] text-surface-600 dark:text-surface-300">
+          {{ t('band_space_chat.poll.closed_count', poll.answered.length) }}
+        </small>
+      </span>
+      <i class="pi pi-chevron-down text-[0.8125rem]! text-surface-600 dark:text-surface-300" aria-hidden="true" />
+    </button>
 
-    <div class="flex flex-col gap-1.5 px-3 pt-0.5 pb-3">
-      <div
-        class="flex flex-col gap-1.5"
-        :role="poll.allows_multiple ? 'group' : 'radiogroup'"
-        :aria-labelledby="questionId"
-        @keydown="moveBetweenOptions"
-      >
-        <button
-          v-for="option in poll.options"
-          :key="option.id"
-          type="button"
-          class="relative flex min-h-11 w-full items-center gap-2.5 overflow-hidden rounded-[0.5625rem] border px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-          :class="[
-            option.is_my_vote ? 'border-primary' : 'border-surface-300 dark:border-surface-700',
-            { 'cursor-pointer hover:border-surface-400 dark:hover:border-surface-500': !isClosed && !option.is_my_vote }
-          ]"
-          :role="poll.allows_multiple ? 'checkbox' : 'radio'"
-          :aria-checked="option.is_my_vote"
-          :aria-label="pollOptionLabel(option, viewerId)"
-          :tabindex="poll.allows_multiple || option.id === radioTabStopId ? 0 : -1"
-          :disabled="isClosed"
-          @click="vote(option)"
+    <template v-else>
+      <div class="px-3.5 pt-3 pb-2.5">
+        <ChatReplyQuote v-if="message.reply_to" :quote="message.reply_to" @open="emit('open-reply')" />
+        <p class="m-0 mb-1 flex items-center gap-1.5 text-xs font-semibold text-surface-600 dark:text-surface-300">
+          <i class="pi pi-chart-bar text-xs!" aria-hidden="true" />
+          {{ t('band_space_chat.poll.kind') }}
+          <span v-if="isClosed" class="ml-auto rounded-full bg-surface-100 px-2 py-0.5 dark:bg-surface-800">
+            {{ t('band_space_chat.poll.closed') }}
+          </span>
+        </p>
+        <p :id="questionId" class="m-0 text-base leading-snug font-bold [overflow-wrap:anywhere]">{{ poll.question }}</p>
+        <p v-if="!isClosed" class="m-0 mt-0.5 text-[0.8125rem] text-surface-600 dark:text-surface-300">
+          {{ poll.allows_multiple ? t('band_space_chat.poll.multiple_answers') : t('band_space_chat.poll.single_answer') }}
+        </p>
+        <p
+          v-if="poll.are_results_hidden"
+          class="m-0 mt-1.5 flex items-start gap-2 text-[0.8125rem] text-surface-600 dark:text-surface-300"
         >
-          <span
-            class="absolute inset-y-0 left-0 bg-primary-100 transition-[width] duration-200 ease-out motion-reduce:transition-none dark:bg-primary-400/20"
-            :style="{ width: `${pollShare(poll, option)}%` }"
-          />
-          <span
-            class="relative inline-flex size-5 shrink-0 items-center justify-center border-[1.5px]"
-            :class="[
-              poll.allows_multiple ? 'rounded-[0.3125rem]' : 'rounded-full',
+          <i class="pi pi-eye-slash pt-0.5 text-[0.8125rem]" aria-hidden="true" />
+          {{ t('band_space_chat.poll.results_hidden') }}
+        </p>
+      </div>
+
+      <ChatPollRanking v-if="isClosed" :poll="poll" :viewer-id="viewerId" />
+      <div v-else class="flex flex-col gap-1.5 px-3 pt-0.5 pb-3">
+        <div
+          class="flex flex-col gap-1.5"
+          :role="poll.allows_multiple ? 'group' : 'radiogroup'"
+          :aria-labelledby="questionId"
+          @keydown="moveBetweenOptions"
+        >
+          <button
+            v-for="option in poll.options"
+            :key="option.id"
+            type="button"
+            class="relative flex min-h-11 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[0.5625rem] border px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+            :class="
               option.is_my_vote
-                ? 'border-primary bg-primary text-primary-contrast'
-                : 'border-surface-400 bg-surface-0 dark:bg-surface-950'
-            ]"
+                ? 'border-primary'
+                : 'border-surface-300 hover:border-surface-400 dark:border-surface-700 dark:hover:border-surface-500'
+            "
+            :role="poll.allows_multiple ? 'checkbox' : 'radio'"
+            :aria-checked="option.is_my_vote"
+            :aria-label="pollOptionLabel(option, viewerId)"
+            :tabindex="poll.allows_multiple || option.id === radioTabStopId ? 0 : -1"
+            @click="vote(option)"
           >
-            <i v-if="option.is_my_vote" class="pi pi-check text-[0.6875rem]" />
-          </span>
-          <span class="relative min-w-0 flex-1 leading-tight font-semibold [overflow-wrap:anywhere]">
-            {{ option.label }}
-            <small
-              v-if="option.added_by"
-              class="block text-[0.78125rem] font-normal text-surface-600 dark:text-surface-300"
-            >{{ addedByLabel(option, viewerId) }}</small>
-          </span>
-          <template v-if="option.vote_count !== null">
-            <ChatAvatarStack
-              v-if="option.voters.length > 0"
-              class="relative shrink-0"
-              :people="option.voters.slice(0, MAX_AVATARS)"
-              :hidden-count="Math.max(0, option.voters.length - MAX_AVATARS)"
+            <span
+              class="absolute inset-y-0 left-0 bg-primary-100 transition-[width] duration-200 ease-out motion-reduce:transition-none dark:bg-primary-400/20"
+              :style="{ width: `${pollShare(poll, option)}%` }"
             />
-            <span class="relative min-w-[1ch] text-right font-bold tabular-nums">{{ option.vote_count }}</span>
-          </template>
+            <span
+              class="relative inline-flex size-5 shrink-0 items-center justify-center border-[1.5px]"
+              :class="[
+                poll.allows_multiple ? 'rounded-[0.3125rem]' : 'rounded-full',
+                option.is_my_vote
+                  ? 'border-primary bg-primary text-primary-contrast'
+                  : 'border-surface-400 bg-surface-0 dark:bg-surface-950'
+              ]"
+            >
+              <i v-if="option.is_my_vote" class="pi pi-check text-[0.6875rem]" />
+            </span>
+            <span class="relative min-w-0 flex-1 leading-tight font-semibold [overflow-wrap:anywhere]">
+              {{ option.label }}
+              <small
+                v-if="option.added_by"
+                class="block text-[0.78125rem] font-normal text-surface-600 dark:text-surface-300"
+              >{{ addedByLabel(option, viewerId) }}</small>
+            </span>
+            <ChatPollOptionVotes v-if="option.vote_count !== null" :option="option" />
+          </button>
+        </div>
+
+        <!-- Its own long press pastes: the message's actions stay out of it. -->
+        <form
+          v-if="isAddingOption && canAddOption"
+          class="flex items-center gap-2"
+          @submit.prevent="addOption"
+          @pointerdown.stop
+          @contextmenu.stop
+        >
+          <InputText
+            :id="newOptionId"
+            v-model="newOption"
+            class="h-11 min-w-0 flex-1 text-base! select-text"
+            :maxlength="POLL_OPTION_MAX_LENGTH"
+            :aria-label="t('band_space_chat.poll.new_option')"
+            :placeholder="t('band_space_chat.poll.new_option_placeholder')"
+            @keydown.esc.stop="closeOptionForm"
+          />
+          <Button
+            type="submit"
+            class="h-11 shrink-0"
+            :label="t('band_space_chat.poll.add')"
+            :loading="isSavingOption"
+            :disabled="!newOption.trim() || isSavingOption"
+          />
+        </form>
+        <button
+          v-else-if="canAddOption"
+          :id="addOptionId"
+          type="button"
+          class="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded px-0.5 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500"
+          @click="openOptionForm"
+        >
+          <i class="pi pi-plus text-xs" aria-hidden="true" />
+          {{ t('band_space_chat.poll.add_option') }}
         </button>
       </div>
 
-      <!-- Its own long press pastes: the message's actions stay out of it. -->
-      <form
-        v-if="isAddingOption && canAddOption"
-        class="flex items-center gap-2"
-        @submit.prevent="addOption"
-        @pointerdown.stop
-        @contextmenu.stop
-      >
-        <InputText
-          :id="newOptionId"
-          v-model="newOption"
-          class="h-11 min-w-0 flex-1 text-base! select-text"
-          :maxlength="POLL_OPTION_MAX_LENGTH"
-          :aria-label="t('band_space_chat.poll.new_option')"
-          :placeholder="t('band_space_chat.poll.new_option_placeholder')"
-          @keydown.esc.stop="closeOptionForm"
-        />
-        <Button
-          type="submit"
-          class="h-11 shrink-0"
-          :label="t('band_space_chat.poll.add')"
-          :loading="isSavingOption"
-          :disabled="!newOption.trim() || isSavingOption"
-        />
-      </form>
-      <button
-        v-else-if="canAddOption"
-        :id="addOptionId"
-        type="button"
-        class="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded px-0.5 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500"
-        @click="openOptionForm"
-      >
-        <i class="pi pi-plus text-xs" aria-hidden="true" />
-        {{ t('band_space_chat.poll.add_option') }}
-      </button>
-    </div>
+      <ChatPollFooter :poll="poll" :viewer-id="viewerId">
+        <button
+          v-if="poll.can_close"
+          type="button"
+          :class="FOOTER_ACTION_CLASS"
+          aria-haspopup="dialog"
+          @click="isCloseDialogOpen = true"
+        >
+          {{ t('band_space_chat.poll.close') }}
+        </button>
+        <button
+          v-else-if="isClosed"
+          :id="foldToggleId"
+          type="button"
+          :class="FOOTER_ACTION_CLASS"
+          aria-expanded="true"
+          @click="setUnfolded(false)"
+        >
+          {{ t('band_space_chat.poll.fold') }}
+        </button>
+      </ChatPollFooter>
+    </template>
 
-    <div class="border-t border-surface-200 px-3 py-1 dark:border-surface-700">
-      <button
-        type="button"
-        class="min-h-9 cursor-pointer rounded px-0.5 text-[0.8125rem] text-surface-600 underline decoration-surface-300 underline-offset-3 focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11 dark:text-surface-300 dark:decoration-surface-600"
-        aria-haspopup="dialog"
-        @click="isVotersOpen = true"
-      >
-        {{ t('band_space_chat.poll.answered_count', { total: pollMemberCount(poll) }, poll.answered.length) }}
-      </button>
-    </div>
-
-    <!-- Built on the first opening, not with every poll of the conversation. -->
-    <ChatPollVotersDialog
-      v-if="isVotersOpen !== null"
-      v-model:visible="isVotersOpen"
+    <!-- Out of the open card, which is gone by the time it leaves. Built on the first opening. -->
+    <ChatPollCloseDialog
+      v-if="isCloseDialogOpen !== null"
+      v-model:visible="isCloseDialogOpen"
       :poll="poll"
       :viewer-id="viewerId"
+      :is-closing="isClosing"
+      @confirm="closePoll"
+      @after-hide="focusWhenLost(foldToggleId)"
     />
   </article>
 </template>
@@ -144,7 +173,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiErrorDetail } from '../../../api/utils/apiErrorDetail.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
@@ -153,18 +182,19 @@ import {
   addedByLabel,
   POLL_MAX_OPTIONS,
   POLL_OPTION_MAX_LENGTH,
-  pollMemberCount,
   pollOptionLabel,
   pollShare
 } from '../../../utils/chatPoll.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
-import ChatAvatarStack from './ChatAvatarStack.vue'
-import ChatPollVotersDialog from './ChatPollVotersDialog.vue'
+import ChatPollCloseDialog from './ChatPollCloseDialog.vue'
+import ChatPollFooter from './ChatPollFooter.vue'
+import ChatPollOptionVotes from './ChatPollOptionVotes.vue'
+import ChatPollRanking from './ChatPollRanking.vue'
 import ChatReplyQuote from './ChatReplyQuote.vue'
 
 /**
  * A question the band votes on (#1644), in place of the message's bubble: it says the question, and
- * what it answers.
+ * what it answers. Once closed it folds to one line, its result being a message of its own (#1645).
  */
 const props = defineProps({
   /** A ChatMessage carrying `poll`. */
@@ -174,7 +204,8 @@ const props = defineProps({
 
 const emit = defineEmits(['open-reply'])
 
-const MAX_AVATARS = 4
+const FOOTER_ACTION_CLASS =
+  'min-h-9 shrink-0 cursor-pointer rounded px-0.5 text-[0.8125rem] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -185,12 +216,40 @@ const id = useId()
 const questionId = `${id}-question`
 const newOptionId = `${id}-new-option`
 const addOptionId = `${id}-add-option`
+const foldToggleId = `${id}-fold`
 
+const card = useTemplateRef('card')
 const poll = computed(() => props.message.poll)
 const viewerId = computed(() => userSecurityStore.userProfile?.id)
 const isClosed = computed(() => poll.value.closed_datetime !== null)
-/** Null until it is first opened. */
-const isVotersOpen = ref(null)
+
+const isUnfolded = ref(false)
+const isFolded = computed(() => isClosed.value && !isUnfolded.value)
+
+function setUnfolded(unfolded) {
+  isUnfolded.value = unfolded
+  focusWhenLost(foldToggleId)
+}
+
+const isCloseDialogOpen = ref(null)
+const isClosing = ref(false)
+
+async function closePoll() {
+  isClosing.value = true
+  try {
+    await chatStore.closePoll(props.bandSpaceId, props.message.id)
+  } catch (error) {
+    announceFailure(t('band_space_chat.poll.close_failed'), error)
+  } finally {
+    isClosing.value = false
+  }
+}
+
+// Whoever closed it: another member may do so while the viewer is being asked, or is on an answer.
+watch(isClosed, () => {
+  if (isCloseDialogOpen.value) isCloseDialogOpen.value = false
+  if (card.value?.contains(document.activeElement)) focusWhenLost(foldToggleId)
+})
 
 async function vote(option) {
   try {
@@ -218,10 +277,7 @@ function moveBetweenOptions(event) {
 }
 
 const canAddOption = computed(
-  () =>
-    poll.value.allows_member_options &&
-    !isClosed.value &&
-    poll.value.options.length < POLL_MAX_OPTIONS
+  () => poll.value.allows_member_options && poll.value.options.length < POLL_MAX_OPTIONS
 )
 const isAddingOption = ref(false)
 const newOption = ref('')

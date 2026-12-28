@@ -6,6 +6,7 @@ use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
+use App\Repository\Message\ChatPollRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Service\BandSpace\ChatMentionRenderer;
@@ -270,6 +271,7 @@ class ChatMessageTaskSeedTest extends TestCase
             new ChatMentionRenderer($translator),
             $mentionRepository ?? $this->createStub(MessageMentionRepository::class),
             $attachmentRepository,
+            $this->createStub(ChatPollRepository::class),
             new DisplayNameTranslator($translator),
             $translator,
         );

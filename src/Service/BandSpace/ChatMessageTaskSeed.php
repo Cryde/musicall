@@ -3,7 +3,9 @@
 namespace App\Service\BandSpace;
 
 use App\ApiResource\BandSpace\Task\TaskCreate;
+use App\Entity\Message\ChatPoll;
 use App\Entity\Message\Message;
+use App\Repository\Message\ChatPollRepository;
 use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Service\Message\MessagePlainTextExtractor;
@@ -39,6 +41,7 @@ readonly class ChatMessageTaskSeed
         private ChatMentionRenderer $chatMentionRenderer,
         private MessageMentionRepository $messageMentionRepository,
         private MessageAttachmentRepository $messageAttachmentRepository,
+        private ChatPollRepository $chatPollRepository,
         private DisplayNameTranslator $displayNames,
         private TranslatorInterface $translator,
     ) {
@@ -46,6 +49,13 @@ readonly class ChatMessageTaskSeed
 
     public function fromMessage(Message $message): TaskCreate
     {
+        // The result of a poll (#1645) is worded for a push. What there is to do is the answer that won, and
+        // why is the question; with no single winner, the question is what there is still to settle.
+        $poll = $this->pollEndedBy($message);
+        $winningLabels = $poll?->winningLabels() ?? [];
+        $winningLabel = count($winningLabels) === 1 ? $winningLabels[0] : null;
+        $message = $poll->message ?? $message;
+
         $messageId = (string) $message->id;
         $deletedName = $this->displayNames->deletedUser();
         // Resolved so a task reads « @batteur ramène le câble » rather than « @[3f2a...] ».
@@ -62,15 +72,29 @@ readonly class ChatMessageTaskSeed
         );
         $oneLine = $this->plainTextExtractor->extractOneLine($content);
         $fullText = $this->plainTextExtractor->extract($content);
+        if (count($winningLabels) > 1) {
+            $fullText .= "\n\n" . $this->translator->trans('band_space.chat.task_poll_tie', ['answers' => implode(', ', $winningLabels)]);
+        }
 
         $input = new TaskCreate();
-        $input->title = $this->toTitle($oneLine !== '' ? $oneLine : ($labels[0] ?? ''));
+        $input->title = $this->toTitle($winningLabel ?? ($oneLine !== '' ? $oneLine : ($labels[0] ?? '')));
         $input->description = $this->toDescription(
             $fullText !== '' ? $fullText : $this->toAttachmentList($labels),
             $message->author->isDeleted() ? $deletedName : $message->author->username,
         );
 
         return $input;
+    }
+
+    /** Null for any other message, and once the poll is deleted: its result's text is then all there is. */
+    private function pollEndedBy(Message $message): ?ChatPoll
+    {
+        if (!$message->isPollResult || !$message->replyTo instanceof Message) {
+            return null;
+        }
+        $pollMessageId = (string) $message->replyTo->id;
+
+        return $this->chatPollRepository->findByMessageIds([$pollMessageId])[$pollMessageId] ?? null;
     }
 
     /**

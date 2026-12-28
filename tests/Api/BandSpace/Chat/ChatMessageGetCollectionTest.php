@@ -518,6 +518,7 @@ class ChatMessageGetCollectionTest extends ApiTestCase
             'image' => null,
             'voice_note' => null,
             'poll' => null,
+            'poll_result' => null,
         ];
     }
 

@@ -9,7 +9,7 @@
       class="flex items-center gap-2"
       :class="[
         isMine ? 'flex-row-reverse' : 'flex-row',
-        { '@max-4xl:flex-wrap': !actionsInSheet || (message.poll && message.is_pinned) }
+        { '@max-4xl:flex-wrap': !actionsInSheet || (isPollMessage(message) && message.is_pinned) }
       ]"
     >
       <!-- The edit box, which the list owns, takes the bubble's place so the conversation keeps its
@@ -200,6 +200,7 @@ import { useLongPress } from '../../../composables/useLongPress.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { autoLink } from '../../../utils/autoLink.js'
 import { isCardOnlyMessage } from '../../../utils/cardOnlyMessage.js'
+import { isPollMessage } from '../../../utils/chatPoll.js'
 import MusicLinkPreview from '../../Message/MusicLinkPreview.vue'
 import ChatMessageImage from './ChatMessageImage.vue'
 import ChatMessageReactions from './ChatMessageReactions.vue'

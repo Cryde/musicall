@@ -79,21 +79,24 @@ readonly class ChatMessageDeleteProcessor implements ProcessorInterface
         // way round, a flush that threw would leave the text on screen for everybody with its mentions
         // already gone; this way it leaves the message untouched, and a failure of the second
         // statement leaves rows pointing into a content that is already empty and renders nothing.
-        $message->deletionDatetime = $this->clock->now();
-        $message->content = '';
-        // And out of the « infos importantes » bar, in the same flush: what was worth keeping at the
-        // top is exactly what has just gone (#969).
-        $message->pinnedDatetime = null;
-        $message->pinnedBy = null;
         $mediaFileIds = array_filter([$message->imageFileId, $message->voiceNoteFileId], static fn ($id): bool => $id !== null);
-        $message->imageFileId = null;
-        $message->voiceNoteFileId = null;
-        $message->voiceNoteDurationSeconds = null;
-        $message->voiceNotePeaks = null;
-        // Its poll in the same commit (#1644): left behind, it would still be read and voted on.
         $this->entityManager->wrapInTransaction(function () use ($message): void {
-            $this->entityManager->flush();
+            // Its poll in the same commit (#1644): left behind, it would still be read and voted on. And
+            // before the message is touched: closing a poll takes the two rows in that order too (#1645),
+            // and taking the poll's lock reads the message again, over any change not yet saved.
             $this->chatPollRepository->deleteByMessage($message);
+
+            $message->deletionDatetime = $this->clock->now();
+            $message->content = '';
+            $message->isPollResult = false;
+            // And out of the « infos importantes » bar, in the same flush: what was worth keeping at the
+            // top is exactly what has just gone (#969).
+            $message->pinnedDatetime = null;
+            $message->pinnedBy = null;
+            $message->imageFileId = null;
+            $message->voiceNoteFileId = null;
+            $message->voiceNoteDurationSeconds = null;
+            $message->voiceNotePeaks = null;
         });
 
         $this->messageMentionRepository->deleteByMessage($message);

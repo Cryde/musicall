@@ -465,6 +465,7 @@ class ChatVoiceNoteTest extends ApiTestCase
             'image' => null,
             'voice_note' => $voiceNote,
             'poll' => null,
+            'poll_result' => null,
         ];
 
         return $withContext ? ['@context' => '/api/contexts/ChatMessage'] + $expected : $expected;

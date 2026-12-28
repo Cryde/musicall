@@ -11,6 +11,9 @@ use App\Entity\Message\ChatPollOption;
 use App\Entity\Message\Message;
 use App\Repository\BandSpace\BandSpaceMembershipRepository;
 use App\Repository\Message\ChatPollRepository;
+use App\Security\BandSpace\ChatPollCloseChecker;
+use App\Service\BandSpace\Chat\ChatPollResultText;
+use App\Service\Procedure\Message\MessageSenderProcedure;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -30,6 +33,9 @@ readonly class ChatPollProcedure
         private EntityManagerInterface $entityManager,
         private ChatPollRepository $chatPollRepository,
         private BandSpaceMembershipRepository $membershipRepository,
+        private MessageSenderProcedure $messageSenderProcedure,
+        private ChatPollCloseChecker $closeChecker,
+        private ChatPollResultText $resultText,
         private ValidatorInterface $validator,
         private ClockInterface $clock,
     ) {
@@ -79,6 +85,30 @@ readonly class ChatPollProcedure
             $isCreator = (string) $message->author->id === (string) $membership->user->id;
             $poll->addOption($label, $isCreator ? null : $membership);
         });
+    }
+
+    /**
+     * Closes the poll for good and sends its result as a message that answers it (#1645), in the transaction
+     * of that message: no vote can land after the result was counted.
+     */
+    public function close(Message $message, BandSpaceMembership $membership): void
+    {
+        $this->messageSenderProcedure->processByThread(
+            $message->thread,
+            $membership->user,
+            function () use ($message, $membership): string {
+                $poll = $this->lockOpenPoll($message, $membership);
+                $this->closeChecker->checkCanClose((string) $message->author->id, $membership);
+                $askedMembershipIds = $this->membershipRepository->findActiveIdsByBandSpace($membership->bandSpace);
+                $poll->close($membership->user, $askedMembershipIds, $this->clock->now());
+
+                return $this->resultText->of($poll, count($askedMembershipIds));
+            },
+            static function (Message $result) use ($message): void {
+                $result->replyTo = $message;
+                $result->isPollResult = true;
+            },
+        );
     }
 
     private function lockOpenPoll(Message $message, BandSpaceMembership $membership): ChatPoll

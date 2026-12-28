@@ -83,6 +83,10 @@ readonly class ChatMessageUpdateProcessor implements ProcessorInterface
             throw new AccessDeniedHttpException('band_space.chat.poll_not_editable');
         }
 
+        if ($message->isPollResult) {
+            throw new AccessDeniedHttpException('band_space.chat.poll_result_not_editable');
+        }
+
         // An identical body is not an edit. Stamping it would paint « modifié » on a message nobody
         // changed, and that marker is a claim about the message rather than a detail of it.
         if ($data->content === $message->content) {

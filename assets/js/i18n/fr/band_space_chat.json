@@ -151,12 +151,30 @@
     "new_option": "Nouvelle réponse",
     "new_option_placeholder": "Ta réponse",
     "add": "Ajouter",
-    "add_failed": "La réponse n'a pas pu être ajoutée"
+    "add_failed": "La réponse n'a pas pu être ajoutée",
+    "close": "Clôturer",
+    "close_failed": "Le sondage n'a pas pu être clôturé",
+    "closed_count": "Clôturé, aucune réponse | Clôturé, {count} réponse | Clôturé, {count} réponses",
+    "fold": "Replier"
   },
   "poll_voters": {
     "header": "Qui a voté",
     "answered": "Ont répondu",
     "not_answered": "Sans réponse"
+  },
+  "poll_close": {
+    "header": "Clôturer le sondage ?",
+    "text": "Plus personne ne pourra voter. Le résultat sera envoyé dans la discussion.",
+    "not_answered": "Sans réponse : {names}.",
+    "cancel": "Annuler",
+    "confirm": "Clôturer"
+  },
+  "poll_result": {
+    "kind": "Résultat",
+    "label": "Résultat : {question}",
+    "winner": "En tête",
+    "none": "Aucune réponse",
+    "create_task": "Créer une tâche"
   },
   "poll_create": {
     "header": "Nouveau sondage",

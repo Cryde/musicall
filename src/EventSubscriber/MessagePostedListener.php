@@ -106,7 +106,8 @@ readonly class MessagePostedListener
     {
         try {
             $bandSpace = $message->thread->bandSpace;
-            $mentioned = $bandSpace instanceof BandSpace ? $this->chatMentionResolver->resolve($bandSpace, $message->content) : [];
+            // A poll result (#1645) only repeats an answer: whoever that names gets no mention push for it.
+            $mentioned = $bandSpace instanceof BandSpace && !$message->isPollResult ? $this->chatMentionResolver->resolve($bandSpace, $message->content) : [];
             $mentionUsernamesById = [];
             foreach ($mentioned as $user) {
                 $mentionUsernamesById[(string) $user->id] = $user->username;

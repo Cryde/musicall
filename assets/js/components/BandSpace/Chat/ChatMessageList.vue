@@ -50,11 +50,11 @@
         class="mt-1"
       />
 
-      <!-- A poll takes the whole column on a phone: its answers need the room (#1644). -->
+      <!-- A poll or its result takes the whole column on a phone: the answers need the room (#1644). -->
       <div
         class="min-w-0"
         :class="[
-          block.messages.some((message) => message.poll) ? 'sm:max-w-[75%]' : 'max-w-[75%]',
+          block.messages.some(isPollMessage) ? 'sm:max-w-[75%]' : 'max-w-[75%]',
           { 'text-right': isMine(block.messages[0]) }
         ]"
       >
@@ -123,6 +123,13 @@
                   :message="message"
                   :band-space-id="bandSpaceId"
                   @open-reply="chatStore.jumpToMessage(bandSpaceId, message.reply_to.id)"
+                />
+                <ChatPollResultCard
+                  v-if="pollResultOf(message)"
+                  :message="message"
+                  :is-task-pending="chatStore.pendingTaskMessageId === message.id"
+                  @open-reply="chatStore.jumpToMessage(bandSpaceId, message.reply_to.id)"
+                  @create-task="handleCreateTask(message)"
                 />
                 <ChatMessageAttachments
                   v-if="message.attachments?.length"
@@ -217,6 +224,7 @@ import absoluteDate from '../../../helper/date/absolute-date.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { canDeleteChatMessage, canReplyToChatMessage } from '../../../utils/chatMessageActions.js'
+import { isPollMessage, pollResultOf } from '../../../utils/chatPoll.js'
 import { readReceiptLabel } from '../../../utils/chatReadReceipt.js'
 import { bubbleCornerClasses } from '../../../utils/messageBubbleCorners.js'
 import { groupMessages, needsTimeSeparator } from '../../../utils/messageGrouping.js'
@@ -227,6 +235,7 @@ import ChatMessageAttachments from './ChatMessageAttachments.vue'
 import ChatMessageBubble from './ChatMessageBubble.vue'
 import ChatMessageEditBox from './ChatMessageEditBox.vue'
 import ChatPollCard from './ChatPollCard.vue'
+import ChatPollResultCard from './ChatPollResultCard.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
 
 const props = defineProps({

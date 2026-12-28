@@ -56,6 +56,7 @@ class ChatPollPostTest extends ChatPollTestCase
             'answered' => [],
             'not_answered' => [$this->expectedMember($bassiste), $this->expectedMember($batteur)],
             'closed_datetime' => null,
+            'can_close' => true,
         ]));
         $this->assertSame(['Nuit blanche' => [], 'Le phare' => []], $this->votesInDatabase($poll));
     }
@@ -108,6 +109,7 @@ class ChatPollPostTest extends ChatPollTestCase
             'answered' => [],
             'not_answered' => [$this->expectedMember($batteur)],
             'closed_datetime' => null,
+            'can_close' => true,
         ]));
     }
 

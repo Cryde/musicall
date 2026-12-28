@@ -69,6 +69,7 @@ class ChatPollReadTest extends ChatPollTestCase
                     'answered' => [$this->expectedMember($chanteuse), $this->expectedMember($ancien)],
                     'not_answered' => [$this->expectedMember($batteur), $this->expectedMember($bassiste)],
                     'closed_datetime' => '2026-09-11T08:00:00+00:00',
+                    'can_close' => false,
                 ]),
                 // No count and no voter: who answered, and the viewer's own vote.
                 $this->expectedMessage($hidden->message, $space, [
@@ -85,6 +86,7 @@ class ChatPollReadTest extends ChatPollTestCase
                     'answered' => [$this->expectedMember($batteur), $this->expectedMember($bassiste)],
                     'not_answered' => [$this->expectedMember($chanteuse)],
                     'closed_datetime' => null,
+                    'can_close' => false,
                 ]),
                 $this->expectedMessage($open->message, $space, [
                     'kind' => 'question',
@@ -114,6 +116,7 @@ class ChatPollReadTest extends ChatPollTestCase
                     'answered' => [$this->expectedMember($batteur), $this->expectedMember($bassiste)],
                     'not_answered' => [$this->expectedMember($chanteuse)],
                     'closed_datetime' => null,
+                    'can_close' => false,
                 ]),
             ],
         ]);
@@ -159,6 +162,7 @@ class ChatPollReadTest extends ChatPollTestCase
                     'answered' => [$this->expectedMember($batteur)],
                     'not_answered' => [$this->expectedMember($chanteuse)],
                     'closed_datetime' => null,
+                    'can_close' => true,
                 ]),
             ],
             'has_older' => false,
@@ -166,6 +170,42 @@ class ChatPollReadTest extends ChatPollTestCase
             'total_items' => 1,
         ]);
         $this->assertResultsAreLeftOut($this->responseBody()['messages'][0]['poll']);
+    }
+
+    /** Closing it is refused there, so no button offers it (#1645). */
+    public function test_a_poll_cannot_be_closed_in_a_space_pending_deletion(): void
+    {
+        [$space, $channel, $chanteuse, $batteur] = $this->band(['deletionScheduledDatetime' => new \DateTimeImmutable('+20 days')]);
+        $poll = $this->poll($channel, $chanteuse, [], ['Oui', 'Non'], [], 'On garde le batteur ?');
+
+        $this->client->loginUser($chanteuse->user);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/messages', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            '@id' => '/api/band_spaces/' . $space->id . '/chat/messages',
+            '@type' => 'Collection',
+            'totalItems' => 1,
+            'member' => [
+                $this->expectedMessage($poll->message, $space, [
+                    'kind' => 'question',
+                    'question' => 'On garde le batteur ?',
+                    'allows_multiple' => false,
+                    'allows_member_options' => false,
+                    'hides_results' => false,
+                    'are_results_hidden' => false,
+                    'options' => [
+                        ['id' => $poll->optionIds()[0], 'label' => 'Oui', 'added_by' => null, 'is_my_vote' => false, 'vote_count' => 0, 'voters' => []],
+                        ['id' => $poll->optionIds()[1], 'label' => 'Non', 'added_by' => null, 'is_my_vote' => false, 'vote_count' => 0, 'voters' => []],
+                    ],
+                    'answered' => [],
+                    'not_answered' => [$this->expectedMember($chanteuse), $this->expectedMember($batteur)],
+                    'closed_datetime' => null,
+                    'can_close' => false,
+                ]),
+            ],
+        ]);
     }
 
     public function test_closing_a_poll_shows_its_hidden_results(): void
@@ -203,6 +243,7 @@ class ChatPollReadTest extends ChatPollTestCase
                     'answered' => [$this->expectedMember($batteur)],
                     'not_answered' => [$this->expectedMember($chanteuse)],
                     'closed_datetime' => '2026-09-11T08:00:00+00:00',
+                    'can_close' => false,
                 ]),
             ],
         ]);
@@ -243,17 +284,5 @@ class ChatPollReadTest extends ChatPollTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->assertSame(2, $entityManager->getRepository(ChatPollOption::class)->count());
         $this->assertSame(1, $entityManager->getRepository(ChatPollVote::class)->count());
-    }
-
-    /** @return list<string> the reads whose main table is this one */
-    private function queriesReading(string $table): array
-    {
-        $profile = $this->client->getProfile();
-        $this->assertNotFalse($profile, 'The profiler must be enabled to inspect the queries.');
-
-        return array_values(array_filter(
-            array_column($profile->getCollector('db')->getQueries()['default'] ?? [], 'sql'),
-            static fn (string $sql): bool => preg_match('/\bFROM ' . $table . '\b/', $sql) === 1,
-        ));
     }
 }

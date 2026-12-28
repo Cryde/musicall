@@ -183,6 +183,19 @@ export default {
       .catch(handleApiError)
   },
 
+  /** Closes a poll for good (#1645). Answers with its message; the result is a message of its own. */
+  postPollClose(bandSpaceId, messageId) {
+    return axios
+      .post(
+        Routing.generate('api_band_space_chat_message_poll_close_post', {
+          bandSpaceId,
+          id: messageId
+        })
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
   /**
    * One pasted Band Space object resolved for the sender (#972), in the shape the attachment picker
    * hands the composer. A 404 means the message would refuse it.

@@ -100,6 +100,7 @@ class ChatPollDepartureTest extends ChatPollTestCase
     {
         yield 'a vote' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver): bool => $procedure->vote($poll->message, $leaver, [$poll->optionIds()[0]])];
         yield 'an added answer' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->addOption($poll->message, $leaver, 'Aube')];
+        yield 'a closing' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->close($poll->message, $leaver)];
     }
 
     #[DataProvider('writes')]

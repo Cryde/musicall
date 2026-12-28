@@ -9,6 +9,7 @@ use App\Entity\Message\MessageThread;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\Message\MessageMentionRepository;
 use App\Repository\Message\MessageReactionRepository;
+use App\Repository\Message\MessageRepository;
 use App\Repository\Message\MessageThreadMetaRepository;
 use App\Service\BandSpace\BandSpaceMemberNames;
 use App\Service\BandSpace\ChatMentionRenderer;
@@ -23,9 +24,11 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 /**
  * @phpstan-import-type AnsweredMessage from ReplyQuoteBuilder
  * @phpstan-import-type ReplyQuote from ReplyQuoteBuilder
+ * @phpstan-import-type ChatMessageRow from MessageRepository
  * @phpstan-import-type Reactor from MessageReactionRepository
  * @phpstan-import-type AgendaCard from ChatAgendaCardBuilder
  * @phpstan-import-type Poll from ChatPollBuilder
+ * @phpstan-import-type PollResult from ChatPollBuilder
  */
 readonly class ChatMessageBuilder
 {
@@ -54,7 +57,7 @@ readonly class ChatMessageBuilder
      * three profile tables it drags along (#730) stay out of a fifty-message page. That is the whole
      * reason this builder does not simply take Message entities.
      *
-     * @param array<int, array{id: string, content: string, creationDatetime: \DateTimeImmutable, updateDatetime: ?\DateTimeImmutable, deletionDatetime: ?\DateTimeImmutable, imageFileId: ?string, voiceNoteFileId: ?string, voiceNoteDurationSeconds: ?int, voiceNotePeaks: ?list<int>, authorId: string, authorUsername: string, authorDeletionDatetime: ?\DateTimeImmutable, authorProfilePictureName: ?string, pinnedDatetime: ?\DateTimeImmutable, pinnedById: ?string, pinnedByUsername: ?string, pinnedByDeletionDatetime: ?\DateTimeImmutable, replyToId: ?string, replyToContent: ?string, replyToDeletionDatetime: ?\DateTimeImmutable, replyToImageFileId: ?string, replyToVoiceNoteFileId: ?string, replyToAuthorId: ?string, replyToAuthorUsername: ?string, replyToAuthorDeletionDatetime: ?\DateTimeImmutable}> $rows
+     * @param array<int, ChatMessageRow> $rows
      * @param BandSpaceMembership $viewer who is reading: it decides the reactions marked as theirs,
      *                                   the attachment titles they may see (#1048), and which rows
      *                                   carry their editable content.
@@ -100,7 +103,17 @@ readonly class ChatMessageBuilder
         }
         $liveMediaFileIds = $this->bandSpaceFileRepository->findLiveIdsAmong($mediaFileIds, $bandSpaceId);
         // And for the polls (#1644).
-        $pollsByMessage = $this->chatPolls->buildForMessages(array_column($rows, 'content', 'id'), $bandSpaceId, $viewer, $mentionsByMessage);
+        $polls = $this->chatPolls->buildForMessages(
+            array_values(array_map(static fn (array $row): array => [
+                'id' => (string) $row['id'],
+                'content' => (string) $row['content'],
+                'authorId' => (string) $row['authorId'],
+                'closedPoll' => $row['isPollResult'] ? $answeredByMessage[(string) $row['id']] : null,
+            ], $rows)),
+            $bandSpaceId,
+            $viewer,
+            $mentionsByMessage,
+        );
 
         return array_map(
             fn (array $row): ChatMessageResource => $this->build(
@@ -131,7 +144,9 @@ readonly class ChatMessageBuilder
                     $liveMediaFileIds,
                 ),
                 $this->replyQuoteOf($answeredByMessage[(string) $row['id']], $bandSpaceId, $mentionsByMessage),
-                $pollsByMessage[(string) $row['id']] ?? null,
+                $polls['polls'][(string) $row['id']] ?? null,
+                $row['isPollResult'],
+                $polls['results'][(string) $row['id']] ?? null,
             ),
             $rows,
         );
@@ -155,7 +170,12 @@ readonly class ChatMessageBuilder
             $this->withAnsweredIds([$messageId], [$answered]),
             $this->displayNames->deletedUser(),
         );
-        $poll = $this->chatPolls->buildForMessages([$messageId => $entity->content], $bandSpaceId, $viewer, $mentionsByMessage)[$messageId] ?? null;
+        $polls = $this->chatPolls->buildForMessages([[
+            'id' => $messageId,
+            'content' => $entity->content,
+            'authorId' => (string) $entity->author->id,
+            'closedPoll' => $entity->isPollResult ? $answered : null,
+        ]], $bandSpaceId, $viewer, $mentionsByMessage);
 
         return $this->build(
             $messageId,
@@ -185,7 +205,9 @@ readonly class ChatMessageBuilder
             $this->imageOf($imageFileId, $liveMediaFileIds),
             $this->voiceNoteOf($voiceNoteFileId, $entity->voiceNoteDurationSeconds, $entity->voiceNotePeaks, $liveMediaFileIds),
             $this->replyQuoteOf($answered, $bandSpaceId, $mentionsByMessage),
-            $poll,
+            $polls['polls'][$messageId] ?? null,
+            $entity->isPollResult,
+            $polls['results'][$messageId] ?? null,
         );
     }
 
@@ -332,6 +354,7 @@ readonly class ChatMessageBuilder
      * @param array{file_id: string, duration_seconds: int, peaks: list<int>, is_available: bool}|null $voiceNote
      * @param ReplyQuote|null $replyTo
      * @param Poll|null $poll
+     * @param PollResult|null $pollResult
      */
     private function build(
         string $id,
@@ -357,6 +380,8 @@ readonly class ChatMessageBuilder
         ?array $voiceNote = null,
         ?array $replyTo = null,
         ?array $poll = null,
+        bool $isPollResult = false,
+        ?array $pollResult = null,
     ): ChatMessageResource {
         $dto = new ChatMessageResource();
         $dto->id = $id;
@@ -387,9 +412,9 @@ readonly class ChatMessageBuilder
         $dto->updateDatetime = $updateDatetime;
         // The stored text, but only back to the member who wrote it: it is what the edit box is seeded
         // with, and only its author may PATCH it (#966). Raw on purpose, where `content` above is
-        // rendered: MentionEditor round trips the stored `@[uuid]` format. A tombstone, a voice note
-        // and a poll take no edit at all.
-        $isEditable = $authorId === $viewerId && !$isDeleted && $voiceNote === null && $poll === null;
+        // rendered: MentionEditor round trips the stored `@[uuid]` format. A tombstone, a voice note,
+        // a poll and its result take no edit at all.
+        $isEditable = $authorId === $viewerId && !$isDeleted && $voiceNote === null && $poll === null && !$isPollResult;
         $dto->editableContent = $isEditable ? $content : null;
         $dto->isDeleted = $isDeleted;
         // The timestamp is the single source of truth for both: a pin can only be described by the
@@ -414,6 +439,7 @@ readonly class ChatMessageBuilder
         $dto->voiceNote = $voiceNote;
         $dto->replyTo = $replyTo;
         $dto->poll = $poll;
+        $dto->pollResult = $pollResult;
 
         return $dto;
     }

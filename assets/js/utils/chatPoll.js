@@ -13,6 +13,21 @@ export const POLL_MAX_OPTIONS = 20
 export const POLL_QUESTION_MAX_LENGTH = 255
 export const POLL_OPTION_MAX_LENGTH = 100
 
+/** The result a message gives (#1645), null once its poll is deleted: only its text is then left. */
+export function pollResultOf(message) {
+  return message.reply_to?.is_deleted ? null : (message.poll_result ?? null)
+}
+
+/** Whether a message is a poll or the result of one: a card, in place of the bubble. */
+export function isPollMessage(message) {
+  return Boolean(message.poll || pollResultOf(message))
+}
+
+/** Whoever has not answered yet, all of them: nameList()'s « et 2 autres » would not say who to wait for. */
+export function notAnsweredNames(poll, viewerId) {
+  return poll.not_answered.map((member) => nameInSentence(member, viewerId)).join(', ')
+}
+
 /** How many members a poll asks: those who answered, then those who have not. */
 export function pollMemberCount(poll) {
   return poll.answered.length + poll.not_answered.length
@@ -26,9 +41,23 @@ export function pollShare(poll, option) {
   return ((option.vote_count ?? 0) / pollMemberCount(poll)) * 100
 }
 
-/** The answers most chosen first, for « Qui a voté ». */
+/** The answers most chosen first. */
 export function optionsByVotes(poll) {
   return poll.options.toSorted((a, b) => b.vote_count - a.vote_count)
+}
+
+/**
+ * The answers of a closed poll most chosen first, each with its place (#1645): answers level on votes
+ * share theirs, and none has one when nobody voted.
+ */
+export function rankedOptions(poll) {
+  const options = optionsByVotes(poll)
+  const hasVotes = options[0].vote_count > 0
+
+  return options.map((option) => ({
+    ...option,
+    rank: hasVotes ? options.findIndex((other) => other.vote_count === option.vote_count) + 1 : null
+  }))
 }
 
 export function addedByLabel(option, viewerId) {
@@ -41,7 +70,11 @@ export function addedByLabel(option, viewerId) {
 
 /** An answer's accessible name: the bar, the pictures and the count, which only the eye reads. */
 export function pollOptionLabel(option, viewerId) {
-  const parts = [option.label, addedByLabel(option, viewerId)]
+  const parts = [
+    option.label,
+    option.is_winner ? i18n.global.t('band_space_chat.poll_result.winner') : null,
+    addedByLabel(option, viewerId)
+  ]
   if (option.vote_count !== null) {
     const votes = i18n.global.t('band_space_chat.poll.votes', option.vote_count)
     const names = nameList(option.voters.map((voter) => nameInSentence(voter, viewerId)))
@@ -105,10 +138,10 @@ export function withMyVotes(poll, optionIds, viewerId) {
   }
 }
 
-/** The held messages with one poll changed. */
+/** The held messages with one poll changed. A closed one is final: whatever lands late leaves it alone. */
 export function withPollChanged(messages, messageId, changePoll) {
   return messages.map((message) =>
-    message.id === messageId && message.poll
+    message.id === messageId && message.poll && !message.poll.closed_datetime
       ? { ...message, poll: changePoll(message.poll) }
       : message
   )

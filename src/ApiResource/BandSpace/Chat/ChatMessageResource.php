@@ -175,11 +175,25 @@ class ChatMessageResource
      *
      * While `are_results_hidden` is true, `vote_count` and `voters` are null for everybody, the creator
      * included; `is_my_vote`, `answered` and `not_answered` stay. Once shown, the results stay shown.
-     * `added_by` is null for the creator's own answers. A poll with a `closed_datetime` takes no vote.
+     * `added_by` is null for the creator's own answers. A poll with a `closed_datetime` takes no vote, and
+     * `not_answered` then stays the members of that day. `can_close` says whether to offer « Clôturer »
+     * (#1645).
      *
-     * @var array{kind: string, question: string, allows_multiple: bool, allows_member_options: bool, hides_results: bool, are_results_hidden: bool, options: list<array{id: string, label: string, added_by: array{id: string, display_name: string, profile_picture_url: string|null}|null, is_my_vote: bool, vote_count: int|null, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, closed_datetime: string|null}|null
+     * @var array{kind: string, question: string, allows_multiple: bool, allows_member_options: bool, hides_results: bool, are_results_hidden: bool, options: list<array{id: string, label: string, added_by: array{id: string, display_name: string, profile_picture_url: string|null}|null, is_my_vote: bool, vote_count: int|null, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, closed_datetime: string|null, can_close: bool}|null
      */
     public ?array $poll = null;
+
+    /**
+     * The result of the poll this message ended (#1645), null on every other message and once that poll is
+     * deleted. `content` says it in words, for whoever does not draw this.
+     *
+     * `message_id` is the poll's own message. The answers come most chosen first; `is_winner` is true for
+     * each one at the top, so for several after a tie and for none when nobody voted. The members are written
+     * as in `poll`, and `answered` and `not_answered` are those of the day it was closed.
+     *
+     * @var array{message_id: string, question: string, options: list<array{id: string, label: string, vote_count: int, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>, is_winner: bool}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>}|null
+     */
+    public ?array $pollResult = null;
 
     /** Null until the author edits it, which is what the « modifié » marker reads (#966). */
     public ?DateTimeInterface $updateDatetime = null;

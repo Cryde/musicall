@@ -151,12 +151,30 @@
     "new_option": "New answer",
     "new_option_placeholder": "Your answer",
     "add": "Add",
-    "add_failed": "The answer could not be added"
+    "add_failed": "The answer could not be added",
+    "close": "Close poll",
+    "close_failed": "The poll could not be closed",
+    "closed_count": "Closed, no answers | Closed, {count} answer | Closed, {count} answers",
+    "fold": "Collapse"
   },
   "poll_voters": {
     "header": "Who voted",
     "answered": "Answered",
     "not_answered": "No answer yet"
+  },
+  "poll_close": {
+    "header": "Close the poll?",
+    "text": "Nobody will be able to vote any more. The result will be sent to the chat.",
+    "not_answered": "No answer yet: {names}.",
+    "cancel": "Cancel",
+    "confirm": "Close poll"
+  },
+  "poll_result": {
+    "kind": "Result",
+    "label": "Result: {question}",
+    "winner": "In the lead",
+    "none": "No answers",
+    "create_task": "Create a task"
   },
   "poll_create": {
     "header": "New poll",
