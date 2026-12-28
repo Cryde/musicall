@@ -5,6 +5,7 @@ import bandSpaceTasksApi from '../../api/bandSpace/band-space-tasks.js'
 import { i18n } from '../../i18n/index.js'
 import { withAgendaAnswer } from '../../utils/chatAgendaCard.js'
 import { createCardChangeLedger, holdsCard } from '../../utils/chatCardChanges.js'
+import { holdsUnlistedPoll, withOpenPollChanged } from '../../utils/chatOpenPolls.js'
 import { withPollChanged } from '../../utils/chatPoll.js'
 import { createPollVoter } from '../../utils/chatPollVoter.js'
 import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
@@ -66,6 +67,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   // The « infos importantes » bar (#969). Its own list rather than a filter over `messages`, because
   // a pinned message is usually far up the history and therefore not on the page the pane holds.
   const pinnedMessages = ref([])
+  // The open polls bar (#1647), a list of its own for the same reason.
+  const openPolls = ref([])
   // Which message has a pin call in flight, so its button can be disabled: a second click on
   // « Détacher » would otherwise come back 404 and toast something the member cannot act on.
   const pendingPinMessageId = ref(null)
@@ -377,10 +380,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   /** A poll answers the message picked to be answered, like any other message (#1644). */
-  function sendPoll(bandSpaceId, question, poll) {
-    return deliver(bandSpaceId, (replyToId) =>
+  async function sendPoll(bandSpaceId, question, poll) {
+    await deliver(bandSpaceId, (replyToId) =>
       bandSpaceChatApi.postPoll(bandSpaceId, question, poll, replyToId)
     )
+    openPollsRefresh.request()
   }
 
   async function loadPinnedMessages(bandSpaceId) {
@@ -399,6 +403,29 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       console.error('Failed to load the pinned messages:', e)
     }
   }
+
+  let lastOpenPollsRead = 0
+
+  /** Checked and kept quiet as loadPinnedMessages() is. */
+  async function loadOpenPolls(bandSpaceId) {
+    const read = ++lastOpenPollsRead
+    try {
+      const polls = await bandSpaceChatApi.getOpenPolls(bandSpaceId)
+      // Votes come in bursts, so a slow read may land after the one that followed it.
+      if (openBandSpaceId.value === bandSpaceId && read === lastOpenPollsRead) {
+        openPolls.value = polls
+      }
+    } catch (e) {
+      console.error('Failed to load the open polls:', e)
+    }
+  }
+
+  const openPollsRefresh = createCoalescedCall({
+    delayMs: MESSAGE_CHANGE_COALESCE_MS,
+    call: () => {
+      if (openBandSpaceId.value) loadOpenPolls(openBandSpaceId.value)
+    }
+  })
 
   /**
    * Pin, then unpin. Both re-read the bar rather than splicing the answer into it: the server orders
@@ -478,6 +505,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
 
   function showPoll(messageId, poll) {
     messages.value = withPollChanged(messages.value, messageId, () => poll)
+    openPolls.value = withOpenPollChanged(openPolls.value, messageId, poll)
   }
 
   /** Chooses an answer of a poll or takes it back (#1644). A refusal is rethrown for the card to word. */
@@ -485,7 +513,12 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     findPoll: (messageId) => messages.value.find((message) => message.id === messageId)?.poll,
     showPoll,
     viewerId: () => useUserSecurityStore().userProfile?.id,
-    send: (...answer) => bandSpaceChatApi.putPollVotes(...answer),
+    send: (...answer) =>
+      bandSpaceChatApi.putPollVotes(...answer).catch((e) => {
+        // The vote is put back only while its poll is on screen, and the bar lists it wherever the pane is.
+        openPollsRefresh.request()
+        throw e
+      }),
     changes: cardChanges
   })
 
@@ -507,12 +540,13 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     try {
       poll = (await bandSpaceChatApi.postPollClose(bandSpaceId, messageId)).poll
     } catch (e) {
-      handleMessageChanged({ bandSpaceId, messageId })
+      handleMessageChanged({ bandSpaceId, messageId, change: 'poll' })
       throw e
     }
     applyCardChange(`poll-close:${messageId}`, (list) =>
       withPollChanged(list, messageId, () => poll)
     )
+    openPolls.value = withOpenPollChanged(openPolls.value, messageId, poll)
     if (bandSpaceId === openBandSpaceId.value) {
       await loadMessages(bandSpaceId, { silent: true })
     }
@@ -551,6 +585,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       return tombstone
     })
     refreshQuotesOf(tombstones)
+    openPolls.value = withOpenPollChanged(openPolls.value, messageId, null)
   }
 
   /**
@@ -628,6 +663,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // bar is its own list, which the refetch below does not touch (#1056).
     if (bandSpaceId === null) {
       loadPinnedMessages(openId)
+      openPollsRefresh.request()
     }
 
     // Reading a window far up the history: splicing today's page into it would break the pane, and the
@@ -635,12 +671,18 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // badge counts it.
     if (!isAtTail.value) {
       windowHasNewer.value = true
+      // It may be a poll: the signal does not say, and the message is not loaded.
+      openPollsRefresh.request()
       await useNotificationStore().loadNotifications()
 
       return
     }
 
     await loadMessages(openId, { silent: true })
+    // Off the tail again when the member jumped away during that load.
+    if (!isAtTail.value || holdsUnlistedPoll(messages.value, openPolls.value)) {
+      openPollsRefresh.request()
+    }
     // A real arrival only: a reconnect resyncs the same newest message, whose author may be writing again.
     if (bandSpaceId !== null) forgetTypistOf(messages.value.at(-1))
 
@@ -706,6 +748,10 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // The bar is its own list: a pin moves it, and an edit or a delete changes a line of it.
     if (change === 'pin' || pinnedMessages.value.some((pinned) => pinned.id === messageId)) {
       pinnedBarIsStale = true
+    }
+    const isListedPoll = openPolls.value.some((openPoll) => openPoll.message_id === messageId)
+    if (change === 'poll' || (change === 'delete' && isListedPoll)) {
+      openPollsRefresh.request()
     }
     if (isShownOnScreen(messages.value, messageId)) {
       changedMessageIds.add(messageId)
@@ -886,6 +932,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // A refetch gathered for the pane being left would otherwise land in whatever is opened next.
     readReceiptRefresh.cancel()
     messageChangeRefresh.cancel()
+    openPollsRefresh.cancel()
     changedMessageIds.clear()
     pinnedBarIsStale = false
     cardChanges.clear()
@@ -904,6 +951,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     reactionError.value = null
     reactionToggle.reset()
     pinnedMessages.value = []
+    openPolls.value = []
     pendingPinMessageId.value = null
     pendingTaskMessageId.value = null
     isAtTail.value = true
@@ -926,6 +974,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     isSending: readonly(isSending),
     reactionError: readonly(reactionError),
     pinnedMessages: readonly(pinnedMessages),
+    openPolls: readonly(openPolls),
     pendingPinMessageId: readonly(pendingPinMessageId),
     pendingTaskMessageId: readonly(pendingTaskMessageId),
     isAtTail: readonly(isAtTail),
@@ -944,6 +993,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     dismissJumpError,
     returnToLatest,
     loadPinnedMessages,
+    loadOpenPolls,
     pinMessage,
     unpinMessage,
     sendMessage,

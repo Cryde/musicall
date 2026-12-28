@@ -65,6 +65,14 @@
     "go_to": "Aller au message de {author}",
     "unpin": "Détacher le message de {author}"
   },
+  "open_polls_bar": {
+    "waiting": "{count} sondage attend ta réponse | {count} sondages attendent ta réponse",
+    "open": "{count} sondage en cours | {count} sondages en cours",
+    "hide": "{headline}, masquer",
+    "show": "{headline}, afficher",
+    "answer": "Répondre",
+    "answered": "Répondu"
+  },
   "reply": {
     "action": "Répondre",
     "banner": "Réponse à {name}",
