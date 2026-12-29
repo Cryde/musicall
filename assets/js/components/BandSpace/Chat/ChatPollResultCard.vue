@@ -61,8 +61,7 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
 const props = defineProps({
   /** A ChatMessage carrying `poll_result`. */
   message: { type: Object, required: true },
-  isTaskPending: { type: Boolean, default: false },
-  canProposeDates: { type: Boolean, default: false }
+  isTaskPending: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['open-reply', 'create-task', 'propose-dates'])
@@ -72,6 +71,6 @@ const userSecurityStore = useUserSecurityStore()
 
 const result = computed(() => props.message.poll_result)
 const hasAnswers = computed(() => result.value.answered.length > 0)
-const offersDates = computed(() => props.canProposeDates && !isDatePoll(result.value))
+const offersDates = computed(() => !isDatePoll(result.value))
 const viewerId = computed(() => userSecurityStore.userProfile?.id)
 </script>

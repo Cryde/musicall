@@ -72,7 +72,6 @@
       ref="messageList"
       :band-space-id="bandSpaceId"
       :members="settingsStore.members"
-      :can-create-poll="canCreatePoll"
       @reply="composer?.focus()"
       @propose-dates="proposeDates"
     />
@@ -91,7 +90,6 @@
           chatStore.sendMessage(bandSpaceId, content, attachments, media)
       "
       :is-sending="chatStore.isSending"
-      :can-create-poll="canCreatePoll"
       @create-poll="isPollDialogOpen = true"
       @sent="messageList?.scrollToBottom()"
       @typing="chatStore.notifyTyping()"
@@ -105,7 +103,6 @@
     </ChatComposer>
 
     <ChatPollCreateDialog
-      v-if="canCreatePoll"
       v-model:visible="isPollDialogOpen"
       :band-space-id="bandSpaceId"
       @sent="messageList?.scrollToBottom()"
@@ -140,10 +137,8 @@ import { useI18n } from 'vue-i18n'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
-import { POLLS_TESTER_ONLY } from '../../../constants/bandSpace.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
-import { useUserSecurityStore } from '../../../store/user/security.js'
 import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.js'
 import { onlyWinner } from '../../../utils/chatPoll.js'
 import { memberNames } from '../../../utils/chatTyping.js'
@@ -184,8 +179,6 @@ const settingsStore = useBandSpaceSettingsStore()
 const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
 
-const userSecurityStore = useUserSecurityStore()
-const canCreatePoll = computed(() => !POLLS_TESTER_ONLY || userSecurityStore.isTester)
 const isPollDialogOpen = ref(false)
 
 const followedPoll = ref(null)

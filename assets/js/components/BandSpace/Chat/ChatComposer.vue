@@ -115,33 +115,22 @@
 
     <div v-else class="flex gap-2 items-end">
       <ChatComposerMenu
-        v-if="canCreatePoll"
+        v-if="canAttach"
         :disabled="isSending"
         @attach="isPickerVisible = true"
         @photo="imageInput?.click()"
         @poll="emit('create-poll')"
       />
-      <template v-else>
-        <Button
-          v-if="canAttach"
-          icon="pi pi-paperclip"
-          severity="secondary"
-          outlined
-          :aria-label="t('band_space_chat.composer.attach')"
-          :disabled="isSending"
-          @click="isPickerVisible = true"
-        />
-        <!-- A button as well as paste and drop: on a phone, the picker is the only way to a photo. -->
-        <Button
-          v-if="media"
-          icon="pi pi-image"
-          severity="secondary"
-          outlined
-          :aria-label="t('band_space_chat.composer.add_image')"
-          :disabled="isSending"
-          @click="imageInput?.click()"
-        />
-      </template>
+      <!-- A button as well as paste and drop: on a phone, the picker is the only way to a photo. -->
+      <Button
+        v-else-if="media"
+        icon="pi pi-image"
+        severity="secondary"
+        outlined
+        :aria-label="t('band_space_chat.composer.add_image')"
+        :disabled="isSending"
+        @click="imageInput?.click()"
+      />
       <input
         v-if="media"
         ref="imageInput"
@@ -230,8 +219,8 @@ const props = defineProps({
   sendMessage: { type: Function, required: true },
   isSending: { type: Boolean, default: false },
   /**
-   * Which space the picker searches, and by its presence whether there is a picker at all (#971).
-   * A direct conversation has none.
+   * Which space the picker searches, and by its presence whether « + » offers it, with a poll (#1644) and
+   * the photo (#971). A direct conversation has none, and keeps a button of its own for the photo.
    */
   bandSpaceId: { type: String, default: null },
   /**
@@ -243,12 +232,7 @@ const props = defineProps({
    * Off in a direct conversation (#1244): two people and nobody to mention, and the server leaves an
    * `@` there as plain text.
    */
-  mentions: { type: Boolean, default: true },
-  /**
-   * Whether « + » offers a poll (#1644). It then holds the picker and the photo too; without a poll the
-   * two keep their own button, one tap away.
-   */
-  canCreatePoll: { type: Boolean, default: false }
+  mentions: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['sent', 'typing', 'create-poll'])
