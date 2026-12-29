@@ -1,0 +1,50 @@
+<template>
+  <header
+    class="flex h-16 shrink-0 items-center gap-3 border-b border-surface-200 px-4 dark:border-surface-700"
+  >
+    <span class="-mr-1 -ml-2 md:hidden">
+      <Button icon="pi pi-arrow-left" text rounded :aria-label="backLabel" @click="emit('back')" />
+    </span>
+    <span class="relative inline-flex shrink-0">
+      <ConversationAvatar :name="name" :participant="participant" :is-band="isBand" class="size-9!" />
+      <OnlineDot v-if="isOnline" />
+    </span>
+    <div class="min-w-0 flex-1">
+      <component
+        :is="heading"
+        class="m-0 truncate text-base/[1.375rem] font-semibold text-surface-900 dark:text-surface-0"
+      >
+        <slot name="name">{{ name }}</slot>
+      </component>
+      <p
+        v-if="$slots.status"
+        class="m-0 min-h-4 truncate text-xs text-surface-600 dark:text-surface-300"
+      >
+        <slot name="status" />
+      </p>
+    </div>
+    <slot name="end" />
+  </header>
+</template>
+
+<script setup>
+import Button from 'primevue/button'
+import OnlineDot from '../User/OnlineDot.vue'
+import ConversationAvatar from './ConversationAvatar.vue'
+
+/**
+ * The top of a conversation, a band's or a direct one, in « Messages » and in the Band Space: who it is
+ * with, and who is there. On a phone the conversation is the whole screen, so the way back is here.
+ */
+defineProps({
+  name: { type: String, required: true },
+  participant: { type: Object, default: null },
+  isBand: { type: Boolean, default: false },
+  isOnline: { type: Boolean, default: false },
+  /** `h1` where the conversation is the page, `h2` under the title of « Messages ». */
+  heading: { type: String, default: 'h2', validator: (tag) => ['h1', 'h2'].includes(tag) },
+  backLabel: { type: String, required: true }
+})
+
+const emit = defineEmits(['back'])
+</script>

@@ -16,6 +16,7 @@ import {
   slotOption
 } from '../../utils/chatPoll.testHelper.js'
 import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
+import { useMessageStore } from '../message/message.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
 import { useBandSpaceChatStore } from './bandSpaceChat.js'
@@ -659,5 +660,67 @@ describe('reading the band chat', () => {
     store.clear()
     await store.loadMessages(SPACE_ID)
     assert.equal(store.replyTarget, null)
+  })
+})
+
+describe('a message of the band chat edited by its author', () => {
+  let store
+  let refreshInboxAtOnce
+
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    clearUnsentDrafts()
+    refreshInboxAtOnce = mock.method(useMessageStore(), 'refreshInboxAtOnce', () => {})
+    store = useBandSpaceChatStore()
+    const quote = { id: 'm1', author_name: LEA.display_name, content: 'Samedi', is_deleted: false }
+    const member = [
+      messageOf('m2', { reply_to: quote }),
+      messageOf('m1', { content: 'Samedi', reply_to: null })
+    ]
+    mock.method(bandSpaceChatApi, 'getMessages', async () => ({ member, totalItems: 2 }))
+    await store.loadMessages(SPACE_ID)
+  })
+
+  afterEach(() => {
+    store.clear()
+    mock.restoreAll()
+  })
+
+  it('is quoted with its new text, and previewed with it in the inbox', async () => {
+    mock.method(bandSpaceChatApi, 'updateMessage', async () =>
+      messageOf('m1', { content: 'Dimanche' })
+    )
+    await store.editMessage(SPACE_ID, 'm1', 'Dimanche')
+
+    assert.match(JSON.stringify(store.messages[1].reply_to), /Dimanche/)
+    assert.equal(refreshInboxAtOnce.mock.callCount(), 1)
+  })
+
+  it('stays out of the band opened before the answer', async () => {
+    let answer
+    const answered = new Promise((resolve) => {
+      answer = resolve
+    })
+    mock.method(bandSpaceChatApi, 'updateMessage', () => answered)
+    const edited = store.editMessage(SPACE_ID, 'm1', 'Dimanche')
+    mock.method(bandSpaceChatApi, 'getMessages', async () => ({
+      member: [messageOf('other')],
+      totalItems: 1
+    }))
+    store.clear()
+    await store.loadMessages('space-2')
+    answer(messageOf('m1', { content: 'Dimanche' }))
+    await edited
+
+    assert.deepEqual(
+      store.messages.map(({ id }) => id),
+      ['other']
+    )
+  })
+
+  it('is gone from the inbox too when it is deleted', async () => {
+    mock.method(bandSpaceChatApi, 'deleteMessage', async () => {})
+    await store.deleteMessage(SPACE_ID, 'm1')
+    assert.equal(refreshInboxAtOnce.mock.callCount(), 1)
   })
 })

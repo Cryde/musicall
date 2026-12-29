@@ -136,10 +136,12 @@ export function useConversationScroll({
     stayAtBottom()
   }
 
-  const { highlightedMessageId, focusMessage } = useMessageFocus(focusRequest, elementIdOf, {
-    onStart: hold,
-    onLanded: release
-  })
+  const { highlightedMessageId, focusMessage } = useMessageFocus(
+    container,
+    focusRequest,
+    elementIdOf,
+    { onStart: hold, onLanded: release }
+  )
 
   return {
     newBelowCount,

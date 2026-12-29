@@ -18,8 +18,8 @@ export function isChannel(threadMeta) {
  * with no participant, « Utilisateur inconnu » against « Conversation ». A channel has no participant
  * by design, so that disagreement would have become a label members actually read.
  *
- * A channel is named after its band and not after the channel: « Général » in a list of people says
- * nothing about which band it is. The channel name is shown beside it, which is what #1013 needs.
+ * A channel is named after its band: « Général » in a list of people says nothing about which band it
+ * is. Its own name comes back beside it when a band can have several (#1013).
  */
 export function conversationTitle(threadMeta, participant = null) {
   if (isChannel(threadMeta)) {

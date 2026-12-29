@@ -21,9 +21,10 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
-import { displayName } from '../../../helper/user/displayName.js'
 import { useMessageStore } from '../../../store/message/message.js'
 import { useNotificationStore } from '../../../store/notification/notification.js'
+import { useUserSecurityStore } from '../../../store/user/security.js'
+import { conversationPreview } from '../../../utils/conversationPreview.js'
 import { conversationTimeLabel } from '../../../utils/conversationTime.js'
 
 /**
@@ -41,18 +42,18 @@ const props = defineProps({
 const { t } = useI18n()
 const messageStore = useMessageStore()
 const notificationStore = useNotificationStore()
+const userSecurityStore = useUserSecurityStore()
 
 onMounted(() => messageStore.loadThreads({ silent: messageStore.hasLoadedThreads }))
 
-const lastMessage = computed(
-  () =>
-    messageStore.orderedThreads.find((meta) => meta.thread.band_space_id === props.bandSpaceId)
-      ?.thread.last_message ?? null
+const threadMeta = computed(() =>
+  messageStore.orderedThreads.find((meta) => meta.thread.band_space_id === props.bandSpaceId)
 )
+const lastMessage = computed(() => threadMeta.value?.thread.last_message ?? null)
 
 const preview = computed(() =>
   lastMessage.value
-    ? `${t('message.thread_list.last_message_author', { author: displayName(lastMessage.value.author) })} ${lastMessage.value.content_preview}`
+    ? conversationPreview(threadMeta.value, userSecurityStore.user?.username)
     : t('band_space.home.chat.open')
 )
 

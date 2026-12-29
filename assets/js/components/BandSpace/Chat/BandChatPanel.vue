@@ -1,21 +1,36 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <div
-      v-if="onlineMembers.length > 0"
-      class="flex items-center gap-2 px-4 py-2 text-xs text-surface-600 dark:text-surface-300 border-b border-surface-200 dark:border-surface-700"
+    <ConversationHeader
+      :name="bandName"
+      is-band
+      :heading="isBandPage ? 'h1' : 'h2'"
+      :back-label="backLabel"
+      @back="emit('back')"
     >
-      <span class="sr-only">{{ t('band_space_chat.view.online_names', { names: onlineMembers.map((member) => member.display_name).join(', ') }) }}</span>
-      <span aria-hidden="true">{{ t('band_space_chat.view.online') }}</span>
-      <ul class="m-0 p-0 list-none flex items-center gap-1.5" aria-hidden="true">
-        <li v-for="member in onlineMembers" :key="member.user_id" v-tooltip.bottom="member.display_name">
-          <ChatPresenceAvatar
-            :username="member.display_name"
-            :picture-url="member.profile_picture_url"
-            online
-          />
-        </li>
-      </ul>
-    </div>
+      <template v-if="!isBandPage" #name>
+        <RouterLink :to="{ name: BAND_SPACE_ROUTES.CHAT, params: { id: bandSpaceId } }" class="transition-colors hover:text-primary">{{ bandName }}</RouterLink>
+      </template>
+      <!-- The line is there while the roster loads, so the name does not move when it lands. -->
+      <template #status>
+        <template v-if="settingsStore.members.length > 0">
+          {{ t('band_space_chat.view.members', settingsStore.members.length) }}
+          <template v-if="onlineMembers.length > 0">
+            <span aria-hidden="true"> · </span>
+            <span class="text-emerald-700 dark:text-emerald-400">{{ t('band_space_chat.view.online_count', { count: onlineMembers.length }) }}</span>
+          </template>
+        </template>
+      </template>
+      <template v-if="onlineMembers.length > 0" #end>
+        <!-- Not on the narrowest phones: the name and the count need the room more. -->
+        <ChatAvatarStack
+          class="max-[22.5rem]:sr-only"
+          role="img"
+          :aria-label="t('band_space_chat.view.online_names', { names: onlineMembers.map((member) => member.display_name).join(', ') })"
+          :people="onlineMembers.slice(0, MAX_ONLINE_PICTURES)"
+          :hidden-count="Math.max(0, onlineMembers.length - MAX_ONLINE_PICTURES)"
+        />
+      </template>
+    </ConversationHeader>
 
     <template v-if="!chatStore.loadError">
       <ChatPinnedBar :band-space-id="bandSpaceId" :read-only="!!deletionDate" />
@@ -132,11 +147,13 @@ import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import bandSpaceApi from '../../../api/bandSpace/band-space.js'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
+import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
 import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.js'
@@ -145,14 +162,15 @@ import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import { bandChatKey } from '../../../utils/unsentDrafts.js'
 import LoadError from '../../Global/LoadError.vue'
+import ConversationHeader from '../../Message/ConversationHeader.vue'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
+import ChatAvatarStack from './ChatAvatarStack.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatDeletionNotice from './ChatDeletionNotice.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatOpenPollsBar from './ChatOpenPollsBar.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
-import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
 import ChatReplyBanner from './ChatReplyBanner.vue'
 import ChatStatusLine from './ChatStatusLine.vue'
 
@@ -169,8 +187,16 @@ const props = defineProps({
    */
   focusMessageId: { type: String, default: null },
   /** The space, from a page that holds it live. Read here otherwise: « Messages » knows only its name. */
-  space: { type: Object, default: null }
+  space: { type: Object, default: null },
+  bandName: { type: String, required: true },
+  /** The band's own page: its name is the title there, and a link to that page elsewhere. */
+  isBandPage: { type: Boolean, default: false },
+  backLabel: { type: String, required: true }
 })
+
+const emit = defineEmits(['back'])
+
+const MAX_ONLINE_PICTURES = 3
 
 const { t } = useI18n()
 // Read once: whoever mounts this keys it on the space, so another band means a new panel.

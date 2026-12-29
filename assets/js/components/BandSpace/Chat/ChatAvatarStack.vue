@@ -5,7 +5,11 @@
       :key="index"
       class="rounded-full border-2 border-surface-0 dark:border-surface-900"
     >
-      <Avatar :username="person.display_name" :picture-url="person.profile_picture_url" size="sm" />
+      <BandMemberAvatar
+        :member-id="person.user_id ?? person.id"
+        :display-name="person.display_name"
+        :picture-url="person.profile_picture_url"
+      />
     </span>
     <span
       v-if="hiddenCount > 0"
@@ -17,10 +21,11 @@
 </template>
 
 <script setup>
-import Avatar from '../../User/Avatar.vue'
+import BandMemberAvatar from '../BandMemberAvatar.vue'
 
-/** The first few members on a card of the chat, overlapping, then « +2 » for the others. */
+/** The first few members on a card of the chat or in its header, overlapping, then « +2 » for the others. */
 defineProps({
+  /** A task's assignees and the roster give a `user_id`, a poll's voters an `id`. */
   people: { type: Array, required: true },
   hiddenCount: { type: Number, default: 0 }
 })

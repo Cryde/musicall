@@ -25,6 +25,19 @@ export function followsAfterScroll({ wasFollowing, previousScrollTop, view }) {
 }
 
 /**
+ * The scroll that puts a message in the middle of the list, or its top at the top when it is taller.
+ * The list only: `scrollIntoView` scrolls the page around it as well.
+ *
+ * @param {number} scrollTop the list's now
+ * @param {{top: number, height: number}} view the list's box on screen
+ * @param {{top: number, height: number}} message the message's
+ */
+export function scrollTopCentring(scrollTop, view, message) {
+  const spaceAbove = Math.max(0, (view.height - message.height) / 2)
+  return scrollTop + message.top - view.top - spaceAbove
+}
+
+/**
  * How many messages somebody else wrote after the last one the reader saw. None when that one is not
  * held: nothing has been seen yet, or the pane shows another part of the history.
  *

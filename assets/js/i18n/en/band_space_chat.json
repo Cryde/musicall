@@ -300,8 +300,10 @@
     "edit_failed": "The message could not be edited."
   },
   "view": {
+    "back": "Back",
+    "members": "{count} member | {count} members",
+    "online_count": "{count} online",
     "online_names": "Online: {names}",
-    "online": "Online",
     "deletion_notice": "This space will be permanently deleted on {date}. You can still read the chat, but no longer write in it. {link}",
     "empty_title": "No messages",
     "empty_text": "Write the band's first message, it will stay here for everyone.",

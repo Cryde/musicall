@@ -1,10 +1,10 @@
 {
   "index": {
     "title": "Messages",
+    "page_title": "Messages {separator} MusicAll",
     "new_message": "Nouveau message"
   },
   "avatar": {
-    "channel": "Discussion du groupe {name}",
     "photo": "Photo de {name}",
     "initial": "Avatar de {name}"
   },
@@ -15,6 +15,7 @@
   "thread_list": {
     "unread_aria_label": "{count} message non lu | {count} messages non lus",
     "last_message_author": "{author} :",
+    "you": "Toi",
     "no_message": "Aucun message",
     "empty": "Tu n'as pas encore de message.",
     "search_placeholder": "Rechercher une conversation",
@@ -22,6 +23,8 @@
     "load_error": "Impossible de charger tes conversations."
   },
   "thread": {
+    "page_title": "{name} - Messages {separator} MusicAll",
+    "label": "Messages de la conversation",
     "load_error": "Impossible de charger la conversation.",
     "unavailable": "Cette conversation n'est plus disponible.",
     "new_below": "{count} nouveau message | {count} nouveaux messages",

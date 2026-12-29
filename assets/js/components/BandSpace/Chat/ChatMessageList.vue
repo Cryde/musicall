@@ -37,11 +37,10 @@
         </time>
       </p>
 
-      <div
-        class="flex gap-3"
-        :class="{ 'flex-row-reverse': isMine(block.messages[0]) }"
-      >
+      <!-- Your own side says it is you: no picture, and your name for a screen reader only. -->
+      <div class="flex gap-3" :class="{ 'justify-end': isMine(block.messages[0]) }">
       <ChatPresenceAvatar
+        v-if="!isMine(block.messages[0])"
         :username="block.messages[0].author_username"
         :display-name="block.messages[0].author_display_name"
         :picture-url="block.messages[0].author_profile_picture_url"
@@ -49,26 +48,21 @@
         class="mt-1"
       />
 
-      <!-- A poll or its result takes the whole column on a phone: the answers need the room (#1644). -->
       <div
         class="min-w-0"
         :class="[
-          block.messages.some(isPollMessage) ? 'sm:max-w-[75%]' : 'max-w-[75%]',
+          isEdited(block) ? 'w-full' : widthOf(block.messages),
           { 'text-right': isMine(block.messages[0]) }
         ]"
       >
-        <div
-          class="flex items-baseline gap-2 mb-1 text-xs text-surface-500 dark:text-surface-400"
-          :class="{ 'flex-row-reverse': isMine(block.messages[0]) }"
-        >
-          <span class="font-semibold text-surface-700 dark:text-surface-200 truncate">
-            <UserName
-              :username="block.messages[0].author_username"
-              :display-name="block.messages[0].author_display_name"
-              variant="tooltip"
-            />
-            <span v-if="isOnline(block.messages[0])" class="sr-only">{{ t('band_space_chat.message_list.online') }}</span>
-          </span>
+        <span v-if="isMine(block.messages[0])" class="sr-only">{{ block.messages[0].author_display_name }}</span>
+        <div v-else class="mb-1 truncate text-xs font-semibold text-surface-700 dark:text-surface-200">
+          <UserName
+            :username="block.messages[0].author_username"
+            :display-name="block.messages[0].author_display_name"
+            variant="tooltip"
+          />
+          <span v-if="isOnline(block.messages[0])" class="sr-only">{{ t('band_space_chat.message_list.online') }}</span>
         </div>
 
         <div class="space-y-1">
@@ -77,7 +71,10 @@
             :id="`chat-message-${message.id}`"
             :key="message['@id']"
             class="group/message rounded-2xl transition-shadow duration-300"
-            :class="{ 'ring-2 ring-primary-500': highlightedMessageId === message.id }"
+            :class="[
+              isEdited(block) && message.id !== editingId ? ['ml-auto', widthOf([message])] : '',
+              { 'ring-2 ring-primary-500': highlightedMessageId === message.id }
+            ]"
           >
             <ChatMessageBubble
               :message="message"
@@ -152,8 +149,8 @@
          noise, and the question a band asks is always about the newest one (#977). -->
     <p
       v-if="readReceipt && chatStore.isAtTail"
-      class="text-xs text-surface-500 dark:text-surface-400"
-      :class="{ 'text-right': lastMessageIsMine }"
+      class="-mt-2 text-xs text-surface-500 dark:text-surface-400"
+      :class="lastMessageIsMine ? 'text-right' : 'ml-10'"
     >
       {{ readReceipt }}
     </p>
@@ -225,6 +222,7 @@ import { useChatPin } from '../../../composables/useChatPin.js'
 import { useConversationScroll } from '../../../composables/useConversationScroll.js'
 import { useMessageActionsSheet } from '../../../composables/useMessageActionsSheet.js'
 import { EVERYONE_MEMBER } from '../../../constants/chatMention.js'
+import { MESSAGE_WIDTH, POLL_WIDTH } from '../../../constants/conversationLayout.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
@@ -290,6 +288,15 @@ function isMine(message) {
   return message.author_username === userSecurityStore.user?.username
 }
 
+function widthOf(messages) {
+  return messages.some(isPollMessage) ? POLL_WIDTH : MESSAGE_WIDTH
+}
+
+/** Its box then takes the whole list, and the reader's messages around it keep their own width. */
+function isEdited(block) {
+  return block.messages.some((message) => message.id === editingId.value)
+}
+
 // The presence answer lists the others only, so my own avatar is never marked.
 function isOnline(message) {
   return chatStore.onlineUserIds.includes(message.author_id)
@@ -297,7 +304,9 @@ function isOnline(message) {
 
 // Held oldest first, so the last message of the list is the newest one of the conversation.
 const lastMessage = computed(() => chatStore.messages.at(-1) ?? null)
-const readReceipt = computed(() => readReceiptLabel(lastMessage.value?.read_by_display_names))
+const readReceipt = computed(() =>
+  readReceiptLabel(lastMessage.value, userSecurityStore.user?.username)
+)
 const lastMessageIsMine = computed(() => lastMessage.value !== null && isMine(lastMessage.value))
 
 const {

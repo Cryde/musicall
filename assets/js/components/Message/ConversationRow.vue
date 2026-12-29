@@ -4,33 +4,11 @@
     class="flex gap-3 px-4 py-3 transition-colors duration-150"
     :class="isCurrent ? 'bg-surface-100 dark:bg-surface-800' : 'hover:bg-surface-50 dark:hover:bg-surface-800/50'"
   >
-    <!-- The name says who it is, so the picture is not read out a second time. -->
-    <Avatar
-      v-if="isChannel(threadMeta)"
-      icon="pi pi-users"
-      :style="getAvatarStyle(title)"
-      shape="circle"
+    <ConversationAvatar
+      :name="title"
+      :participant="participant"
+      :is-band="isChannel(threadMeta)"
       size="large"
-      class="shrink-0"
-      aria-hidden="true"
-    />
-    <Avatar
-      v-else-if="participant?.profile_picture?.small && !participant?.deletion_datetime"
-      :image="participant.profile_picture.small"
-      :pt="{ image: { alt: '' } }"
-      shape="circle"
-      size="large"
-      class="shrink-0"
-      aria-hidden="true"
-    />
-    <Avatar
-      v-else
-      :label="title.charAt(0).toUpperCase()"
-      :style="getAvatarStyle(participant?.username ?? title)"
-      shape="circle"
-      size="large"
-      class="shrink-0"
-      aria-hidden="true"
     />
 
     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -40,9 +18,6 @@
           :class="isUnread ? 'font-bold text-surface-900 dark:text-surface-0' : 'font-semibold text-surface-900 dark:text-surface-0'"
         >
           {{ title }}
-        </span>
-        <span v-if="isChannel(threadMeta)" class="shrink-0 text-xs text-surface-600 dark:text-surface-400">
-          #{{ threadMeta.thread.channel_name }}
         </span>
         <span
           v-if="time"
@@ -72,18 +47,18 @@
 </template>
 
 <script setup>
-import Avatar from 'primevue/avatar'
 import Badge from 'primevue/badge'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { displayName } from '../../helper/user/displayName.js'
 import { useMessageStore } from '../../store/message/message.js'
 import { useNotificationStore } from '../../store/notification/notification.js'
-import { getAvatarStyle } from '../../utils/avatar.js'
+import { useUserSecurityStore } from '../../store/user/security.js'
 import { conversationTitle, isChannel } from '../../utils/conversationIdentity.js'
+import { conversationPreview } from '../../utils/conversationPreview.js'
 import { conversationTimeLabel } from '../../utils/conversationTime.js'
 import ContactOrigin from './ContactOrigin.vue'
+import ConversationAvatar from './ConversationAvatar.vue'
 
 /**
  * One conversation, as the inbox and the envelope list it: who, when, and the last message, bold while
@@ -101,6 +76,7 @@ const props = defineProps({
 const { t } = useI18n()
 const messageStore = useMessageStore()
 const notificationStore = useNotificationStore()
+const userSecurityStore = useUserSecurityStore()
 
 const participant = computed(() => messageStore.getOtherParticipant(props.threadMeta))
 const title = computed(() => conversationTitle(props.threadMeta, participant.value))
@@ -114,10 +90,7 @@ const unreadCount = computed(() =>
 const isUnread = computed(() => unreadCount.value > 0)
 const time = computed(() => conversationTimeLabel(lastMessage.value?.creation_datetime, props.now))
 
-// Who wrote it, for a band only: a direct conversation has one other author, already the row's name.
-const preview = computed(() => {
-  const text = lastMessage.value?.content_preview || t('message.thread_list.no_message')
-  if (!isChannel(props.threadMeta) || !lastMessage.value?.author) return text
-  return `${t('message.thread_list.last_message_author', { author: displayName(lastMessage.value.author) })} ${text}`
-})
+const preview = computed(() =>
+  conversationPreview(props.threadMeta, userSecurityStore.user?.username)
+)
 </script>

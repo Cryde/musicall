@@ -1,6 +1,6 @@
 import '../browserGlobals.testHelper.js'
 import assert from 'node:assert/strict'
-import { beforeEach, describe, it, mock } from 'node:test'
+import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import messageApi from '../../api/message/message.js'
 import { settled } from '../../composables/mountComposable.testHelper.js'
@@ -74,6 +74,57 @@ describe('the conversations that could not be loaded', () => {
     answer = succeed
     await store.loadThreads({ silent: true })
     assert.equal(store.haveThreadsFailed, false)
+  })
+})
+
+describe('the last message an inbox row previews', () => {
+  const rowOf = (id, content) => ({
+    id: `meta-${id}`,
+    // As the inbox answers: no `id` on the message.
+    thread: { id, last_message: { '@id': `/api/messages/last-${id}`, content_preview: content } }
+  })
+  const previewOf = (id) =>
+    store.threads.find(({ thread }) => thread.id === id).thread.last_message.content_preview
+  let store
+  let getThreads
+
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    mock.restoreAll()
+    let calls = 0
+    getThreads = mock.method(messageApi, 'getThreads', async () => ({
+      member: [rowOf('a', calls++ === 0 ? 'Avant' : 'Après'), rowOf('b', 'Salut')]
+    }))
+    store = useMessageStore()
+    await store.loadThreads()
+  })
+
+  it('follows the reader’s own edit and delete at once', async () => {
+    mock.method(messageApi, 'updateMessage', async () => ({ id: 'last-a', content: 'Après' }))
+    await store.editMessage('last-a', 'Après')
+    await settled()
+    assert.equal(previewOf('a'), 'Après')
+
+    mock.method(messageApi, 'deleteMessage', async () => {})
+    await store.deleteMessage('last-b')
+    assert.equal(getThreads.mock.callCount(), 3)
+  })
+
+  describe('after live signals', () => {
+    beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }))
+    afterEach(() => mock.timers.reset())
+
+    it('is read again once for a burst of edits and deletes', () => {
+      for (const change of ['edit', 'delete', 'edit']) store.refreshInboxAfter(change)
+      mock.timers.runAll()
+      assert.equal(getThreads.mock.callCount(), 2)
+    })
+
+    it('is left alone by a reaction, a pin or a vote', () => {
+      for (const change of ['reaction', 'pin', 'poll']) store.refreshInboxAfter(change)
+      mock.timers.runAll()
+      assert.equal(getThreads.mock.callCount(), 1)
+    })
   })
 })
 
@@ -169,13 +220,38 @@ describe('an open conversation', () => {
     assert.equal(markRead.mock.callCount(), 0)
   })
 
-  it('is marked read when the other person reads it while it is loading', async () => {
-    const opened = open('a')
+  it('is marked read when the other person reads it while it is still loading', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    mock.method(messageApi, 'getMessages', () => new Promise(() => {}), { times: 1 })
+    open('a')
     store.handleThreadRead('a')
-    await opened
+    mock.timers.runAll()
     await settled()
     assert.deepEqual(heldIds(), ['a1'])
+    assert.equal(store.isLoadingMessages, false)
     assert.equal(markRead.mock.callCount(), 1)
+    mock.timers.reset()
+  })
+
+  it('reads « Vu » again once for several reads, and not once left', async () => {
+    await open('a')
+    const read = mock.method(messageApi, 'getMessages', async () => ({
+      member: [messageOf('a1', { is_seen: true })],
+      totalItems: 1
+    }))
+    mock.timers.enable({ apis: ['setTimeout'] })
+
+    for (let i = 0; i < 3; i++) store.handleThreadRead('a')
+    mock.timers.runAll()
+    await settled()
+    assert.equal(read.mock.callCount(), 1)
+    assert.equal(store.messages[0].is_seen, true)
+
+    store.handleThreadRead('a')
+    store.clearCurrentThread()
+    mock.timers.runAll()
+    assert.equal(read.mock.callCount(), 1)
+    mock.timers.reset()
   })
 
   it('stays unread in a background tab, until it comes to the front', async () => {

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="flex flex-1 flex-col">
     <div class="mb-4 flex items-center justify-between md:mb-6">
       <h1 class="text-2xl font-semibold text-surface-900 dark:text-surface-0">
         {{ t('message.index.title') }}
@@ -17,17 +17,17 @@
       {{ t('message.thread.unavailable') }}
     </Message>
 
-    <!-- Two columns from `md` up. On a phone the list fills the page edge to edge, and an open
-         conversation the screen under the header, its composer at the bottom. -->
-    <div
-      class="-mx-6 bg-surface-0 md:mx-0 md:overflow-hidden md:rounded-lg md:border md:border-surface-200 dark:bg-surface-900 md:dark:border-surface-700"
-    >
-      <div class="md:flex md:h-[70vh]">
+    <!-- Two columns from `md` up. On a phone the inbox fills the page edge to edge, and an open
+         conversation the whole screen. -->
+    <div class="max-md:-mx-6" :class="CARD_AREA">
+      <div class="md:flex" :class="CARD">
         <div
           class="w-full md:w-1/3 md:border-r md:border-surface-200 md:dark:border-surface-700"
           :class="{ 'max-md:hidden': messageStore.currentThreadId }"
         >
-          <ProgressSpinner v-if="messageStore.isLoading" class="flex justify-center p-4" />
+          <div v-if="messageStore.isLoading" class="flex h-full items-center justify-center p-8">
+            <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
+          </div>
           <ThreadList v-else @retry="openInbox" />
         </div>
 
@@ -35,11 +35,7 @@
              chat composer's editor has one wider than a phone. -->
         <div
           class="min-w-0 flex-1"
-          :class="
-            messageStore.currentThreadId
-              ? 'max-md:fixed max-md:inset-x-0 max-md:top-16 max-md:bottom-0 max-md:z-20 max-md:bg-surface-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:dark:bg-surface-900'
-              : 'max-md:hidden'
-          "
+          :class="messageStore.currentThreadId ? PHONE_SCREEN : 'max-md:hidden'"
         >
           <Thread :key="messageStore.currentThreadId" @back="handleBack" />
         </div>
@@ -65,17 +61,21 @@
 </template>
 
 <script setup>
-import { useMediaQuery, useScrollLock } from '@vueuse/core'
+import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import SendMessageModal from '../../components/Message/SendMessageModal.vue'
 import Thread from '../../components/Message/Thread.vue'
 import ThreadList from '../../components/Message/ThreadList.vue'
+import { useIsBelowMd } from '../../composables/useIsPhone.js'
+import { useWholeScreenOnPhone } from '../../composables/useWholeScreenOnPhone.js'
+import { CARD, CARD_AREA, PHONE_SCREEN } from '../../constants/conversationLayout.js'
 import { useMessageStore } from '../../store/message/message.js'
+import { conversationTitle } from '../../utils/conversationIdentity.js'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -85,14 +85,23 @@ const showSendModal = ref(false)
 // The address names a conversation that is not in the inbox: deleted, blocked, or never the reader's.
 const isThreadGone = ref(false)
 
-// Two columns, so a conversation can be shown beside the list without being asked for.
-const hasTwoColumns = useMediaQuery('(width >= 48rem)')
+// From `md` up, two columns: a conversation can be shown beside the list without being asked for.
+const isBelowMd = useIsBelowMd()
 
-// The page under a phone's open conversation stays put while the conversation scrolls.
-const isPageLocked = useScrollLock(typeof document === 'undefined' ? null : document.body)
-watchEffect(() => {
-  isPageLocked.value = !hasTwoColumns.value && Boolean(messageStore.currentThreadId)
+useWholeScreenOnPhone(() => Boolean(messageStore.currentThreadId))
+
+// A parameter, because vue-i18n reads a literal pipe as a plural separator.
+const TITLE_SEPARATOR = '|'
+const pageTitle = computed(() => {
+  const thread = messageStore.currentThread
+  if (!thread) return t('message.index.page_title', { separator: TITLE_SEPARATOR })
+
+  return t('message.thread.page_title', {
+    name: conversationTitle(thread, messageStore.getOtherParticipant(thread)),
+    separator: TITLE_SEPARATOR
+  })
 })
+useTitle(pageTitle)
 
 function findThread(threadId) {
   return messageStore.orderedThreads.find((threadMeta) => threadMeta.thread.id === threadId)
@@ -119,7 +128,7 @@ function showThreadFromRoute() {
   }
 
   const newest = messageStore.orderedThreads[0]
-  if (hasTwoColumns.value && newest) {
+  if (!isBelowMd.value && newest) {
     router.replace({ name: 'app_messages', params: { threadId: newest.thread.id } })
     return
   }

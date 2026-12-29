@@ -136,7 +136,10 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
         inboxMessage: (threadId) => useMessageStore().handleIncomingMessage(threadId),
         chatMessage: (bandSpaceId) => useBandSpaceChatStore().handleIncomingMessage(bandSpaceId),
         chatRead: (bandSpaceId) => useBandSpaceChatStore().handleChatRead(bandSpaceId),
-        chatMessageChanged: (change) => useBandSpaceChatStore().handleMessageChanged(change),
+        chatMessageChanged: (change) => {
+          useBandSpaceChatStore().handleMessageChanged(change)
+          useMessageStore().refreshInboxAfter(change.change)
+        },
         chatTyping: (typing) => useBandSpaceChatStore().handleTyping(typing),
         inboxTyping: (typing) => useMessageStore().handleTyping(typing),
         inboxRead: (threadId) => useMessageStore().handleThreadRead(threadId),

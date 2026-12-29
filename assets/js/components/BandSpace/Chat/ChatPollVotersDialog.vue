@@ -14,7 +14,7 @@
         </h3>
         <ul class="m-0 list-none p-0">
           <li v-for="member in group.members" :key="member.id" class="flex items-center gap-2 py-1 text-sm">
-            <Avatar :username="member.display_name" :picture-url="member.profile_picture_url" size="sm" aria-hidden="true" />
+            <BandMemberAvatar :member-id="member.id" :display-name="member.display_name" :picture-url="member.profile_picture_url" aria-hidden="true" />
             <span class="min-w-0 truncate">{{ reactorName(member, viewerId) }}</span>
           </li>
         </ul>
@@ -30,7 +30,7 @@ import { useI18n } from 'vue-i18n'
 import { useSheetDialog } from '../../../composables/useSheetDialog.js'
 import { optionsByVotes, optionText } from '../../../utils/chatPoll.js'
 import { reactorName } from '../../../utils/chatReactors.js'
-import Avatar from '../../User/Avatar.vue'
+import BandMemberAvatar from '../BandMemberAvatar.vue'
 
 /** « Qui a voté » (#1644): by answer, or only who has answered while the results are hidden. */
 const props = defineProps({

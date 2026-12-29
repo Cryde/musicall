@@ -6,16 +6,16 @@ import { filterConversations } from './conversationSearch.js'
  * The inbox's search, on the device. Run with `npm test`.
  */
 
-function conversation(title, { channel = null, preview = null } = {}) {
+function conversation(title, { preview = null, ...thread } = {}) {
   return {
     title,
-    thread: { channel_name: channel, last_message: preview ? { content_preview: preview } : null }
+    thread: { ...thread, last_message: preview ? { content_preview: preview } : null }
   }
 }
 
 const lea = conversation('Léa Martin', { preview: 'Tu es dispo samedi pour une répète ?' })
 const band = conversation('The Collaborators', {
-  channel: 'Général',
+  channel_name: 'Général',
   preview: 'rex46 : Je prends la camionnette'
 })
 const empty = conversation('Maxime Durand')
@@ -33,9 +33,12 @@ describe('filterConversations', () => {
     assert.deepEqual(filterConversations(all, 'MARTIN', titleOf), [lea])
   })
 
-  it('finds a band by its name or its channel', () => {
+  it('finds a band by its name', () => {
     assert.deepEqual(filterConversations(all, 'collab', titleOf), [band])
-    assert.deepEqual(filterConversations(all, 'general', titleOf), [band])
+  })
+
+  it('does not match the channel, which the list never shows', () => {
+    assert.deepEqual(filterConversations(all, 'general', titleOf), [])
   })
 
   it('finds a conversation by its last message', () => {

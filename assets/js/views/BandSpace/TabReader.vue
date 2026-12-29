@@ -178,6 +178,7 @@ import { useTabPlayer } from '../../composables/useTabPlayer.js'
 import { BAND_SPACE_ROUTES } from '../../constants/bandSpace.js'
 import { formatDateCompactWithYear } from '../../utils/date.js'
 import { withVersion } from '../../utils/fileVersionUrl.js'
+import { goBackOr } from '../../utils/goBack.js'
 import { guitarProTitle, isGuitarProName } from '../../utils/guitarPro.js'
 import { toggleIndex } from '../../utils/tabPlayback.js'
 import { tabReaderBackLabel } from '../../utils/tabReaderBack.js'
@@ -410,11 +411,7 @@ const backLabel = tabReaderBackLabel(
 )
 
 function goBack() {
-  if (window.history.state?.back) {
-    router.back()
-    return
-  }
-  router.push({
+  goBackOr(router, {
     name: BAND_SPACE_ROUTES.FILES,
     params: { id: bandSpaceId.value },
     query: { file: fileId.value }

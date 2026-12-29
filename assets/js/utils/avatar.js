@@ -3,23 +3,23 @@
  * Uses a simple hash to always produce the same color for the same username.
  */
 
-// Pleasant color palette for avatars (good contrast with white text)
-const AVATAR_COLORS = [
-  '#6366f1', // indigo
-  '#8b5cf6', // violet
-  '#a855f7', // purple
-  '#d946ef', // fuchsia
-  '#ec4899', // pink
-  '#f43f5e', // rose
-  '#ef4444', // red
-  '#f97316', // orange
-  '#f59e0b', // amber
-  '#84cc16', // lime
-  '#22c55e', // green
-  '#14b8a6', // teal
-  '#06b6d4', // cyan
-  '#0ea5e9', // sky
-  '#3b82f6' // blue
+// Dark enough for the white initials on them: 4.5:1 at least, see avatar.test.js.
+export const AVATAR_COLORS = [
+  '#4f46e5', // indigo
+  '#7c3aed', // violet
+  '#9333ea', // purple
+  '#a21caf', // fuchsia
+  '#db2777', // pink
+  '#e11d48', // rose
+  '#dc2626', // red
+  '#c2410c', // orange
+  '#b45309', // amber
+  '#4d7c0f', // lime
+  '#15803d', // green
+  '#0f766e', // teal
+  '#0e7490', // cyan
+  '#0369a1', // sky
+  '#2563eb' // blue
 ]
 
 /**
