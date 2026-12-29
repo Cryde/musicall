@@ -31,6 +31,16 @@ const texts = computed(() => ({
   searchLabel: t('shared.emoji_picker.search'),
   categoriesLabel: t('shared.emoji_picker.categories_label'),
   noResults: t('shared.emoji_picker.no_results'),
+  skinTone: t('shared.emoji_picker.skin_tone'),
+  // In the picker's own order.
+  skinTones: [
+    t('shared.emoji_picker.skin_tones.default'),
+    t('shared.emoji_picker.skin_tones.light'),
+    t('shared.emoji_picker.skin_tones.medium_light'),
+    t('shared.emoji_picker.skin_tones.medium'),
+    t('shared.emoji_picker.skin_tones.medium_dark'),
+    t('shared.emoji_picker.skin_tones.dark')
+  ],
   categories: {
     recent: t('shared.emoji_picker.categories.recent'),
     smileys_people: t('shared.emoji_picker.categories.smileys_people'),

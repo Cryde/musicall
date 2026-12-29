@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, describe, it } from 'node:test'
 import { i18n } from '../../i18n/index.js'
-import absoluteDate from './absolute-date.js'
+import absoluteDate, { timeOfDay } from './absolute-date.js'
 
 /** The output names a calendar day, so the runner's timezone decides which one. Pin it. */
 const original = process.env.TZ
@@ -53,5 +53,17 @@ describe('absoluteDate', () => {
     assert.equal(absoluteDate(null), '')
     assert.equal(absoluteDate(''), '')
     assert.equal(absoluteDate('not-a-date'), '')
+  })
+})
+
+describe('timeOfDay', () => {
+  it('gives the time alone, whatever the day', () => {
+    assert.equal(timeOfDay('2019-05-08T22:13:00+02:00'), '22:13')
+    assert.equal(timeOfDay('2019-05-08T22:13:00+00:00'), '00:13')
+  })
+
+  it('returns nothing rather than throwing on a value it cannot read', () => {
+    assert.equal(timeOfDay(undefined), '')
+    assert.equal(timeOfDay('not-a-date'), '')
   })
 })

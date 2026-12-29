@@ -6,6 +6,8 @@
     class="@container relative flex-1 overflow-y-auto p-4"
     role="log"
     :aria-label="conversation.label"
+    :data-overlay-open="isMenuOrPickerOpen ? '' : null"
+    :data-editing="editingId === null ? null : ''"
   >
     <div ref="messagesContent" class="space-y-4">
       <div v-if="conversation.hasOlder" class="flex justify-center">
@@ -55,8 +57,7 @@
               <span v-if="block.isMine" class="sr-only">{{ block.author.displayName }}</span>
               <div
                 v-else
-                class="truncate text-xs font-semibold text-surface-700 dark:text-surface-200"
-                :class="MESSAGE_WIDTH"
+                class="max-w-full truncate text-xs font-semibold text-surface-700 dark:text-surface-200"
               >
                 <UserName
                   :username="block.author.username"
@@ -86,11 +87,13 @@
                 :image-src="message.image ? conversation.imageUrl(message.image.file_id) : null"
                 :load-voice-note="conversation.loadVoiceNote"
                 :actions-in-sheet="actionsInSheet"
-                v-bind="allowedActions(message)"
-                v-on="actionListeners(message)"
-                @open-actions="openActions(message)"
+                v-bind="buttonsOf(message)"
+                :overlay="overlayOf(message)"
+                @react="(emojiKey) => react(message, emojiKey)"
+                @reply="act('reply', message)"
                 @open-reply="conversation.jumpTo(message.reply_to.id)"
-                @picker-toggled="holdForPicker"
+                @toggle-overlay="(kind, event) => toggleOverlay(kind, message, event)"
+                @open-actions="openOverlay('sheet', message)"
               >
                 <ChatMessageEditBox
                   v-model="editContent"
@@ -108,17 +111,22 @@
                 </template>
               </ChatMessageBubble>
             </div>
+
+            <!-- When the last of them was sent. A screen reader hears the time of each with the message. -->
+            <p
+              class="mx-1 text-[11px] leading-4 text-surface-500 dark:text-surface-400"
+              :class="{ 'text-right': block.isMine }"
+            >
+              <time :datetime="block.messages.at(-1).creation_datetime" aria-hidden="true">
+                {{ timeOfDay(block.messages.at(-1).creation_datetime) }}
+              </time>
+              <template v-if="conversation.receipt && blockIndex === messageBlocks.length - 1">
+                <span aria-hidden="true"> · </span>{{ conversation.receipt }}
+              </template>
+            </p>
           </div>
         </div>
       </template>
-
-      <p
-        v-if="conversation.receipt"
-        class="-mt-2 text-xs text-surface-500 dark:text-surface-400"
-        :class="messageBlocks.at(-1).isMine ? 'text-right' : 'ml-10'"
-      >
-        {{ conversation.receipt }}
-      </p>
 
       <!-- Reading a window up the history (#1039, #1380): the conversation goes on below it, and the way
            back to the present stays in reach however far the reader has scrolled. -->
@@ -158,25 +166,51 @@
     />
 
     <MessageActionsSheet
-      v-model:visible="isActionsOpen"
-      :message="actionsMessage"
-      v-bind="actionsMessage ? allowedActions(actionsMessage) : {}"
-      v-on="actionListeners(actionsMessage)"
+      v-if="actionsInSheet"
+      v-model:visible="isSheetOpen"
+      :message="overlayMessage"
+      :can-react="overlayActions.canReact"
+      :items="overlayMessage ? messageActionItems(overlayMessage, overlayActions) : []"
+      @react="(emojiKey) => react(overlayMessage, emojiKey)"
+      @act="(action) => act(action, overlayMessage)"
     />
+    <!-- One of each for the whole list, drawn again for each message: PrimeVue does not move an open one. -->
+    <template v-else-if="overlayMessage">
+      <MessageActionsMenu
+        ref="menu"
+        :key="`menu-${overlayMessage.id}`"
+        :message="overlayMessage"
+        :items="messageMenuItems(overlayMessage, overlayActions)"
+        @act="(action) => act(action, overlayMessage)"
+        @hide="(messageId) => closeOverlay('menu', messageId)"
+      />
+      <MessageReactionPicker
+        ref="picker"
+        :key="`picker-${overlayMessage.id}`"
+        :message="overlayMessage"
+        @react="(emojiKey) => react(overlayMessage, emojiKey)"
+        @hide="(messageId) => closeOverlay('picker', messageId)"
+      />
+    </template>
   </div>
 </template>
 
 <script setup>
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatMessageActions } from '../../composables/useChatMessageActions.js'
 import { useConversationScroll } from '../../composables/useConversationScroll.js'
-import { useMessageActionsSheet } from '../../composables/useMessageActionsSheet.js'
-import { MESSAGE_WIDTH, POLL_WIDTH } from '../../constants/conversationLayout.js'
-import absoluteDate from '../../helper/date/absolute-date.js'
+import { useMessageOverlay } from '../../composables/useMessageOverlay.js'
+import {
+  MESSAGE_WIDTH,
+  POLL_WIDTH,
+  WIDTH_BESIDE_ACTIONS
+} from '../../constants/conversationLayout.js'
+import absoluteDate, { timeOfDay } from '../../helper/date/absolute-date.js'
 import { isPollMessage } from '../../utils/chatPoll.js'
+import { messageActionItems, messageMenuItems } from '../../utils/messageActionItems.js'
 import { bubbleCornerClasses } from '../../utils/messageBubbleCorners.js'
 import { groupMessages, needsTimeSeparator } from '../../utils/messageGrouping.js'
 import ChatMessageBubble from '../BandSpace/Chat/ChatMessageBubble.vue'
@@ -185,7 +219,9 @@ import ChatNewMessagesButton from '../BandSpace/Chat/ChatNewMessagesButton.vue'
 import ChatPresenceAvatar from '../BandSpace/Chat/ChatPresenceAvatar.vue'
 import ReportDialog from '../Report/ReportDialog.vue'
 import UserName from '../User/UserName.vue'
+import MessageActionsMenu from './MessageActionsMenu.vue'
 import MessageActionsSheet from './MessageActionsSheet.vue'
+import MessageReactionPicker from './MessageReactionPicker.vue'
 
 /**
  * The messages of a conversation, a direct one or a band's (#1658). No store inside: useDirectConversation()
@@ -218,9 +254,31 @@ const messageBlocks = computed(() =>
   }))
 )
 
-const { actionsInSheet, isActionsOpen, actionsMessage, openActions } = useMessageActionsSheet(
-  () => props.conversation.messages
+const { actionsInSheet, overlay, overlayMessage, openOverlay, closeOverlay, overlayOf } =
+  useMessageOverlay(() => props.conversation.messages)
+const overlays = { menu: useTemplateRef('menu'), picker: useTemplateRef('picker') }
+
+const overlayActions = computed(() =>
+  overlayMessage.value
+    ? props.conversation.allowedActions(overlayMessage.value, editingId.value !== null)
+    : {}
 )
+const isMenuOrPickerOpen = computed(() => overlay.value === 'menu' || overlay.value === 'picker')
+const isSheetOpen = computed({
+  get: () => overlay.value === 'sheet',
+  set: () => closeOverlay('sheet', overlayMessage.value?.id)
+})
+
+async function toggleOverlay(kind, message, { currentTarget: button }) {
+  if (overlayOf(message) === kind) {
+    overlays[kind].value.hide()
+    return
+  }
+  openOverlay(kind, message)
+  // PrimeVue never places what is shown as it mounts.
+  await nextTick()
+  overlays[kind].value?.show(button)
+}
 
 const {
   editingId,
@@ -231,6 +289,7 @@ const {
   startEdit,
   cancelEdit,
   saveEdit,
+  copyText,
   confirmDelete
 } = useChatMessageActions({
   messages: () => props.conversation.messages,
@@ -239,21 +298,37 @@ const {
   reactionError: () => props.conversation.reactionError
 })
 
-function allowedActions(message) {
-  return props.conversation.allowedActions(message, editingId.value !== null)
+/**
+ * Which buttons a message has; what its menu holds is only drawn once it opens. Edited or not, the answer is
+ * the same: `data-editing` hides the reply buttons, where a changed prop would redraw every message.
+ */
+function buttonsOf(message) {
+  const allowed = props.conversation.allowedActions(message, false)
+
+  return {
+    canReact: allowed.canReact,
+    canReply: allowed.canReply,
+    hasMenu: messageMenuItems(message, allowed).length > 0
+  }
 }
 
-/** What the bubble and the actions sheet both ask for, so an action is wired once. */
-function actionListeners(message) {
-  return {
-    reply: () => handleReply(message),
-    edit: () => handleEdit(message),
-    delete: () => confirmDelete(message),
-    react: (emojiKey) => props.conversation.toggleReaction(message.id, emojiKey),
-    report: () => openReport(message),
-    pin: () => props.conversation.togglePin(message),
-    'create-task': () => props.conversation.createTask(message)
-  }
+/** By the `key` of messageActionItems(), so an action is wired once for the buttons, the menu and the sheet. */
+const ACTIONS = {
+  reply: handleReply,
+  copy: copyText,
+  edit: handleEdit,
+  pin: (message) => props.conversation.togglePin(message),
+  createTask: (message) => props.conversation.createTask(message),
+  report: openReport,
+  delete: confirmDelete
+}
+
+function act(action, message) {
+  ACTIONS[action](message)
+}
+
+function react(message, emojiKey) {
+  props.conversation.toggleReaction(message.id, emojiKey)
 }
 
 function handleReply(message) {
@@ -275,6 +350,7 @@ function openReport(message) {
 /** The edit box takes the whole list, and the messages around it keep their own width. */
 function widthOf(message) {
   if (editingId.value === message.id) return 'w-full'
+  if (!actionsInSheet.value) return WIDTH_BESIDE_ACTIONS
   return isPollMessage(message) ? POLL_WIDTH : MESSAGE_WIDTH
 }
 
@@ -287,7 +363,7 @@ const {
   scrollToLatest,
   loadAbove,
   loadBelow,
-  holdForPicker,
+  holdForOverlay,
   highlightedMessageId,
   focusMessage
 } = useConversationScroll({
@@ -300,6 +376,8 @@ const {
   focusRequest: () => props.conversation.focusRequest,
   elementIdOf
 })
+
+watch(isMenuOrPickerOpen, holdForOverlay)
 
 onMounted(() => {
   // The conversation can open on a message it was asked to show, rather than on its newest one.

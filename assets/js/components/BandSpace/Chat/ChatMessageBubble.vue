@@ -1,183 +1,95 @@
 <template>
-  <div>
-    <!-- Side by side where the list is wide, as on the Band Space tab. Where it is narrow (a phone, or
-         the « Messages » pane) the actions go under the bubble rather than past the edge (#1251). The
-         list holding the bubble is the `@container` this asks. With the actions in a sheet nothing
-         is left to go under it, and a wrapped line would only push the reactions away: except the
-         « Épinglé » of a poll, whose card takes the whole width (#1644). -->
-    <div
-      class="flex items-center gap-2"
-      :class="[
-        isMine ? 'flex-row-reverse' : 'flex-row',
-        { '@max-4xl:flex-wrap': !actionsInSheet || (isPollMessage(message) && message.is_pinned) }
-      ]"
-    >
-      <!-- The edit box, which the list owns, takes the bubble's place so the conversation keeps its
-           shape around it (#966). -->
-      <slot v-if="isEditing" />
+  <div class="flex min-w-0 flex-col" :class="isMine ? 'items-end' : 'items-start'">
+    <!-- The edit box, which the list owns, takes the bubble's place so the conversation keeps its
+         shape around it (#966). -->
+    <slot v-if="isEditing" />
 
-      <template v-else>
-        <!-- A tombstone keeps its place in the block, muted and never coloured by side: what is left
-             is the fact that somebody wrote here, not the message (#967). -->
+    <!-- A tombstone keeps its place in the block, muted and never coloured by side: what is left
+         is the fact that somebody wrote here, not the message (#967). -->
+    <div
+      v-else-if="message.is_deleted"
+      class="rounded-2xl bg-surface-100 px-4 py-2 text-sm italic text-surface-600 dark:bg-surface-800 dark:text-surface-300"
+      :class="cornerClasses"
+    >
+      {{ t('band_space_chat.message_list.deleted') }}
+    </div>
+
+    <template v-else>
+      <!-- Shown without hovering: that a message was edited is part of what it says, and the bar above
+           the list says what is pinned, this says which one. -->
+      <p
+        v-if="message.is_pinned || message.update_datetime"
+        class="mx-1 my-0.5 flex gap-2 text-[11px] leading-4 text-surface-600 dark:text-surface-400"
+      >
+        <span v-if="message.is_pinned" class="inline-flex items-center gap-1">
+          <i class="pi pi-bookmark-fill text-[10px]!" aria-hidden="true" />
+          {{ t('band_space_chat.pin.pinned') }}
+        </span>
+        <span v-if="message.update_datetime">{{ t('band_space_chat.message_list.edited') }}</span>
+      </p>
+
+      <!-- The bubble, then its cards under it on the same side (#1555): a card has a frame of its own,
+           and inside the bubble it was a box in a box. With the actions in a sheet, a long press or a
+           context menu on either opens it, and the press is not also a text selection or the image
+           preview's click. -->
+      <div
+        ref="pressable"
+        class="relative flex min-w-0 max-w-full flex-col gap-1 text-left text-sm break-words"
+        :class="[
+          isMine ? 'items-end' : 'items-start',
+          { 'select-none [-webkit-touch-callout:none]': actionsInSheet }
+        ]"
+      >
         <div
-          v-if="message.is_deleted"
-          class="inline-block rounded-2xl bg-surface-100 px-4 py-2 text-sm italic text-surface-600 dark:bg-surface-800 dark:text-surface-300"
-          :class="cornerClasses"
-        >
-          {{ t('band_space_chat.message_list.deleted') }}
-        </div>
-        <!-- The bubble, then its cards under it on the same side (#1555): a card has a frame of its own,
-             and inside the bubble it was a box in a box. With the actions in a sheet, a long press or a
-             context menu on either opens it, and the press is not also a text selection or the image
-             preview's click. -->
-        <div
-          v-else
-          ref="pressable"
-          class="flex min-w-0 max-w-full flex-col gap-1 text-left text-sm break-words"
+          v-if="!isCardOnlyMessage(message)"
+          class="min-w-0 max-w-full rounded-2xl px-4 py-2"
           :class="[
-            isMine ? 'items-end' : 'items-start',
-            { 'select-none [-webkit-touch-callout:none]': actionsInSheet }
+            isMine
+              ? 'bg-primary-700 text-white [&_a]:text-white [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-white [&_.chat-mention]:underline [&_.chat-mention]:decoration-white/40'
+              : 'bg-surface-100 dark:bg-surface-700 text-surface-900 dark:text-surface-0 [&_a]:text-primary-500 [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-primary-700 dark:[&_.chat-mention]:text-primary-300',
+            cornerClasses
           ]"
         >
-          <div
-            v-if="!isCardOnlyMessage(message)"
-            class="min-w-0 max-w-full rounded-2xl px-4 py-2"
-            :class="[
-              isMine
-                ? 'bg-primary-700 text-white [&_a]:text-white [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-white [&_.chat-mention]:underline [&_.chat-mention]:decoration-white/40'
-                : 'bg-surface-100 dark:bg-surface-700 text-surface-900 dark:text-surface-0 [&_a]:text-primary-500 [&_a]:underline [&_.chat-mention]:font-semibold [&_.chat-mention]:text-primary-700 dark:[&_.chat-mention]:text-primary-300',
-              cornerClasses
-            ]"
-          >
-            <ChatReplyQuote
-              v-if="message.reply_to"
-              :quote="message.reply_to"
-              :is-mine="isMine"
-              @open="emit('open-reply')"
-            />
-            <ChatMessageImage v-if="message.image && imageSrc" :image="message.image" :src="imageSrc" />
-            <ChatMessageVoiceNote v-if="message.voice_note && loadVoiceNote" :voice-note="message.voice_note" :fetch-blob="loadVoiceNote" />
-            <!-- A message can carry no text (#971), and an empty line here would pad the bubble. -->
-            <div v-if="message.content" v-html="autoLink(message.content)" />
-          </div>
-          <slot name="attachments" :message="message" />
+          <ChatReplyQuote
+            v-if="message.reply_to"
+            :quote="message.reply_to"
+            :is-mine="isMine"
+            @open="emit('open-reply')"
+          />
+          <ChatMessageImage v-if="message.image && imageSrc" :image="message.image" :src="imageSrc" />
+          <ChatMessageVoiceNote v-if="message.voice_note && loadVoiceNote" :voice-note="message.voice_note" :fetch-blob="loadVoiceNote" />
+          <!-- A message can carry no text (#971), and an empty line here would pad the bubble. -->
+          <div v-if="message.content" v-html="autoLink(message.content)" />
         </div>
-        <div
-          class="flex shrink-0 items-center gap-1"
-          :class="{ 'flex-row-reverse': isMine }"
+        <slot name="attachments" :message="message" />
+
+        <!-- A keyboard or a screen reader opens the sheet from here: out of sight until focused, since a
+             finger opens it with a long press, and over the message, whose place it must not take. -->
+        <button
+          v-if="actionsInSheet && hasActions"
+          type="button"
+          class="sr-only focus-visible:not-sr-only focus-visible:absolute! focus-visible:top-1 focus-visible:right-1 focus-visible:rounded-full focus-visible:bg-surface-200 focus-visible:px-2 focus-visible:py-0.5 focus-visible:text-[11px] focus-visible:text-surface-900 dark:focus-visible:bg-surface-700 dark:focus-visible:text-surface-0"
+          @click="emit('open-actions')"
         >
-          <!-- Shown without hovering, unlike the time beside it: that an edit happened is part of what
-               the message says, not a detail you go looking for. -->
-          <span
-            v-if="message.update_datetime && !message.is_deleted"
-            class="whitespace-nowrap text-[11px] italic text-surface-500 dark:text-surface-400"
-          >
-            {{ t('band_space_chat.message_list.edited') }}
-          </span>
-          <!-- Always rendered so hovering shifts nothing, and readable to a screen reader whether or
-               not there is a pointer to hover with. Where nothing hovers it is only read out: the
-               sheet shows the time. -->
-          <time
-            :datetime="message.creation_datetime"
-            :class="
-              actionsInSheet
-                ? 'sr-only'
-                : 'shrink-0 whitespace-nowrap rounded-full bg-surface-200 px-2 py-0.5 text-[11px] text-surface-600 opacity-0 transition-opacity delay-0 duration-150 group-hover/message:opacity-100 group-hover/message:delay-1000 dark:bg-surface-700 dark:text-surface-300'
-            "
-          >
-            {{ absoluteDate(message.creation_datetime) }}
-          </time>
-          <!-- Reserves its space like the time above, so the row never moves, but reveals at once
-               rather than after a second: this one is there to be clicked. A pinned message keeps its
-               marker visible, because the bar says what is pinned and this says which one. -->
-          <button
-            v-if="canPin && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full bg-surface-200 px-2 py-0.5 text-[11px] text-surface-600 transition-opacity duration-150 hover:text-primary-700 focus-visible:opacity-100 disabled:opacity-50 group-hover/message:opacity-100 dark:bg-surface-700 dark:text-surface-300 dark:hover:text-primary-300"
-            :class="message.is_pinned ? 'opacity-100' : 'opacity-0'"
-            :disabled="isPinPending"
-            :aria-label="message.is_pinned ? t('band_space_chat.pin.unpin') : t('band_space_chat.pin.pin')"
-            @click="emit('pin')"
-          >
-            <i
-              class="pi"
-              :class="message.is_pinned ? 'pi-bookmark-fill' : 'pi-bookmark'"
-              aria-hidden="true"
-            />
-          </button>
-          <!-- The button leaves for the sheet, the marker stays: the bar still needs to say which one. -->
-          <span
-            v-else-if="message.is_pinned && !message.is_deleted"
-            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-200 px-2 py-0.5 text-[11px] text-surface-600 dark:bg-surface-700 dark:text-surface-300"
-          >
-            <i class="pi pi-bookmark-fill" aria-hidden="true" />
-            {{ t('band_space_chat.pin.pinned') }}
-          </span>
-          <!-- First of the actions (#1377), revealed on hover like the others from `lg` up. -->
-          <button
-            v-if="canReply && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-primary dark:text-surface-400 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/message:opacity-100"
-            :aria-label="t('band_space_chat.reply.action')"
-            @click="emit('reply')"
-          >
-            <i class="pi pi-reply text-xs" aria-hidden="true" />
-          </button>
-          <!-- In a sheet, the actions are reached from here by a keyboard or a screen reader: out of
-               sight until focused, since a finger opens them with a long press. -->
-          <button
-            v-if="actionsInSheet && !message.is_deleted"
-            type="button"
-            class="sr-only focus-visible:not-sr-only focus-visible:shrink-0 focus-visible:rounded-full focus-visible:bg-surface-200 focus-visible:px-2 focus-visible:py-0.5 focus-visible:text-[11px] dark:focus-visible:bg-surface-700"
-            @click="emit('open-actions')"
-          >
-            {{ t('message.actions.open') }}
-          </button>
-          <!-- « Ça, c'est une tâche » (#979), open to every member rather than to the author: the one
-               who knows the XLR cable will be forgotten is rarely the one who mentioned it. -->
-          <button
-            v-if="canCreateTask && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-primary disabled:opacity-50 dark:text-surface-400 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/message:opacity-100"
-            :disabled="isTaskPending"
-            :aria-label="t('band_space_chat.message_list.create_task')"
-            @click="emit('create-task')"
-          >
-            <i class="pi pi-check-square text-xs" aria-hidden="true" />
-          </button>
-          <button
-            v-if="canReport && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-red-600 focus-visible:opacity-100 lg:opacity-0 lg:group-hover/message:opacity-100 dark:text-surface-400 dark:hover:text-red-400"
-            :aria-label="t('band_space_chat.message_list.report')"
-            @click="emit('report')"
-          >
-            <i class="pi pi-flag text-xs" aria-hidden="true" />
-          </button>
-          <!-- Hidden until hover only from `lg` up: a touch screen has no hover, so a pencil that only
-               appeared on one would be unreachable. Opacity rather than display, so revealing it shifts
-               nothing, and on focus too, or a keyboard lands on a control nothing on screen explains. -->
-          <button
-            v-if="canEdit && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-primary dark:text-surface-400 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/message:opacity-100"
-            :aria-label="t('band_space_chat.message_list.edit')"
-            @click="emit('edit')"
-          >
-            <i class="pi pi-pencil text-xs" aria-hidden="true" />
-          </button>
-          <button
-            v-if="canDelete && !actionsInSheet"
-            type="button"
-            class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-red-600 focus-visible:opacity-100 lg:opacity-0 lg:group-hover/message:opacity-100 dark:text-surface-300 dark:hover:text-red-400"
-            :aria-label="t('band_space_chat.message_list.delete')"
-            @click="emit('delete')"
-          >
-            <i class="pi pi-trash text-xs" aria-hidden="true" />
-          </button>
-        </div>
-      </template>
-    </div>
+          {{ t('message.actions.open') }}
+        </button>
+        <MessageHoverActions
+          v-else-if="hasActions"
+          :can-react="canReact"
+          :can-reply="canReply"
+          :has-menu="hasMenu"
+          :overlay="overlay"
+          :align-end="isMine"
+          @reply="emit('reply')"
+          @toggle-overlay="(kind, event) => emit('toggle-overlay', kind, event)"
+        />
+      </div>
+    </template>
+
+    <!-- To the eye, the time is under the group. -->
+    <time v-if="!isEditing" class="sr-only" :datetime="message.creation_datetime">
+      {{ absoluteDate(message.creation_datetime) }}
+    </time>
 
     <!-- A sibling of the bubble, never markup injected into its `v-html`: the preview is built by the
          client from the link, not sent by the server (#975). -->
@@ -186,21 +98,21 @@
     <ChatMessageReactions
       :reactions="message.reactions"
       :align-end="isMine"
-      :can-add="!actionsInSheet && !isEditing"
+      :names-in-sheet="actionsInSheet"
+      :can-toggle="canReact"
       @toggle="(emojiKey) => emit('react', emojiKey)"
-      @picker-toggled="(isOpen) => emit('picker-toggled', isOpen)"
     />
   </div>
 </template>
 
 <script setup>
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLongPress } from '../../../composables/useLongPress.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { autoLink } from '../../../utils/autoLink.js'
 import { isCardOnlyMessage } from '../../../utils/cardOnlyMessage.js'
-import { isPollMessage } from '../../../utils/chatPoll.js'
+import MessageHoverActions from '../../Message/MessageHoverActions.vue'
 import MusicLinkPreview from '../../Message/MusicLinkPreview.vue'
 import ChatMessageImage from './ChatMessageImage.vue'
 import ChatMessageReactions from './ChatMessageReactions.vue'
@@ -210,8 +122,7 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
 /**
  * One message of a conversation, the band chat's or a direct one (#1244). No store inside: the list
  * that holds it says what the viewer may do and answers what they did. The list also wraps it in a
- * `group/message` element, which the hover reveals of the time and the buttons key on, and is itself
- * an `@container`, which decides whether the actions fit beside the bubble.
+ * `group/message` element, which the hover reveals of its buttons key on.
  */
 const props = defineProps({
   message: { type: Object, required: true },
@@ -223,38 +134,34 @@ const props = defineProps({
   /** Fetches a voice note as a blob; null where the conversation has none. */
   loadVoiceNote: { type: Function, default: null },
   /** The conversation decides on each of these, a deleted message included: see its allowedActions(). */
+  canReact: { type: Boolean, default: false },
   canReply: { type: Boolean, default: false },
-  canPin: { type: Boolean, default: false },
-  isPinPending: { type: Boolean, default: false },
-  canCreateTask: { type: Boolean, default: false },
-  isTaskPending: { type: Boolean, default: false },
-  canReport: { type: Boolean, default: false },
-  canEdit: { type: Boolean, default: false },
-  canDelete: { type: Boolean, default: false },
+  /** Whether anything else can be done with it: see messageMenuItems(). */
+  hasMenu: { type: Boolean, default: false },
+  /** 'menu' or 'picker' while the list has one of them open over this message. */
+  overlay: { type: String, default: null },
   /**
-   * Where there is no hover to reveal them, the actions leave the row for a sheet the list opens on
-   * `open-actions`.
+   * Where there is no hover to reveal them, the buttons beside the message leave for a sheet the list
+   * opens on `open-actions`.
    */
   actionsInSheet: { type: Boolean, default: false }
 })
 
 const emit = defineEmits([
+  'react',
   'reply',
   'open-reply',
-  'pin',
-  'create-task',
-  'report',
-  'edit',
-  'delete',
-  'react',
-  'picker-toggled',
+  // 'menu' or 'picker', and the click whose button the list opens it from.
+  'toggle-overlay',
   'open-actions'
 ])
 
 const { t } = useI18n()
 
+const hasActions = computed(() => props.canReact || props.canReply || props.hasMenu)
+
 useLongPress(useTemplateRef('pressable'), () => {
-  if (!props.actionsInSheet || props.message.is_deleted) return false
+  if (!props.actionsInSheet || !hasActions.value) return false
   emit('open-actions')
   return true
 })

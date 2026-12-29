@@ -3,9 +3,10 @@ import { useToast } from 'primevue/usetoast'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { chatActionErrorMessage } from '../utils/chatSendError.js'
+import { htmlToText } from '../utils/messageText.js'
 
 /**
- * Editing, deleting and reacting to a message, in the band chat (#966, #967) and in a direct conversation (#1245).
+ * Editing, copying, deleting and reacting to a message, in the band chat (#966, #967) and in a direct conversation (#1245).
  * The store behind each list does the call; this holds what the screen needs around it.
  *
  * @param {object} options
@@ -84,6 +85,16 @@ export function useChatMessageActions({ messages, edit, remove, reactionError })
     }
   }
 
+  // The rendered text, mentions as names: `editable_content` keeps the band chat's `@[uuid]` tokens.
+  async function copyText(message) {
+    try {
+      await navigator.clipboard.writeText(htmlToText(message.content))
+      toast.add({ severity: 'success', summary: t('message.actions.copied'), life: 2000 })
+    } catch {
+      toast.add({ severity: 'error', summary: t('message.actions.copy_failed'), life: 3000 })
+    }
+  }
+
   function confirmDelete(message) {
     confirm.require({
       message: t('band_space_chat.message_list.delete_confirm_message'),
@@ -127,6 +138,7 @@ export function useChatMessageActions({ messages, edit, remove, reactionError })
     startEdit,
     cancelEdit,
     saveEdit,
+    copyText,
     confirmDelete
   }
 }

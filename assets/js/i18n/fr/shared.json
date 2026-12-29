@@ -234,6 +234,15 @@
     "search": "Rechercher un emoji",
     "categories_label": "Catégories d'emoji",
     "no_results": "Aucun emoji trouvé",
+    "skin_tone": "Couleur de peau",
+    "skin_tones": {
+      "default": "Par défaut",
+      "light": "Peau claire",
+      "medium_light": "Peau modérément claire",
+      "medium": "Peau légèrement mate",
+      "medium_dark": "Peau mate",
+      "dark": "Peau foncée"
+    },
     "categories": {
       "recent": "Récemment utilisés",
       "smileys_people": "Smileys et personnes",

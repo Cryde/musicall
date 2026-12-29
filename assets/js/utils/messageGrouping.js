@@ -14,8 +14,7 @@ export const GROUP_WINDOW_MS = 5 * 60 * 1000
 
 /**
  * How long a silence has to last before the next block is worth dating. Below this the blocks read
- * as one conversation and a header on each would be noise; the hover label still gives the exact
- * moment for any single message.
+ * as one conversation and a header on each would be noise; the time under each block still says when.
  */
 export const SEPARATOR_GAP_MS = 60 * 60 * 1000
 

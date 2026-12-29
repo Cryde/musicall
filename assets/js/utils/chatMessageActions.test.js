@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  canCopyChatMessage,
   canDeleteChatMessage,
   canEditChatMessage,
   canReplyToChatMessage,
@@ -92,5 +93,14 @@ describe('canReportChatMessage', () => {
 
   it('refuses a deleted message', () => {
     assert.equal(canReportChatMessage(message({ is_deleted: true }), false), false)
+  })
+})
+
+describe('canCopyChatMessage', () => {
+  it('copies a text, and has nothing to take from a photo alone or a deleted message', () => {
+    assert.equal(canCopyChatMessage(message()), true)
+    assert.equal(canCopyChatMessage(message({ content: '' })), false)
+    assert.equal(canCopyChatMessage(message({ content: undefined })), false)
+    assert.equal(canCopyChatMessage(message({ is_deleted: true })), false)
   })
 })

@@ -65,6 +65,8 @@ describe('a direct conversation, as the list shows it', () => {
   describe('what the reader may do', () => {
     it('edits and deletes their own message', () => {
       assert.deepEqual(conversation.allowedActions(mine('m1'), false), {
+        canReact: true,
+        canCopy: true,
         canReply: true,
         canEdit: true,
         canDelete: true,
@@ -74,6 +76,8 @@ describe('a direct conversation, as the list shows it', () => {
 
     it('reports the other’s message', () => {
       assert.deepEqual(conversation.allowedActions(theirs('m1'), false), {
+        canReact: true,
+        canCopy: true,
         canReply: true,
         canEdit: false,
         canDelete: false,
@@ -87,6 +91,8 @@ describe('a direct conversation, as the list shows it', () => {
         theirs('m2', { is_deleted: true })
       ]) {
         assert.deepEqual(conversation.allowedActions(message, false), {
+          canReact: false,
+          canCopy: false,
           canReply: false,
           canEdit: false,
           canDelete: false,
@@ -100,6 +106,8 @@ describe('a direct conversation, as the list shows it', () => {
 
       isRecipientDeleted = true
       assert.deepEqual(conversation.allowedActions(mine('m1'), false), {
+        canReact: true,
+        canCopy: true,
         canReply: false,
         canEdit: true,
         canDelete: true,
