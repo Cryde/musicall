@@ -14,30 +14,6 @@ export function isForTheOpenConversation(signalId, openId) {
 }
 
 /**
- * What a live message signal should make the inbox do (#989).
- *
- * Separated from the store so the policy can be tested without a Pinia harness and an API double.
- * The store does the fetching; this decides what is worth fetching.
- */
-export function messageSignalPlan({ inboxLoaded, signalThreadId, openThreadId, tabVisible }) {
-  // Never opened, so there is nothing on screen to refresh. Without this a signal would fetch the
-  // thread list for somebody who is reading the forum.
-  if (!inboxLoaded) {
-    return { refreshInbox: false, refreshOpenThread: false, markRead: false }
-  }
-
-  const isTheThreadOnScreen = isForTheOpenConversation(signalThreadId, openThreadId)
-
-  return {
-    refreshInbox: true,
-    refreshOpenThread: isTheThreadOnScreen,
-    // Only when the tab is in front. A message arriving on a thread left open in a background tab
-    // has not been seen by anybody, and marking it read would make the unread count lie.
-    markRead: isTheThreadOnScreen && tabVisible
-  }
-}
-
-/**
  * Is this message already on screen?
  *
  * The sender's own signal can beat their own POST response back, because the server publishes inside

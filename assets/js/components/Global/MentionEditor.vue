@@ -71,6 +71,7 @@ import { useMentionParser } from '../../composables/useMentionParser.js'
 import {
   buildEditorNodes,
   MENTION_ID_ATTRIBUTE,
+  nameMentionChips,
   serializeEditor
 } from '../../utils/mentionEditor.js'
 
@@ -137,6 +138,12 @@ watch(content, (value) => {
     render(value)
   }
 })
+
+// A draft put back in the band chat is on screen before the roster that names who it mentions.
+watch(
+  () => props.members,
+  (members) => nameMentionChips(editor.value?.querySelectorAll('[data-mention-id]') ?? [], members)
+)
 
 function render(value) {
   const target = editor.value

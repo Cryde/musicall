@@ -47,14 +47,18 @@ export function isHeld(held, messageId) {
 }
 
 /**
- * Whether a change to this message shows on screen (#1380): it is held, or a held reply quotes it,
- * however far up the history it sits.
+ * Whether a change to this message shows on screen (#1380): it is held, a held reply quotes it, or the
+ * composer answers it, however far up the history it sits.
  *
  * @param {ReadonlyArray<{id: string, reply_to?: {id: string}|null}>} held
  * @param {string} messageId
+ * @param {string} [answeredId] the message being answered
  */
-export function isShownOnScreen(held, messageId) {
-  return held.some((message) => message.id === messageId || message.reply_to?.id === messageId)
+export function isShownOnScreen(held, messageId, answeredId) {
+  return (
+    messageId === answeredId ||
+    held.some((message) => message.id === messageId || message.reply_to?.id === messageId)
+  )
 }
 
 /**

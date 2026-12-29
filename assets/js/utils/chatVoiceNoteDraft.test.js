@@ -32,11 +32,13 @@ function fakeObjectUrls() {
  */
 function build(answers) {
   const delivered = []
+  const durations = []
   const draftChanges = []
   const urls = fakeObjectUrls()
   const sender = createVoiceNoteSender({
-    deliver: async (file) => {
+    deliver: async (file, durationSeconds) => {
       delivered.push(file)
+      durations.push(durationSeconds)
       return answers.shift()
     },
     onDraftChange: (draft) => draftChanges.push(draft),
@@ -46,6 +48,7 @@ function build(answers) {
   return {
     sender,
     delivered,
+    durations,
     draftChanges,
     urls,
     get draft() {
@@ -199,5 +202,18 @@ describe('createVoiceNoteSender', () => {
     assert.equal(await sending, false)
     assert.equal(built.draft, null)
     assert.deepEqual(built.urls.created, [])
+  })
+
+  it('puts back a note kept from another composer, to be resent as the same file', async () => {
+    const built = build([true])
+    const file = new File(['sound'], 'note-vocale.webm', { type: 'audio/webm' })
+
+    built.sender.restore({ file, durationSeconds: 7 })
+    assert.deepEqual(built.draft, { file, durationSeconds: 7, playbackUrl: 'blob:test/1' })
+
+    assert.equal(await built.sender.resend(), true)
+    assert.deepEqual(built.delivered, [file])
+    assert.deepEqual(built.durations, [7])
+    assert.equal(built.draft, null)
   })
 })

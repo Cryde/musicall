@@ -63,8 +63,8 @@
           {{ preview }}
         </span>
         <template v-if="isUnread">
-          <Badge :value="threadMeta.unread_count > 99 ? '99+' : String(threadMeta.unread_count)" severity="danger" aria-hidden="true" />
-          <span class="sr-only">{{ t('message.thread_list.unread_aria_label', threadMeta.unread_count) }}</span>
+          <Badge :value="unreadCount > 99 ? '99+' : String(unreadCount)" severity="danger" aria-hidden="true" />
+          <span class="sr-only">{{ t('message.thread_list.unread_aria_label', unreadCount) }}</span>
         </template>
       </span>
     </span>
@@ -79,6 +79,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { displayName } from '../../helper/user/displayName.js'
 import { useMessageStore } from '../../store/message/message.js'
+import { useNotificationStore } from '../../store/notification/notification.js'
 import { getAvatarStyle } from '../../utils/avatar.js'
 import { conversationTitle, isChannel } from '../../utils/conversationIdentity.js'
 import { conversationTimeLabel } from '../../utils/conversationTime.js'
@@ -99,11 +100,18 @@ const props = defineProps({
 
 const { t } = useI18n()
 const messageStore = useMessageStore()
+const notificationStore = useNotificationStore()
 
 const participant = computed(() => messageStore.getOtherParticipant(props.threadMeta))
 const title = computed(() => conversationTitle(props.threadMeta, participant.value))
 const lastMessage = computed(() => props.threadMeta.thread.last_message)
-const isUnread = computed(() => props.threadMeta.unread_count > 0)
+// A channel's is the count of its band's badge, which the band chat refreshes once it has been read.
+const unreadCount = computed(() =>
+  isChannel(props.threadMeta)
+    ? notificationStore.chatUnreadFor(props.threadMeta.thread.band_space_id)
+    : props.threadMeta.unread_count
+)
+const isUnread = computed(() => unreadCount.value > 0)
 const time = computed(() => conversationTimeLabel(lastMessage.value?.creation_datetime, props.now))
 
 // Who wrote it, for a band only: a direct conversation has one other author, already the row's name.

@@ -18,9 +18,13 @@
     "no_message": "Aucun message",
     "empty": "Tu n'as pas encore de message.",
     "search_placeholder": "Rechercher une conversation",
-    "no_match": "Aucune conversation ne correspond."
+    "no_match": "Aucune conversation ne correspond.",
+    "load_error": "Impossible de charger tes conversations."
   },
   "thread": {
+    "load_error": "Impossible de charger la conversation.",
+    "unavailable": "Cette conversation n'est plus disponible.",
+    "new_below": "{count} nouveau message | {count} nouveaux messages",
     "load_older": "Charger les messages plus anciens",
     "load_older_error": "Impossible de charger les messages plus anciens.",
     "recipient_deleted": "Tu ne peux plus envoyer de message à cet utilisateur.",

@@ -27,7 +27,8 @@ export function browserObjectUrls() {
  * Pure, with the sending and the object URLs injected, so it tests under `node --test`.
  *
  * @param {object} options
- * @param {(voiceNote: File) => Promise<boolean>} options.deliver whether the note went out
+ * @param {(voiceNote: File, durationSeconds: number) => Promise<boolean>} options.deliver whether the
+ *   note went out
  * @param {(draft: VoiceNoteDraft|null) => void} options.onDraftChange
  * @param {{create: (blob: Blob) => string, revoke: (url: string) => void}} [options.urls] injected
  *   for tests
@@ -61,7 +62,7 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     const file = new File([recording], `note-vocale.${recordingExtension(recording.type)}`, {
       type: recording.type
     })
-    const wasSent = await deliver(file)
+    const wasSent = await deliver(file, durationSeconds)
     // A composer unmounted meanwhile has nobody left to resend, nor to revoke the URL.
     if (!wasSent && !isDisposed) {
       replaceDraft({ file, durationSeconds, playbackUrl: urls.create(file) })
@@ -82,7 +83,7 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
 
     isResending = true
     try {
-      const wasSent = await deliver(draft.file)
+      const wasSent = await deliver(draft.file, draft.durationSeconds)
       if (wasSent) {
         replaceDraft(null)
       }
@@ -91,6 +92,11 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     } finally {
       isResending = false
     }
+  }
+
+  /** Puts back the note a composer kept when it left, with a playback URL of its own. */
+  function restore({ file, durationSeconds }) {
+    replaceDraft({ file, durationSeconds, playbackUrl: urls.create(file) })
   }
 
   /** Ignored while a resend is in flight: the upload may still succeed, or fail and need the draft. */
@@ -106,5 +112,5 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     replaceDraft(null)
   }
 
-  return { send, resend, discard, dispose }
+  return { send, resend, restore, discard, dispose }
 }

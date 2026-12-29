@@ -3,10 +3,11 @@
        and slides the bars above the list out of view. -->
   <div
     ref="messagesContainer"
-    class="@container relative flex-1 overflow-y-auto p-4 space-y-4"
+    class="@container relative flex-1 overflow-y-auto p-4"
     role="log"
     :aria-label="t('band_space_chat.message_list.label')"
   >
+    <div ref="messagesContent" class="space-y-4">
     <div v-if="chatStore.hasOlderMessages" class="flex justify-center">
       <Button
         :label="t('band_space_chat.message_list.load_older')"
@@ -20,10 +21,6 @@
 
     <Message v-if="chatStore.loadOlderError" severity="error" :closable="false">
       {{ chatStore.loadOlderError }}
-    </Message>
-
-    <Message v-if="chatStore.reactionError" severity="error" :closable="false">
-      {{ chatStore.reactionError }}
     </Message>
 
     <!-- One block per burst (#1031): the avatar, the name and the time belong to the block, and only
@@ -90,14 +87,14 @@
               :image-src="message.image ? bandSpaceChatApi.imageUrl(bandSpaceId, message.image.file_id) : null"
               :load-voice-note="loadVoiceNote"
               reactable
-              :can-reply="canReplyToChatMessage(message, editingId !== null)"
-              can-pin
+              :can-reply="canReply(message)"
+              :can-pin="!readOnly"
               :is-pin-pending="chatPin.isPending(message)"
               :pin-label="chatPin.actionLabel(message)"
-              can-create-task
+              :can-create-task="!readOnly"
               :is-task-pending="chatStore.pendingTaskMessageId === message.id"
               can-report
-              :can-edit="canEdit(message)"
+              :can-edit="!readOnly && canEdit(message)"
               :can-delete="canDelete(message)"
               :actions-in-sheet="actionsInSheet"
               @open-actions="openActions(message)"
@@ -109,6 +106,7 @@
               @edit="handleEdit(message)"
               @delete="confirmDelete(message)"
               @react="(emojiKey) => chatStore.toggleReaction(bandSpaceId, message.id, emojiKey)"
+              @picker-toggled="holdForPicker"
             >
               <ChatMessageEditBox
                 v-model="editContent"
@@ -130,6 +128,7 @@
                   v-if="pollResultOf(message)"
                   :message="message"
                   :is-task-pending="chatStore.pendingTaskMessageId === message.id"
+                  :read-only="readOnly"
                   @open-reply="chatStore.jumpToMessage(bandSpaceId, message.reply_to.id)"
                   @create-task="handleCreateTask(message)"
                   @propose-dates="emit('propose-dates', message.poll_result)"
@@ -187,18 +186,20 @@
       </div>
     </template>
 
+    <ChatNewMessagesButton :count="newBelowCount" @show="scrollToLatest" />
+
     <ReportDialog v-model:visible="isReportVisible" target-type="band_chat_message" :target-id="reportedMessageId" />
 
     <MessageActionsSheet
       v-model:visible="isActionsOpen"
       :message="actionsMessage"
-      :can-reply="canReplyToChatMessage(actionsMessage, editingId !== null)"
-      :can-edit="actionsMessage ? canEdit(actionsMessage) : false"
+      :can-reply="canReply(actionsMessage)"
+      :can-edit="actionsMessage ? !readOnly && canEdit(actionsMessage) : false"
       :can-delete="actionsMessage ? canDelete(actionsMessage) : false"
       :can-report="actionsMessage ? !isMine(actionsMessage) && !actionsMessage.is_deleted : false"
-      :can-pin="actionsMessage ? !actionsMessage.is_deleted : false"
+      :can-pin="actionsMessage ? !readOnly && !actionsMessage.is_deleted : false"
       :is-pin-pending="actionsMessage ? chatPin.isPending(actionsMessage) : false"
-      :can-create-task="actionsMessage ? !actionsMessage.is_deleted : false"
+      :can-create-task="actionsMessage ? !readOnly && !actionsMessage.is_deleted : false"
       :is-task-pending="actionsMessage ? chatStore.pendingTaskMessageId === actionsMessage.id : false"
       @react="(emojiKey) => chatStore.toggleReaction(bandSpaceId, actionsMessage.id, emojiKey)"
       @reply="handleReply(actionsMessage)"
@@ -208,6 +209,7 @@
       @report="openReport(actionsMessage)"
       @delete="confirmDelete(actionsMessage)"
     />
+    </div>
   </div>
 </template>
 
@@ -215,13 +217,13 @@
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceChatApi from '../../../api/bandSpace/band-space-chat.js'
 import { useChatMessageActions } from '../../../composables/useChatMessageActions.js'
 import { useChatPin } from '../../../composables/useChatPin.js'
+import { useConversationScroll } from '../../../composables/useConversationScroll.js'
 import { useMessageActionsSheet } from '../../../composables/useMessageActionsSheet.js'
-import { useMessageFocus } from '../../../composables/useMessageFocus.js'
 import { EVERYONE_MEMBER } from '../../../constants/chatMention.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
@@ -229,6 +231,7 @@ import { useUserSecurityStore } from '../../../store/user/security.js'
 import { canDeleteChatMessage, canReplyToChatMessage } from '../../../utils/chatMessageActions.js'
 import { isPollMessage, pollResultOf } from '../../../utils/chatPoll.js'
 import { readReceiptLabel } from '../../../utils/chatReadReceipt.js'
+import { chatActionErrorMessage } from '../../../utils/chatSendError.js'
 import { bubbleCornerClasses } from '../../../utils/messageBubbleCorners.js'
 import { groupMessages, needsTimeSeparator } from '../../../utils/messageGrouping.js'
 import MessageActionsSheet from '../../Message/MessageActionsSheet.vue'
@@ -237,6 +240,7 @@ import UserName from '../../User/UserName.vue'
 import ChatMessageAttachments from './ChatMessageAttachments.vue'
 import ChatMessageBubble from './ChatMessageBubble.vue'
 import ChatMessageEditBox from './ChatMessageEditBox.vue'
+import ChatNewMessagesButton from './ChatNewMessagesButton.vue'
 import ChatPollCard from './ChatPollCard.vue'
 import ChatPollResultCard from './ChatPollResultCard.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
@@ -247,7 +251,9 @@ const props = defineProps({
    * The active roster, supplied by the view that holds it: the `@` dropdown of an open edit box filters
    * it, and the viewer's own row says whether they may delete other people's messages.
    */
-  members: { type: Array, default: () => [] }
+  members: { type: Array, default: () => [] },
+  /** The space is pending deletion: the server refuses every write, so no menu offers one. */
+  readOnly: { type: Boolean, default: false }
 })
 
 /**
@@ -268,7 +274,8 @@ const isAdmin = computed(() =>
     (member) => member.user_id === userSecurityStore.userProfile?.id && member.role === 'admin'
   )
 )
-const messagesContainer = ref(null)
+const messagesContainer = useTemplateRef('messagesContainer')
+const messagesContent = useTemplateRef('messagesContent')
 const isReportVisible = ref(false)
 const reportedMessageId = ref(null)
 
@@ -307,8 +314,13 @@ const {
 } = useChatMessageActions({
   messages: () => chatStore.messages,
   edit: (messageId, content) => chatStore.editMessage(props.bandSpaceId, messageId, content),
-  remove: (messageId) => chatStore.deleteMessage(props.bandSpaceId, messageId)
+  remove: (messageId) => chatStore.deleteMessage(props.bandSpaceId, messageId),
+  reactionError: () => chatStore.reactionError
 })
+
+function canReply(message) {
+  return !props.readOnly && canReplyToChatMessage(message, editingId.value !== null)
+}
 
 function handleReply(message) {
   chatStore.startReply(message)
@@ -331,7 +343,7 @@ function openReport(message) {
 }
 
 function canDelete(message) {
-  return canDeleteChatMessage(message, isMine(message), isAdmin.value)
+  return !props.readOnly && canDeleteChatMessage(message, isMine(message), isAdmin.value)
 }
 
 const { actionsInSheet, isActionsOpen, actionsMessage, openActions } = useMessageActionsSheet(
@@ -357,96 +369,33 @@ async function handleCreateTask(message) {
     console.error('Failed to create a task from the chat message:', e)
     toast.add({
       severity: 'error',
-      summary: e.message || t('band_space_chat.message_list.task_failed'),
+      summary: chatActionErrorMessage(e, t('band_space_chat.message_list.task_failed')),
       life: 5000
     })
   }
 }
 
-function scrollToBottom() {
-  nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
-    }
-  })
-}
+const {
+  newBelowCount,
+  scrollToLatest,
+  loadAbove,
+  loadBelow,
+  holdForPicker,
+  highlightedMessageId,
+  focusMessage
+} = useConversationScroll({
+  container: messagesContainer,
+  content: messagesContent,
+  messages: () => chatStore.messages,
+  isAtTail: () => chatStore.isAtTail,
+  isMine,
+  onSeeingLatest: chatStore.setSeeingLatest,
+  focusRequest: () => chatStore.focusRequest,
+  elementIdOf: (messageId) => `chat-message-${messageId}`
+})
 
-/** Within a screenful of the end, which is close enough to count as following the conversation. */
-const FOLLOWING_THRESHOLD_PX = 120
-
-function isFollowingTheConversation() {
-  const container = messagesContainer.value
-  if (!container) {
-    return true
-  }
-
-  return (
-    container.scrollHeight - container.scrollTop - container.clientHeight < FOLLOWING_THRESHOLD_PX
-  )
-}
-
-/**
- * Keeps the reader where they were while the page grows above them: the message under the cursor has
- * to stay under the cursor, so the scroll position moves by exactly how much taller the list got.
- */
-async function handleLoadOlder() {
-  const container = messagesContainer.value
-  const previousScrollHeight = container?.scrollHeight ?? 0
-  const previousScrollTop = container?.scrollTop ?? 0
-
-  await chatStore.loadOlderMessages(props.bandSpaceId)
-  await nextTick()
-
-  if (container) {
-    container.scrollTop = previousScrollTop + (container.scrollHeight - previousScrollHeight)
-  }
-}
-
-/**
- * Reading on towards the present from a window: the new rows land below the reader, who keeps their
- * place, so the follow rule below must not take them to the bottom of what was just loaded.
- */
-let isLoadingNewer = false
-
-async function handleLoadNewer() {
-  isLoadingNewer = true
-  try {
-    await chatStore.loadNewerMessages(props.bandSpaceId)
-    await nextTick()
-  } finally {
-    isLoadingNewer = false
-  }
-}
-
-/**
- * Deliberately not `flush: 'post'`: the scroll position is read before the DOM updates, so it tells
- * us where the reader was rather than where the browser has already put them.
- *
- * Comparing the last `@id` is what separates a new message at the end from a page prepended at the
- * top. Height alone cannot: a conversation shorter than its pane is always "at the bottom", so a
- * prepend would scroll the reader away from the history they just asked for.
- */
-let lastTailIri = null
-
-watch(
-  () => chatStore.messages,
-  (currentMessages) => {
-    const tailIri = currentMessages.at(-1)?.['@id'] ?? null
-    const grewAtTheEnd = tailIri !== lastTailIri
-    lastTailIri = tailIri
-
-    // Never while a window is shown or read on: following only means something at the live end.
-    if (grewAtTheEnd && chatStore.isAtTail && !isLoadingNewer && isFollowingTheConversation()) {
-      scrollToBottom()
-    }
-  },
-  { deep: true }
-)
-
-const { highlightedMessageId, focusMessage } = useMessageFocus(
-  () => chatStore.focusRequest,
-  (messageId) => `chat-message-${messageId}`
-)
+const handleLoadOlder = () => loadAbove(() => chatStore.loadOlderMessages(props.bandSpaceId))
+const handleLoadNewer = () => loadBelow(() => chatStore.loadNewerMessages(props.bandSpaceId))
 
 onMounted(() => {
   // A jump that replaced an empty pane mounts this list with its request already made.
@@ -455,10 +404,10 @@ onMounted(() => {
 
     return
   }
-  scrollToBottom()
+  scrollToLatest()
 })
 
 // Sending is the one case where the reader is moved without being asked: they wrote it, so they mean
 // to see it, even if they were up in the history a moment ago.
-defineExpose({ scrollToBottom })
+defineExpose({ scrollToLatest })
 </script>

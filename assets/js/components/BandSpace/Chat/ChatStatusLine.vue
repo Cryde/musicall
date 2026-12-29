@@ -5,27 +5,40 @@
     class="flex min-h-5 items-center gap-1.5 m-0 px-4 text-xs italic text-surface-600 dark:text-surface-300"
     aria-live="polite"
   >
-    <!-- Three dots bounce ahead of who writes, as in the app. -->
-    <span v-if="sentence" class="flex items-center gap-0.5" aria-hidden="true">
-      <span
-        v-for="delay in DOT_DELAYS"
-        :key="delay"
-        class="typing-dot size-1 rounded-full bg-current"
-        :style="{ animationDelay: delay }"
-      />
-    </span>
-    {{ sentence }}
+    <template v-if="isLiveDown">{{ t('band_space_chat.typing.reconnecting') }}</template>
+    <template v-else>
+      <!-- Three dots bounce ahead of who writes, as in the app. -->
+      <span v-if="sentence" class="flex items-center gap-0.5" aria-hidden="true">
+        <span
+          v-for="delay in DOT_DELAYS"
+          :key="delay"
+          class="typing-dot size-1 rounded-full bg-current"
+          :style="{ animationDelay: delay }"
+        />
+      </span>
+      {{ sentence }}
+    </template>
   </p>
 </template>
 
 <script setup>
+import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useUserNotificationStore } from '../../../store/notification/userNotification.js'
 import { typingSentence } from '../../../utils/chatTyping.js'
 
+/**
+ * The line above the composer: who is writing, or that nothing live comes in, « écrit… » included, until
+ * the connection is back.
+ */
 const props = defineProps({
   // Who is writing, already named, in the order they started.
   names: { type: Array, required: true }
 })
+
+const { t } = useI18n()
+const { isLiveDown } = storeToRefs(useUserNotificationStore())
 
 const DOT_DELAYS = ['0ms', '160ms', '320ms']
 

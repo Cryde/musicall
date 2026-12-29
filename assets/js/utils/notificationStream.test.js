@@ -54,7 +54,7 @@ function fakeTimers() {
 
 function build(overrides = {}) {
   const timers = fakeTimers()
-  const calls = { signals: 0, authRefreshes: 0, payloads: [] }
+  const calls = { signals: 0, authRefreshes: 0, payloads: [], outages: [] }
   const stream = createNotificationStream({
     getTopics: () => ['/users/a-user-id/notifications'],
     onSignal: (payload) => {
@@ -65,6 +65,7 @@ function build(overrides = {}) {
       calls.authRefreshes += 1
       return Promise.resolve()
     },
+    onOutage: (isDown) => calls.outages.push(isDown),
     openStream: (url) => new FakeEventSource(url),
     timers,
     delayFor: () => 1000,
@@ -256,6 +257,27 @@ describe('createNotificationStream', () => {
     FakeEventSource.opened.at(-1).onopen()
 
     assert.equal(calls.signals, 1)
+  })
+
+  it('says live updates are down once a retry has failed too, and says when they are back', async () => {
+    const { stream, timers, calls } = build()
+    stream.connect()
+    FakeEventSource.opened[0].onopen()
+
+    FakeEventSource.opened.at(-1).onerror()
+    assert.deepEqual(calls.outages, [])
+
+    for (let i = 0; i < 3; i++) {
+      await timers.runAll()
+      await settle()
+      FakeEventSource.opened.at(-1).onerror()
+    }
+    assert.deepEqual(calls.outages, [true])
+
+    await timers.runAll()
+    await settle()
+    FakeEventSource.opened.at(-1).onopen()
+    assert.deepEqual(calls.outages, [true, false])
   })
 
   it('backs off further the longer an outage lasts', async () => {

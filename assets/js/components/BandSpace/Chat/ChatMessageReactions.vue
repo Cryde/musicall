@@ -91,7 +91,7 @@
 <script setup>
 import { useResizeObserver } from '@vueuse/core'
 import Popover from 'primevue/popover'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLongPress } from '../../../composables/useLongPress.js'
 import {
@@ -116,7 +116,7 @@ const props = defineProps({
 })
 
 // The conversation that owns the message decides what a toggle calls.
-const emit = defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'picker-toggled'])
 
 const { t } = useI18n()
 const userSecurityStore = useUserSecurityStore()
@@ -186,6 +186,18 @@ function handlePickCharacter(character) {
 }
 
 useResizeObserver(useTemplateRef('pickerContent'), () => pickerRef.value?.alignOverlay())
+
+watch(isPickerOpen, (isOpen) => emit('picker-toggled', isOpen))
+// Gone with its message, or with the « + », neither of which hides it first.
+watch(
+  () => props.canAdd,
+  (canAdd) => {
+    if (!canAdd) handlePickerHidden()
+  }
+)
+onBeforeUnmount(() => {
+  if (isPickerOpen.value) emit('picker-toggled', false)
+})
 
 function handlePickerHidden() {
   isPickerOpen.value = false

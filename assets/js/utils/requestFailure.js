@@ -4,6 +4,16 @@ const HTTP_TOO_MANY_REQUESTS = 429
 const SECONDS_PER_MINUTE = 60
 
 /**
+ * Whether nothing answered: the reader is offline, or the server cannot be reached.
+ *
+ * @param {Error} error an axios error, or one normalised by handleApiError()
+ */
+export function isUnanswered(error) {
+  const cause = error?.originalError ?? error
+  return Boolean(cause?.isAxiosError) && !cause.response
+}
+
+/**
  * Why a request got no usable answer, as a sentence the reader can act on: their connection, too many
  * attempts, or the server. A refusal the API explains itself (a 4xx with a `detail`) keeps its words.
  *
@@ -11,10 +21,9 @@ const SECONDS_PER_MINUTE = 60
  * @returns {string}
  */
 export function requestFailureMessage(error) {
-  const cause = error?.originalError ?? error
-  const response = cause?.response
+  const response = (error?.originalError ?? error)?.response
 
-  if (cause?.isAxiosError && !response) {
+  if (isUnanswered(error)) {
     return i18n.global.t('errors.connection')
   }
   if (response?.status === HTTP_TOO_MANY_REQUESTS) {

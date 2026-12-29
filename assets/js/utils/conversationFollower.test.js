@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { followsAfterScroll, isNearBottom, unseenCount } from './conversationFollower.js'
+
+const viewAt = (scrollTop, scrollHeight = 2000) => ({ scrollTop, scrollHeight, clientHeight: 500 })
+
+describe('isNearBottom', () => {
+  it('counts the last 120px as the bottom', () => {
+    assert.equal(isNearBottom(viewAt(1500)), true)
+    assert.equal(isNearBottom(viewAt(1381)), true)
+    assert.equal(isNearBottom(viewAt(1380)), false)
+  })
+
+  it('is true of a conversation shorter than its pane', () => {
+    assert.equal(isNearBottom({ scrollTop: 0, scrollHeight: 500, clientHeight: 500 }), true)
+  })
+})
+
+describe('followsAfterScroll', () => {
+  const follows = (wasFollowing, previousScrollTop, view) =>
+    followsAfterScroll({ wasFollowing, previousScrollTop, view })
+
+  it('stops when the reader scrolls up, past the last 120px', () => {
+    assert.equal(follows(true, 1500, viewAt(1450)), true)
+    assert.equal(follows(true, 1500, viewAt(1000)), false)
+  })
+
+  it('goes on when the content grew below a reader who did not move up', () => {
+    assert.equal(follows(true, 1500, viewAt(1500, 2600)), true)
+    assert.equal(follows(true, 1490, viewAt(1500, 2600)), true)
+  })
+
+  it('starts again at the bottom only', () => {
+    assert.equal(follows(false, 1000, viewAt(1200)), false)
+    assert.equal(follows(false, 1200, viewAt(1500)), true)
+  })
+})
+
+describe('unseenCount', () => {
+  const MINE = 'mine'
+  const isMine = (message) => message.author === MINE
+  const conversation = [
+    { id: 'm1', author: 'lea' },
+    { id: 'm2', author: 'lea' },
+    { id: 'm3', author: MINE },
+    { id: 'm4', author: 'max' },
+    { id: 'm5', author: 'max', is_deleted: true }
+  ]
+
+  it('counts what others wrote after the last message seen, deleted ones left out', () => {
+    assert.equal(unseenCount(conversation, 'm1', isMine), 2)
+    assert.equal(unseenCount(conversation, 'm4', isMine), 0)
+    assert.equal(unseenCount(conversation, 'm5', isMine), 0)
+  })
+
+  it('counts nothing while that message is not held', () => {
+    assert.equal(unseenCount(conversation, null, isMine), 0)
+    assert.equal(unseenCount(conversation, 'm0', isMine), 0)
+    assert.equal(unseenCount([], 'm1', isMine), 0)
+  })
+})

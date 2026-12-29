@@ -49,9 +49,11 @@
     "many": "{names} et {count} autres"
   },
   "typing": {
+    "reconnecting": "Reconnexion…",
     "unknown_member": "Un membre"
   },
   "pin": {
+    "failed": "Le message n'a pas pu être épinglé ou détaché.",
     "pin": "Épingler ce message",
     "unpin": "Détacher ce message",
     "pinned": "Épinglé"
@@ -128,7 +130,8 @@
     "record_voice_note": "Enregistrer une note vocale",
     "send": "Envoyer le message",
     "rate_limited": "Trop de messages envoyés. Patiente un instant.",
-    "send_failed": "Le message n'a pas pu être envoyé."
+    "send_failed": "Le message n'a pas pu être envoyé.",
+    "unreachable": "Impossible de joindre MusicAll. Ton brouillon est gardé, réessaie."
   },
   "composer_menu": {
     "open": "Ajouter au message",
@@ -299,7 +302,7 @@
   "view": {
     "online_names": "En ligne : {names}",
     "online": "En ligne",
-    "retry": "Réessayer",
+    "deletion_notice": "Cet espace sera définitivement supprimé le {date}. Tu peux relire la discussion, mais plus y écrire. {link}",
     "empty_title": "Aucun message",
     "empty_text": "Écris le premier message du groupe, il restera ici pour tout le monde.",
     "empty_alone": "Invite les autres membres pour discuter avec eux.",

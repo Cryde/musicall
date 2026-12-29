@@ -1,4 +1,5 @@
 import { EVERYONE_MENTION_ID } from '../constants/chatMention.js'
+import { findMentioned } from '../utils/mentionEditor.js'
 
 const MENTION_REGEX = /@\[([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|tous)\]/gi
 
@@ -27,16 +28,12 @@ export function useMentionParser() {
     MENTION_REGEX.lastIndex = 0
     // biome-ignore lint/suspicious/noAssignInExpressions: canonical regex iteration pattern
     while ((match = MENTION_REGEX.exec(rawContent)) !== null) {
-      // Case insensitively, because the pattern above accepts a uuid in either case and the server
-      // lowercases before comparing (TaskCommentMentionRecorder). A member it would notify has to be
-      // one this can name, or the mention renders as `@inconnu` to everybody reading it.
-      const mentionedId = match[1].toLowerCase()
-      const member = members.find((m) => m.user_id.toLowerCase() === mentionedId)
+      const member = findMentioned(members, match[1])
 
       // An unnamed uuid is still a mention, because a member who has left is exactly that. An
       // unnamed sentinel is not one at all: it only means "everybody" where the caller says so, and
       // leaving it in the surrounding text is what keeps it out of the surfaces that do not.
-      if (mentionedId === EVERYONE_MENTION_ID && !member) {
+      if (match[1].toLowerCase() === EVERYONE_MENTION_ID && !member) {
         continue
       }
 

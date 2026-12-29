@@ -18,7 +18,7 @@
     </div>
 
     <template v-if="!chatStore.loadError">
-      <ChatPinnedBar :band-space-id="bandSpaceId" />
+      <ChatPinnedBar :band-space-id="bandSpaceId" :read-only="!!deletionDate" />
       <ChatOpenPollsBar :band-space-id="bandSpaceId" />
     </template>
 
@@ -32,15 +32,9 @@
       {{ chatStore.jumpError }}
     </Message>
 
-    <div
-      v-if="chatStore.loadError"
-      class="flex flex-col items-center justify-center flex-1 p-8 gap-4"
-    >
-      <Message severity="error" :closable="false">{{ chatStore.loadError }}</Message>
-      <Button :label="t('band_space_chat.view.retry')" icon="pi pi-refresh" severity="secondary" @click="load" />
-    </div>
+    <LoadError v-if="chatStore.loadError" :message="chatStore.loadError" @retry="load" />
 
-    <div v-else-if="chatStore.isLoading || isEmptyTextUnknown" class="flex-1 flex items-center justify-center p-8">
+    <div v-else-if="isOpening || chatStore.isLoading || isEmptyTextUnknown" class="flex-1 flex items-center justify-center p-8">
       <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
     </div>
 
@@ -62,7 +56,7 @@
           @click="isInviteDialogOpen = true"
         />
       </template>
-      <p v-else class="mt-1 text-surface-600 dark:text-surface-300">
+      <p v-else-if="!deletionDate" class="mt-1 text-surface-600 dark:text-surface-300">
         {{ t('band_space_chat.view.empty_text') }}
       </p>
     </div>
@@ -72,16 +66,20 @@
       ref="messageList"
       :band-space-id="bandSpaceId"
       :members="settingsStore.members"
+      :read-only="!!deletionDate"
       @reply="composer?.focus()"
       @propose-dates="proposeDates"
     />
 
-    <ChatTypingLine :names="typistNames" />
+    <ChatStatusLine :names="typistNames" />
 
+    <ChatDeletionNotice v-if="deletionDate" :band-space-id="bandSpaceId" :scheduled-for="deletionDate" />
     <!-- Escape drops the reply. The `@` suggestions stop their own Escape first, so closing the list
-         keeps the reply. -->
+         keeps the reply. Gone while the messages could not be loaded: what is sent would not show. -->
     <ChatComposer
+      v-else-if="!chatStore.loadError"
       ref="composer"
+      :draft-key="bandChatKey(bandSpaceId)"
       :members="settingsStore.members"
       :band-space-id="bandSpaceId"
       media
@@ -91,7 +89,7 @@
       "
       :is-sending="chatStore.isSending"
       @create-poll="isPollDialogOpen = true"
-      @sent="messageList?.scrollToBottom()"
+      @sent="messageList?.scrollToLatest()"
       @typing="chatStore.notifyTyping()"
       @keydown.esc="chatStore.cancelReply()"
     >
@@ -105,7 +103,7 @@
     <ChatPollCreateDialog
       v-model:visible="isPollDialogOpen"
       :band-space-id="bandSpaceId"
-      @sent="messageList?.scrollToBottom()"
+      @sent="messageList?.scrollToLatest()"
     />
 
     <!-- Of its own for each result, so what was typed for one is never sent for another. -->
@@ -115,7 +113,7 @@
       v-model:visible="isDatesDialogOpen"
       :band-space-id="bandSpaceId"
       :followed="followedPoll"
-      @sent="messageList?.scrollToBottom()"
+      @sent="messageList?.scrollToLatest()"
     />
 
     <!-- Out of the empty chat, so someone joining or writing does not close it on an address being typed. -->
@@ -134,7 +132,9 @@ import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import bandSpaceApi from '../../../api/bandSpace/band-space.js'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
+import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
@@ -143,15 +143,18 @@ import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.j
 import { onlyWinner } from '../../../utils/chatPoll.js'
 import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
+import { bandChatKey } from '../../../utils/unsentDrafts.js'
+import LoadError from '../../Global/LoadError.vue'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatComposer from './ChatComposer.vue'
+import ChatDeletionNotice from './ChatDeletionNotice.vue'
 import ChatMessageList from './ChatMessageList.vue'
 import ChatOpenPollsBar from './ChatOpenPollsBar.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
 import ChatPresenceAvatar from './ChatPresenceAvatar.vue'
 import ChatReplyBanner from './ChatReplyBanner.vue'
-import ChatTypingLine from './ChatTypingLine.vue'
+import ChatStatusLine from './ChatStatusLine.vue'
 
 /**
  * A band's chat, everything but the frame around it (#1244): the Band Space tab and « Messages » both
@@ -164,7 +167,9 @@ const props = defineProps({
    * notification, a pinned message. It can change while the panel stays mounted, when a notification
    * is opened from the bell with the chat already on screen.
    */
-  focusMessageId: { type: String, default: null }
+  focusMessageId: { type: String, default: null },
+  /** The space, from a page that holds it live. Read here otherwise: « Messages » knows only its name. */
+  space: { type: Object, default: null }
 })
 
 const { t } = useI18n()
@@ -196,22 +201,22 @@ settingsStore.clear()
 // « Envoyer dans la discussion » from an agenda date (#1548): its card waits in the composer for a line.
 const offeredAttachment = takeChatAttachment(bandSpaceId)
 
+// Until the message a link asks for is found: the list opens on it, so what is below stays unread.
+const isOpening = ref(true)
+
 async function load() {
+  isOpening.value = true
   // Not awaited: the conversation is what the member came for, and a dropdown that is not usable for
   // another moment costs them nothing.
   settingsStore.loadMembers(bandSpaceId).catch(() => {})
   // Not awaited either: each bar hides itself until it has something, so nothing on screen waits on them.
   chatStore.loadPinnedMessages(bandSpaceId)
   chatStore.loadOpenPolls(bandSpaceId)
-  await chatStore.loadMessages(bandSpaceId)
-  // Arriving on the tab is reading it, like the direct message inbox does on selecting a thread.
-  // After the load rather than before, so a failed load does not claim the member read anything.
-  if (!chatStore.loadError) {
-    await chatStore.markAsRead(bandSpaceId)
-    if (props.focusMessageId) {
-      await chatStore.jumpToMessage(bandSpaceId, props.focusMessageId)
-    }
+  const isLoaded = await chatStore.loadMessages(bandSpaceId)
+  if (isLoaded && props.focusMessageId) {
+    await chatStore.jumpToMessage(bandSpaceId, props.focusMessageId)
   }
+  isOpening.value = false
 }
 
 watch(
@@ -260,12 +265,24 @@ useBandSpaceLiveRefresh({
   isBusy: isInviting
 })
 
+const spaceRead = useBandSpaceResource({
+  bandSpaceId,
+  modules: ['settings'],
+  load: (id) => bandSpaceApi.getById(id),
+  enabled: () => !props.space,
+  isBusy: isInviting
+})
+const space = computed(() => props.space ?? spaceRead.data)
+const deletionDate = computed(() => space.value?.deletion_scheduled_datetime ?? null)
+
 const isChatEmpty = computed(
   () => !chatStore.loadError && !chatStore.isLoading && chatStore.messages.length === 0
 )
 
 const { isInviteOffered, isLoadingInvite, pendingInvitations, addInvitation } = useEmptyChatInvite({
   bandSpaceId,
+  space,
+  isLoadingSpace: () => spaceRead.isLoading,
   isChatEmpty,
   members: () => settingsStore.members,
   isBusy: isInviting

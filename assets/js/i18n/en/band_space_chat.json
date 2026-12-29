@@ -49,9 +49,11 @@
     "many": "{names} and {count} others"
   },
   "typing": {
+    "reconnecting": "Reconnecting...",
     "unknown_member": "A member"
   },
   "pin": {
+    "failed": "The message could not be pinned or unpinned.",
     "pin": "Pin this message",
     "unpin": "Unpin this message",
     "pinned": "Pinned"
@@ -128,7 +130,8 @@
     "record_voice_note": "Record a voice note",
     "send": "Send the message",
     "rate_limited": "Too many messages sent. Please wait a moment.",
-    "send_failed": "The message could not be sent."
+    "send_failed": "The message could not be sent.",
+    "unreachable": "Can't reach MusicAll. Your draft is kept, try again."
   },
   "composer_menu": {
     "open": "Add to the message",
@@ -299,7 +302,7 @@
   "view": {
     "online_names": "Online: {names}",
     "online": "Online",
-    "retry": "Try again",
+    "deletion_notice": "This space will be permanently deleted on {date}. You can still read the chat, but no longer write in it. {link}",
     "empty_title": "No messages",
     "empty_text": "Write the band's first message, it will stay here for everyone.",
     "empty_alone": "Invite the other members to chat with them.",
