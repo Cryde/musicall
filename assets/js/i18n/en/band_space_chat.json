@@ -277,10 +277,6 @@
   },
   "message_list": {
     "label": "Chat messages",
-    "load_older": "Load older messages",
-    "load_newer": "Load newer messages",
-    "back_to_latest": "Back to recent messages",
-    "online": "(online)",
     "cancel": "Cancel",
     "save": "Save",
     "deleted": "Message deleted",

@@ -277,10 +277,6 @@
   },
   "message_list": {
     "label": "Messages de la discussion",
-    "load_older": "Charger les messages plus anciens",
-    "load_newer": "Charger les messages plus récents",
-    "back_to_latest": "Revenir aux messages récents",
-    "online": "(en ligne)",
     "cancel": "Annuler",
     "save": "Enregistrer",
     "deleted": "Message supprimé",

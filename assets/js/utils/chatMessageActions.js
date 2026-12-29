@@ -40,3 +40,25 @@ export function canDeleteChatMessage(message, isAuthor, isAdmin) {
 export function canReplyToChatMessage(message, isEditing) {
   return Boolean(message) && !message.is_deleted && !isEditing
 }
+
+/**
+ * The server sends `editable_content` only on the messages it will accept a PATCH for, so asking it is
+ * asking the one authority there is. A message deleted on screen keeps it until the next refetch.
+ *
+ * @param {{is_deleted?: boolean, editable_content?: string}} message
+ * @returns {boolean}
+ */
+export function canEditChatMessage(message) {
+  return !message.is_deleted && typeof message.editable_content === 'string'
+}
+
+/**
+ * Anybody else's message, as long as there is still something to report.
+ *
+ * @param {{is_deleted?: boolean}} message
+ * @param {boolean} isAuthor Whether the viewer wrote this message.
+ * @returns {boolean}
+ */
+export function canReportChatMessage(message, isAuthor) {
+  return !message.is_deleted && !isAuthor
+}

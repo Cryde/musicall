@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { canDeleteChatMessage, canReplyToChatMessage } from './chatMessageActions.js'
+import {
+  canDeleteChatMessage,
+  canEditChatMessage,
+  canReplyToChatMessage,
+  canReportChatMessage
+} from './chatMessageActions.js'
 
 /**
  * These pin the rule the chat pane reads off a message before offering a bin, so it cannot drift
@@ -60,5 +65,32 @@ describe('canReplyToChatMessage', () => {
   it('refuses a missing message instead of throwing', () => {
     assert.equal(canReplyToChatMessage(null, false), false)
     assert.equal(canReplyToChatMessage(undefined, false), false)
+  })
+})
+
+describe('canEditChatMessage', () => {
+  it('follows the server, which sends the text to edit only to whoever may', () => {
+    assert.equal(canEditChatMessage(message({ editable_content: 'on répète mardi' })), true)
+    assert.equal(canEditChatMessage(message()), false)
+  })
+
+  it('takes a message with no text, an image alone', () => {
+    assert.equal(canEditChatMessage(message({ editable_content: '' })), true)
+  })
+
+  it('refuses a message deleted on screen, which still holds its text', () => {
+    const tombstone = message({ content: '', editable_content: 'on répète', is_deleted: true })
+    assert.equal(canEditChatMessage(tombstone), false)
+  })
+})
+
+describe('canReportChatMessage', () => {
+  it('takes somebody else’s message, never your own', () => {
+    assert.equal(canReportChatMessage(message(), false), true)
+    assert.equal(canReportChatMessage(message(), true), false)
+  })
+
+  it('refuses a deleted message', () => {
+    assert.equal(canReportChatMessage(message({ is_deleted: true }), false), false)
   })
 })

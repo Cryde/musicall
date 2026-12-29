@@ -5,7 +5,7 @@
     class="pointer-events-none sticky bottom-2 z-10 mt-0! flex h-0 items-end justify-center"
   >
     <Button
-      :label="t('message.thread.new_below', count)"
+      :label="t('message.list.new_below', count)"
       icon="pi pi-arrow-down"
       size="small"
       rounded

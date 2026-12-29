@@ -76,15 +76,17 @@
       </p>
     </div>
 
-    <ChatMessageList
-      v-else
-      ref="messageList"
-      :band-space-id="bandSpaceId"
-      :members="settingsStore.members"
-      :read-only="!!deletionDate"
-      @reply="composer?.focus()"
-      @propose-dates="proposeDates"
-    />
+    <MessageList v-else ref="messageList" :conversation="conversation" @reply="composer?.focus()">
+      <template #attachments="{ message }">
+        <ChatMessageCards
+          :message="message"
+          :band-space-id="bandSpaceId"
+          :conversation="conversation"
+          :read-only="!!deletionDate"
+          @propose-dates="proposeDates"
+        />
+      </template>
+    </MessageList>
 
     <ChatStatusLine :names="typistNames" />
 
@@ -149,6 +151,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import bandSpaceApi from '../../../api/bandSpace/band-space.js'
+import { useBandConversation } from '../../../composables/useBandConversation.js'
 import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRefresh.js'
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
@@ -163,11 +166,12 @@ import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import { bandChatKey } from '../../../utils/unsentDrafts.js'
 import LoadError from '../../Global/LoadError.vue'
 import ConversationHeader from '../../Message/ConversationHeader.vue'
+import MessageList from '../../Message/MessageList.vue'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatAvatarStack from './ChatAvatarStack.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatDeletionNotice from './ChatDeletionNotice.vue'
-import ChatMessageList from './ChatMessageList.vue'
+import ChatMessageCards from './ChatMessageCards.vue'
 import ChatOpenPollsBar from './ChatOpenPollsBar.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
@@ -300,6 +304,12 @@ const spaceRead = useBandSpaceResource({
 })
 const space = computed(() => props.space ?? spaceRead.data)
 const deletionDate = computed(() => space.value?.deletion_scheduled_datetime ?? null)
+
+const conversation = useBandConversation({
+  bandSpaceId,
+  members: () => settingsStore.members,
+  isReadOnly: () => !!deletionDate.value
+})
 
 const isChatEmpty = computed(
   () => !chatStore.loadError && !chatStore.isLoading && chatStore.messages.length === 0

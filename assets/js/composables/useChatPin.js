@@ -20,12 +20,6 @@ export function useChatPin(bandSpaceId) {
     return chatStore.pendingPinMessageId === message.id
   }
 
-  function actionLabel(message) {
-    return message.is_pinned
-      ? i18n.global.t('band_space_chat.pin.unpin')
-      : i18n.global.t('band_space_chat.pin.pin')
-  }
-
   async function togglePin(message) {
     try {
       if (message.is_pinned) {
@@ -43,5 +37,5 @@ export function useChatPin(bandSpaceId) {
     }
   }
 
-  return { isPending, actionLabel, togglePin }
+  return { isPending, togglePin }
 }

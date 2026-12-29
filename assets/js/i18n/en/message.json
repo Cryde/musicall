@@ -27,8 +27,6 @@
     "label": "Conversation messages",
     "load_error": "Could not load the conversation.",
     "unavailable": "This conversation is no longer available.",
-    "new_below": "{count} new message | {count} new messages",
-    "load_older": "Load older messages",
     "load_older_error": "Could not load older messages.",
     "recipient_deleted": "You can no longer send messages to this user.",
     "none_selected": "Select a conversation or send a new message.",
@@ -37,6 +35,13 @@
     "back": "Back to conversations",
     "more_actions": "More actions",
     "view_profile": "View profile"
+  },
+  "list": {
+    "load_older": "Load older messages",
+    "load_newer": "Load newer messages",
+    "back_to_latest": "Back to recent messages",
+    "new_below": "{count} new message | {count} new messages",
+    "online": "(online)"
   },
   "send_modal": {
     "title": "New message",

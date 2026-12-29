@@ -83,7 +83,7 @@ import { autoLink } from '../../../utils/autoLink.js'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
-  /** See ChatMessageList. */
+  /** The space is pending deletion: the server refuses every write. */
   readOnly: { type: Boolean, default: false }
 })
 

@@ -11,8 +11,11 @@ export const CARD =
 export const PHONE_SCREEN =
   'max-md:fixed max-md:inset-0 max-md:z-20 max-md:bg-surface-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:dark:bg-surface-900'
 
-/** Of the list, the `@container`: a wide phone and the narrow pane of a tablet leave the same room. */
-export const MESSAGE_WIDTH = 'max-w-[85%] @2xl:max-w-[75%]'
+/**
+ * Of the list, the `@container`, whatever stands beside the message: a wide phone and the narrow pane of
+ * a tablet leave the same room. Never past the column a picture leaves on a very narrow phone.
+ */
+export const MESSAGE_WIDTH = 'max-w-[min(100%,85cqw)] @2xl:max-w-[75cqw]'
 
 /** A poll or its result takes the whole width on a phone: the answers need the room (#1644). */
-export const POLL_WIDTH = 'sm:max-w-[85%] @2xl:max-w-[75%]'
+export const POLL_WIDTH = 'max-w-full sm:max-w-[min(100%,85cqw)] @2xl:max-w-[75cqw]'

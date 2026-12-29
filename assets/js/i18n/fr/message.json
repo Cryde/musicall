@@ -27,8 +27,6 @@
     "label": "Messages de la conversation",
     "load_error": "Impossible de charger la conversation.",
     "unavailable": "Cette conversation n'est plus disponible.",
-    "new_below": "{count} nouveau message | {count} nouveaux messages",
-    "load_older": "Charger les messages plus anciens",
     "load_older_error": "Impossible de charger les messages plus anciens.",
     "recipient_deleted": "Tu ne peux plus envoyer de message à cet utilisateur.",
     "none_selected": "Sélectionne une conversation ou envoie un nouveau message.",
@@ -37,6 +35,13 @@
     "back": "Retour aux conversations",
     "more_actions": "Plus d'actions",
     "view_profile": "Voir le profil"
+  },
+  "list": {
+    "load_older": "Charger les messages plus anciens",
+    "load_newer": "Charger les messages plus récents",
+    "back_to_latest": "Revenir aux messages récents",
+    "new_below": "{count} nouveau message | {count} nouveaux messages",
+    "online": "(en ligne)"
   },
   "send_modal": {
     "title": "Nouveau message",
