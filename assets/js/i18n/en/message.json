@@ -18,9 +18,13 @@
     "no_message": "No messages",
     "empty": "You don't have any messages yet.",
     "search_placeholder": "Search conversations",
-    "no_match": "No conversation matches."
+    "no_match": "No conversation matches.",
+    "load_error": "Could not load your conversations."
   },
   "thread": {
+    "load_error": "Could not load the conversation.",
+    "unavailable": "This conversation is no longer available.",
+    "new_below": "{count} new message | {count} new messages",
     "load_older": "Load older messages",
     "load_older_error": "Could not load older messages.",
     "recipient_deleted": "You can no longer send messages to this user.",

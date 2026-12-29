@@ -1,5 +1,6 @@
 {
   "generic": "Une erreur est survenue",
+  "retry": "Réessayer",
   "connection": "Impossible de joindre MusicAll. Vérifie ta connexion internet et réessaie.",
   "server": "Un problème est survenu de notre côté. Réessaie dans quelques minutes.",
   "too_many_attempts": "Trop de tentatives depuis cette connexion internet. Réessaie plus tard.",

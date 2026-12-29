@@ -1,6 +1,7 @@
 import { useToast } from 'primevue/usetoast'
 import { i18n } from '../i18n/index.js'
 import { useBandSpaceChatStore } from '../store/bandSpace/bandSpaceChat.js'
+import { chatActionErrorMessage } from '../utils/chatSendError.js'
 
 /**
  * Pinning a chat message, shared by the message list and the pinned bar (#969).
@@ -34,7 +35,11 @@ export function useChatPin(bandSpaceId) {
       }
       await chatStore.pinMessage(bandSpaceId, message.id)
     } catch (e) {
-      toast.add({ severity: 'error', summary: e.message, life: 5000 })
+      toast.add({
+        severity: 'error',
+        summary: chatActionErrorMessage(e, i18n.global.t('band_space_chat.pin.failed')),
+        life: 5000
+      })
     }
   }
 

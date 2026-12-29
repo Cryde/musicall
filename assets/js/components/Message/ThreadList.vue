@@ -28,6 +28,12 @@
       </p>
     </template>
 
+    <LoadError
+      v-else-if="messageStore.haveThreadsFailed"
+      :message="t('message.thread_list.load_error')"
+      @retry="emit('retry')"
+    />
+
     <div v-else class="flex flex-1 items-center justify-center p-4 text-center text-surface-600 dark:text-surface-400">
       {{ t('message.thread_list.empty') }}
     </div>
@@ -44,7 +50,10 @@ import { useI18n } from 'vue-i18n'
 import { useMessageStore } from '../../store/message/message.js'
 import { conversationTitle } from '../../utils/conversationIdentity.js'
 import { filterConversations } from '../../utils/conversationSearch.js'
+import LoadError from '../Global/LoadError.vue'
 import ConversationRow from './ConversationRow.vue'
+
+const emit = defineEmits(['retry'])
 
 const { t } = useI18n()
 const messageStore = useMessageStore()

@@ -1,18 +1,20 @@
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { chatActionErrorMessage } from '../utils/chatSendError.js'
 
 /**
- * Editing and deleting a message, in the band chat (#966, #967) and in a direct conversation (#1245).
+ * Editing, deleting and reacting to a message, in the band chat (#966, #967) and in a direct conversation (#1245).
  * The store behind each list does the call; this holds what the screen needs around it.
  *
  * @param {object} options
  * @param {() => ReadonlyArray<object>} options.messages the messages on screen
  * @param {(messageId: string, content: string) => Promise<unknown>} options.edit
  * @param {(messageId: string) => Promise<unknown>} options.remove
+ * @param {() => string|null} options.reactionError why the last reaction was put back, from the store
  */
-export function useChatMessageActions({ messages, edit, remove }) {
+export function useChatMessageActions({ messages, edit, remove, reactionError }) {
   const { t } = useI18n()
   const confirm = useConfirm()
   const toast = useToast()
@@ -83,7 +85,7 @@ export function useChatMessageActions({ messages, edit, remove }) {
     } catch (e) {
       console.error('Failed to edit the message:', e)
       if (editingId.value === savingId) {
-        saveError.value = e.message || t('band_space_chat.message_list.edit_failed')
+        saveError.value = chatActionErrorMessage(e, t('band_space_chat.message_list.edit_failed'))
       }
     } finally {
       isSaving.value = false
@@ -111,13 +113,18 @@ export function useChatMessageActions({ messages, edit, remove }) {
       await remove(message.id)
     } catch (e) {
       console.error('Failed to delete the message:', e)
-      toast.add({
-        severity: 'error',
-        summary: e.message || t('band_space_chat.message_list.delete_failed'),
-        life: 5000
-      })
+      showError(chatActionErrorMessage(e, t('band_space_chat.message_list.delete_failed')))
     }
   }
+
+  function showError(summary) {
+    toast.add({ severity: 'error', summary, life: 5000 })
+  }
+
+  // A toast, since the message reacted to can be anywhere in the conversation.
+  watch(reactionError, (message) => {
+    if (message) showError(message)
+  })
 
   return {
     editingId,

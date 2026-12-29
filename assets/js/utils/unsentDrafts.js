@@ -1,11 +1,14 @@
+import { shallowReactive } from 'vue'
+
 /**
  * What was typed in a dialog and not sent, given back when it reopens for the same thing. In memory only, and cleared
  * when a session expires: logging in or out reloads the page, so the next person on a shared computer never finds it.
+ * Reactive, for what follows a draft while it is on screen.
  *
  * @param {(draft: object) => boolean} [isBlank]  a draft with nothing worth giving back
  */
 function createUnsentDrafts(isBlank = () => false) {
-  const drafts = new Map()
+  const drafts = shallowReactive(new Map())
 
   return {
     /**
@@ -40,8 +43,29 @@ export const unsentTopics = createUnsentDrafts(
 /** The announce form's fields and step, by what it starts from. */
 export const unsentAnnounces = createUnsentDrafts()
 
+/** The key of a band's chat, the same in « Messages » and in its Band Space. */
+export const bandChatKey = (bandSpaceId) => ['band', bandSpaceId]
+export const directConversationKey = (threadId) => ['direct', threadId]
+
+/**
+ * What waits in the composer of a conversation, `{ content, attachments, image, voiceNote }`: the image as its
+ * File, the voice note that failed to send as `{ file, durationSeconds }`.
+ */
+export const unsentChatDrafts = createUnsentDrafts()
+
+/** The quote of the message being answered in a conversation. */
+export const unsentReplies = createUnsentDrafts()
+
 export function clearUnsentDrafts() {
-  for (const drafts of [unsentMessages, unsentTopics, unsentAnnounces]) drafts.clear()
+  for (const drafts of [
+    unsentMessages,
+    unsentTopics,
+    unsentAnnounces,
+    unsentChatDrafts,
+    unsentReplies
+  ]) {
+    drafts.clear()
+  }
 }
 
 // The text, with the images and videos: an emptied editor still gives its paragraph tags.

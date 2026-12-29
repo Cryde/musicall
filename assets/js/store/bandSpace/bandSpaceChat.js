@@ -10,6 +10,7 @@ import { withPollChanged } from '../../utils/chatPoll.js'
 import { createPollVoter } from '../../utils/chatPollVoter.js'
 import { createReactionToggle, reactorFromProfile } from '../../utils/chatReactionToggle.js'
 import { replyQuoteFromMessage, withQuotesRefreshed } from '../../utils/chatReply.js'
+import { chatActionErrorMessage } from '../../utils/chatSendError.js'
 import { taskAttachmentFor, withTaskStatus } from '../../utils/chatTaskCard.js'
 import { createTypingNotifier, createTypistTracker } from '../../utils/chatTyping.js'
 import {
@@ -26,6 +27,7 @@ import {
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
 import { isForTheOpenConversation } from '../../utils/messageSignal.js'
+import { bandChatKey, unsentReplies } from '../../utils/unsentDrafts.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
 
@@ -95,7 +97,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    * The message the composer answers (#1377), as the quote the reply will carry. Kept through a failed
    * send, like the draft it belongs to, and dropped once the reply is out.
    */
-  const replyTarget = ref(null)
+  const replyTarget = computed(() => unsentReplies.read(bandChatKey(openBandSpaceId.value)))
+  // Whether the newest message is under the reader's eyes, which the list says: anything else landing
+  // has been seen by nobody, and waits as unread until it is. So does what a chat holds when it opens.
+  let isSeeingLatest = false
+  let hasUnread = true
 
   const hasOlderMessages = computed(() =>
     isAtTail.value
@@ -145,6 +151,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    * loadOlderMessages() does. Bumping it would cancel a « charger les messages plus anciens » that is
    * in flight, so a message arriving at the wrong moment would silently throw away the page of
    * history the member just asked for.
+   *
+   * @returns {Promise<boolean>} whether its messages are on screen
    */
   async function loadMessages(bandSpaceId, { silent = false } = {}) {
     const token = silent ? loadToken : ++loadToken
@@ -160,13 +168,19 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       // A silent refetch is page 1, which only belongs in a pane that runs back from the newest
       // message: one that left for a window meanwhile must not have today spliced into it (#1039).
       if (token !== loadToken || !mayMergeNewestPage({ silent, isAtTail: isAtTail.value })) {
-        return
+        return false
       }
       // Merged, not replaced: the composer is usable while this is in flight, and a message sent
       // meanwhile would otherwise be wiped from the pane by a response that predates it. The store
       // is cleared when the view mounts, so on a normal load there is nothing to merge with.
-      messages.value = mergeMessages(messages.value, (response.member || []).reverse())
+      const newest = (response.member || []).reverse()
+      messages.value = mergeMessages(messages.value, newest)
       totalMessages.value = knownTotal(response.totalItems)
+      loadError.value = null
+      refreshReplyTarget(newest)
+      if (!silent) recheckReplyTarget()
+
+      return true
     } catch (e) {
       console.error('Failed to load the chat:', e)
       if (!silent && token === loadToken) {
@@ -174,6 +188,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
         totalMessages.value = 0
         loadError.value = i18n.global.t('band_space_chat.error.load_messages')
       }
+
+      return false
     } finally {
       if (!silent && token === loadToken) {
         isLoading.value = false
@@ -226,8 +242,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
 
   /**
    * Reads on towards the present from a window (#1039). Reaching the newest message ends the window:
-   * the pane is a contiguous tail again, so the page arithmetic, the live refetch and marking read all
-   * apply once more.
+   * the pane is a contiguous tail again, so the page arithmetic and the live refetch apply once more. It
+   * is marked read once the reader has gone down to it, see setSeeingLatest().
    */
   async function loadNewerMessages(bandSpaceId) {
     if (isLoadingNewer.value || !hasNewerMessages.value) {
@@ -247,9 +263,6 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       }
       messages.value = mergeMessages(messages.value, page.messages ?? [])
       applyWindow(page)
-      if (isAtTail.value) {
-        await markAsRead(bandSpaceId)
-      }
     } catch (e) {
       console.error('Failed to load newer chat messages:', e)
       loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
@@ -320,11 +333,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   function startReply(message) {
-    replyTarget.value = replyQuoteFromMessage(message)
+    unsentReplies.keep(bandChatKey(openBandSpaceId.value), replyQuoteFromMessage(message))
   }
 
   function cancelReply() {
-    replyTarget.value = null
+    unsentReplies.forget(bandChatKey(openBandSpaceId.value))
   }
 
   function dismissJumpError() {
@@ -335,11 +348,10 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   async function returnToLatest(bandSpaceId) {
     loadToken += 1
     messages.value = []
+    // The list is mounted again by what follows, and would look for the message jumped to.
+    focusRequest.value = null
     applyWindow({ has_older: false, has_newer: false, total_items: 0 })
     await loadMessages(bandSpaceId)
-    if (!loadError.value) {
-      await markAsRead(bandSpaceId)
-    }
   }
 
   /**
@@ -354,9 +366,10 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       const message = await post(replyToId)
       typingNotifier.reset()
       // Unless another message was picked meanwhile: that reply is still to be written.
-      if (replyTarget.value?.id === replyToId) {
-        replyTarget.value = null
-      }
+      const replyKey = bandChatKey(bandSpaceId)
+      if (unsentReplies.read(replyKey)?.id === replyToId) unsentReplies.forget(replyKey)
+      // Sent, then left for another chat, which is the one on screen.
+      if (bandSpaceId !== openBandSpaceId.value) return
       // Written from a window far up the history: appending it there would open a gap between the
       // window and today. The member wrote it, so they mean to see it, where it really is.
       if (!isAtTail.value) {
@@ -487,11 +500,10 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       bandSpaceChatApi.removeReaction(bandSpaceId, messageId, emojiKey),
     onError: (e) => {
       console.error('Failed to toggle a chat reaction:', e)
-      // The server's own wording when the server answered, since every refusal on this endpoint is
-      // already French. A transport failure has no status and would otherwise surface axios' English.
-      reactionError.value = e.status
-        ? e.message
-        : i18n.global.t('band_space_chat.error.reaction_failed')
+      reactionError.value = chatActionErrorMessage(
+        e,
+        i18n.global.t('band_space_chat.error.reaction_failed')
+      )
     }
   })
 
@@ -611,10 +623,21 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    */
   function refreshQuotesOf(answered) {
     messages.value = withQuotesRefreshed(messages.value, answered)
-    const target = answered.find((message) => message.id === replyTarget.value?.id)
-    if (target) {
-      replyTarget.value = target.is_deleted ? null : replyQuoteFromMessage(target)
-    }
+    refreshReplyTarget(answered)
+  }
+
+  function refreshReplyTarget(answered) {
+    if (!replyTarget.value) return
+    const target = answered.find((message) => message.id === replyTarget.value.id)
+    if (target?.is_deleted) cancelReply()
+    else if (target) startReply(target)
+  }
+
+  /** A reply kept while its chat was closed: nobody said if its message was deleted since. */
+  function recheckReplyTarget() {
+    if (!replyTarget.value || isHeld(messages.value, replyTarget.value.id)) return
+    changedMessageIds.add(replyTarget.value.id)
+    messageChangeRefresh.request()
   }
 
   /**
@@ -643,17 +666,24 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   /**
-   * Opening the tab is reading it. The badge lives on the notification payload rather than in this
+   * The badge lives on the notification payload rather than in this
    * store, because the sidebar shows it from every other module too, so clearing it means refreshing
    * that payload, the same shape the direct message store uses after marking a thread read.
    */
   async function markAsRead(bandSpaceId) {
+    hasUnread = false
     try {
       await bandSpaceChatApi.markAsRead(bandSpaceId)
       await useNotificationStore().loadNotifications()
     } catch (e) {
       console.error('Failed to mark the chat as read:', e)
     }
+  }
+
+  /** What a chat opens on, or came while the reader was higher up or away, is read once they are at the newest message. */
+  async function setSeeingLatest(isSeeing) {
+    isSeeingLatest = isSeeing
+    if (isSeeing && hasUnread) await markAsRead(openBandSpaceId.value)
   }
 
   /**
@@ -688,6 +718,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // badge counts it.
     if (!isAtTail.value) {
       windowHasNewer.value = true
+      hasUnread = true
       // It may be a poll: the signal does not say, and the message is not loaded.
       openPollsRefresh.request()
       await useNotificationStore().loadNotifications()
@@ -695,7 +726,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       return
     }
 
-    await loadMessages(openId, { silent: true })
+    const isOnScreen = await loadMessages(openId, { silent: true })
     // Off the tail again when the member jumped away during that load.
     if (!isAtTail.value || holdsUnlistedPoll(messages.value, openPolls.value)) {
       openPollsRefresh.request()
@@ -703,16 +734,15 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     // A real arrival only: a reconnect resyncs the same newest message, whose author may be writing again.
     if (bandSpaceId !== null) forgetTypistOf(messages.value.at(-1))
 
-    // Arriving while the tab is in front is reading it, the same rule the inbox uses. In a background
-    // tab nobody has seen it, and marking it read would make the badge lie.
-    //
-    // Still on the same channel, checked again after the refetch: the member can leave it while that
-    // is in flight, and `visibilityState` cannot tell "still reading this one" from "moved on in the
-    // same visible tab". Marking it read then would clear the badge for a message nobody saw.
-    if (openBandSpaceId.value === openId && globalThis.document?.visibilityState === 'visible') {
-      await markAsRead(openId)
+    // Still on the same channel, checked again after the refetch: the member can leave it while that is
+    // in flight, and marking it read then would clear the badge for a message nobody saw.
+    if (openBandSpaceId.value === openId) {
+      if (isOnScreen && isSeeingLatest) {
+        await markAsRead(openId)
 
-      return
+        return
+      }
+      hasUnread = true
     }
     await useNotificationStore().loadNotifications()
   }
@@ -770,7 +800,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     if (change === 'poll' || (change === 'delete' && isListedPoll)) {
       openPollsRefresh.request()
     }
-    if (isShownOnScreen(messages.value, messageId)) {
+    if (isShownOnScreen(messages.value, messageId, replyTarget.value?.id)) {
       changedMessageIds.add(messageId)
     }
     if (changedMessageIds.size > 0 || pinnedBarIsStale) {
@@ -833,7 +863,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     const token = loadToken
     const refreshed = new Set()
     for (const messageId of messageIds) {
-      if (refreshed.has(messageId) || !isShownOnScreen(messages.value, messageId)) {
+      const isShown = isShownOnScreen(messages.value, messageId, replyTarget.value?.id)
+      if (refreshed.has(messageId) || !isShown) {
         continue
       }
       try {
@@ -942,6 +973,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   }
 
   function clear() {
+    isSeeingLatest = false
+    hasUnread = true
     presenceRefresh.cancel()
     onlineUserIds.value = []
     stopTyping()
@@ -964,7 +997,6 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     isLoadingOlder.value = false
     loadOlderError.value = null
     isSending.value = false
-    replyTarget.value = null
     reactionError.value = null
     reactionToggle.reset()
     pinnedMessages.value = []
@@ -1000,7 +1032,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     jumpError: readonly(jumpError),
     jumpingTo: readonly(jumpingTo),
     focusRequest: readonly(focusRequest),
-    replyTarget: readonly(replyTarget),
+    replyTarget,
     hasOlderMessages,
     hasNewerMessages,
     loadMessages,
@@ -1025,7 +1057,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     editMessage,
     deleteMessage,
     createTaskFromMessage,
-    markAsRead,
+    setSeeingLatest,
     handleIncomingMessage,
     handleChatRead,
     handleMessageChanged,

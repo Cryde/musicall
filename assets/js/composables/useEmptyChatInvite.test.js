@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { nextTick, ref } from 'vue'
-import bandSpaceApi from '../api/bandSpace/band-space.js'
 import bandSpaceSettingsApi from '../api/bandSpace/band-space-settings.js'
 import { mountComposable, settled } from './mountComposable.testHelper.js'
 import { useEmptyChatInvite } from './useEmptyChatInvite.js'
@@ -14,14 +13,14 @@ const PENDING = { id: 'invitation-1', email: 'lea@example.com' }
 describe('useEmptyChatInvite', () => {
   let members
   let isChatEmpty
-  let getById
+  let space
   let getInvitations
   let unmount
 
   beforeEach(() => {
     members = ref([])
     isChatEmpty = ref(true)
-    getById = mock.method(bandSpaceApi, 'getById', async () => SPACE)
+    space = ref(SPACE)
     getInvitations = mock.method(bandSpaceSettingsApi, 'getInvitations', async () => [PENDING])
   })
 
@@ -32,7 +31,13 @@ describe('useEmptyChatInvite', () => {
 
   function mountInvite() {
     const mounted = mountComposable(() =>
-      useEmptyChatInvite({ bandSpaceId: 'space-1', isChatEmpty, members })
+      useEmptyChatInvite({
+        bandSpaceId: 'space-1',
+        space,
+        isLoadingSpace: false,
+        isChatEmpty,
+        members
+      })
     )
     unmount = mounted.unmount
     return mounted.result
@@ -59,7 +64,6 @@ describe('useEmptyChatInvite', () => {
       assert.equal(invite.isInviteOffered.value, false)
     }
     assert.equal(getInvitations.mock.callCount(), 0)
-    assert.equal(getById.mock.callCount(), 0)
   })
 
   it('asks the API for nothing for a chat with messages', async () => {
@@ -69,7 +73,6 @@ describe('useEmptyChatInvite', () => {
     await settled()
 
     assert.equal(getInvitations.mock.callCount(), 0)
-    assert.equal(getById.mock.callCount(), 0)
   })
 
   it('goes away as soon as somebody joins', async () => {
@@ -90,7 +93,7 @@ describe('useEmptyChatInvite', () => {
     assert.equal(withoutInvitations.isLoadingInvite.value, false)
     unmount()
 
-    getById.mock.mockImplementationOnce(() => Promise.reject(new Error('network')))
+    space.value = null
     const withoutSpace = mountInvite()
     await settled()
     assert.equal(withoutSpace.isInviteOffered.value, false)
@@ -99,10 +102,7 @@ describe('useEmptyChatInvite', () => {
 
   it('offers nothing while the space is pending deletion', async () => {
     members.value = [ADMIN]
-    getById.mock.mockImplementation(async () => ({
-      ...SPACE,
-      deletion_scheduled_datetime: '2027-01-20T10:00:00+00:00'
-    }))
+    space.value = { ...SPACE, deletion_scheduled_datetime: '2027-01-20T10:00:00+00:00' }
     const invite = mountInvite()
     await settled()
 

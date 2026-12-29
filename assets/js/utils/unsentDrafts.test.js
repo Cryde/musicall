@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
-import { clearUnsentDrafts, unsentAnnounces, unsentMessages, unsentTopics } from './unsentDrafts.js'
+import {
+  bandChatKey,
+  clearUnsentDrafts,
+  directConversationKey,
+  unsentAnnounces,
+  unsentChatDrafts,
+  unsentMessages,
+  unsentReplies,
+  unsentTopics
+} from './unsentDrafts.js'
 
 const ABOUT_DRUMS = ['aoife', { musicianAnnounceId: 'drums' }]
 const FROM_INBOX = [null, null]
@@ -79,12 +88,44 @@ describe('unsent topics', () => {
   })
 })
 
+describe('the draft of a conversation', () => {
+  const draftWith = (draft) => ({
+    content: '',
+    attachments: [],
+    image: null,
+    voiceNote: null,
+    ...draft
+  })
+
+  it('is kept for a text, a card, a photo or a voice note alone', () => {
+    for (const draft of [
+      { content: 'On répète mardi ?' },
+      { attachments: [{ id: 'task-1' }] },
+      { image: new Blob(['photo']) },
+      { voiceNote: { file: new Blob(['sound']), durationSeconds: 4 } }
+    ]) {
+      unsentChatDrafts.keep(bandChatKey('a'), draftWith(draft))
+      assert.deepEqual(unsentChatDrafts.read(bandChatKey('a')), draftWith(draft))
+    }
+  })
+
+  it('never crosses to another conversation, a band and a thread of the same id included', () => {
+    unsentChatDrafts.keep(bandChatKey('a'), draftWith({ content: 'Salut' }))
+    assert.equal(unsentChatDrafts.read(bandChatKey('b')), null)
+    assert.equal(unsentChatDrafts.read(directConversationKey('a')), null)
+  })
+})
+
 describe('clearing every draft', () => {
   it('leaves nothing for the next person', () => {
     unsentMessages.keep(FROM_INBOX, messageTo(ZOE, 'Hello'))
     unsentTopics.keep([null], { title: 'Quel ampli ?', html: '' })
     unsentAnnounces.keep([], { type: 'band' })
+    unsentChatDrafts.keep(bandChatKey('a'), { content: 'Salut', attachments: [] })
+    unsentReplies.keep(bandChatKey('a'), { id: 'm1' })
     clearUnsentDrafts()
+    assert.equal(unsentChatDrafts.read(bandChatKey('a')), null)
+    assert.equal(unsentReplies.read(bandChatKey('a')), null)
     assert.equal(unsentMessages.read(FROM_INBOX), null)
     assert.equal(unsentTopics.read([null]), null)
     assert.equal(unsentAnnounces.read([]), null)

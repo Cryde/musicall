@@ -12,20 +12,23 @@ const HIGHLIGHT_DURATION_MS = 2500
  *
  * @param {() => {messageId: string}|null} focusRequest the store's, a fresh object per request
  * @param {(messageId: string) => string} elementIdOf the id of the element holding a message
+ * @param {{onStart: () => void, onLanded: () => void}} moves around the scroll, found or not
  */
-export function useMessageFocus(focusRequest, elementIdOf) {
+export function useMessageFocus(focusRequest, elementIdOf, { onStart, onLanded }) {
   const highlightedMessageId = ref(null)
   let highlightTimer = null
 
   function focusMessage(messageId) {
+    onStart()
     nextTick(() => {
       requestAnimationFrame(() => {
         const element = document.getElementById(elementIdOf(messageId))
+        element?.scrollIntoView({ block: 'center' })
+        onLanded()
         if (!element) {
           return
         }
 
-        element.scrollIntoView({ block: 'center' })
         highlightedMessageId.value = messageId
         clearTimeout(highlightTimer)
         highlightTimer = setTimeout(() => {

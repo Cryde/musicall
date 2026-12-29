@@ -9,6 +9,7 @@ import {
   replyQuoteFromMessage,
   withQuotesRefreshed
 } from '../../utils/chatReply.js'
+import { chatActionErrorMessage } from '../../utils/chatSendError.js'
 import { createTypingNotifier, createTypistTracker } from '../../utils/chatTyping.js'
 import {
   isHeld,
@@ -24,7 +25,8 @@ import {
   mergeMessages,
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
-import { isMessageAlreadyListed, messageSignalPlan } from '../../utils/messageSignal.js'
+import { isForTheOpenConversation, isMessageAlreadyListed } from '../../utils/messageSignal.js'
+import { directConversationKey, unsentReplies } from '../../utils/unsentDrafts.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
 
@@ -53,6 +55,8 @@ export const useMessageStore = defineStore('message', () => {
   let threadsRequestId = 0
   let messagesRequestId = 0
   const isLoadingMessages = ref(false)
+  // Until the messages load: an empty pane says nothing about the conversation meanwhile.
+  const loadError = ref(null)
   // Its own flag, not isLoadingMessages: that one drives a v-if that takes the whole conversation out
   // of the DOM, which is the opposite of what loading older messages should look like.
   const isLoadingOlderMessages = ref(false)
@@ -76,8 +80,13 @@ export const useMessageStore = defineStore('message', () => {
   // same message twice still moves the pane.
   const focusRequest = ref(null)
   // The message the composer answers (#1380), as the quote the reply will carry. Kept through a failed
-  // send, like the draft it belongs to.
-  const replyTarget = ref(null)
+  // send, and through leaving the conversation, like the draft it belongs to.
+  const replyTarget = computed(() =>
+    unsentReplies.read(directConversationKey(currentThreadId.value))
+  )
+  // Whether the newest message is under the reader's eyes, which Thread.vue says: anything else landing
+  // has been seen by nobody.
+  let isSeeingLatest = false
 
   // Newest conversation first.
   const orderedThreads = computed(() =>
@@ -138,36 +147,33 @@ export const useMessageStore = defineStore('message', () => {
     currentThreadId.value = threadMeta.thread.id
     currentThreadMetaId.value = threadMeta.id
 
-    // A channel is shown by the band chat itself (#1244), which loads it and marks it read; the row
-    // only has to stop showing a count for it.
+    // A channel is shown by the band chat itself (#1244), which loads it and marks it read.
     if (isChannel(threadMeta)) {
-      // A direct conversation still loading must not land in here once the channel is open.
-      ++messagesRequestId
       messages.value = []
       totalMessages.value = 0
       loadOlderError.value = null
-      isLoadingMessages.value = false
-      threadMeta.unread_count = 0
       return
     }
 
-    await loadMessages(threadMeta.thread.id)
-
-    // Mark as read if anything is unread. Still driven by arriving on the thread rather than by
-    // scrolling to the new message, which is what it did before the count replaced the boolean (#954).
-    if (threadMeta.unread_count > 0) {
-      await markAsRead(threadMeta.id)
-    }
+    // Arriving on the conversation is reading it, once it is there to read and the tab is in front.
+    if (await loadMessages(threadMeta.thread.id)) await markLatestAsRead()
   }
 
-  /** Same rule as loadThreads(): a refresh nobody asked for neither blanks the pane nor wipes it. */
+  /**
+   * Same rule as loadThreads(): a refresh nobody asked for neither blanks the pane nor wipes it.
+   *
+   * @returns {Promise<boolean>} whether its messages are on screen
+   */
   async function loadMessages(threadId, { silent = false } = {}) {
     // A window, or a jump on its way to one, has no use for the newest page (#1380), and bumping the
     // generation for it would drop the jump's answer.
-    if (silent && !isAtTail.value) return
+    if (silent && !isAtTail.value) return false
     const currentRequestId = ++messagesRequestId
-    if (!silent) {
+    // A refresh that overtakes a load answers for it: what is held is still the conversation left behind.
+    const isLoad = !silent || isLoadingMessages.value
+    if (isLoad) {
       isLoadingMessages.value = true
+      loadError.value = null
     }
     try {
       const response = await messageApi.getMessages({ threadId })
@@ -176,24 +182,32 @@ export const useMessageStore = defineStore('message', () => {
         currentRequestId !== messagesRequestId ||
         !mayMergeNewestPage({ silent, isAtTail: isAtTail.value })
       ) {
-        return
+        return false
       }
       // Reverse to show oldest first
       const newest = (response.member || []).reverse()
       // A silent reload is a live signal refetching the newest page, and the reader may have loaded
       // history behind it. Replacing would throw that away mid-read, so merge instead (#989).
-      messages.value = silent ? mergeMessages(messages.value, newest) : newest
+      messages.value = isLoad ? newest : mergeMessages(messages.value, newest)
       totalMessages.value = response.totalItems ?? newest.length
+      loadError.value = null
       loadOlderError.value = null
-      if (!silent) resetWindow()
+      if (isLoad) resetWindow()
+      refreshReplyTarget(newest)
+      if (isLoad) recheckReplyTarget()
+
+      return true
     } catch (e) {
       console.error('Failed to load messages:', e)
-      if (!silent && currentRequestId === messagesRequestId) {
+      if (isLoad && currentRequestId === messagesRequestId) {
         messages.value = []
         totalMessages.value = 0
+        loadError.value = i18n.global.t('message.thread.load_error')
       }
+
+      return false
     } finally {
-      if (!silent && currentRequestId === messagesRequestId) {
+      if (currentRequestId === messagesRequestId) {
         isLoadingMessages.value = false
       }
     }
@@ -244,8 +258,8 @@ export const useMessageStore = defineStore('message', () => {
   }
 
   /**
-   * Reads on towards the present from a window (#1380). Reaching the newest message ends the window,
-   * and the conversation is read again, as arriving on it would do.
+   * Reads on towards the present from a window (#1380). Reaching the newest message ends the window. It
+   * is marked read once the reader has gone down to it, see markLatestAsRead().
    */
   async function loadNewerMessages() {
     const threadId = currentThreadId.value
@@ -261,7 +275,6 @@ export const useMessageStore = defineStore('message', () => {
       if (currentRequestId !== messagesRequestId || threadId !== currentThreadId.value) return
       messages.value = mergeMessages(messages.value, page.messages ?? [])
       applyWindow(page)
-      if (isAtTail.value) await markCurrentAsRead()
     } catch (e) {
       console.error('Failed to load newer messages:', e)
       loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
@@ -335,24 +348,33 @@ export const useMessageStore = defineStore('message', () => {
   /** Back to the live end of the conversation from a window. */
   async function returnToLatest() {
     const threadId = currentThreadId.value
-    if (!threadId) return
-    await loadMessages(threadId)
-    await markCurrentAsRead()
+    if (threadId) await loadMessages(threadId)
   }
 
-  async function markCurrentAsRead() {
-    const threadMeta = threads.value.find((t) => t.thread.id === currentThreadId.value)
-    if (threadMeta && threadMeta.unread_count > 0) {
+  /** What came while the reader was higher up, or away, is read once they are at the newest message. */
+  async function setSeeingLatest(isSeeing) {
+    isSeeingLatest = isSeeing
+    await markLatestAsRead()
+  }
+
+  async function markLatestAsRead() {
+    if (!isSeeingLatest || isLoadingMessages.value || loadError.value) return
+    const threadMeta = currentThread.value
+    if (!threadMeta || isChannel(threadMeta)) return
+    if (threadMeta.unread_count > 0) {
       await markAsRead(threadMeta.id)
     }
   }
 
   function startReply(message) {
-    replyTarget.value = replyQuoteFromMessage(message, conversationAuthor)
+    unsentReplies.keep(
+      directConversationKey(currentThreadId.value),
+      replyQuoteFromMessage(message, conversationAuthor)
+    )
   }
 
   function cancelReply() {
-    replyTarget.value = null
+    unsentReplies.forget(directConversationKey(currentThreadId.value))
   }
 
   /**
@@ -361,12 +383,21 @@ export const useMessageStore = defineStore('message', () => {
    */
   function refreshQuotesOf(answered) {
     messages.value = withQuotesRefreshed(messages.value, answered, conversationAuthor)
-    const target = answered.find((message) => message.id === replyTarget.value?.id)
-    if (target) {
-      replyTarget.value = target.is_deleted
-        ? null
-        : replyQuoteFromMessage(target, conversationAuthor)
-    }
+    refreshReplyTarget(answered)
+  }
+
+  function refreshReplyTarget(answered) {
+    if (!replyTarget.value) return
+    const target = answered.find((message) => message.id === replyTarget.value.id)
+    if (target?.is_deleted) cancelReply()
+    else if (target) startReply(target)
+  }
+
+  /** A reply kept while its conversation was closed: nobody said if its message was deleted since. */
+  function recheckReplyTarget() {
+    if (!replyTarget.value || isHeld(messages.value, replyTarget.value.id)) return
+    changedMessageIds.add(replyTarget.value.id)
+    messageChangeRefresh.request()
   }
 
   /** A direct conversation only: a channel is marked read by the band chat that shows it (#1244). */
@@ -408,9 +439,15 @@ export const useMessageStore = defineStore('message', () => {
       const newMessage = await messageApi.postMessageInThread({ threadId, content, media, replyTo })
       typingNotifier.reset()
       // Unless another message was picked meanwhile: that reply is still to be written.
-      if (replyTarget.value?.id === replyTo) {
-        replyTarget.value = null
+      const replyKey = directConversationKey(threadId)
+      if (unsentReplies.read(replyKey)?.id === replyTo) unsentReplies.forget(replyKey)
+
+      const thread = threads.value.find((t) => t.thread.id === threadId)
+      if (thread) {
+        thread.thread.last_message = newMessage
       }
+      // Sent, then left for another conversation, which is the one on screen.
+      if (threadId !== currentThreadId.value) return
       // Written from a window up the history: appending it there would open a gap between the window
       // and today. The member wrote it, so they mean to see it, where it really is.
       if (!isAtTail.value) {
@@ -420,11 +457,6 @@ export const useMessageStore = defineStore('message', () => {
         // publishes inside the send and answers afterwards. That refetch has already put the message
         // in the list, so pushing it again would show it twice.
         messages.value.push(newMessage)
-      }
-
-      const thread = threads.value.find((t) => t.thread.id === threadId)
-      if (thread) {
-        thread.thread.last_message = newMessage
       }
     } finally {
       isAddingMessage.value = false
@@ -476,9 +508,10 @@ export const useMessageStore = defineStore('message', () => {
       messageApi.removeReaction({ threadId, messageId, emoji }),
     onError: (e) => {
       console.error('Failed to toggle a reaction:', e)
-      reactionError.value = e.status
-        ? e.message
-        : i18n.global.t('band_space_chat.error.reaction_failed')
+      reactionError.value = chatActionErrorMessage(
+        e,
+        i18n.global.t('band_space_chat.error.reaction_failed')
+      )
     }
   })
 
@@ -512,7 +545,7 @@ export const useMessageStore = defineStore('message', () => {
     if (
       !threadId ||
       threadId !== currentThreadId.value ||
-      !isShownOnScreen(messages.value, messageId)
+      !isShownOnScreen(messages.value, messageId, replyTarget.value?.id)
     ) {
       return
     }
@@ -532,7 +565,8 @@ export const useMessageStore = defineStore('message', () => {
 
     const refreshed = new Set()
     for (const messageId of messageIds) {
-      if (refreshed.has(messageId) || !isShownOnScreen(messages.value, messageId)) continue
+      const isShown = isShownOnScreen(messages.value, messageId, replyTarget.value?.id)
+      if (refreshed.has(messageId) || !isShown) continue
       try {
         const page = await messageApi.getMessageWindow(threadId, { around: messageId })
         if (threadId !== currentThreadId.value) return
@@ -569,28 +603,19 @@ export const useMessageStore = defineStore('message', () => {
    */
   async function handleIncomingMessage(threadId) {
     const openThreadId = currentThreadId.value
-    const plan = messageSignalPlan({
-      inboxLoaded: hasLoadedThreads.value,
-      signalThreadId: threadId,
-      openThreadId,
-      tabVisible: globalThis.document?.visibilityState === 'visible'
-    })
-
-    if (!plan.refreshInbox) {
+    // Never opened, so there is nothing on screen to refresh. Not `threads.length`, which would miss
+    // somebody's very first message.
+    if (!hasLoadedThreads.value) {
       return
     }
     // Silent: the user did not ask for this refresh and the panes should not blink.
     await loadThreads({ silent: true })
 
-    if (!plan.refreshOpenThread) {
+    if (!isForTheOpenConversation(threadId, openThreadId)) {
       return
     }
-
-    // An open channel is the band chat's to refetch and mark read (#1244). The row only follows it,
-    // here rather than after that read lands, or the count just fetched would show for a moment.
-    const openThread = threads.value.find((t) => t.thread.id === openThreadId)
-    if (isChannel(openThread)) {
-      if (plan.markRead) openThread.unread_count = 0
+    // An open channel is the band chat's to refetch and mark read (#1244).
+    if (isChannel(threads.value.find((t) => t.thread.id === openThreadId))) {
       return
     }
 
@@ -600,17 +625,12 @@ export const useMessageStore = defineStore('message', () => {
       return
     }
 
-    await loadMessages(openThreadId, { silent: true })
+    const isOnScreen = await loadMessages(openThreadId, { silent: true })
     // Their message has landed, so they are no longer writing it. Not on a reconnect, which resyncs
     // the same newest message and would hide somebody still writing the next one.
     if (threadId !== null) typists.forget(messages.value.at(-1)?.author?.id)
 
-    const threadMeta = plan.markRead
-      ? threads.value.find((t) => t.thread.id === openThreadId)
-      : null
-    if (threadMeta && threadMeta.unread_count > 0) {
-      await markAsRead(threadMeta.id)
-    }
+    if (isOnScreen) await markLatestAsRead()
   }
 
   // --- « X écrit… » in a direct conversation (#1242) ------------------------------------------------
@@ -693,15 +713,22 @@ export const useMessageStore = defineStore('message', () => {
   /**
    * The other person read this conversation (#1243), so a « Vu » on screen may be stale. Refetched
    * quietly and never marked read in return: answering a read with a read is how two tabs feed each
-   * other.
+   * other. Except when it overtakes the load that opens the conversation, which it then answers for.
    */
-  function handleThreadRead(threadId) {
-    if (threadId && threadId === currentThreadId.value) {
-      loadMessages(threadId, { silent: true })
-    }
+  async function handleThreadRead(threadId) {
+    if (!threadId || threadId !== currentThreadId.value) return
+    const isOpening = isLoadingMessages.value
+    const isOnScreen = await loadMessages(threadId, { silent: true })
+    if (isOpening && isOnScreen) await markLatestAsRead()
   }
 
   function forgetMessageState() {
+    // Bumped so what is still loading lands nowhere: it would show in the next conversation, or be
+    // marked read with nobody there to read it.
+    ++messagesRequestId
+    isLoadingMessages.value = false
+    isSeeingLatest = false
+    loadError.value = null
     forgetTyping()
     presenceRefresh.cancel()
     onlineUserIds.value = []
@@ -709,7 +736,6 @@ export const useMessageStore = defineStore('message', () => {
     reactionToggle.reset()
     changedMessageIds.clear()
     messageChangeRefresh.cancel()
-    replyTarget.value = null
     jumpError.value = null
     loadNewerError.value = null
     focusRequest.value = null
@@ -743,6 +769,7 @@ export const useMessageStore = defineStore('message', () => {
     hasLoadedThreads: readonly(hasLoadedThreads),
     haveThreadsFailed: readonly(haveThreadsFailed),
     isLoadingMessages: readonly(isLoadingMessages),
+    loadError: readonly(loadError),
     isLoadingOlderMessages: readonly(isLoadingOlderMessages),
     loadOlderError: readonly(loadOlderError),
     totalMessages: readonly(totalMessages),
@@ -753,7 +780,7 @@ export const useMessageStore = defineStore('message', () => {
     loadNewerError: readonly(loadNewerError),
     jumpError: readonly(jumpError),
     focusRequest: readonly(focusRequest),
-    replyTarget: readonly(replyTarget),
+    replyTarget,
     isAddingMessage: readonly(isAddingMessage),
     reactionError: readonly(reactionError),
     orderedThreads,
@@ -767,6 +794,7 @@ export const useMessageStore = defineStore('message', () => {
     jumpToMessage,
     dismissJumpError,
     returnToLatest,
+    setSeeingLatest,
     startReply,
     cancelReply,
     handleIncomingMessage,

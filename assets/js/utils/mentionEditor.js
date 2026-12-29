@@ -127,3 +127,26 @@ export function buildEditorNodes(parts, factories) {
 
   return nodes
 }
+
+/**
+ * Case insensitively, because a stored uuid can be in either case and the server lowercases before
+ * comparing (TaskCommentMentionRecorder). A member it would notify has to be one this can name, or the
+ * mention renders as `@inconnu` to everybody reading it.
+ */
+export function findMentioned(members, mentionedId) {
+  return members.find(({ user_id }) => user_id.toLowerCase() === mentionedId.toLowerCase())
+}
+
+/**
+ * Gives a chip drawn before the roster loaded the name of its member: a draft put back in the band chat
+ * is on screen first. A member the roster does not know keeps what the chip said.
+ *
+ * @param {Iterable<{dataset: object, textContent: string}>} chips
+ * @param {ReadonlyArray<{user_id: string, username: string}>} members
+ */
+export function nameMentionChips(chips, members) {
+  for (const chip of chips) {
+    const member = findMentioned(members, chip.dataset[MENTION_ID_ATTRIBUTE])
+    if (member) chip.textContent = `@${member.username}`
+  }
+}

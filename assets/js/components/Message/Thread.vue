@@ -82,11 +82,29 @@
     />
 
     <template v-else>
+      <Message
+        v-if="messageStore.jumpError"
+        severity="warn"
+        closable
+        class="m-2"
+        @close="messageStore.dismissJumpError()"
+      >
+        {{ messageStore.jumpError }}
+      </Message>
+
+      <LoadError
+        v-if="messageStore.loadError"
+        :message="messageStore.loadError"
+        @retry="messageStore.selectThread(currentThread)"
+      />
+
       <!-- Messages area -->
       <div
+        v-else
         ref="messagesContainer"
-        class="@container flex-1 overflow-y-auto p-4 space-y-4"
+        class="@container flex-1 overflow-y-auto p-4"
       >
+        <div ref="messagesContent" class="space-y-4">
         <ProgressSpinner
           v-if="messageStore.isLoadingMessages"
           class="flex justify-center"
@@ -112,17 +130,6 @@
             :closable="false"
           >
             {{ messageStore.loadOlderError }}
-          </Message>
-          <Message v-if="messageStore.reactionError" severity="error" :closable="false">
-            {{ messageStore.reactionError }}
-          </Message>
-          <Message
-            v-if="messageStore.jumpError"
-            severity="error"
-            closable
-            @close="messageStore.dismissJumpError()"
-          >
-            {{ messageStore.jumpError }}
           </Message>
 
           <!-- One block per burst (#1031): consecutive messages from one side share their corners. -->
@@ -177,6 +184,7 @@
                 @edit="handleEdit(message)"
                 @delete="confirmDelete(message)"
                 @react="(emojiKey) => messageStore.toggleReaction(message.id, emojiKey)"
+                @picker-toggled="holdForPicker"
               >
                 <!-- Nobody to mention in a conversation of two, so `@` stays plain text. -->
                 <ChatMessageEditBox
@@ -225,10 +233,13 @@
               />
             </div>
           </template>
+
+          <ChatNewMessagesButton :count="newBelowCount" @show="scrollToLatest" />
         </template>
+        </div>
       </div>
 
-      <ChatTypingLine :names="typistNames" />
+      <ChatStatusLine :names="typistNames" />
 
       <p
         v-if="isRecipientDeleted"
@@ -237,17 +248,17 @@
         {{ t('message.thread.recipient_deleted') }}
       </p>
       <!-- The band chat's composer with nobody to mention: Enter sends, and the server's own sentence
-           shows when it refuses, a block from either side included. Keyed on the conversation, so a
-           voice note waiting to be resent (#1057) can never go to another one. -->
+           shows when it refuses, a block from either side included. Gone while the messages could not be
+           loaded. -->
       <ChatComposer
-        v-else
-        :key="messageStore.currentThreadId"
+        v-else-if="!messageStore.loadError"
+        :draft-key="directConversationKey(messageStore.currentThreadId)"
         ref="composer"
         :mentions="false"
         :media="canSendMedia"
         :send-message="sendToThread"
         :is-sending="messageStore.isAddingMessage"
-        @sent="scrollToBottom"
+        @sent="scrollToLatest"
         @typing="messageStore.notifyTyping()"
         @keydown.esc="messageStore.cancelReply()"
       >
@@ -290,7 +301,7 @@ import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import messageApi from '../../api/message/message.js'
 import { handleApiError } from '../../api/utils/handleApiError.js'
@@ -298,12 +309,13 @@ import BandChatPanel from '../../components/BandSpace/Chat/BandChatPanel.vue'
 import ChatComposer from '../../components/BandSpace/Chat/ChatComposer.vue'
 import ChatMessageBubble from '../../components/BandSpace/Chat/ChatMessageBubble.vue'
 import ChatMessageEditBox from '../../components/BandSpace/Chat/ChatMessageEditBox.vue'
+import ChatNewMessagesButton from '../../components/BandSpace/Chat/ChatNewMessagesButton.vue'
 import ChatReplyBanner from '../../components/BandSpace/Chat/ChatReplyBanner.vue'
-import ChatTypingLine from '../../components/BandSpace/Chat/ChatTypingLine.vue'
+import ChatStatusLine from '../../components/BandSpace/Chat/ChatStatusLine.vue'
 import { useChatMessageActions } from '../../composables/useChatMessageActions.js'
 import { useChatPresence } from '../../composables/useChatPresence.js'
+import { useConversationScroll } from '../../composables/useConversationScroll.js'
 import { useMessageActionsSheet } from '../../composables/useMessageActionsSheet.js'
-import { useMessageFocus } from '../../composables/useMessageFocus.js'
 import { BAND_SPACE_ROUTES } from '../../constants/bandSpace.js'
 import absoluteDate from '../../helper/date/absolute-date.js'
 import { useMessageStore } from '../../store/message/message.js'
@@ -314,19 +326,23 @@ import { canDeleteChatMessage, canReplyToChatMessage } from '../../utils/chatMes
 import { conversationTitle, isChannel } from '../../utils/conversationIdentity.js'
 import { bubbleCornerClasses } from '../../utils/messageBubbleCorners.js'
 import { groupMessages, needsTimeSeparator } from '../../utils/messageGrouping.js'
+import { directConversationKey } from '../../utils/unsentDrafts.js'
+import LoadError from '../Global/LoadError.vue'
 import ReportDialog from '../Report/ReportDialog.vue'
 import UserName from '../User/UserName.vue'
 import ContactOrigin from './ContactOrigin.vue'
 import ConversationActions from './ConversationActions.vue'
 import MessageActionsSheet from './MessageActionsSheet.vue'
 
+/** The open conversation. Its page keys this on it, so nothing here follows the reader into the next one. */
 const emit = defineEmits(['back'])
 
 const { t } = useI18n()
 const messageStore = useMessageStore()
 const securityStore = useUserSecurityStore()
 const notificationStore = useNotificationStore()
-const messagesContainer = ref(null)
+const messagesContainer = useTemplateRef('messagesContainer')
+const messagesContent = useTemplateRef('messagesContent')
 const composer = useTemplateRef('composer')
 const isReportVisible = ref(false)
 const reportedMessageId = ref(null)
@@ -421,7 +437,8 @@ const {
 } = useChatMessageActions({
   messages: () => messageStore.messages,
   edit: (messageId, content) => messageStore.editMessage(messageId, content),
-  remove: (messageId) => messageStore.deleteMessage(messageId)
+  remove: (messageId) => messageStore.deleteMessage(messageId),
+  reactionError: () => messageStore.reactionError
 })
 
 // Nowhere to send a reply once the other person has closed their account: the composer is gone.
@@ -447,21 +464,6 @@ function handleEdit(message) {
   startEdit(message)
 }
 
-const { highlightedMessageId } = useMessageFocus(
-  () => messageStore.focusRequest,
-  (messageId) => `conversation-message-${messageId}`
-)
-
-// An edit box or a message's sheet left open would follow the reader into the next conversation.
-watch(
-  () => messageStore.currentThreadId,
-  () => {
-    cancelEdit()
-    isActionsOpen.value = false
-  }
-)
-
-// Read at play time rather than bound to a thread, since the list is not remounted on a switch.
 function loadVoiceNote(fileId) {
   return messageApi.getVoiceNote(messageStore.currentThreadId, fileId)
 }
@@ -483,105 +485,27 @@ async function sendToThread(content, _attachments, media) {
   trackUmamiEvent('message-send')
 }
 
-function scrollToBottom() {
-  nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
-    }
+const { newBelowCount, scrollToLatest, loadAbove, loadBelow, holdForPicker, highlightedMessageId } =
+  useConversationScroll({
+    container: messagesContainer,
+    content: messagesContent,
+    messages: () => messageStore.messages,
+    isAtTail: () => messageStore.isAtTail,
+    isMine: isSender,
+    onSeeingLatest: messageStore.setSeeingLatest,
+    focusRequest: () => messageStore.focusRequest,
+    elementIdOf: (messageId) => `conversation-message-${messageId}`
   })
-}
 
-/** Within a screenful of the end, which is close enough to count as following the conversation. */
-const FOLLOWING_THRESHOLD_PX = 120
+const handleLoadOlder = () => loadAbove(messageStore.loadOlderMessages)
+const handleLoadNewer = () => loadBelow(messageStore.loadNewerMessages)
 
-function isFollowingTheConversation() {
-  const container = messagesContainer.value
-  if (!container) {
-    return true
-  }
-
-  return (
-    container.scrollHeight - container.scrollTop - container.clientHeight < FOLLOWING_THRESHOLD_PX
-  )
-}
-
-/**
- * Loading history keeps the reader where they were.
- *
- * Prepending grows the list upwards, so without compensating, the message being read slides down by
- * however tall the new page is. Measured either side of the DOM update and the difference added back
- * to the offset, which is the whole trick.
- */
-async function handleLoadOlder() {
-  const container = messagesContainer.value
-  const previousScrollHeight = container?.scrollHeight ?? 0
-  const previousScrollTop = container?.scrollTop ?? 0
-
-  await messageStore.loadOlderMessages()
-  await nextTick()
-
-  if (container) {
-    container.scrollTop = previousScrollTop + (container.scrollHeight - previousScrollHeight)
-  }
-}
-
-/**
- * Reading on towards the present from a window: the new rows land below the reader, who keeps their
- * place, so the follow rule below must not take them to the bottom of what was just loaded.
- */
-let isLoadingNewer = false
-
-async function handleLoadNewer() {
-  isLoadingNewer = true
-  try {
-    await messageStore.loadNewerMessages()
-    await nextTick()
-  } finally {
-    isLoadingNewer = false
-  }
-}
-
-// Scroll to bottom when messages change, unless the reader has gone back up. Messages now arrive on
-// their own (#989), so yanking the view to the bottom would interrupt somebody rereading history
-// rather than follow along with them. Read before the DOM updates, which is what a pre-flush watcher
-// gives us, so this is where the reader was rather than where the new content puts them.
-//
-// Only when the list grew at its *end*. A conversation shorter than its pane has nothing to scroll,
-// so isFollowingTheConversation() is trivially true there, and loading history into it would jump to
-// the bottom having just been asked for the top. The last message's identity says which end moved.
-//
-// Reset per thread, because this component is not remounted when you switch conversation: the
-// messages route renders through AppBaseLayout's router-view, which carries no `:key`, unlike the
-// band space layout. Without this, arriving back at a thread whose last message has not changed since
-// you left would read as "nothing grew" and suppress the scroll to the bottom.
-let lastTailIri = null
-watch(
-  () => messageStore.currentThreadId,
-  () => {
-    lastTailIri = null
-  }
-)
-watch(
-  () => messageStore.messages,
-  (currentMessages) => {
-    const tailIri = currentMessages.at(-1)?.['@id'] ?? null
-    const grewAtTheEnd = tailIri !== lastTailIri
-    lastTailIri = tailIri
-
-    // Never while a window is shown or read on (#1380): following only means something at the live end.
-    if (grewAtTheEnd && messageStore.isAtTail && !isLoadingNewer && isFollowingTheConversation()) {
-      scrollToBottom()
-    }
-  },
-  { deep: true }
-)
-
-// Scroll to bottom when loading finishes
+// Opening a conversation, or coming back to the present from a window up the history.
 watch(
   () => messageStore.isLoadingMessages,
   (isLoading) => {
     if (!isLoading) {
-      scrollToBottom()
+      scrollToLatest()
     }
   }
 )

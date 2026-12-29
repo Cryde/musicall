@@ -115,6 +115,9 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
     pageTotalItems.value = 0
   }
 
+  // Whether live updates have stopped: what is on screen may be behind until they are back.
+  const isLiveDown = ref(false)
+
   // The live stream. It lives in the store rather than in NotificationBell.vue because the bell
   // unmounts whenever the layout changes (AppBaseLayout to AppBandLayout and back), which would drop
   // and reopen the connection on every entry into a Band Space. A store is a singleton for the page,
@@ -142,7 +145,10 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
         inboxPresence: (threadId) => useMessageStore().handlePresence(threadId),
         bandSpaceChanged: announceBandSpaceChange
       }),
-    onAuthRefreshNeeded: () => useUserSecurityStore().checkAuthInfo()
+    onAuthRefreshNeeded: () => useUserSecurityStore().checkAuthInfo(),
+    onOutage: (isDown) => {
+      isLiveDown.value = isDown
+    }
   })
 
   // Authentication completes one HTTP round trip before the profile does: checkAuthInfo() sets
@@ -168,6 +174,7 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
 
   function clear() {
     stream.disconnect()
+    isLiveDown.value = false
     items.value = []
     unreadCount.value = 0
     clearPage()
@@ -178,6 +185,7 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
     unreadCount: readonly(unreadCount),
     isLoading: readonly(isLoading),
     hasFeedFailed: readonly(hasFeedFailed),
+    isLiveDown: readonly(isLiveDown),
     pageItems: readonly(pageItems),
     pageTotalItems: readonly(pageTotalItems),
     pageIsLoading: readonly(pageIsLoading),

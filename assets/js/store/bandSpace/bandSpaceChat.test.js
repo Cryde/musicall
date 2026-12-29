@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import bandSpaceChatApi from '../../api/bandSpace/band-space-chat.js'
+import { settled } from '../../composables/mountComposable.testHelper.js'
 import { chosenOptionIds, pollResultOf } from '../../utils/chatPoll.js'
 import {
   closedPollWith,
@@ -14,6 +15,7 @@ import {
   pollWith,
   slotOption
 } from '../../utils/chatPoll.testHelper.js'
+import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
 import { useBandSpaceChatStore } from './bandSpaceChat.js'
@@ -39,6 +41,7 @@ describe('a poll in the band chat (#1644)', () => {
 
   beforeEach(async () => {
     setActivePinia(createPinia())
+    clearUnsentDrafts()
     // Read only on the store, and its own load asks for a session.
     Object.defineProperty(useUserSecurityStore(), 'userProfile', { value: { id: MAX.id } })
     store = useBandSpaceChatStore()
@@ -509,5 +512,152 @@ describe('a poll in the band chat (#1644)', () => {
       await read
       assert.deepEqual(store.openPolls, [])
     })
+  })
+})
+
+describe('reading the band chat', () => {
+  const OTHER_SPACE_ID = 'space-2'
+  let store
+  let held
+  let markAsRead
+
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    clearUnsentDrafts()
+    mock.method(console, 'error', () => {})
+    mock.method(useNotificationStore(), 'loadNotifications', async () => {})
+    mock.method(bandSpaceChatApi, 'getOpenPolls', async () => [])
+    held = [messageOf('m1')]
+    mock.method(bandSpaceChatApi, 'getMessages', async () => {
+      if (!held) throw new Error('Network Error')
+      return { member: held.toReversed(), totalItems: held.length }
+    })
+    markAsRead = mock.method(bandSpaceChatApi, 'markAsRead', async () => {})
+    store = useBandSpaceChatStore()
+    await store.loadMessages(SPACE_ID)
+  })
+
+  afterEach(() => {
+    store.clear()
+    mock.restoreAll()
+  })
+
+  const receive = (id) => {
+    held = [...held, messageOf(id)]
+    return store.handleIncomingMessage(SPACE_ID)
+  }
+
+  it('reads what it opens on once the reader sees the newest message, and only then', async () => {
+    assert.equal(markAsRead.mock.callCount(), 0)
+    await store.setSeeingLatest(true)
+    assert.deepEqual(
+      markAsRead.mock.calls.map((call) => call.arguments),
+      [[SPACE_ID]]
+    )
+    await store.setSeeingLatest(false)
+    await store.setSeeingLatest(true)
+    assert.equal(markAsRead.mock.callCount(), 1)
+
+    store.clear()
+    await store.loadMessages(OTHER_SPACE_ID)
+    assert.equal(markAsRead.mock.callCount(), 1)
+    await store.setSeeingLatest(true)
+    assert.deepEqual(markAsRead.mock.calls.at(-1).arguments, [OTHER_SPACE_ID])
+  })
+
+  it('leaves what arrives unread until the reader sees the newest message', async () => {
+    await store.setSeeingLatest(true)
+    markAsRead.mock.resetCalls()
+
+    await receive('m2')
+    assert.equal(markAsRead.mock.callCount(), 1)
+
+    await store.setSeeingLatest(false)
+    await receive('m3')
+    assert.equal(markAsRead.mock.callCount(), 1)
+
+    await store.setSeeingLatest(true)
+    assert.deepEqual(markAsRead.mock.calls.at(-1).arguments, [SPACE_ID])
+    assert.equal(markAsRead.mock.callCount(), 2)
+  })
+
+  it('does not mark read a message it could not fetch, until the reader sees it', async () => {
+    await store.setSeeingLatest(true)
+    markAsRead.mock.resetCalls()
+    held = null
+    await store.handleIncomingMessage(SPACE_ID)
+    assert.equal(markAsRead.mock.callCount(), 0)
+
+    await store.setSeeingLatest(false)
+    await store.setSeeingLatest(true)
+    assert.equal(markAsRead.mock.callCount(), 1)
+  })
+
+  it('asks for no message any more once back at the newest one', async () => {
+    mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({
+      messages: [messageOf('old')],
+      has_older: false,
+      has_newer: true
+    }))
+    await store.jumpToMessage(SPACE_ID, 'old')
+    assert.deepEqual(store.focusRequest, { messageId: 'old' })
+
+    await store.returnToLatest(SPACE_ID)
+    assert.equal(store.focusRequest, null)
+  })
+
+  it('gives back the reply being written, to its own band only', async () => {
+    store.startReply(store.messages[0])
+    store.clear()
+    await store.loadMessages(OTHER_SPACE_ID)
+    assert.equal(store.replyTarget, null)
+
+    // Twice, as from one band's chat straight to another's: the panel left clears after the new one did.
+    store.clear()
+    store.clear()
+    await store.loadMessages(SPACE_ID)
+    assert.equal(store.replyTarget.id, 'm1')
+
+    held = [messageOf('m1', { is_deleted: true })]
+    await store.loadMessages(SPACE_ID)
+    assert.equal(store.replyTarget, null)
+  })
+
+  it('drops the reply too when its deleted message is further up than what is loaded', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    store.startReply(store.messages[0])
+    store.clear()
+    held = [messageOf('m2')]
+    mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({
+      messages: [messageOf('m1', { is_deleted: true })]
+    }))
+    await store.loadMessages(SPACE_ID)
+    assert.equal(store.replyTarget.id, 'm1')
+
+    mock.timers.runAll()
+    await settled()
+    assert.equal(store.replyTarget, null)
+    mock.timers.reset()
+  })
+
+  it('keeps a message sent out of the band opened meanwhile, and its reply with it', async () => {
+    store.startReply(store.messages[0])
+    let answer
+    mock.method(bandSpaceChatApi, 'postMessage', () => new Promise((resolve) => (answer = resolve)))
+
+    const sent = store.sendMessage(SPACE_ID, 'Salut')
+    store.clear()
+    held = [messageOf('n1')]
+    await store.loadMessages(OTHER_SPACE_ID)
+    answer(messageOf('m2'))
+    await sent
+
+    assert.deepEqual(
+      store.messages.map(({ id }) => id),
+      ['n1']
+    )
+    store.clear()
+    await store.loadMessages(SPACE_ID)
+    assert.equal(store.replyTarget, null)
   })
 })

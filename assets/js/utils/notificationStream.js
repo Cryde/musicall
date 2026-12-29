@@ -51,6 +51,9 @@ const HUB_PATH = '/.well-known/mercure'
 /** How many consecutive failures between attempts at renewing credentials. */
 const FAILURES_PER_AUTH_REFRESH = 3
 
+/** A deploy drops every stream once and the first retry gets back in: only past that is it an outage. */
+const FAILURES_BEFORE_DOWN = 2
+
 /**
  * @param {object} deps
  * @param {() => string[]} deps.getTopics the topics to subscribe to, read at connect time rather
@@ -59,6 +62,7 @@ const FAILURES_PER_AUTH_REFRESH = 3
  *   payload is the update's own body, or null when we cannot know what changed: on reconnect, and on
  *   a body that does not parse. Null means refetch everything.
  * @param {() => Promise<unknown>} deps.onAuthRefreshNeeded renew credentials, best effort
+ * @param {(isDown: boolean) => void} [deps.onOutage] live updates have stopped, or are back
  * @param {(url: string) => EventSource} [deps.openStream] injected for tests
  * @param {{ set: Function, clear: Function }} [deps.timers] injected for tests
  * @param {(attempt: number) => number} [deps.delayFor] injected for tests
@@ -67,6 +71,7 @@ export function createNotificationStream({
   getTopics,
   onSignal,
   onAuthRefreshNeeded,
+  onOutage = () => {},
   openStream = (url) => new EventSource(url),
   timers = browserTimers(),
   delayFor = reconnectDelay
@@ -103,6 +108,7 @@ export function createNotificationStream({
       // deploy restart is exactly when it opens, for every subscriber at once.
       if (failures > 0) {
         onSignal(null)
+        onOutage(false)
       }
       failures = 0
     }
@@ -124,6 +130,9 @@ export function createNotificationStream({
       // token refresh would otherwise lose the stream for good, silently, bell still looking healthy.
       disconnect()
       failures += 1
+      if (failures === FAILURES_BEFORE_DOWN) {
+        onOutage(true)
+      }
 
       // Every third failure, not *the* third: a renewal that fails, or that returns without minting
       // a usable cookie, has to be retried or the stream reconnects into the same 401 forever. Every

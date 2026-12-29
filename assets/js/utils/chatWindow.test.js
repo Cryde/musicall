@@ -82,6 +82,11 @@ describe('isShownOnScreen', () => {
     assert.equal(isShownOnScreen(held, 'far-up'), true)
     assert.equal(isShownOnScreen(held, 'elsewhere'), false)
   })
+
+  it('counts the message being answered, which may not be loaded any more', () => {
+    assert.equal(isShownOnScreen([], 'answered', 'answered'), true)
+    assert.equal(isShownOnScreen([], 'elsewhere', 'answered'), false)
+  })
 })
 
 describe('withRefreshedHeld', () => {

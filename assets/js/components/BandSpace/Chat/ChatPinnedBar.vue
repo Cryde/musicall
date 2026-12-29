@@ -60,6 +60,7 @@
           />
         </button>
         <button
+          v-if="!readOnly"
           type="button"
           class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 disabled:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
           :disabled="chatPin.isPending(message)"
@@ -81,7 +82,9 @@ import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js
 import { autoLink } from '../../../utils/autoLink.js'
 
 const props = defineProps({
-  bandSpaceId: { type: String, required: true }
+  bandSpaceId: { type: String, required: true },
+  /** See ChatMessageList. */
+  readOnly: { type: Boolean, default: false }
 })
 
 const { t } = useI18n()

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import { useMentionParser } from '../composables/useMentionParser.js'
 import {
   buildEditorNodes,
+  nameMentionChips,
   readMentionParts,
   serializeEditor,
   toWireFormat
@@ -244,5 +245,16 @@ describe('the round trip through both halves of the seam', () => {
       { type: 'mention', userId: ALICE.toUpperCase(), username: 'bassiste' },
       { type: 'text', value: ' merci' }
     ])
+  })
+})
+
+describe('nameMentionChips', () => {
+  it('names the members the roster knows, and leaves the others as they were', () => {
+    const chips = [ALICE.toUpperCase(), BOB].map((id) => ({ ...chip(id), textContent: '@inconnu' }))
+    nameMentionChips(chips, [{ user_id: ALICE, username: 'alice' }])
+    assert.deepEqual(
+      chips.map(({ textContent }) => textContent),
+      ['@alice', '@inconnu']
+    )
   })
 })

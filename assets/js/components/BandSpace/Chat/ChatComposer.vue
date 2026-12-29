@@ -149,6 +149,7 @@
         editor-class="min-h-[3.5rem] max-h-40 rounded-md px-3 py-2"
         submit-on="enter"
         :disabled="isSending"
+        @update:model-value="handleTyped"
         @submit="send"
       />
       <!-- Offered on an empty draft only, as on every messaging app: a voice note goes alone. -->
@@ -182,10 +183,12 @@
 <script setup>
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useToast } from 'primevue/usetoast'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import bandSpaceChatApi from '../../../api/bandSpace/band-space-chat.js'
+import { useUnsentChatDraft } from '../../../composables/useUnsentChatDraft.js'
 import { useVoiceRecorder } from '../../../composables/useVoiceRecorder.js'
 import { EVERYONE_MEMBER } from '../../../constants/chatMention.js'
 import {
@@ -217,6 +220,8 @@ const props = defineProps({
    * through the band store, a direct conversation through the message store (#1244).
    */
   sendMessage: { type: Function, required: true },
+  /** Which conversation the draft belongs to. Read once: another one mounts another composer. */
+  draftKey: { type: Array, required: true },
   isSending: { type: Boolean, default: false },
   /**
    * Which space the picker searches, and by its presence whether « + » offers it, with a poll (#1644) and
@@ -239,6 +244,9 @@ const emit = defineEmits(['sent', 'typing', 'create-poll'])
 
 const router = useRouter()
 const { t } = useI18n()
+const toast = useToast()
+
+const EMPTY_DRAFT = { content: '', attachments: [], image: null, voiceNote: null }
 
 /**
  * Pasted links still being resolved (#972). Sending, or starting a voice note, waits for them: the URL
@@ -252,10 +260,10 @@ const composer = ref(null)
 /** What gets sent: the composer's content in the stored `@[uuid]` format, never what is on screen. */
 const content = ref('')
 
-// Each keystroke into a non empty message; the store throttles what actually goes out (#1040).
-watch(content, (value) => {
+/** Each keystroke into a non empty message; the store throttles what actually goes out (#1040). */
+function handleTyped(value) {
   if (value.trim() !== '') emit('typing')
-})
+}
 const sendError = ref('')
 
 /** The Band Space objects this message will point at, see chatAttachmentDraft. */
@@ -277,14 +285,14 @@ const voiceNoteDraft = ref(null)
 const draftAudio = ref(null)
 const isDraftPlaying = ref(false)
 const voiceNotes = createVoiceNoteSender({
-  deliver: (voiceNote) => deliver('', [], { voiceNote }),
+  deliver: (file, durationSeconds) =>
+    deliver({ ...EMPTY_DRAFT, voiceNote: { file, durationSeconds } }),
   onDraftChange: (draft) => {
     voiceNoteDraft.value = draft
     isDraftPlaying.value = false
   }
 })
 const canRecord = computed(() => props.media && recorder.isSupported.value)
-const pickedIds = computed(() => draftIdentifiers(attachments.value))
 const pickedTargets = computed(() => draftTargets(attachments.value))
 
 const suggestionSource = computed(() => (props.mentions ? [EVERYONE_MEMBER, ...props.members] : []))
@@ -312,7 +320,11 @@ function setImage(file) {
   }
 
   removeImage()
-  image.value = { file, previewUrl: URL.createObjectURL(file) }
+  image.value = withPreview(file)
+}
+
+function withPreview(file) {
+  return { file, previewUrl: URL.createObjectURL(file) }
 }
 
 function removeImage() {
@@ -394,6 +406,34 @@ function handleImagePicked(event) {
   event.target.value = ''
 }
 
+function currentDraft() {
+  const { file, durationSeconds } = voiceNoteDraft.value ?? {}
+
+  return {
+    content: content.value,
+    attachments: attachments.value,
+    image: image.value?.file ?? null,
+    voiceNote: file ? { file, durationSeconds } : null
+  }
+}
+
+function putBack(draft) {
+  content.value = draft.content
+  attachments.value = draft.attachments
+  image.value = draft.image && withPreview(draft.image)
+  if (draft.voiceNote) voiceNotes.restore(draft.voiceNote)
+}
+
+// Before the hook below, which empties what it keeps.
+const { whileSending } = useUnsentChatDraft({
+  draftKey: props.draftKey,
+  isBlank: () => !canSend.value && !voiceNoteDraft.value,
+  currentDraft,
+  putBack,
+  onFailedAfterLeaving: (e) =>
+    toast.add({ severity: 'error', summary: chatSendErrorMessage(e), life: 5000 })
+})
+
 onBeforeUnmount(() => {
   removeImage()
   voiceNotes.dispose()
@@ -404,11 +444,7 @@ async function send() {
     return
   }
 
-  const wasSent = await deliver(
-    content.value,
-    pickedIds.value,
-    image.value ? { image: image.value.file } : null
-  )
+  const wasSent = await deliver(currentDraft())
 
   // The text, the references and the image leave together and stay together: a failure keeps them
   // all, so the retry is one click rather than a search for each object again.
@@ -470,17 +506,27 @@ function toggleDraftPlayback() {
   audio.play().catch((e) => console.error('Failed to play the voice note:', e))
 }
 
-/** @returns {Promise<boolean>} whether the message went out */
-async function deliver(message, attachmentIds, media) {
+/**
+ * @param {object} draft as currentDraft() gives it
+ * @returns {Promise<boolean>} whether the message went out
+ */
+async function deliver(draft) {
   sendError.value = ''
   attachmentError.value = ''
 
   try {
-    await props.sendMessage(message, attachmentIds, media)
+    await whileSending(draft, () =>
+      props.sendMessage(draft.content, draftIdentifiers(draft.attachments), mediaOf(draft))
+    )
     return true
   } catch (e) {
     sendError.value = chatSendErrorMessage(e)
     return false
   }
+}
+
+function mediaOf({ image: imageFile, voiceNote }) {
+  if (imageFile) return { image: imageFile }
+  return voiceNote ? { voiceNote: voiceNote.file } : null
 }
 </script>

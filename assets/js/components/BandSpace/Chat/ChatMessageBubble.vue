@@ -107,7 +107,7 @@
           </button>
           <!-- The button leaves for the sheet, the marker stays: the bar still needs to say which one. -->
           <span
-            v-else-if="canPin && message.is_pinned && !message.is_deleted"
+            v-else-if="message.is_pinned && !message.is_deleted"
             class="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-200 px-2 py-0.5 text-[11px] text-surface-600 dark:bg-surface-700 dark:text-surface-300"
           >
             <i class="pi pi-bookmark-fill" aria-hidden="true" />
@@ -189,6 +189,7 @@
       :align-end="isMine"
       :can-add="!actionsInSheet"
       @toggle="(emojiKey) => emit('react', emojiKey)"
+      @picker-toggled="(isOpen) => emit('picker-toggled', isOpen)"
     />
   </div>
 </template>
@@ -249,6 +250,7 @@ const emit = defineEmits([
   'edit',
   'delete',
   'react',
+  'picker-toggled',
   'open-actions'
 ])
 

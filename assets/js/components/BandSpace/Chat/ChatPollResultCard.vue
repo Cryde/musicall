@@ -19,7 +19,7 @@
     <ChatPollFooter :poll="result" :viewer-id="viewerId" />
 
     <div
-      v-if="hasAnswers || offersDates"
+      v-if="!readOnly && (hasAnswers || offersDates)"
       class="flex flex-wrap gap-2 border-t border-surface-200 px-3 pt-2.5 pb-3 dark:border-surface-700"
     >
       <Button
@@ -61,7 +61,9 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
 const props = defineProps({
   /** A ChatMessage carrying `poll_result`. */
   message: { type: Object, required: true },
-  isTaskPending: { type: Boolean, default: false }
+  isTaskPending: { type: Boolean, default: false },
+  /** See ChatMessageList. */
+  readOnly: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['open-reply', 'create-task', 'propose-dates'])

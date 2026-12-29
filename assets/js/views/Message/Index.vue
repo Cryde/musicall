@@ -13,6 +13,10 @@
       </div>
     </div>
 
+    <Message v-if="isThreadGone" severity="warn" :closable="false" class="mb-4">
+      {{ t('message.thread.unavailable') }}
+    </Message>
+
     <!-- Two columns from `md` up. On a phone the list fills the page edge to edge, and an open
          conversation the screen under the header, its composer at the bottom. -->
     <div
@@ -24,7 +28,7 @@
           :class="{ 'max-md:hidden': messageStore.currentThreadId }"
         >
           <ProgressSpinner v-if="messageStore.isLoading" class="flex justify-center p-4" />
-          <ThreadList v-else />
+          <ThreadList v-else @retry="openInbox" />
         </div>
 
         <!-- min-w-0: a flex item never shrinks below its content's minimum width otherwise, and the
@@ -37,7 +41,7 @@
               : 'max-md:hidden'
           "
         >
-          <Thread @back="handleBack" />
+          <Thread :key="messageStore.currentThreadId" @back="handleBack" />
         </div>
       </div>
     </div>
@@ -63,6 +67,7 @@
 <script setup>
 import { useMediaQuery, useScrollLock } from '@vueuse/core'
 import Button from 'primevue/button'
+import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -77,6 +82,8 @@ const route = useRoute()
 const router = useRouter()
 const messageStore = useMessageStore()
 const showSendModal = ref(false)
+// The address names a conversation that is not in the inbox: deleted, blocked, or never the reader's.
+const isThreadGone = ref(false)
 
 // Two columns, so a conversation can be shown beside the list without being asked for.
 const hasTwoColumns = useMediaQuery('(width >= 48rem)')
@@ -97,9 +104,17 @@ function findThread(threadId) {
  * conversation marks it read, and nobody chose this one.
  */
 function showThreadFromRoute() {
-  const threadMeta = route.params.threadId ? findThread(route.params.threadId) : null
+  const { threadId } = route.params
+  const threadMeta = threadId ? findThread(threadId) : null
+  // Nobody knows while the inbox could not be loaded: the address stays, for « Réessayer » to follow.
+  isThreadGone.value = Boolean(threadId) && !threadMeta && !messageStore.haveThreadsFailed
   if (threadMeta) {
     if (threadMeta.thread.id !== messageStore.currentThreadId) messageStore.selectThread(threadMeta)
+    return
+  }
+  if (threadId) {
+    // No other one in its place: opening a conversation marks it read.
+    messageStore.clearCurrentThread()
     return
   }
 
@@ -109,8 +124,6 @@ function showThreadFromRoute() {
     return
   }
   messageStore.clearCurrentThread()
-  // An unknown or blocked conversation goes back to the list rather than keep a dead id in the address.
-  if (route.params.threadId) router.replace({ name: 'app_messages' })
 }
 
 // Back to the list the reader came from, so the phone's own Back stays inside Messages too.
@@ -131,19 +144,24 @@ function openNewMessageFromRoute() {
 // Set once the page is left, so a list that answers after that opens and reads nothing.
 let hasLeftPage = false
 
-onMounted(async () => {
+async function openInbox() {
   await messageStore.loadThreads()
   if (hasLeftPage) return
   openNewMessageFromRoute()
   showThreadFromRoute()
-})
+}
+
+onMounted(openInbox)
 
 watch(() => route.query.new, openNewMessageFromRoute)
 
 watch(
   () => route.params.threadId,
-  () => {
-    if (messageStore.hasLoadedThreads) showThreadFromRoute()
+  (threadId) => {
+    if (!messageStore.hasLoadedThreads) return
+    // Maybe started since the inbox was read: read again before saying it is gone.
+    if (threadId && !findThread(threadId)) openInbox()
+    else showThreadFromRoute()
   }
 )
 
