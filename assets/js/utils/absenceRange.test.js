@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import { i18n } from '../i18n/index.js'
-import { formatAbsenceRange, groupAbsencesByMonth } from './absenceRange.js'
+import {
+  absenceSentence,
+  absencesBetween,
+  formatAbsenceRange,
+  groupAbsencesByMonth
+} from './absenceRange.js'
 
 /**
  * The absence labels and month grouping. Dates are bare `yyyy-MM-dd`, the shape the API sends, so
@@ -122,5 +127,43 @@ describe('groupAbsencesByMonth', () => {
   it('reads an empty or missing list as no groups', () => {
     assert.deepEqual(groupAbsencesByMonth([]), [])
     assert.deepEqual(groupAbsencesByMonth(undefined), [])
+  })
+})
+
+describe('absenceSentence (#1646)', () => {
+  const sentence = (start_date, end_date) =>
+    absenceSentence(absence({ display_name: 'Julien', start_date, end_date }))
+
+  it('says who is away and when', () => {
+    assert.equal(sentence('2027-01-04', '2027-01-08'), 'Julien est absent du 4 au 8 janvier')
+    assert.equal(
+      sentence('2027-01-28', '2027-02-02'),
+      'Julien est absent du 28 janvier au 2 février'
+    )
+    assert.equal(sentence('2027-01-04', '2027-01-04'), 'Julien est absent le 4 janvier')
+  })
+
+  it('names both months when they only look alike', () => {
+    assert.equal(
+      sentence('2026-01-04', '2027-01-08'),
+      'Julien est absent du 4 janvier au 8 janvier'
+    )
+  })
+})
+
+describe('absencesBetween (#1646)', () => {
+  const week = absence({ start_date: '2027-01-04', end_date: '2027-01-08' })
+  const between = (from, to) =>
+    absencesBetween([week], new Date(2027, 0, from), new Date(2027, 0, to))
+
+  it('keeps an absence from its first day to its last one', () => {
+    assert.deepEqual(between(1, 4), [week])
+    assert.deepEqual(between(8, 8), [week])
+    assert.deepEqual(between(6, 6), [week])
+  })
+
+  it('drops it the day before and the day after', () => {
+    assert.deepEqual(between(1, 3), [])
+    assert.deepEqual(between(9, 31), [])
   })
 })

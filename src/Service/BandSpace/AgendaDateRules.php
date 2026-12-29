@@ -2,6 +2,7 @@
 
 namespace App\Service\BandSpace;
 
+use App\Date\AgendaSlot;
 use App\Entity\BandSpace\AgendaEntry;
 use App\Entity\BandSpace\AgendaEntryException;
 use DateTimeImmutable;
@@ -32,6 +33,20 @@ readonly class AgendaDateRules
     public function isPast(string $occurrenceDate): bool
     {
         return $occurrenceDate < $this->occurrenceDateOf($this->clock->now());
+    }
+
+    /** Too late to propose or to keep: a slot that has begun or, for a whole day, one whose day is over. */
+    public function hasPassed(AgendaSlot $slot): bool
+    {
+        $now = $this->clock->now();
+
+        return $slot->start < ($slot->isAllDay ? new DateTimeImmutable($this->dayOf($now, false), $this->timezoneFor(true)) : $now);
+    }
+
+    /** The calendar day the band reads a date on. */
+    public function dayOf(DateTimeImmutable $datetime, bool $isAllDay): string
+    {
+        return $datetime->setTimezone($this->timezoneFor($isAllDay))->format('Y-m-d');
     }
 
     /** Whether this date of a recurring entry has been removed. A one-off is never cancelled, only deleted. */

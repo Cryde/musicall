@@ -145,9 +145,9 @@ export default {
   },
 
   /**
-   * A question to vote on (#1644): a message like another, `question` being its text.
+   * A question to vote on (#1644), or dates (#1646): a message like another, `question` being its text.
    *
-   * @param {{kind: string, options: string[], allows_multiple: boolean, allows_member_options: boolean, hides_results: boolean}} poll
+   * @param {object} poll from pollFromDraft() or datePollFromDraft()
    * @param {string|null} replyTo the id of the message this one answers
    */
   postPoll(bandSpaceId, question, poll, replyTo = null) {
@@ -176,26 +176,50 @@ export default {
       .catch(handleApiError)
   },
 
-  /** One more answer on a poll that lets the members add some. Answers with the message. */
-  postPollOption(bandSpaceId, messageId, label) {
+  /**
+   * One more answer on a poll that lets the members add some. Answers with the message.
+   *
+   * @param {{label: string}|{slot: object}} option a slot on a date poll
+   */
+  postPollOption(bandSpaceId, messageId, option) {
     return axios
       .post(
         Routing.generate('api_band_space_chat_message_poll_options_post', {
           bandSpaceId,
           id: messageId
         }),
-        { label },
+        option,
         { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
       )
       .then((resp) => resp.data)
       .catch(handleApiError)
   },
 
-  /** Closes a poll for good (#1645). Answers with its message; the result is a message of its own. */
-  postPollClose(bandSpaceId, messageId) {
+  /**
+   * Closes a poll for good (#1645). Answers with its message; the result is a message of its own.
+   *
+   * @param {{option_ids: string[], title: string, location: string|null}} [keptSlots] what a date poll puts
+   *   in the agenda (#1646)
+   */
+  postPollClose(bandSpaceId, messageId, keptSlots = {}) {
     return axios
       .post(
         Routing.generate('api_band_space_chat_message_poll_close_post', {
+          bandSpaceId,
+          id: messageId
+        }),
+        keptSlots,
+        { headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' } }
+      )
+      .then((resp) => resp.data)
+      .catch(handleApiError)
+  },
+
+  /** Shows the hidden results of an open poll to everybody (#1646). Answers with its message. */
+  postPollShowResults(bandSpaceId, messageId) {
+    return axios
+      .post(
+        Routing.generate('api_band_space_chat_message_poll_show_results_post', {
           bandSpaceId,
           id: messageId
         })

@@ -72,7 +72,9 @@
       ref="messageList"
       :band-space-id="bandSpaceId"
       :members="settingsStore.members"
+      :can-create-poll="canCreatePoll"
       @reply="composer?.focus()"
+      @propose-dates="proposeDates"
     />
 
     <ChatTypingLine :names="typistNames" />
@@ -109,6 +111,16 @@
       @sent="messageList?.scrollToBottom()"
     />
 
+    <!-- Of its own for each result, so what was typed for one is never sent for another. -->
+    <ChatPollCreateDialog
+      v-if="followedPoll"
+      :key="followedPoll.messageId"
+      v-model:visible="isDatesDialogOpen"
+      :band-space-id="bandSpaceId"
+      :followed="followedPoll"
+      @sent="messageList?.scrollToBottom()"
+    />
+
     <!-- Out of the empty chat, so someone joining or writing does not close it on an address being typed. -->
     <InviteMembersDialog
       v-model:visible="isInviteDialogOpen"
@@ -133,6 +145,7 @@ import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { pendingInvitationsSentence } from '../../../utils/bandSpaceInvitation.js'
+import { onlyWinner } from '../../../utils/chatPoll.js'
 import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
@@ -174,6 +187,15 @@ const composer = useTemplateRef('composer')
 const userSecurityStore = useUserSecurityStore()
 const canCreatePoll = computed(() => !POLLS_TESTER_ONLY || userSecurityStore.isTester)
 const isPollDialogOpen = ref(false)
+
+const followedPoll = ref(null)
+const isDatesDialogOpen = ref(false)
+
+/** « Proposer des dates » once a poll has decided (#1646), on what it decided. */
+function proposeDates(result) {
+  followedPoll.value = { messageId: result.message_id, answer: onlyWinner(result)?.label ?? null }
+  isDatesDialogOpen.value = true
+}
 
 // Synchronously, before the first render, so another band's conversation or roster never flashes here.
 chatStore.clear()

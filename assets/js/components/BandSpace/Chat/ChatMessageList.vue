@@ -130,8 +130,10 @@
                   v-if="pollResultOf(message)"
                   :message="message"
                   :is-task-pending="chatStore.pendingTaskMessageId === message.id"
+                  :can-propose-dates="canCreatePoll"
                   @open-reply="chatStore.jumpToMessage(bandSpaceId, message.reply_to.id)"
                   @create-task="handleCreateTask(message)"
+                  @propose-dates="emit('propose-dates', message.poll_result)"
                 />
                 <ChatMessageAttachments
                   v-if="message.attachments?.length"
@@ -246,11 +248,15 @@ const props = defineProps({
    * The active roster, supplied by the view that holds it: the `@` dropdown of an open edit box filters
    * it, and the viewer's own row says whether they may delete other people's messages.
    */
-  members: { type: Array, default: () => [] }
+  members: { type: Array, default: () => [] },
+  canCreatePoll: { type: Boolean, default: false }
 })
 
-/** `reply`: a message was picked to answer, so the panel can put the member in the composer. */
-const emit = defineEmits(['reply'])
+/**
+ * `reply`: a message was picked to answer, so the panel can put the member in the composer.
+ * `propose-dates`: the result of a poll asks for a date (#1646), given as the message's `poll_result`.
+ */
+const emit = defineEmits(['reply', 'propose-dates'])
 
 const { t } = useI18n()
 const chatStore = useBandSpaceChatStore()

@@ -11,7 +11,10 @@ use App\Entity\Message\ChatPollOption;
 use App\State\Processor\BandSpace\Chat\ChatPollOptionPostProcessor;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/** One more answer on a poll whose creator lets the members add some (#1644). Adding it is not voting for it. */
+/**
+ * One more answer on a poll whose creator lets the members add some (#1644): a `label`, or a `slot` on a date
+ * poll (#1646). Adding it is not voting for it.
+ */
 #[Post(
     uriTemplate: '/band_spaces/{bandSpaceId}/chat/messages/{id}/poll/options',
     uriVariables: [
@@ -27,9 +30,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 class ChatPollOptionCreate
 {
-    #[Assert\Sequentially([
-        new Assert\NotBlank(message: 'band_space.chat.poll_option_required', normalizer: 'mb_trim'),
-        new Assert\Length(max: ChatPollOption::MAX_LABEL_LENGTH, maxMessage: 'band_space.chat.poll_option_too_long', normalizer: 'mb_trim'),
+    #[Assert\When(expression: 'this.slot === null', constraints: [
+        new Assert\Sequentially([
+            new Assert\NotBlank(message: 'band_space.chat.poll_option_required', normalizer: 'mb_trim'),
+            new Assert\Length(max: ChatPollOption::MAX_LABEL_LENGTH, maxMessage: 'band_space.chat.poll_option_too_long', normalizer: 'mb_trim'),
+        ]),
     ])]
     public string $label = '';
+
+    #[Assert\Valid]
+    public ?ChatPollSlotCreate $slot = null;
 }

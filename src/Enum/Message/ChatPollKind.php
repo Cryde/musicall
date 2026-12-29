@@ -9,6 +9,9 @@ enum ChatPollKind: string
 {
     case Question = 'question';
 
+    /** « On fait ça quand ? » (#1646): the answers are slots, and those kept go to the agenda. */
+    case Dates = 'dates';
+
     /** @return list<string> */
     public static function values(): array
     {

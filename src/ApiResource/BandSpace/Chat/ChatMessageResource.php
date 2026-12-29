@@ -179,7 +179,13 @@ class ChatMessageResource
      * `not_answered` then stays the members of that day. `can_close` says whether to offer « Clôturer »
      * (#1645).
      *
-     * @var array{kind: string, question: string, allows_multiple: bool, allows_member_options: bool, hides_results: bool, are_results_hidden: bool, options: list<array{id: string, label: string, added_by: array{id: string, display_name: string, profile_picture_url: string|null}|null, is_my_vote: bool, vote_count: int|null, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, closed_datetime: string|null, can_close: bool}|null
+     * `kind` is `question` or `dates` (#1646). On a date poll alone, each answer has two more keys: `is_none`,
+     * true on « Aucune ne me va », which goes with no other answer, and `slot`, null on that one. The slots
+     * come by date and `label` says each in words. `slot.is_past` says it can no longer be kept, `is_kept` that
+     * closing the poll put it in the agenda, `absent` who declared an absence then. An all day slot is a date
+     * at midnight UTC, as in the agenda.
+     *
+     * @var array{kind: string, question: string, allows_multiple: bool, allows_member_options: bool, hides_results: bool, are_results_hidden: bool, options: list<array{id: string, label: string, added_by: array{id: string, display_name: string, profile_picture_url: string|null}|null, is_my_vote: bool, vote_count: int|null, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>|null, is_none?: bool, slot?: array{start_datetime: string, end_datetime: string|null, is_all_day: bool, is_past: bool, is_kept: bool, absent: list<array{id: string, display_name: string, profile_picture_url: string|null}>}|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, closed_datetime: string|null, can_close: bool}|null
      */
     public ?array $poll = null;
 
@@ -189,9 +195,10 @@ class ChatMessageResource
      *
      * `message_id` is the poll's own message. The answers come most chosen first; `is_winner` is true for
      * each one at the top, so for several after a tie and for none when nobody voted. The members are written
-     * as in `poll`, and `answered` and `not_answered` are those of the day it was closed.
+     * as in `poll`, and `answered` and `not_answered` are those of the day it was closed. A date poll has one
+     * only when it closed without a date; its answers then carry `is_none` and `slot` as in `poll`.
      *
-     * @var array{message_id: string, question: string, options: list<array{id: string, label: string, vote_count: int, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>, is_winner: bool}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>}|null
+     * @var array{message_id: string, question: string, options: list<array{id: string, label: string, vote_count: int, voters: list<array{id: string, display_name: string, profile_picture_url: string|null}>, is_winner: bool, is_none?: bool, slot?: array{start_datetime: string, end_datetime: string|null, is_all_day: bool, is_past: bool, is_kept: bool, absent: list<array{id: string, display_name: string, profile_picture_url: string|null}>}|null}>, answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>, not_answered: list<array{id: string, display_name: string, profile_picture_url: string|null}>}|null
      */
     public ?array $pollResult = null;
 

@@ -439,7 +439,7 @@ import { useSheetDialog } from '../../../composables/useSheetDialog.js'
 import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
 import { dateFnsLocale, datePattern } from '../../../i18n/formatLocale.js'
 import { useBandAgendaStore } from '../../../store/bandSpace/bandSpaceAgenda.js'
-import { seriesCutDate, toAgendaDate } from '../../../utils/agendaDate.js'
+import { agendaDateForApi, seriesCutDate, toAgendaDate } from '../../../utils/agendaDate.js'
 import {
   agendaSeriesSubmission,
   SERIES_IMPACT_NONE,
@@ -448,6 +448,7 @@ import {
 import { agendaDraftAttachment } from '../../../utils/chatAgendaCard.js'
 import { recordOpenedItem } from '../../../utils/openedItemRecorder.js'
 import { holdChatAttachment, takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
+import { parseTimeText } from '../../../utils/timeText.js'
 import BottomSheet from '../../Global/BottomSheet.vue'
 import PhoneBackBar from '../../Global/PhoneBackBar.vue'
 import SheetAction from '../../Global/SheetAction.vue'
@@ -723,16 +724,6 @@ const endTimeText = computed({
   }
 })
 
-function parseTimeText(val) {
-  if (!val || typeof val !== 'string') return null
-  const match = val.match(/^(\d{1,2}):(\d{2})$/)
-  if (!match) return null
-  const hours = Number(match[1])
-  const minutes = Number(match[2])
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null
-  return { hours, minutes }
-}
-
 let skipShiftEnd = false
 
 watch(
@@ -873,11 +864,6 @@ async function handleSubmit() {
   showSeriesSaveDialog.value = true
 }
 
-function serializeDatetime(date) {
-  if (!date) return null
-  return form.isAllDay ? format(date, 'yyyy-MM-dd') : date.toISOString()
-}
-
 async function persistEntry(submission) {
   const payload = {
     title: form.title.trim(),
@@ -885,8 +871,8 @@ async function persistEntry(submission) {
     // the merge patch is what keeps the series anchored where it is.
     ...(submission.start === undefined
       ? {}
-      : { eventDatetime: serializeDatetime(submission.start) }),
-    endDatetime: serializeDatetime(submission.end),
+      : { eventDatetime: agendaDateForApi(submission.start, form.isAllDay) }),
+    endDatetime: agendaDateForApi(submission.end, form.isAllDay),
     isAllDay: form.isAllDay,
     location: form.location.trim() === '' ? null : form.location.trim(),
     description: form.description.trim() === '' ? null : form.description.trim(),

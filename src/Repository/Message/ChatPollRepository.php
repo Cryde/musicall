@@ -4,7 +4,10 @@ namespace App\Repository\Message;
 
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\Message\ChatPoll;
+use App\Entity\Message\ChatPollOption;
 use App\Entity\Message\Message;
+use App\Enum\Message\ChatPollKind;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -81,13 +84,19 @@ class ChatPollRepository extends ServiceEntityRepository
      * What the open polls bar says of the space's polls that still take votes (#1647), newest first. Scalars
      * only: a User hydrated brings three profile tables along (#730).
      *
+     * @param DateTimeImmutable $slotsFrom leaves out the date polls with no slot since: nobody closes those, so
+     *                                     they pile up (#1646)
+     *
      * @return list<OpenPollRow>
      */
-    public function findOpenByBandSpace(BandSpace $bandSpace): array
+    public function findOpenByBandSpace(BandSpace $bandSpace, DateTimeImmutable $slotsFrom): array
     {
         $rows = $this->openInBandSpace($bandSpace)
             ->select('message.id AS messageId', 'message.content', 'author.id AS authorId', 'author.username', 'author.deletionDatetime')
             ->join('message.author', 'author')
+            ->andWhere('poll.kind != :dates OR EXISTS (SELECT slot.id FROM ' . ChatPollOption::class . ' slot WHERE slot.poll = poll AND slot.startDatetime >= :slots_from)')
+            ->setParameter('dates', ChatPollKind::Dates)
+            ->setParameter('slots_from', $slotsFrom)
             ->orderBy('message.creationDatetime', 'DESC')
             ->addOrderBy('message.id', 'DESC')
             ->getQuery()

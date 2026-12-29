@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 import { format } from 'date-fns'
 import {
   agendaCalendarEventDates,
+  agendaDateForApi,
   agendaItemDayKeys,
   dayKeyInView,
   seriesCutDate,
@@ -221,12 +222,19 @@ for (const timeZone of [EAST_OF_UTC, WEST_OF_UTC]) {
         const loaded = toAgendaDate(ALL_DAY.datetime, true)
 
         assert.equal(format(loaded, 'yyyy-MM-dd'), '2026-08-12')
+        assert.equal(agendaDateForApi(loaded, true), '2026-08-12')
       })
 
       it('gives a timed entry back at the local hour the reader lives it', () => {
         const loaded = toAgendaDate(TIMED.datetime, false)
 
         assert.equal(format(loaded, 'HH:mm'), timeZone === EAST_OF_UTC ? '20:30' : '14:30')
+        assert.equal(agendaDateForApi(loaded, false), '2026-08-12T18:30:00.000Z')
+      })
+
+      it('gives an entry without an end back without one', () => {
+        assert.equal(agendaDateForApi(null, true), null)
+        assert.equal(agendaDateForApi(null, false), null)
       })
     })
 

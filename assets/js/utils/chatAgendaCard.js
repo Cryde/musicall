@@ -26,6 +26,19 @@ export function agendaDayLabel(value, isAllDay = true, now = new Date()) {
     : formatDateWithWeekday(date)
 }
 
+/** The leaf of a calendar a date is shown as, « ven. », « 8 », « janv. », or null without a usable date. */
+export function agendaDateTile(value, isAllDay) {
+  const date = toAgendaDate(value, isAllDay)
+  if (!date) return null
+  const locale = dateFnsLocale()
+
+  return {
+    weekday: format(date, 'EEE', { locale }),
+    day: format(date, 'd', { locale }),
+    month: format(date, 'MMM', { locale })
+  }
+}
+
 /** « 20:00 → 22:00 », or « Toute la journée » for a date that covers the day. */
 export function agendaHoursLabel(item) {
   return agendaItemTimeLabel(item) ?? i18n.global.t('band_space_agenda.common.all_day')
@@ -78,8 +91,6 @@ function asAgendaItem(attachment) {
 export function agendaCardView(attachment, bandSpaceId, now = new Date()) {
   const { agenda } = attachment
   const item = asAgendaItem(attachment)
-  const start = toAgendaDate(agenda.starts_at, agenda.is_all_day)
-  const locale = dateFnsLocale()
   const isCancelled = agenda.status === 'cancelled'
   const isPast =
     !isCancelled && (agenda.status === 'past' || isOccurrencePast(agenda.occurrence_date, now))
@@ -87,13 +98,7 @@ export function agendaCardView(attachment, bandSpaceId, now = new Date()) {
 
   return {
     item,
-    tile: start
-      ? {
-          weekday: format(start, 'EEE', { locale }),
-          day: format(start, 'd', { locale }),
-          month: format(start, 'MMM', { locale })
-        }
-      : null,
+    tile: agendaDateTile(agenda.starts_at, agenda.is_all_day),
     time: agendaHoursLabel(item),
     location: agenda.location,
     link: agendaItemLink(item, bandSpaceId),

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\BandSpace\Chat;
 
+use App\ApiResource\BandSpace\Chat\ChatPollClose;
+use App\ApiResource\BandSpace\Chat\ChatPollOptionCreate;
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceMembership;
 use App\Entity\Message\ChatPoll;
@@ -99,8 +101,11 @@ class ChatPollDepartureTest extends ChatPollTestCase
     public static function writes(): iterable
     {
         yield 'a vote' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver): bool => $procedure->vote($poll->message, $leaver, [$poll->optionIds()[0]])];
-        yield 'an added answer' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->addOption($poll->message, $leaver, 'Aube')];
-        yield 'a closing' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->close($poll->message, $leaver)];
+        $answer = new ChatPollOptionCreate();
+        $answer->label = 'Aube';
+        yield 'an added answer' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->addOption($poll->message, $leaver, $answer)];
+        yield 'a closing' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver) => $procedure->close($poll->message, $leaver, new ChatPollClose())];
+        yield 'results shown' => [static fn (ChatPollProcedure $procedure, ChatPoll $poll, BandSpaceMembership $leaver): bool => $procedure->showResults($poll->message, $leaver)];
     }
 
     #[DataProvider('writes')]

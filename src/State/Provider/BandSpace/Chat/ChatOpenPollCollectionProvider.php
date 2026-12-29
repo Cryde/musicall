@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Repository\Message\ChatPollRepository;
 use App\Security\BandSpace\BandSpaceMemberChecker;
 use App\Service\Builder\BandSpace\ChatOpenPollBuilder;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -24,6 +25,7 @@ readonly class ChatOpenPollCollectionProvider implements ProviderInterface
         private ChatPollRepository $chatPollRepository,
         private ChatOpenPollBuilder $openPollBuilder,
         private Security $security,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -39,6 +41,9 @@ readonly class ChatOpenPollCollectionProvider implements ProviderInterface
 
         [$bandSpace, $membership] = $this->memberChecker->checkMember((string) $uriVariables['bandSpaceId'], $user);
 
-        return $this->openPollBuilder->buildFromProjection($this->chatPollRepository->findOpenByBandSpace($bandSpace), $membership);
+        // A whole day is over a day after it starts, at the latest: the builder settles the exact limit.
+        $polls = $this->chatPollRepository->findOpenByBandSpace($bandSpace, $this->clock->now()->modify('-1 day'));
+
+        return $this->openPollBuilder->buildFromProjection($polls, $membership);
     }
 }

@@ -3,12 +3,14 @@ import { describe, it } from 'node:test'
 import { holdsUnlistedPoll, waitingPollCount, withOpenPollChanged } from './chatOpenPolls.js'
 import {
   closedPollWith,
+  datePollWith,
   LEA,
   MAX,
   NINA,
   openPollOf,
   pollOption,
-  pollWith
+  pollWith,
+  slotOption
 } from './chatPoll.testHelper.js'
 
 const listed = [openPollOf('m1'), openPollOf('m2')]
@@ -75,6 +77,20 @@ describe('holdsUnlistedPoll (#1647)', () => {
     ]
 
     assert.equal(holdsUnlistedPoll(messages, listed), false)
+  })
+})
+
+describe('a date poll whose slots go by (#1646)', () => {
+  const past = slotOption('a', [], { is_past: true })
+  const upcoming = slotOption('b')
+  const messageWith = (...slots) => ({ id: 'm3', poll: datePollWith(slots) })
+
+  it('belongs on the bar while one slot is still to come', () => {
+    assert.equal(holdsUnlistedPoll([messageWith(past, upcoming)], listed), true)
+  })
+
+  it('is not asked for again once they all have, though it is still open', () => {
+    assert.equal(holdsUnlistedPoll([messageWith(past, past)], listed), false)
   })
 })
 

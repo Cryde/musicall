@@ -163,7 +163,16 @@
     "close": "Clôturer",
     "close_failed": "Le sondage n'a pas pu être clôturé",
     "closed_count": "Clôturé, aucune réponse | Clôturé, {count} réponse | Clôturé, {count} réponses",
-    "fold": "Replier"
+    "fold": "Replier",
+    "kind_dates": "Sondage de dates",
+    "tick_dates": "Coche tout ce qui te va",
+    "none": "Aucune ne me va",
+    "slot_all_day": "{day}, toute la journée",
+    "absent": "{names} absent | {names} absents",
+    "kept": "Retenu",
+    "add_slot": "Ajouter un créneau",
+    "add_slot_failed": "Le créneau n'a pas pu être ajouté",
+    "show_results_failed": "Les résultats n'ont pas pu être affichés"
   },
   "poll_voters": {
     "header": "Qui a voté",
@@ -177,12 +186,31 @@
     "cancel": "Annuler",
     "confirm": "Clôturer"
   },
+  "poll_dates_close": {
+    "header": "Clôturer le sondage",
+    "show_results_question": "Afficher les résultats à tout le monde ?",
+    "show_results_text": "Ils sont masqués jusqu'à ce que tout le monde ait répondu. Il faut les voir pour choisir un créneau.",
+    "show_results": "Afficher les résultats",
+    "slots": "Quel créneau garder ?",
+    "slots_hint": "Tu peux en garder jusqu'à {max}, chacun devient un événement.",
+    "slot_votes": "{count} sur {total}",
+    "no_slot": "Tous les créneaux sont passés.",
+    "event": "Événement",
+    "location": "Lieu (facultatif)",
+    "result_note": "Le résultat sera envoyé dans la discussion.",
+    "available_note": "Déjà noté « Dispo » : {names}. | Déjà notés « Dispo » : {names}.",
+    "available_each_note": "Pour chaque événement, ceux qui ont choisi le créneau seront déjà notés « Dispo ».",
+    "cancel": "Annuler",
+    "without_date": "Clôturer sans date",
+    "create_events": "Créer l'événement | Créer les événements"
+  },
   "poll_result": {
     "kind": "Résultat",
     "label": "Résultat : {question}",
     "winner": "En tête",
     "none": "Aucune réponse",
-    "create_task": "Créer une tâche"
+    "create_task": "Créer une tâche",
+    "propose_dates": "Proposer des dates"
   },
   "poll_create": {
     "header": "Nouveau sondage",
@@ -199,7 +227,28 @@
     "hides_results": "Masquer les résultats",
     "hides_results_hint": "Jusqu'à ce que tout le monde ait répondu, ou que le sondage soit clôturé.",
     "cancel": "Annuler",
-    "send": "Envoyer"
+    "send": "Envoyer",
+    "kind": "Type de sondage",
+    "kind_question": "Question",
+    "kind_dates": "Dates",
+    "dates_header": "Proposer des dates",
+    "event_name": "Pour quoi ?",
+    "event_name_placeholder": "Répétition avant le concert",
+    "event_name_hint": "Ce sera le nom de l'événement.",
+    "event_name_from": "Repris du sondage : « {answer} ». Ce sera le nom de l'événement.",
+    "allows_member_slots": "Laisser les membres ajouter des créneaux",
+    "none_note": "« Aucune ne me va » est toujours proposé."
+  },
+  "poll_slots": {
+    "days": "Choisis les jours possibles",
+    "day": "Choisis un jour",
+    "hours": "Horaires",
+    "start": "Début, {day}",
+    "end": "Fin, {day}",
+    "remove": "Retirer ce créneau, {day}",
+    "ends_next_day": "Fin le lendemain",
+    "cancel": "Annuler",
+    "add": "Ajouter"
   },
   "message_attachments": {
     "deleted": "(supprimé)",

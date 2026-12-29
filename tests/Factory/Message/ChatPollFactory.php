@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Factory\Message;
 
+use App\Date\AgendaSlot;
 use App\Entity\Message\ChatPoll;
 use App\Enum\Message\ChatPollKind;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
@@ -32,6 +33,23 @@ final class ChatPollFactory extends PersistentObjectFactory
                 $poll->addOption($label);
             }
         });
+    }
+
+    /**
+     * A date poll (#1646) on these slots, with the « Aucune ne me va » the server adds after them.
+     *
+     * @param array<string, AgendaSlot> $slots label => slot
+     */
+    public function withSlots(array $slots): static
+    {
+        return $this
+            ->with(['kind' => ChatPollKind::Dates, 'allowsMultiple' => true])
+            ->afterInstantiate(static function (ChatPoll $poll) use ($slots): void {
+                foreach ($slots as $label => $slot) {
+                    $poll->addSlot($slot, $label);
+                }
+                $poll->addNoneOption('Aucune ne me va');
+            });
     }
 
     public static function class(): string

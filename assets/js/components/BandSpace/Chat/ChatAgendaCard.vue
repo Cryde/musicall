@@ -7,20 +7,16 @@
       class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline hover:bg-surface-50 dark:hover:bg-surface-800"
       :aria-label="t('band_space_chat.message_attachments.agenda.open', { title: attachment.label })"
     >
-      <span
+      <AgendaDateTile
         v-if="view.tile"
-        class="flex w-12 shrink-0 flex-col items-center rounded-lg py-1 leading-tight uppercase"
+        :tile="view.tile"
+        class="w-12 rounded-lg py-1"
         :class="
           isFaded
             ? 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'
             : 'bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-200'
         "
-        aria-hidden="true"
-      >
-        <span class="text-[0.625rem] font-semibold">{{ view.tile.weekday }}</span>
-        <span class="text-xl font-extrabold tabular-nums">{{ view.tile.day }}</span>
-        <span class="text-[0.625rem] font-semibold">{{ view.tile.month }}</span>
-      </span>
+      />
 
       <span class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="flex min-w-0 items-center gap-2">
@@ -89,6 +85,7 @@ import { RouterLink } from 'vue-router'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
 import { agendaCardView } from '../../../utils/chatAgendaCard.js'
 import AgendaAvailabilityButtons from '../Agenda/AgendaAvailabilityButtons.vue'
+import AgendaDateTile from '../Agenda/AgendaDateTile.vue'
 
 /**
  * One date of the agenda in a message (#1547): the top opens it in the agenda, the bottom answers

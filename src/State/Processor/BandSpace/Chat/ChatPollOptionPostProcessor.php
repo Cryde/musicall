@@ -56,7 +56,7 @@ readonly class ChatPollOptionPostProcessor implements ProcessorInterface
             throw new NotFoundHttpException('band_space.chat.message_not_found');
         }
 
-        $this->chatPollProcedure->addOption($message, $membership, $data->label);
+        $this->chatPollProcedure->addOption($message, $membership, $data);
         $result = $this->chatMessageBuilder->buildItem($message, $bandSpaceId, $membership);
 
         $this->eventDispatcher->dispatch(new BandSpaceChatMessageChangedEvent($message, MessageChange::Poll));

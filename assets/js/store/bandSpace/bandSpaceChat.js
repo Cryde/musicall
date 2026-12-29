@@ -347,9 +347,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    * sender's own signal can beat their own POST response back, because the server publishes inside the
    * send and answers afterwards, and the refetch it triggers has then already added it (#963).
    */
-  async function deliver(bandSpaceId, post) {
+  async function deliver(bandSpaceId, post, replyToId = replyTarget.value?.id ?? null) {
     isSending.value = true
-    const replyToId = replyTarget.value?.id ?? null
 
     try {
       const message = await post(replyToId)
@@ -379,10 +378,15 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     )
   }
 
-  /** A poll answers the message picked to be answered, like any other message (#1644). */
-  async function sendPoll(bandSpaceId, question, poll) {
-    await deliver(bandSpaceId, (replyToId) =>
-      bandSpaceChatApi.postPoll(bandSpaceId, question, poll, replyToId)
+  /**
+   * A poll answers the message picked to be answered, like any other message (#1644), unless it follows
+   * another poll: « Proposer des dates » names that one itself (#1646).
+   */
+  async function sendPoll(bandSpaceId, question, poll, followedPollId) {
+    await deliver(
+      bandSpaceId,
+      (replyToId) => bandSpaceChatApi.postPoll(bandSpaceId, question, poll, replyToId),
+      followedPollId
     )
     openPollsRefresh.request()
   }
@@ -522,23 +526,36 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     changes: cardChanges
   })
 
-  async function addPollOption(bandSpaceId, messageId, label) {
+  /** Shows the poll a write answers with, which the server may have read before a vote still on its way there. */
+  async function changePoll(messageId, post) {
     const mark = cardChanges.mark()
-    const updated = await bandSpaceChatApi.postPollOption(bandSpaceId, messageId, label)
-    // The server may have read it before a vote still on its way there.
-    const [message] = cardChanges.apply([updated], mark)
+    const [message] = cardChanges.apply([await post()], mark)
     showPoll(messageId, message.poll)
+  }
+
+  /** @param {{label: string}|{slot: object}} option */
+  function addPollOption(bandSpaceId, messageId, option) {
+    return changePoll(messageId, () =>
+      bandSpaceChatApi.postPollOption(bandSpaceId, messageId, option)
+    )
+  }
+
+  /** Shows the hidden results of a poll to everybody (#1646), the poll staying open. */
+  function showPollResults(bandSpaceId, messageId) {
+    return changePoll(messageId, () => bandSpaceChatApi.postPollShowResults(bandSpaceId, messageId))
   }
 
   /**
    * Closes a poll for good (#1645): its card folds from the answer, and the result, a message of its own, is
    * read without waiting for its signal. A refusal is rethrown for the card to word, and the poll re-read:
    * somebody else may have closed it first.
+   *
+   * @param {object} [keptSlots] what a date poll puts in the agenda, from keptSlotsFromDraft() (#1646)
    */
-  async function closePoll(bandSpaceId, messageId) {
+  async function closePoll(bandSpaceId, messageId, keptSlots) {
     let poll
     try {
-      poll = (await bandSpaceChatApi.postPollClose(bandSpaceId, messageId)).poll
+      poll = (await bandSpaceChatApi.postPollClose(bandSpaceId, messageId, keptSlots)).poll
     } catch (e) {
       handleMessageChanged({ bandSpaceId, messageId, change: 'poll' })
       throw e
@@ -1000,6 +1017,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     sendPoll,
     votePoll,
     addPollOption,
+    showPollResults,
     closePoll,
     startReply,
     cancelReply,

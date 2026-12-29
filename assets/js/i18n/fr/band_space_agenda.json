@@ -163,7 +163,9 @@
     "save_error": "Impossible d'enregistrer l'indisponibilité",
     "delete_error": "Impossible de supprimer l'indisponibilité",
     "delete_confirm": "Supprimer l'indisponibilité de {name} ({range}) ?",
-    "load_error": "Erreur lors du chargement des indisponibilités"
+    "load_error": "Erreur lors du chargement des indisponibilités",
+    "on_day": "{name} est absent le {day}",
+    "on_days": "{name} est absent du {from} au {to}"
   },
   "availability": {
     "answer": {
