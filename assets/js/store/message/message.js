@@ -86,7 +86,7 @@ export const useMessageStore = defineStore('message', () => {
   const replyTarget = computed(() =>
     unsentReplies.read(directConversationKey(currentThreadId.value))
   )
-  // Whether the newest message is under the reader's eyes, which Thread.vue says: anything else landing
+  // Whether the newest message is under the reader's eyes, which the list says: anything else landing
   // has been seen by nobody.
   let isSeeingLatest = false
 
@@ -285,8 +285,12 @@ export const useMessageStore = defineStore('message', () => {
     }
   }
 
-  /** The pane runs back from the newest message again, the page arithmetic its own. */
+  /**
+   * The pane runs back from the newest message again, the page arithmetic its own. The list is mounted
+   * again after a load, and would open on the message last jumped to.
+   */
   function resetWindow() {
+    focusRequest.value = null
     isAtTail.value = true
     windowHasOlder.value = false
     windowHasNewer.value = false
@@ -364,7 +368,7 @@ export const useMessageStore = defineStore('message', () => {
     const threadMeta = currentThread.value
     if (!threadMeta || isChannel(threadMeta)) return
     if (threadMeta.unread_count > 0) {
-      await markAsRead(threadMeta.id)
+      await markAsRead(threadMeta)
     }
   }
 
@@ -403,10 +407,14 @@ export const useMessageStore = defineStore('message', () => {
   }
 
   /** A direct conversation only: a channel is marked read by the band chat that shows it (#1244). */
-  async function markAsRead(threadMetaId) {
+  async function markAsRead(threadMeta) {
+    const unreadCount = threadMeta.unread_count
+    // Before the answer: the end of the loading and the list it shows both ask for it.
+    threadMeta.unread_count = 0
     try {
-      await messageApi.markThreadAsRead({ threadMetaId })
-      const thread = threads.value.find((t) => t.id === threadMetaId)
+      await messageApi.markThreadAsRead({ threadMetaId: threadMeta.id })
+      // Found again: the inbox may have been read meanwhile, from before the mark.
+      const thread = threads.value.find((t) => t.id === threadMeta.id)
       if (thread) {
         thread.unread_count = 0
         // Refresh navbar notification count
@@ -414,6 +422,7 @@ export const useMessageStore = defineStore('message', () => {
         notificationStore.loadNotifications()
       }
     } catch (e) {
+      threadMeta.unread_count = unreadCount
       console.error('Failed to mark thread as read:', e)
     }
   }
@@ -759,7 +768,6 @@ export const useMessageStore = defineStore('message', () => {
     messageChangeRefresh.cancel()
     jumpError.value = null
     loadNewerError.value = null
-    focusRequest.value = null
     resetWindow()
   }
 

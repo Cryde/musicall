@@ -2,6 +2,7 @@ import '../browserGlobals.testHelper.js'
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
+import { watch } from 'vue'
 import messageApi from '../../api/message/message.js'
 import { settled } from '../../composables/mountComposable.testHelper.js'
 import { clearUnsentDrafts } from '../../utils/unsentDrafts.js'
@@ -168,7 +169,7 @@ describe('an open conversation', () => {
     await store.loadThreads()
   })
 
-  // As on the page: the list is there, at the bottom, before the messages are.
+  // The reader is at the bottom before the messages are in.
   const open = (id) => {
     const opened = store.selectThread(threadOf(id))
     store.setSeeingLatest(true)
@@ -199,6 +200,40 @@ describe('an open conversation', () => {
     assert.equal(store.loadError, null)
     assert.deepEqual(heldIds(), ['a1'])
     assert.equal(markRead.mock.callCount(), 1)
+  })
+
+  it('is marked read once, though its list shows up as the loading ends', async () => {
+    // As on the page: the list is mounted by the end of the loading, and says what it sees.
+    const stop = watch(
+      () => store.isLoadingMessages,
+      (isLoading) => !isLoading && store.setSeeingLatest(true)
+    )
+    await store.selectThread(threadOf('a'))
+    await settled()
+    stop()
+    assert.equal(markRead.mock.callCount(), 1)
+    assert.equal(threadOf('a').unread_count, 0)
+  })
+
+  it('is unread again when it could not be marked read', async () => {
+    mock.method(messageApi, 'markThreadAsRead', () => Promise.reject(new Error('500')))
+    await open('a')
+    assert.equal(threadOf('a').unread_count, 1)
+  })
+
+  it('forgets the message jumped to once back at the newest one', async () => {
+    mock.method(messageApi, 'getMessageWindow', async () => ({
+      messages: [messageOf('a0')],
+      has_older: true,
+      has_newer: true
+    }))
+    await open('a')
+    await store.jumpToMessage('a0')
+    assert.equal(store.focusRequest.messageId, 'a0')
+
+    await store.returnToLatest()
+    assert.deepEqual(heldIds(), ['a1'])
+    assert.equal(store.focusRequest, null)
   })
 
   it('is not marked read when left before it answered', async () => {

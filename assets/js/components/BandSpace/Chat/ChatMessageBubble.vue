@@ -60,7 +60,7 @@
             <!-- A message can carry no text (#971), and an empty line here would pad the bubble. -->
             <div v-if="message.content" v-html="autoLink(message.content)" />
           </div>
-          <slot name="attachments" />
+          <slot name="attachments" :message="message" />
         </div>
         <div
           class="flex shrink-0 items-center gap-1"
@@ -91,12 +91,12 @@
                rather than after a second: this one is there to be clicked. A pinned message keeps its
                marker visible, because the bar says what is pinned and this says which one. -->
           <button
-            v-if="canPin && !message.is_deleted && !actionsInSheet"
+            v-if="canPin && !actionsInSheet"
             type="button"
             class="shrink-0 rounded-full bg-surface-200 px-2 py-0.5 text-[11px] text-surface-600 transition-opacity duration-150 hover:text-primary-700 focus-visible:opacity-100 disabled:opacity-50 group-hover/message:opacity-100 dark:bg-surface-700 dark:text-surface-300 dark:hover:text-primary-300"
             :class="message.is_pinned ? 'opacity-100' : 'opacity-0'"
             :disabled="isPinPending"
-            :aria-label="pinLabel"
+            :aria-label="message.is_pinned ? t('band_space_chat.pin.unpin') : t('band_space_chat.pin.pin')"
             @click="emit('pin')"
           >
             <i
@@ -136,7 +136,7 @@
           <!-- « Ça, c'est une tâche » (#979), open to every member rather than to the author: the one
                who knows the XLR cable will be forgotten is rarely the one who mentioned it. -->
           <button
-            v-if="canCreateTask && !message.is_deleted && !actionsInSheet"
+            v-if="canCreateTask && !actionsInSheet"
             type="button"
             class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-primary disabled:opacity-50 dark:text-surface-400 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/message:opacity-100"
             :disabled="isTaskPending"
@@ -146,7 +146,7 @@
             <i class="pi pi-check-square text-xs" aria-hidden="true" />
           </button>
           <button
-            v-if="canReport && !isMine && !message.is_deleted && !actionsInSheet"
+            v-if="canReport && !actionsInSheet"
             type="button"
             class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-red-600 focus-visible:opacity-100 lg:opacity-0 lg:group-hover/message:opacity-100 dark:text-surface-400 dark:hover:text-red-400"
             :aria-label="t('band_space_chat.message_list.report')"
@@ -158,7 +158,7 @@
                appeared on one would be unreachable. Opacity rather than display, so revealing it shifts
                nothing, and on focus too, or a keyboard lands on a control nothing on screen explains. -->
           <button
-            v-if="canEdit && !message.is_deleted && !actionsInSheet"
+            v-if="canEdit && !actionsInSheet"
             type="button"
             class="shrink-0 rounded-full p-1 text-surface-500 transition-opacity duration-150 hover:text-primary dark:text-surface-400 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/message:opacity-100"
             :aria-label="t('band_space_chat.message_list.edit')"
@@ -184,7 +184,6 @@
     <MusicLinkPreview :content="message.content" :align-end="isMine" />
 
     <ChatMessageReactions
-      v-if="reactable"
       :reactions="message.reactions"
       :align-end="isMine"
       :can-add="!actionsInSheet && !isEditing"
@@ -223,12 +222,10 @@ const props = defineProps({
   imageSrc: { type: String, default: null },
   /** Fetches a voice note as a blob; null where the conversation has none. */
   loadVoiceNote: { type: Function, default: null },
-  reactable: { type: Boolean, default: false },
-  /** The list decides (#1377, #1380), see canReplyToChatMessage(). */
+  /** The conversation decides on each of these, a deleted message included: see its allowedActions(). */
   canReply: { type: Boolean, default: false },
   canPin: { type: Boolean, default: false },
   isPinPending: { type: Boolean, default: false },
-  pinLabel: { type: String, default: '' },
   canCreateTask: { type: Boolean, default: false },
   isTaskPending: { type: Boolean, default: false },
   canReport: { type: Boolean, default: false },
@@ -236,7 +233,7 @@ const props = defineProps({
   canDelete: { type: Boolean, default: false },
   /**
    * Where there is no hover to reveal them, the actions leave the row for a sheet the list opens on
-   * `open-actions`: a direct conversation on a touch screen. The band chat never sets it.
+   * `open-actions`.
    */
   actionsInSheet: { type: Boolean, default: false }
 })

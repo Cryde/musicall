@@ -62,7 +62,7 @@ const props = defineProps({
   /** A ChatMessage carrying `poll_result`. */
   message: { type: Object, required: true },
   isTaskPending: { type: Boolean, default: false },
-  /** See ChatMessageList. */
+  /** The space is pending deletion: the server refuses every write. */
   readOnly: { type: Boolean, default: false }
 })
 

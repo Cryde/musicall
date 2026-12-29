@@ -26,14 +26,6 @@ export function useChatMessageActions({ messages, edit, remove, reactionError })
   const saveError = ref('')
 
   /**
-   * The server sends `editable_content` only on the messages it will accept a PATCH for, so asking it
-   * is asking the one authority there is.
-   */
-  function canEdit(message) {
-    return typeof message.editable_content === 'string'
-  }
-
-  /**
    * Both sides trimmed, not just the typed one: a contenteditable settles on whatever trailing
    * whitespace the browser wants, so comparing it against an untrimmed stored string would light up
    * « Enregistrer » on a message nobody touched and paint « modifié » for nothing.
@@ -132,7 +124,6 @@ export function useChatMessageActions({ messages, edit, remove, reactionError })
     isSaving,
     saveError,
     hasEditChanges,
-    canEdit,
     startEdit,
     cancelEdit,
     saveEdit,
