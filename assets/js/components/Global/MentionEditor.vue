@@ -22,12 +22,12 @@
         "
         @mousedown.prevent="selectSuggestion(member)"
       >
-        <span
-          class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-100 dark:bg-primary-500/20 text-primary-700 dark:text-primary-200 text-xs font-semibold shrink-0"
+        <Avatar
+          class="shrink-0"
+          :username="member.username"
+          :picture-url="member.profile_picture_url"
           aria-hidden="true"
-        >
-          {{ member.username.charAt(0).toUpperCase() }}
-        </span>
+        />
         <span class="truncate">{{ member.username }}</span>
         <span v-if="member.hint" class="ml-auto text-xs text-surface-500">{{ member.hint }}</span>
       </li>
@@ -74,6 +74,7 @@ import {
   nameMentionChips,
   serializeEditor
 } from '../../utils/mentionEditor.js'
+import Avatar from '../User/Avatar.vue'
 
 const { t } = useI18n()
 

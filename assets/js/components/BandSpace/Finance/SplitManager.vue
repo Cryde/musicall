@@ -30,11 +30,14 @@
           :key="member.id"
           class="flex items-center gap-3"
         >
-          <div
-            class="w-7 h-7 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-semibold flex-shrink-0"
-          >
-            {{ memberInitial(member.display_name) }}
-          </div>
+          <Avatar
+            class="shrink-0"
+            :username="member.username"
+            :display-name="member.display_name"
+            :picture-url="member.profile_picture_url"
+            size="md"
+            aria-hidden="true"
+          />
           <span class="text-sm flex-1 truncate">{{ member.display_name }}</span>
           <InputNumber
             v-model="splitAmounts[member.id]"
@@ -95,6 +98,7 @@ import {
   MAX_AMOUNT_EUROS
 } from '../../../utils/currency.js'
 import { planSplitSync } from '../../../utils/splitReconciliation.js'
+import Avatar from '../../User/Avatar.vue'
 
 const { t } = useI18n()
 
@@ -157,10 +161,6 @@ const splitsSummaryText = computed(() => {
     activeSplitsCount.value
   )
 })
-
-function memberInitial(username) {
-  return username ? username.charAt(0).toUpperCase() : '?'
-}
 
 async function loadMembers() {
   if (members.value.length > 0) return

@@ -138,7 +138,7 @@ export default [
     name: 'app_messages',
     path: '/messages/:threadId?',
     component: () => import('../views/Message/Index.vue'),
-    meta: { isAuthRequired: true }
+    meta: { isAuthRequired: true, fillHeight: true }
   },
   {
     name: 'app_user_services',

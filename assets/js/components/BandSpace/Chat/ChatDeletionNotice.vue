@@ -26,7 +26,7 @@ import { formatDateLong } from '../../../utils/date.js'
 
 /**
  * In place of the composer while the space is pending deletion, when the server refuses every message. It
- * gives the date too: on a phone the chat covers the banner of the layout, and « Messages » has none.
+ * gives the date too: the layout leaves its banner out of the discussion, and « Messages » has none.
  */
 defineProps({
   bandSpaceId: { type: String, required: true },

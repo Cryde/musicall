@@ -1,10 +1,10 @@
 {
   "index": {
     "title": "Messages",
+    "page_title": "Messages {separator} MusicAll",
     "new_message": "New message"
   },
   "avatar": {
-    "channel": "{name} band chat",
     "photo": "Photo of {name}",
     "initial": "{name}'s avatar"
   },
@@ -15,6 +15,7 @@
   "thread_list": {
     "unread_aria_label": "{count} unread message | {count} unread messages",
     "last_message_author": "{author}:",
+    "you": "You",
     "no_message": "No messages",
     "empty": "You don't have any messages yet.",
     "search_placeholder": "Search conversations",
@@ -22,6 +23,8 @@
     "load_error": "Could not load your conversations."
   },
   "thread": {
+    "page_title": "{name} - Messages {separator} MusicAll",
+    "label": "Conversation messages",
     "load_error": "Could not load the conversation.",
     "unavailable": "This conversation is no longer available.",
     "new_below": "{count} new message | {count} new messages",

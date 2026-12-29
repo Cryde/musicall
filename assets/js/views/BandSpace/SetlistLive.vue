@@ -139,6 +139,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { noValue } from '../../i18n/formatLocale.js'
 import { useBandSetlistsStore } from '../../store/bandSpace/bandSpaceSetlists.js'
+import { goBackOr } from '../../utils/goBack.js'
 import { formatDuration } from '../../utils/setlistDuration.js'
 import {
   openLivePositionStorage,
@@ -243,18 +244,11 @@ function jumpTo(idx) {
 }
 
 function exitLive() {
-  // Prefer browser back when we came from the editor (or anywhere with
-  // navigable history); fall back to a direct editor push when the user
-  // deep-linked into /live.
-  if (window.history.state?.back) {
-    router.back()
-  } else {
-    router.push({
-      name: 'app_band_setlist',
-      params: { id: bandSpaceId.value },
-      query: { setlist: setlistId.value }
-    })
-  }
+  goBackOr(router, {
+    name: 'app_band_setlist',
+    params: { id: bandSpaceId.value },
+    query: { setlist: setlistId.value }
+  })
 }
 
 // Swipe navigation

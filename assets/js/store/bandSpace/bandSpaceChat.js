@@ -26,24 +26,15 @@ import {
   mergeMessages,
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
-import { isForTheOpenConversation } from '../../utils/messageSignal.js'
+import {
+  isForTheOpenConversation,
+  MESSAGE_CHANGE_COALESCE_MS,
+  READ_RECEIPT_COALESCE_MS
+} from '../../utils/messageSignal.js'
 import { bandChatKey, unsentReplies } from '../../utils/unsentDrafts.js'
+import { useMessageStore } from '../message/message.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
-
-/**
- * How long read signals are gathered before « Vu par » is refetched (#977). One message makes every
- * member watching refetch and then mark read, so their reads land spread over one or two round trips,
- * well under a second on a decent connection. A second and a half turns that burst into one page
- * load while the line still moves within two seconds of somebody reading.
- */
-const READ_RECEIPT_COALESCE_MS = 1500
-
-/**
- * How long changed-message signals are gathered before the pane re-reads them (#1056). A few emoji
- * taps in a row, or two members reacting at once, become one refetch.
- */
-const MESSAGE_CHANGE_COALESCE_MS = 1000
 
 /**
  * The band's conversation. Held oldest first, which is reading order, while the API answers newest
@@ -594,7 +585,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    */
   async function editMessage(bandSpaceId, messageId, content) {
     const message = await bandSpaceChatApi.updateMessage(bandSpaceId, messageId, content)
+    useMessageStore().refreshInboxAtOnce()
+    // Another band's chat was opened meanwhile: this message is not one of its own.
+    if (bandSpaceId !== openBandSpaceId.value) return
     messages.value = mergeMessages(messages.value, [message])
+    refreshQuotesOf([message])
   }
 
   /**
@@ -615,6 +610,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     })
     refreshQuotesOf(tombstones)
     openPolls.value = withOpenPollChanged(openPolls.value, messageId, null)
+    useMessageStore().refreshInboxAtOnce()
   }
 
   /**

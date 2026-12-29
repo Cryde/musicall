@@ -25,13 +25,15 @@ import {
   mergeMessages,
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
-import { isForTheOpenConversation, isMessageAlreadyListed } from '../../utils/messageSignal.js'
+import {
+  isForTheOpenConversation,
+  isMessageAlreadyListed,
+  MESSAGE_CHANGE_COALESCE_MS,
+  READ_RECEIPT_COALESCE_MS
+} from '../../utils/messageSignal.js'
 import { directConversationKey, unsentReplies } from '../../utils/unsentDrafts.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
-
-/** Changes signalled within this window are re-read together, as in the band chat (#1056). */
-const MESSAGE_CHANGE_COALESCE_MS = 1000
 
 /** A presence refusal means there is nobody to show: a block, or a conversation that is gone (#1246). */
 const PRESENCE_REFUSED_STATUSES = [403, 404]
@@ -476,12 +478,14 @@ export const useMessageStore = defineStore('message', () => {
       messages.value = mergeMessages(messages.value, [message])
       refreshQuotesOf([message])
     }
+    refreshInboxAtOnce()
   }
 
   /** A tombstone in place: the row stays, so nobody's scroll position moves (#967). */
   async function deleteMessage(messageId) {
     const threadId = currentThreadId.value
     await messageApi.deleteMessage({ threadId, messageId })
+    refreshInboxAtOnce()
     if (threadId !== currentThreadId.value) return
     const tombstones = []
     messages.value = messages.value.map((message) => {
@@ -531,17 +535,26 @@ export const useMessageStore = defineStore('message', () => {
     call: () => refreshChangedMessages()
   })
 
-  // The inbox row previews the last message, which an edit or a delete may have just changed, open
-  // conversation or not. A reaction never shows there.
   const inboxRefresh = createCoalescedCall({
     delayMs: MESSAGE_CHANGE_COALESCE_MS,
     call: () => loadThreads({ silent: true })
   })
 
+  /**
+   * After a live signal: an inbox row previews the last message, a conversation's or a band's, which an
+   * edit or a delete may have changed, and nothing else does.
+   */
+  function refreshInboxAfter(change) {
+    if (hasLoadedThreads.value && (change === 'edit' || change === 'delete')) inboxRefresh.request()
+  }
+
+  /** After the reader's own edit or delete: the row beside the conversation does not wait. */
+  function refreshInboxAtOnce() {
+    if (hasLoadedThreads.value) loadThreads({ silent: true })
+  }
+
   function handleMessageChanged({ threadId, messageId, change }) {
-    if (hasLoadedThreads.value && change !== 'reaction') {
-      inboxRefresh.request()
-    }
+    refreshInboxAfter(change)
     if (
       !threadId ||
       threadId !== currentThreadId.value ||
@@ -712,15 +725,22 @@ export const useMessageStore = defineStore('message', () => {
 
   /**
    * The other person read this conversation (#1243), so a « Vu » on screen may be stale. Refetched
-   * quietly and never marked read in return: answering a read with a read is how two tabs feed each
-   * other. Except when it overtakes the load that opens the conversation, which it then answers for.
+   * quietly, once for a burst, and never marked read in return: answering a read
+   * with a read is how two tabs feed each other. Except when it overtakes the load that opens the
+   * conversation, which it then answers for.
    */
-  async function handleThreadRead(threadId) {
-    if (!threadId || threadId !== currentThreadId.value) return
-    const isOpening = isLoadingMessages.value
-    const isOnScreen = await loadMessages(threadId, { silent: true })
-    if (isOpening && isOnScreen) await markLatestAsRead()
+  function handleThreadRead(threadId) {
+    if (threadId && threadId === currentThreadId.value) readReceiptRefresh.request()
   }
+
+  const readReceiptRefresh = createCoalescedCall({
+    delayMs: READ_RECEIPT_COALESCE_MS,
+    call: async () => {
+      const isOpening = isLoadingMessages.value
+      const isOnScreen = await loadMessages(currentThreadId.value, { silent: true })
+      if (isOpening && isOnScreen) await markLatestAsRead()
+    }
+  })
 
   function forgetMessageState() {
     // Bumped so what is still loading lands nowhere: it would show in the next conversation, or be
@@ -731,6 +751,7 @@ export const useMessageStore = defineStore('message', () => {
     loadError.value = null
     forgetTyping()
     presenceRefresh.cancel()
+    readReceiptRefresh.cancel()
     onlineUserIds.value = []
     reactionError.value = null
     reactionToggle.reset()
@@ -801,6 +822,8 @@ export const useMessageStore = defineStore('message', () => {
     handleTyping,
     handleThreadRead,
     handleMessageChanged,
+    refreshInboxAfter,
+    refreshInboxAtOnce,
     handlePresence,
     beatPresence,
     leavePresence,

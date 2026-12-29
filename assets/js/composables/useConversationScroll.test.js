@@ -29,6 +29,8 @@ globalThis.requestAnimationFrame = (callback) => setImmediate(callback)
 const { useConversationScroll } = await import('./useConversationScroll.js')
 
 const PANE_HEIGHT = 500
+/** The bars above the list: a message is placed from there, not from the top of the screen. */
+const PANE_TOP = 120
 const isMine = (message) => message.author === 'me'
 
 /** A pane that clamps its scroll as a browser does, and tells of it. */
@@ -57,6 +59,17 @@ class FakePane {
   }
 
   removeEventListener() {}
+
+  getBoundingClientRect() {
+    return { top: PANE_TOP, height: this.clientHeight }
+  }
+
+  /** A message `offset` pixels down the conversation. */
+  messageAt(offset, height) {
+    return {
+      getBoundingClientRect: () => ({ top: PANE_TOP + offset - this.scrollTop, height })
+    }
+  }
 
   /** The reader's own scroll. */
   scrollTo(position) {
@@ -219,11 +232,7 @@ describe('useConversationScroll', () => {
   })
 
   it('is not pulled down from a message it was asked to show', async () => {
-    elements.set('m1', {
-      scrollIntoView() {
-        pane.scrollTop = 300
-      }
-    })
+    elements.set('m1', pane.messageAt(530, 40))
     focusRequest.value = { messageId: 'm1' }
     await nextTick()
     resize()
@@ -237,11 +246,7 @@ describe('useConversationScroll', () => {
   it('has not seen what is below the message it opens on', async () => {
     unmount()
     messages.value = [...messages.value, { id: 'm2', author: 'lea' }]
-    elements.set('m1', {
-      scrollIntoView() {
-        pane.scrollTop = 300
-      }
-    })
+    elements.set('m1', pane.messageAt(530, 40))
     focusRequest.value = { messageId: 'm1' }
     mount()
     scroll.focusMessage('m1')

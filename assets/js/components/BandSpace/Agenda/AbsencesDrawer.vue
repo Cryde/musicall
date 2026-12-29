@@ -206,10 +206,10 @@
               :key="absence.id"
               class="flex items-center gap-3 p-3 border-b border-surface-200 dark:border-surface-700 last:border-b-0"
             >
-              <Avatar
-                :username="absence.display_name"
+              <BandMemberAvatar
+                :member-id="absence.member_id"
+                :display-name="absence.display_name"
                 :picture-url="absence.profile_picture_url"
-                size="sm"
               />
               <div class="flex-1 min-w-0">
                 <div class="font-medium truncate">{{ absence.display_name }}</div>
@@ -313,7 +313,7 @@ import { useUserSecurityStore } from '../../../store/user/security.js'
 import { formatAbsenceRange, groupAbsencesByMonth } from '../../../utils/absenceRange.js'
 import BottomSheet from '../../Global/BottomSheet.vue'
 import PhoneBackBar from '../../Global/PhoneBackBar.vue'
-import Avatar from '../../User/Avatar.vue'
+import BandMemberAvatar from '../BandMemberAvatar.vue'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
@@ -442,7 +442,8 @@ watch(isVisible, async (opened) => {
 
   selectedMemberId.value = props.initialMemberId ?? ALL_MEMBERS
   // Independent requests: the list rows carry their own name and avatar, and the roster only feeds
-  // the pickers. Awaiting the roster first would add a round trip to the drawer's time to content.
+  // the pickers and the colour of the initials. Awaiting the roster first would add a round trip to
+  // the drawer's time to content.
   loadMembers()
   fetchYear()
 })
@@ -455,7 +456,7 @@ async function loadMembers() {
   try {
     await settingsStore.loadMembers(props.bandSpaceId)
   } catch {
-    // The roster only feeds the two pickers; the list itself carries every name it renders.
+    // Only the pickers and a colour are missing: the list itself carries every name it renders.
   }
 }
 

@@ -300,8 +300,10 @@
     "edit_failed": "Le message n'a pas pu être modifié."
   },
   "view": {
+    "back": "Retour",
+    "members": "{count} membre | {count} membres",
+    "online_count": "{count} en ligne",
     "online_names": "En ligne : {names}",
-    "online": "En ligne",
     "deletion_notice": "Cet espace sera définitivement supprimé le {date}. Tu peux relire la discussion, mais plus y écrire. {link}",
     "empty_title": "Aucun message",
     "empty_text": "Écris le premier message du groupe, il restera ici pour tout le monde.",

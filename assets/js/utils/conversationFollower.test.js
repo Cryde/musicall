@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { followsAfterScroll, isNearBottom, unseenCount } from './conversationFollower.js'
+import {
+  followsAfterScroll,
+  isNearBottom,
+  scrollTopCentring,
+  unseenCount
+} from './conversationFollower.js'
 
 const viewAt = (scrollTop, scrollHeight = 2000) => ({ scrollTop, scrollHeight, clientHeight: 500 })
 
@@ -33,6 +38,20 @@ describe('followsAfterScroll', () => {
   it('starts again at the bottom only', () => {
     assert.equal(follows(false, 1000, viewAt(1200)), false)
     assert.equal(follows(false, 1200, viewAt(1500)), true)
+  })
+})
+
+describe('scrollTopCentring', () => {
+  const VIEW = { top: 120, height: 500 }
+
+  it('puts the message in the middle of the list, wherever the list is on screen', () => {
+    // 330px below the top of the list, to be 230px below it.
+    assert.equal(scrollTopCentring(200, VIEW, { top: 450, height: 40 }), 300)
+    assert.equal(scrollTopCentring(200, VIEW, { top: 50, height: 40 }), -100)
+  })
+
+  it('starts at the top of a message taller than the list', () => {
+    assert.equal(scrollTopCentring(200, VIEW, { top: 450, height: 900 }), 530)
   })
 })
 

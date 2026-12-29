@@ -110,7 +110,8 @@ export default [
         // the API it calls.
         path: ':id/discussion',
         name: 'app_band_chat',
-        component: () => import('../views/BandSpace/Chat.vue')
+        component: () => import('../views/BandSpace/Chat.vue'),
+        meta: { fillHeight: true }
       },
       {
         path: ':id/notes',

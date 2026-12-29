@@ -1,4 +1,18 @@
 /**
+ * How long read signals are gathered before « Vu par » is refetched (#977). One message makes every
+ * member watching refetch and then mark read, so their reads land spread over one or two round trips,
+ * well under a second on a decent connection. A second and a half turns that burst into one page
+ * load while the line still moves within two seconds of somebody reading.
+ */
+export const READ_RECEIPT_COALESCE_MS = 1500
+
+/**
+ * How long changed-message signals are gathered before the pane re-reads them (#1056). A few emoji
+ * taps in a row, or two members reacting at once, become one refetch.
+ */
+export const MESSAGE_CHANGE_COALESCE_MS = 1000
+
+/**
  * Is this signal about the conversation that is on screen?
  *
  * A null signal id is a reconnect, or a body we could not read: we know something was missed but not

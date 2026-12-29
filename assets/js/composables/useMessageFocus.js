@@ -1,4 +1,5 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { scrollTopCentring } from '../utils/conversationFollower.js'
 
 /** Long enough to find the message with your eyes, short enough not to become part of the page. */
 const HIGHLIGHT_DURATION_MS = 2500
@@ -10,11 +11,12 @@ const HIGHLIGHT_DURATION_MS = 2500
  * the DOM update rather than on it, so the landing wins over anything else moving the pane in the
  * same tick.
  *
+ * @param {import('vue').Ref<HTMLElement|null>} container the element that scrolls
  * @param {() => {messageId: string}|null} focusRequest the store's, a fresh object per request
  * @param {(messageId: string) => string} elementIdOf the id of the element holding a message
  * @param {{onStart: () => void, onLanded: () => void}} moves around the scroll, found or not
  */
-export function useMessageFocus(focusRequest, elementIdOf, { onStart, onLanded }) {
+export function useMessageFocus(container, focusRequest, elementIdOf, { onStart, onLanded }) {
   const highlightedMessageId = ref(null)
   let highlightTimer = null
 
@@ -23,7 +25,14 @@ export function useMessageFocus(focusRequest, elementIdOf, { onStart, onLanded }
     nextTick(() => {
       requestAnimationFrame(() => {
         const element = document.getElementById(elementIdOf(messageId))
-        element?.scrollIntoView({ block: 'center' })
+        const list = container.value
+        if (element && list) {
+          list.scrollTop = scrollTopCentring(
+            list.scrollTop,
+            list.getBoundingClientRect(),
+            element.getBoundingClientRect()
+          )
+        }
         onLanded()
         if (!element) {
           return

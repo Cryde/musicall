@@ -66,10 +66,10 @@
           :key="member.membership_id"
           class="flex items-center gap-2 text-sm"
         >
-          <Avatar
-            :username="member.display_name"
+          <BandMemberAvatar
+            :member-id="member.membership_id"
+            :display-name="member.display_name"
             :picture-url="member.profile_picture_url"
-            size="sm"
           />
           <span class="flex-1 min-w-0 truncate">{{ member.display_name }}</span>
           <span
@@ -104,8 +104,9 @@ import { useToast } from 'primevue/usetoast'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceAgendaApi from '../../../api/bandSpace/band-space-agenda.js'
+import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
 import { availabilityAnswerLabel, availabilitySummary } from '../../../utils/agendaAvailability.js'
-import Avatar from '../../User/Avatar.vue'
+import BandMemberAvatar from '../BandMemberAvatar.vue'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
@@ -118,6 +119,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['changed'])
+
+// For the colour of the members' initials (BandMemberAvatar): the drawer opens without the roster.
+useBandSpaceSettingsStore()
+  .loadMembers(props.bandSpaceId, { quiet: true })
+  .catch(() => {})
 
 const ANSWER_CHOICES = [
   {

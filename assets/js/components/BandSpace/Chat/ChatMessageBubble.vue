@@ -187,7 +187,7 @@
       v-if="reactable"
       :reactions="message.reactions"
       :align-end="isMine"
-      :can-add="!actionsInSheet"
+      :can-add="!actionsInSheet && !isEditing"
       @toggle="(emojiKey) => emit('react', emojiKey)"
       @picker-toggled="(isOpen) => emit('picker-toggled', isOpen)"
     />

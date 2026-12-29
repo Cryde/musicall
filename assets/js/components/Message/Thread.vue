@@ -1,87 +1,43 @@
 <template>
   <div v-if="messageStore.currentThreadId" class="h-full flex flex-col">
-    <!-- Header with back button on mobile -->
-    <div class="flex items-center gap-3 p-4 border-b border-surface-200 dark:border-surface-700">
-      <div class="md:hidden">
-        <Button
-          icon="pi pi-arrow-left"
-          text
-          rounded
-          :aria-label="t('message.thread.back')"
-          @click="emit('back')"
-        />
-      </div>
-      <!-- The dot is the band chat's (#1040): the other person has this conversation open (#1246). -->
-      <span class="relative inline-flex shrink-0">
-        <Avatar
-          v-if="isCurrentChannel"
-          icon="pi pi-users"
-          :style="getAvatarStyle(title)"
-          shape="circle"
-          role="img"
-          :aria-label="t('message.avatar.channel', { name: title })"
-        />
-        <Avatar
-          v-else-if="otherParticipant?.profile_picture?.small && !otherParticipant?.deletion_datetime"
-          :image="otherParticipant.profile_picture.small"
-          :pt="{ image: { alt: t('message.avatar.photo', { name: title }) } }"
-          shape="circle"
-          role="img"
-          :aria-label="t('message.avatar.photo', { name: title })"
-        />
-        <Avatar
-          v-else
-          :label="title.charAt(0).toUpperCase()"
-          :style="getAvatarStyle(otherParticipant?.username ?? title)"
-          shape="circle"
-          role="img"
-          :aria-label="t('message.avatar.initial', { name: title })"
-        />
-        <span
-          v-if="isOtherOnline"
-          class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-0 dark:ring-surface-900"
-          aria-hidden="true"
-        />
-      </span>
-      <!-- A channel points at the band's own discussion tab, the way a direct message points at the
-           other party's profile: the header's name is a way back to where the conversation lives. -->
-      <router-link
-        v-if="isCurrentChannel"
-        :to="{ name: BAND_SPACE_ROUTES.CHAT, params: { id: currentThread.thread.band_space_id } }"
-        class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary transition-colors truncate"
-      >{{ title }}</router-link>
-      <UserName
-        v-else-if="otherParticipant?.username && !otherParticipant?.deletion_datetime"
-        :username="otherParticipant.username"
-        :display-name="title"
-        :to="{ name: 'app_user_public_profile', params: { username: otherParticipant.username } }"
-        class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary transition-colors"
-      />
-      <span v-else class="font-semibold text-surface-500">
-        {{ title }}
-      </span>
-      <span v-if="isCurrentChannel" class="text-sm text-surface-600 dark:text-surface-400 shrink-0">
-        #{{ currentThread.thread.channel_name }}
-      </span>
-      <span v-if="isOtherOnline" class="text-xs text-emerald-700 dark:text-emerald-400 shrink-0">
-        {{ t('message.thread.online') }}
-      </span>
-      <!-- The profile, reporting and blocking, behind one « ⋮ »: a sheet on a phone, a menu elsewhere. -->
-      <div v-if="!isCurrentChannel && otherParticipant?.id && !isRecipientDeleted" class="ml-auto shrink-0">
-        <ConversationActions :participant="otherParticipant" :name="title" @blocked="handleBlocked" />
-      </div>
-    </div>
-
     <!-- A channel is the band chat itself (#1244): reactions, media, « Vu par », typing, all of it,
-         read and written exactly as on the Band Space tab. -->
+         read and written exactly as on the Band Space tab. Its name leads there, the way the name of a
+         direct conversation leads to the other person's profile. -->
     <BandChatPanel
       v-if="isCurrentChannel"
       :key="currentThread.thread.band_space_id"
       :band-space-id="currentThread.thread.band_space_id"
+      :band-name="title"
+      :back-label="t('message.thread.back')"
       class="flex-1"
+      @back="emit('back')"
     />
 
     <template v-else>
+      <ConversationHeader
+        :name="title"
+        :participant="otherParticipant"
+        :is-online="isOtherOnline"
+        :back-label="t('message.thread.back')"
+        @back="emit('back')"
+      >
+        <template v-if="otherParticipant?.username && !isRecipientDeleted" #name>
+          <UserName
+            :username="otherParticipant.username"
+            :display-name="title"
+            :to="{ name: 'app_user_public_profile', params: { username: otherParticipant.username } }"
+            class="transition-colors hover:text-primary"
+          />
+        </template>
+        <template v-if="isOtherOnline" #status>
+          <span class="text-emerald-700 dark:text-emerald-400">{{ t('message.thread.online') }}</span>
+        </template>
+        <!-- The profile, reporting and blocking, behind one « ⋮ »: a sheet on a phone, a menu elsewhere. -->
+        <template v-if="otherParticipant?.id && !isRecipientDeleted" #end>
+          <ConversationActions :participant="otherParticipant" :name="title" @blocked="handleBlocked" />
+        </template>
+      </ConversationHeader>
+
       <Message
         v-if="messageStore.jumpError"
         severity="warn"
@@ -98,19 +54,19 @@
         @retry="messageStore.selectThread(currentThread)"
       />
 
-      <!-- Messages area -->
+      <div v-else-if="messageStore.isLoadingMessages" class="flex flex-1 items-center justify-center p-8">
+        <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
+      </div>
+
+      <!-- `relative` keeps the visually hidden texts inside the list, as in the band chat. -->
       <div
         v-else
         ref="messagesContainer"
-        class="@container flex-1 overflow-y-auto p-4"
+        class="@container relative flex-1 overflow-y-auto p-4"
+        role="log"
+        :aria-label="t('message.thread.label')"
       >
         <div ref="messagesContent" class="space-y-4">
-        <ProgressSpinner
-          v-if="messageStore.isLoadingMessages"
-          class="flex justify-center"
-        />
-
-        <template v-else>
           <div
             v-if="messageStore.hasOlderMessages"
             class="flex justify-center"
@@ -153,8 +109,11 @@
               v-for="(message, index) in block.messages"
               :id="`conversation-message-${message.id}`"
               :key="message['@id']"
-              class="group/message flex max-w-[85%] flex-col rounded-2xl transition-shadow duration-300"
-              :class="{ 'ring-2 ring-primary-500': highlightedMessageId === message.id }"
+              class="group/message flex flex-col rounded-2xl transition-shadow duration-300"
+              :class="[
+                editingId === message.id ? 'w-full' : MESSAGE_WIDTH,
+                { 'ring-2 ring-primary-500': highlightedMessageId === message.id }
+              ]"
             >
               <ContactOrigin
                 v-if="message.contact_origin"
@@ -202,7 +161,7 @@
 
           <!-- Under your newest message only, once the other person has seen it (#1243). Once they reply,
                their answer says it better. -->
-          <p v-if="isNewestSeen" class="-mt-3 text-right text-xs text-surface-500 dark:text-surface-400">
+          <p v-if="isNewestSeen" class="-mt-2 text-right text-xs text-surface-500 dark:text-surface-400">
             {{ t('message.thread.seen') }}
           </p>
 
@@ -235,7 +194,6 @@
           </template>
 
           <ChatNewMessagesButton :count="newBelowCount" @show="scrollToLatest" />
-        </template>
         </div>
       </div>
 
@@ -297,7 +255,6 @@
 
 <script setup>
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
-import Avatar from 'primevue/avatar'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
@@ -316,12 +273,11 @@ import { useChatMessageActions } from '../../composables/useChatMessageActions.j
 import { useChatPresence } from '../../composables/useChatPresence.js'
 import { useConversationScroll } from '../../composables/useConversationScroll.js'
 import { useMessageActionsSheet } from '../../composables/useMessageActionsSheet.js'
-import { BAND_SPACE_ROUTES } from '../../constants/bandSpace.js'
+import { MESSAGE_WIDTH } from '../../constants/conversationLayout.js'
 import absoluteDate from '../../helper/date/absolute-date.js'
 import { useMessageStore } from '../../store/message/message.js'
 import { useNotificationStore } from '../../store/notification/notification.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
-import { getAvatarStyle } from '../../utils/avatar.js'
 import { canDeleteChatMessage, canReplyToChatMessage } from '../../utils/chatMessageActions.js'
 import { conversationTitle, isChannel } from '../../utils/conversationIdentity.js'
 import { bubbleCornerClasses } from '../../utils/messageBubbleCorners.js'
@@ -332,6 +288,7 @@ import ReportDialog from '../Report/ReportDialog.vue'
 import UserName from '../User/UserName.vue'
 import ContactOrigin from './ContactOrigin.vue'
 import ConversationActions from './ConversationActions.vue'
+import ConversationHeader from './ConversationHeader.vue'
 import MessageActionsSheet from './MessageActionsSheet.vue'
 
 /** The open conversation. Its page keys this on it, so nothing here follows the reader into the next one. */
@@ -378,11 +335,8 @@ useChatPresence({
   leave: (threadId) => messageStore.leavePresence(threadId)
 })
 
-const isOtherOnline = computed(
-  () =>
-    !isCurrentChannel.value &&
-    !!otherParticipant.value?.id &&
-    messageStore.onlineUserIds.includes(otherParticipant.value.id)
+const isOtherOnline = computed(() =>
+  messageStore.onlineUserIds.includes(otherParticipant.value?.id)
 )
 
 // Images and voice notes once the other person has written here (#1247). The inbox says so, and a reply

@@ -9,11 +9,16 @@ import { nameList } from './nameList.js'
  */
 
 /**
- * @param {string[]|undefined} readByUsernames Who the server says has read the message.
- * @returns {string} Empty when nobody has, which is what the pane renders nothing for.
+ * @param {{read_by_usernames?: string[], read_by_display_names?: string[]}|null} message both lists in
+ *   the same order
+ * @param {string|undefined} viewerUsername left out: they know they have read it
+ * @returns {string} Empty when nobody else has, which is what the pane renders nothing for.
  */
-export function readReceiptLabel(readByUsernames) {
-  const names = readByUsernames ?? []
+export function readReceiptLabel(message, viewerUsername) {
+  const usernames = message?.read_by_usernames ?? []
+  const names = (message?.read_by_display_names ?? []).filter(
+    (_name, index) => usernames[index] !== viewerUsername
+  )
   if (names.length === 0) {
     return ''
   }

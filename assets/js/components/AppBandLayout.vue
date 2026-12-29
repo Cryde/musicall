@@ -1,5 +1,5 @@
 <template>
-  <div class="relative min-h-[50rem] bg-surface-50 dark:bg-surface-950">
+  <div class="relative bg-surface-50 dark:bg-surface-950" :class="fillsHeight ? 'min-h-dvh' : 'min-h-[50rem]'">
     <Toast />
     <template v-if="isLoading">
       <div class="flex items-center justify-center min-h-[50rem]">
@@ -17,7 +17,10 @@
     </template>
     <template v-else>
       <SkipLink />
-      <MenuBand v-if="!chromeHidden" @open-search="paletteVisible = true" />
+      <!-- Hidden rather than removed: the bell in it keeps the live updates and the counts going. -->
+      <div v-show="!chromeHidden" class="contents">
+        <MenuBand @open-search="paletteVisible = true" />
+      </div>
       <CommandPalette v-model:visible="paletteVisible" />
       <div class="flex">
         <aside
@@ -33,9 +36,10 @@
         <main id="main-content" tabindex="-1" class="flex-1 min-w-0 bg-surface-200 dark:bg-surface-950">
           <div :class="contentClass">
             <!-- Pending deletion is shown on every module, not only in the settings: the grace period is
-                 the members' window to retrieve their files, so they have to see it wherever they are. -->
+                 the members' window to retrieve their files, so they have to see it wherever they are. The
+                 discussion says it itself, in place of its text box. -->
             <div
-              v-if="deletionScheduledFor"
+              v-if="deletionScheduledFor && route.name !== BAND_SPACE_ROUTES.CHAT"
               role="alert"
               class="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300"
             >
@@ -85,7 +89,7 @@
 </template>
 
 <script setup>
-import { useHead } from '@unhead/vue'
+import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
 import Toast from 'primevue/toast'
 import { useToast } from 'primevue/usetoast'
@@ -117,16 +121,17 @@ const deletionScheduledFor = computed(() => currentSpace.value?.deletion_schedul
 // A page that fills the viewport (meta.fillViewport) gets the screen's height and scrolls inside itself;
 // when the header goes (useBandLayoutFocus says when), it gets the whole screen and no padding. Any
 // other page in « Plein écran » keeps a narrow margin.
-const { fillsViewport, chromeHidden } = useBandLayoutFocus()
+const { fillsViewport, fillsHeight, chromeHidden } = useBandLayoutFocus()
 const contentClass = computed(() => {
   if (fillsViewport.value) {
     return chromeHidden.value
       ? 'h-dvh flex flex-col overflow-hidden'
       : 'h-[calc(100dvh-4rem)] px-5 py-4 lg:px-7 lg:py-5 flex flex-col gap-3 overflow-hidden'
   }
-  return chromeHidden.value
-    ? 'p-3 md:p-4 flex flex-col gap-4'
-    : 'px-6 py-8 md:px-12 lg:pl-8 lg:pr-20 flex flex-col gap-8'
+  if (chromeHidden.value) return 'p-3 md:p-4 flex flex-col gap-4'
+  const height = fillsHeight.value ? 'min-h-[calc(100dvh-4rem)]' : ''
+
+  return `px-6 py-8 md:px-12 lg:pl-8 lg:pr-20 flex flex-col gap-8 ${height}`
 })
 
 const isLoading = ref(true)
@@ -200,9 +205,8 @@ const pageTitle = computed(() => {
   return t('band_space.layout.page_title', { section, separator: TITLE_SEPARATOR })
 })
 
-useHead({
-  title: pageTitle
-})
+// Not through unhead, which would put the default title back over the next page's.
+useTitle(pageTitle)
 
 // A rename, a role change or a scheduled deletion of the open space reaches the header, the sidebar
 // and the deletion banner, which all read the space list. Quietly: a blip keeps the list on screen.
