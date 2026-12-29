@@ -36,18 +36,31 @@ export function useVoiceRecorder({ onLimitReached }) {
   let startedAt = 0
   let timer = null
   let settle = null
+  /** The start() waiting for the microphone. release() clears it, and that start then records nothing (#1663). */
+  let pendingStart = null
 
   async function start() {
-    if (isRecording.value) {
+    if (isRecording.value || pendingStart) {
       return
     }
     error.value = ''
 
     const mimeType = pickRecordingMimeType((type) => window.MediaRecorder.isTypeSupported(type))
+    const thisStart = Symbol('start')
+    pendingStart = thisStart
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const opened = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (pendingStart !== thisStart) {
+        stopTracks(opened)
+        return
+      }
+      stream = opened
       recorder = new window.MediaRecorder(stream, { mimeType })
+      pendingStart = null
     } catch (e) {
+      if (pendingStart !== thisStart) {
+        return
+      }
       release()
       error.value = recordingErrorMessage(e)
       return
@@ -95,9 +108,9 @@ export function useVoiceRecorder({ onLimitReached }) {
   }
 
   /**
-   * Safe at any point, including while a stop() is still settling: `state` turns inactive as soon as
-   * stop() is called but `onstop` fires later, so the pending promise is answered here with null
-   * rather than left for ever unanswered.
+   * Safe at any point, including while the microphone opens or a stop() is still settling: `state` turns
+   * inactive as soon as stop() is called but `onstop` fires later, so the pending promise is answered
+   * here with null rather than left for ever unanswered.
    */
   function cancel() {
     const pending = settle
@@ -115,12 +128,17 @@ export function useVoiceRecorder({ onLimitReached }) {
   function release() {
     clearInterval(timer)
     timer = null
-    for (const track of stream?.getTracks() ?? []) {
-      track.stop()
-    }
+    stopTracks(stream)
     stream = null
     recorder = null
+    pendingStart = null
     isRecording.value = false
+  }
+
+  function stopTracks(source) {
+    for (const track of source?.getTracks() ?? []) {
+      track.stop()
+    }
   }
 
   // Outside a component (a unit test) there is nothing to unmount.

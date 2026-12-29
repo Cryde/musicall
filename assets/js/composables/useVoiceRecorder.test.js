@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { MAX_VOICE_NOTE_SECONDS } from '../utils/chatVoiceNote.js'
 import { createVoiceNoteSender } from '../utils/chatVoiceNoteDraft.js'
+import { mountComposable } from './mountComposable.testHelper.js'
 import { useVoiceRecorder } from './useVoiceRecorder.js'
 
 /**
@@ -42,6 +43,19 @@ class FakeMediaRecorder {
 
 function fakeStream() {
   return { getTracks: () => [{ stop: () => stoppedTracks++ }] }
+}
+
+/** Holds the microphone back, as the permission prompt or a slow device does. */
+function holdMicrophone() {
+  const requests = []
+  navigator.mediaDevices.getUserMedia = () =>
+    new Promise((open, refuse) => requests.push({ open: () => open(fakeStream()), refuse }))
+
+  return requests
+}
+
+function microphoneRefusal() {
+  return Object.assign(new Error('denied'), { name: 'NotAllowedError' })
 }
 
 beforeEach(() => {
@@ -149,7 +163,7 @@ describe('useVoiceRecorder', () => {
 
   it('explains a refused microphone and records nothing', async () => {
     navigator.mediaDevices.getUserMedia = async () => {
-      throw Object.assign(new Error('denied'), { name: 'NotAllowedError' })
+      throw microphoneRefusal()
     }
     const recorder = useVoiceRecorder({ onLimitReached: () => {} })
 
@@ -157,5 +171,102 @@ describe('useVoiceRecorder', () => {
 
     assert.equal(recorder.isRecording.value, false)
     assert.match(recorder.error.value, /L'accès au micro a été refusé/)
+  })
+
+  it('releases the microphone and says so when the recorder cannot be created', async () => {
+    window.MediaRecorder = class extends FakeMediaRecorder {
+      constructor(...args) {
+        super(...args)
+        throw new Error('unsupported')
+      }
+    }
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+
+    await recorder.start()
+
+    assert.equal(stoppedTracks, 1)
+    assert.equal(recorder.isRecording.value, false)
+    assert.equal(recorder.error.value, "L'enregistrement n'a pas pu démarrer.")
+  })
+
+  // #1663: it recorded unseen, and the limit sent the note to the conversation open by then.
+  it('records nothing when the conversation is left before the microphone opens', async () => {
+    const requests = holdMicrophone()
+    const { result: recorder, unmount } = mountComposable(() =>
+      useVoiceRecorder({ onLimitReached: () => {} })
+    )
+    const starting = recorder.start()
+
+    unmount()
+    requests[0].open()
+    await starting
+
+    assert.equal(stoppedTracks, 1)
+    assert.equal(recorders.length, 0)
+    assert.equal(recorder.isRecording.value, false)
+  })
+
+  it('asks for the microphone once when pressed again before it opens', async () => {
+    const requests = holdMicrophone()
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+    const presses = [recorder.start(), recorder.start()]
+
+    for (const request of requests) request.open()
+    await Promise.all(presses)
+    assert.equal(requests.length, 1)
+    assert.equal(recorder.isRecording.value, true)
+
+    recorder.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.equal(stoppedTracks, 1)
+  })
+
+  it('keeps a new start when the one cancelled before it gets its microphone late', async () => {
+    const requests = holdMicrophone()
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+    const cancelled = recorder.start()
+    recorder.cancel()
+    const wanted = recorder.start()
+
+    requests[1].open()
+    await wanted
+    requests[0].open()
+    await cancelled
+
+    assert.equal(recorders.length, 1)
+    assert.equal(stoppedTracks, 1)
+    assert.equal(recorder.isRecording.value, true)
+    recorder.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.equal(stoppedTracks, 2)
+  })
+
+  it('says nothing of a refusal that comes after leaving', async () => {
+    const requests = holdMicrophone()
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+    const starting = recorder.start()
+
+    recorder.cancel()
+    requests[0].refuse(microphoneRefusal())
+    await starting
+
+    assert.equal(recorder.error.value, '')
+  })
+
+  it('can be started again after a refused microphone', async () => {
+    const requests = holdMicrophone()
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+    const refused = recorder.start()
+    requests[0].refuse(microphoneRefusal())
+    await refused
+
+    const allowed = recorder.start()
+    requests[1].open()
+    await allowed
+
+    assert.equal(recorder.isRecording.value, true)
+    assert.equal(recorder.error.value, '')
+    recorder.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 5))
   })
 })
