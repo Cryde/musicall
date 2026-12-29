@@ -31,7 +31,7 @@ export function useConversationScroll({
 }) {
   // Not when it opens on a message it was asked to show: where that one is says whether they follow.
   const isFollowing = ref(!focusRequest())
-  // Loads, jumps and pickers in progress, each of which decides where the reader lands.
+  // Loads, jumps and overlays in progress, each of which decides where the reader lands.
   const holds = ref(0)
   // What it opens on is not new, seen or not.
   const lastSeenId = ref(messages().at(-1)?.id ?? null)
@@ -126,8 +126,8 @@ export function useConversationScroll({
     }
   }
 
-  /** The reaction picker closes as soon as the messages move: they wait for it. */
-  function holdForPicker(isOpen) {
+  /** What opens over a message, a menu or the emoji picker, closes as soon as the messages move: they wait. */
+  function holdForOverlay(isOpen) {
     if (isOpen) {
       hold()
       return
@@ -148,7 +148,7 @@ export function useConversationScroll({
     scrollToLatest,
     loadAbove,
     loadBelow,
-    holdForPicker,
+    holdForOverlay,
     highlightedMessageId,
     focusMessage
   }

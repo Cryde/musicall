@@ -1,5 +1,5 @@
 <template>
-  <div ref="box" class="min-w-0 flex-1 text-left">
+  <div ref="box" class="w-full text-left">
     <MentionEditor
       ref="editor"
       v-model="content"

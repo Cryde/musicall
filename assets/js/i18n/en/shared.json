@@ -234,6 +234,15 @@
     "search": "Search emoji",
     "categories_label": "Emoji categories",
     "no_results": "No emoji found",
+    "skin_tone": "Skin tone",
+    "skin_tones": {
+      "default": "Default",
+      "light": "Light",
+      "medium_light": "Medium-light",
+      "medium": "Medium",
+      "medium_dark": "Medium-dark",
+      "dark": "Dark"
+    },
     "categories": {
       "recent": "Recently used",
       "smileys_people": "Smileys and people",

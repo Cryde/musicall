@@ -42,6 +42,16 @@ export function canReplyToChatMessage(message, isEditing) {
 }
 
 /**
+ * Reading, so allowed even where nothing can be written: a photo or a card alone has no text to take.
+ *
+ * @param {{is_deleted?: boolean, content?: string}} message
+ * @returns {boolean}
+ */
+export function canCopyChatMessage(message) {
+  return !message.is_deleted && Boolean(message.content)
+}
+
+/**
  * The server sends `editable_content` only on the messages it will accept a PATCH for, so asking it is
  * asking the one authority there is. A message deleted on screen keeps it until the next refetch.
  *

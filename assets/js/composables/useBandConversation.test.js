@@ -105,6 +105,8 @@ describe('a band chat, as the list shows it', () => {
 
     it('edits and deletes their own message, and pins it or makes a task of it', () => {
       assert.deepEqual(allowed(mine('m1')), {
+        canReact: true,
+        canCopy: true,
         canReply: true,
         canEdit: true,
         canDelete: true,
@@ -118,6 +120,8 @@ describe('a band chat, as the list shows it', () => {
 
     it('reports somebody else’s message, and deletes it only as an administrator', () => {
       const asMember = {
+        canReact: true,
+        canCopy: true,
         canReply: true,
         canEdit: false,
         canDelete: false,
@@ -135,6 +139,8 @@ describe('a band chat, as the list shows it', () => {
 
     it('does nothing of a deleted one', () => {
       const none = {
+        canReact: false,
+        canCopy: false,
         canReply: false,
         canEdit: false,
         canDelete: false,
@@ -152,10 +158,10 @@ describe('a band chat, as the list shows it', () => {
       assert.equal(allowed(theirs('m1'), true).canReply, false)
     })
 
-    it('only reports in a space pending deletion', () => {
+    it('only copies and reports in a space pending deletion', () => {
       isReadOnly = true
-      assert.deepEqual(allowed(mine('m1')), { canReport: false })
-      assert.deepEqual(allowed(theirs('m2')), { canReport: true })
+      assert.deepEqual(allowed(mine('m1')), { canCopy: true, canReport: false })
+      assert.deepEqual(allowed(theirs('m2')), { canCopy: true, canReport: true })
     })
 
     it('waits for the pin or the task already asked for', async () => {

@@ -175,22 +175,22 @@ describe('useConversationScroll', () => {
     assert.deepEqual(seeing, [true, false, true])
   })
 
-  it('waits for the reaction picker, then goes on following', async () => {
+  it('waits for a menu or the picker, then goes on following', async () => {
     const position = pane.scrollTop
-    scroll.holdForPicker(true)
+    scroll.holdForOverlay(true)
     await grow(20)
     assert.equal(pane.scrollTop, position)
 
-    scroll.holdForPicker(false)
+    scroll.holdForOverlay(false)
     assert.equal(pane.distanceToBottom, 0)
   })
 
-  it('shows what came under the reaction picker, when it does not fit in view', async () => {
-    scroll.holdForPicker(true)
+  it('shows what came under a menu or the picker, when it does not fit in view', async () => {
+    scroll.holdForOverlay(true)
     await grow(400, { id: 'm2', author: 'lea' })
     assert.equal(scroll.newBelowCount.value, 1)
 
-    scroll.holdForPicker(false)
+    scroll.holdForOverlay(false)
     await nextTick()
     assert.equal(pane.distanceToBottom, 400)
     assert.equal(scroll.newBelowCount.value, 1)

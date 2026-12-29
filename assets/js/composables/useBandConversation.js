@@ -6,6 +6,7 @@ import { i18n } from '../i18n/index.js'
 import { useBandSpaceChatStore } from '../store/bandSpace/bandSpaceChat.js'
 import { useUserSecurityStore } from '../store/user/security.js'
 import {
+  canCopyChatMessage,
   canDeleteChatMessage,
   canEditChatMessage,
   canReplyToChatMessage,
@@ -52,10 +53,13 @@ export function useBandConversation({ bandSpaceId, members, isReadOnly }) {
   }
 
   function allowedActions(message, isEditing) {
+    const canCopy = canCopyChatMessage(message)
     const canReport = canReportChatMessage(message, isMine(message))
-    if (isReadOnly()) return { canReport }
+    if (isReadOnly()) return { canCopy, canReport }
 
     return {
+      canReact: !message.is_deleted,
+      canCopy,
       canReply: canReplyToChatMessage(message, isEditing),
       canEdit: canEditChatMessage(message),
       canDelete: canDeleteChatMessage(message, isMine(message), isAdmin.value),

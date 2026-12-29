@@ -12,10 +12,13 @@ export const PHONE_SCREEN =
   'max-md:fixed max-md:inset-0 max-md:z-20 max-md:bg-surface-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:dark:bg-surface-900'
 
 /**
- * Of the list, the `@container`, whatever stands beside the message: a wide phone and the narrow pane of
- * a tablet leave the same room. Never past the column a picture leaves on a very narrow phone.
+ * A message stops at 33rem, about 75 characters a line. Where a finger opens a sheet, also at a share of
+ * the list, the `@container`, and never past the column a picture leaves on a very narrow phone.
  */
-export const MESSAGE_WIDTH = 'max-w-[min(100%,85cqw)] @2xl:max-w-[75cqw]'
+export const MESSAGE_WIDTH = 'max-w-[min(33rem,100%,85cqw)]'
 
-/** A poll or its result takes the whole width on a phone: the answers need the room (#1644). */
-export const POLL_WIDTH = 'max-w-full sm:max-w-[min(100%,85cqw)] @2xl:max-w-[75cqw]'
+/** There, a poll or its result takes the whole column: the answers need the room (#1644). */
+export const POLL_WIDTH = 'max-w-full'
+
+/** Where there is a hover, any message leaves beside it the room of MessageHoverActions: 3 buttons and a gap. */
+export const WIDTH_BESIDE_ACTIONS = 'max-w-[min(33rem,100%-6.5rem)]'

@@ -4,6 +4,7 @@ import { i18n } from '../i18n/index.js'
 import { useMessageStore } from '../store/message/message.js'
 import { useUserSecurityStore } from '../store/user/security.js'
 import {
+  canCopyChatMessage,
   canDeleteChatMessage,
   canEditChatMessage,
   canReplyToChatMessage,
@@ -27,6 +28,8 @@ export function useDirectConversation({ isRecipientDeleted }) {
 
   function allowedActions(message, isEditing) {
     return {
+      canReact: !message.is_deleted,
+      canCopy: canCopyChatMessage(message),
       canReply: !isRecipientDeleted() && canReplyToChatMessage(message, isEditing),
       canEdit: canEditChatMessage(message),
       canDelete: canDeleteChatMessage(message, isMine(message), false),
