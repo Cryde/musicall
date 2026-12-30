@@ -1,6 +1,20 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
 
+// Messages and toasts alike. In light mode Aura's 600 shades were under AA on their tint (yellow 2.85,
+// green 3.16, red 4.43), and so were its 500 in dark mode (red 3.99, blue 3.96).
+const noticeColorScheme = (notice) => ({
+  light: {
+    success: notice('{green.700}'),
+    warn: notice('{yellow.700}'),
+    error: notice('{red.700}')
+  },
+  dark: {
+    info: notice('{blue.400}'),
+    error: notice('{red.400}')
+  }
+})
+
 // Custom preset with steel blue primary color and teal info
 const MusicAllPreset = definePreset(Aura, {
   semantic: {
@@ -33,6 +47,14 @@ const MusicAllPreset = definePreset(Aura, {
     }
   },
   components: {
+    // `simple` is a message without its tinted box: a toast has none.
+    message: { colorScheme: noticeColorScheme((color) => ({ color, simple: { color } })) },
+    toast: { colorScheme: noticeColorScheme((color) => ({ color })) },
+    // Dark, so the white buttons show over a white photo too: Aura's was a light veil.
+    image: {
+      toolbar: { background: 'rgba(0,0,0,0.6)' },
+      action: { focusRing: { color: '#ffffff' } }
+    },
     // Darken the options not picked so they meet AA on the toggle's grey (surface-500 was 4.34).
     togglebutton: {
       colorScheme: {
@@ -83,6 +105,15 @@ const MusicAllPreset = definePreset(Aura, {
               borderColor: '{red.600}',
               hoverBorderColor: '{red.700}',
               activeBorderColor: '{red.800}'
+            },
+            // As the danger button: white on green-500 was 2.28.
+            success: {
+              background: '{green.700}',
+              hoverBackground: '{green.800}',
+              activeBackground: '{green.900}',
+              borderColor: '{green.700}',
+              hoverBorderColor: '{green.800}',
+              activeBorderColor: '{green.900}'
             }
           },
           outlined: {
@@ -97,6 +128,9 @@ const MusicAllPreset = definePreset(Aura, {
             },
             danger: {
               color: '{red.600}'
+            },
+            success: {
+              color: '{green.700}'
             }
           },
           text: {
@@ -110,6 +144,9 @@ const MusicAllPreset = definePreset(Aura, {
             },
             danger: {
               color: '{red.600}'
+            },
+            success: {
+              color: '{green.700}'
             }
           }
         },

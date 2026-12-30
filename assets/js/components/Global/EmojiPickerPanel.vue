@@ -4,6 +4,7 @@
     recent="recent"
     :theme="theme"
     :i18n="texts"
+    class="[&_input::placeholder]:text-(--p-form-field-placeholder-color)"
     @select="(emoji) => emit('select', emoji.native)"
   />
 </template>

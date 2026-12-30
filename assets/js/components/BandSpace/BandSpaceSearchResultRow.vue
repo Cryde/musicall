@@ -12,7 +12,7 @@
       'flex items-center gap-3 px-3 py-2 rounded-lg border transition-all',
       unselectable ? 'cursor-default opacity-70' : 'cursor-pointer',
       isActive
-        ? 'border-primary-200 dark:border-primary-700/50 bg-primary-50 dark:bg-primary-800/75 text-primary'
+        ? 'border-primary-200 dark:border-primary-700/50 bg-primary-50 dark:bg-primary-800/75 text-primary dark:text-primary-200'
         : 'border-transparent'
     ]"
     @click="emit('choose', result)"

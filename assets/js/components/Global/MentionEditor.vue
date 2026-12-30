@@ -33,7 +33,7 @@
           aria-hidden="true"
         />
         <span class="truncate">{{ member.username }}</span>
-        <span v-if="member.hint" class="ml-auto text-xs text-surface-500">{{ member.hint }}</span>
+        <span v-if="member.hint" class="ml-auto text-xs text-surface-600 dark:text-surface-300">{{ member.hint }}</span>
       </li>
     </ul>
 
@@ -557,7 +557,7 @@ defineExpose({ focus, focusAtEnd, insertText })
    typed in and emptied again is rarely truly empty. */
 .mention-editor.is-empty::before {
   content: attr(data-placeholder);
-  color: var(--p-surface-400);
+  color: var(--p-form-field-placeholder-color);
   pointer-events: none;
 }
 </style>
