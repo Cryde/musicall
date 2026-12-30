@@ -8,6 +8,7 @@
          is the fact that somebody wrote here, not the message (#967). -->
     <div
       v-else-if="message.is_deleted"
+      :id="`${elementId}-text`"
       class="rounded-2xl bg-surface-100 px-4 py-2 text-sm italic text-surface-600 dark:bg-surface-800 dark:text-surface-300"
       :class="cornerClasses"
     >
@@ -42,6 +43,7 @@
       >
         <div
           v-if="!isCardOnlyMessage(message)"
+          :id="`${elementId}-text`"
           class="min-w-0 max-w-full rounded-2xl px-4 py-2"
           :class="[
             isMine
@@ -87,7 +89,7 @@
     </template>
 
     <!-- To the eye, the time is under the group. -->
-    <time v-if="!isEditing" class="sr-only" :datetime="message.creation_datetime">
+    <time v-if="!isEditing" :id="`${elementId}-time`" class="sr-only" :datetime="message.creation_datetime">
       {{ absoluteDate(message.creation_datetime) }}
     </time>
 
@@ -126,6 +128,8 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
  */
 const props = defineProps({
   message: { type: Object, required: true },
+  /** The list's element for this message, which its text and its time describe. */
+  elementId: { type: String, required: true },
   isMine: { type: Boolean, default: false },
   /** From bubbleCornerClasses(), which needs the message's place in its block. */
   cornerClasses: { type: String, default: '' },

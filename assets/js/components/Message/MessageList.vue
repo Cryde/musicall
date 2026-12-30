@@ -1,23 +1,31 @@
 <template>
   <!-- `relative` keeps the visually hidden texts inside: out of it, a jump also scrolls the panel around
-       and slides the bars above the list out of view. -->
+       and slides the bars above the list out of view.
+       A keyboard stops on the list, then on one message: see useMessageKeyboard(). -->
   <div
+    :id="MESSAGES_ID"
     ref="messagesContainer"
-    class="@container relative flex-1 overflow-y-auto p-4"
+    class="@container relative flex-1 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500"
     role="log"
+    tabindex="0"
     :aria-label="conversation.label"
+    :aria-describedby="keyboardHintId"
     :data-overlay-open="isMenuOrPickerOpen ? '' : null"
     :data-editing="editingId === null ? null : ''"
+    @keydown="handleKeydown"
   >
+    <p :id="keyboardHintId" hidden>{{ t('message.list.keyboard_hint') }}</p>
     <div ref="messagesContent" class="space-y-4">
+      <!-- A spinner rather than `loading`, here and below: that disables the button, which loses the focus. -->
       <div v-if="conversation.hasOlder" class="flex justify-center">
         <Button
           :label="t('message.list.load_older')"
           severity="secondary"
           outlined
           size="small"
-          :loading="conversation.isLoadingOlder"
-          @click="loadAbove(conversation.loadOlder)"
+          :icon="conversation.isLoadingOlder ? SPINNER : undefined"
+          :aria-busy="conversation.isLoadingOlder"
+          @click="loadOlder"
         />
       </div>
       <Message v-if="conversation.loadOlderError" severity="error" :closable="false">
@@ -72,7 +80,12 @@
               v-for="(message, index) in block.messages"
               :id="elementIdOf(message.id)"
               :key="message['@id']"
-              class="group/message flex flex-col rounded-2xl transition-shadow duration-300"
+              data-message
+              role="article"
+              tabindex="-1"
+              :aria-label="block.author.displayName"
+              :aria-describedby="descriptionIdsOf(message)"
+              class="group/message flex flex-col rounded-2xl transition-shadow duration-300 focus-visible:outline-2 focus-visible:outline-primary-500"
               :class="[
                 widthOf(message),
                 { 'ring-2 ring-primary-500': highlightedMessageId === message.id }
@@ -81,6 +94,7 @@
               <slot name="above" :message="message" />
               <ChatMessageBubble
                 :message="message"
+                :element-id="elementIdOf(message.id)"
                 :is-mine="block.isMine"
                 :corner-classes="bubbleCornerClasses(index, block.messages.length, block.isMine)"
                 :is-editing="editingId === message.id"
@@ -140,8 +154,9 @@
             severity="secondary"
             outlined
             size="small"
-            :loading="conversation.isLoadingNewer"
-            @click="loadBelow(conversation.loadNewer)"
+            :icon="conversation.isLoadingNewer ? SPINNER : undefined"
+            :aria-busy="conversation.isLoadingNewer"
+            @click="loadNewer"
           />
         </div>
         <div class="sticky bottom-0 flex justify-center pb-1">
@@ -151,13 +166,14 @@
             size="small"
             rounded
             class="shadow-md"
-            @click="conversation.returnToLatest()"
+            @click="returnToLatest"
           />
         </div>
       </template>
 
-      <ChatNewMessagesButton :count="newBelowCount" @show="scrollToLatest" />
+      <ChatNewMessagesButton :count="newBelowCount" @show="showNewMessages" />
     </div>
+    <span ref="endOfList" tabindex="-1" class="sr-only" />
 
     <ReportDialog
       v-model:visible="isReportVisible"
@@ -198,18 +214,21 @@
 <script setup>
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatMessageActions } from '../../composables/useChatMessageActions.js'
 import { useConversationScroll } from '../../composables/useConversationScroll.js'
+import { useMessageKeyboard } from '../../composables/useMessageKeyboard.js'
 import { useMessageOverlay } from '../../composables/useMessageOverlay.js'
 import {
   MESSAGE_WIDTH,
+  MESSAGES_ID,
   POLL_WIDTH,
   WIDTH_BESIDE_ACTIONS
 } from '../../constants/conversationLayout.js'
 import absoluteDate, { timeOfDay } from '../../helper/date/absolute-date.js'
 import { isPollMessage } from '../../utils/chatPoll.js'
+import { focusWhenLost } from '../../utils/lostFocus.js'
 import { messageActionItems, messageMenuItems } from '../../utils/messageActionItems.js'
 import { bubbleCornerClasses } from '../../utils/messageBubbleCorners.js'
 import { groupMessages, needsTimeSeparator } from '../../utils/messageGrouping.js'
@@ -237,7 +256,10 @@ const props = defineProps({
 /** A message was picked to answer, so whoever holds the composer can put the reader in it. */
 const emit = defineEmits(['reply'])
 
+const SPINNER = 'pi pi-spin pi-spinner'
+
 const { t } = useI18n()
+const keyboardHintId = useId()
 const messagesContainer = useTemplateRef('messagesContainer')
 const messagesContent = useTemplateRef('messagesContent')
 const isReportVisible = ref(false)
@@ -323,12 +345,19 @@ const ACTIONS = {
   delete: confirmDelete
 }
 
+/**
+ * The message takes the focus first: the menu and its entry are about to go, and the dialog some of these
+ * open gives it back, as it closes, to what had it when it opened.
+ */
 function act(action, message) {
+  giveFocusTo(message.id)
   ACTIONS[action](message)
 }
 
 function react(message, emojiKey) {
   props.conversation.toggleReaction(message.id, emojiKey)
+  // Taking back the only one takes its button away.
+  focusWhenLost(elementIdOf(message.id))
 }
 
 function handleReply(message) {
@@ -358,6 +387,21 @@ function elementIdOf(messageId) {
   return `message-${messageId}`
 }
 
+/** What is read of a message that takes the focus, after its author. An id not on the page is ignored. */
+function descriptionIdsOf(message) {
+  const elementId = elementIdOf(message.id)
+  return `${elementId}-text ${elementId}-time`
+}
+
+function giveFocusTo(messageId) {
+  document.getElementById(elementIdOf(messageId))?.focus({ preventScroll: true })
+}
+
+// Saved, given up, or its message gone: the box had the focus.
+watch(editingId, (messageId, previousId) => {
+  if (messageId === null) focusWhenLost(elementIdOf(previousId))
+})
+
 const {
   newBelowCount,
   scrollToLatest,
@@ -378,6 +422,41 @@ const {
 })
 
 watch(isMenuOrPickerOpen, holdForOverlay)
+
+const { handleKeydown } = useMessageKeyboard(messagesContainer, useTemplateRef('endOfList'))
+
+/**
+ * The reader stays on the message that was at that end, which keeps its place on screen: what was loaded is
+ * one arrow away, and the button is out of view, or gone.
+ */
+async function loadPast(edge, load, { currentTarget: button }) {
+  const messageId = props.conversation.messages.at(edge).id
+  await load()
+  const hasLoaded = props.conversation.messages.at(edge)?.id !== messageId
+  if (hasLoaded && [button, document.body].includes(document.activeElement)) giveFocusTo(messageId)
+}
+
+function loadOlder(event) {
+  return loadPast(0, () => loadAbove(props.conversation.loadOlder), event)
+}
+
+function loadNewer(event) {
+  return loadPast(-1, () => loadBelow(props.conversation.loadNewer), event)
+}
+
+function focusNewestWhenLost() {
+  return focusWhenLost(elementIdOf(props.conversation.messages.at(-1)?.id))
+}
+
+async function returnToLatest() {
+  await props.conversation.returnToLatest()
+  focusNewestWhenLost()
+}
+
+function showNewMessages() {
+  scrollToLatest()
+  focusNewestWhenLost()
+}
 
 onMounted(() => {
   // The conversation can open on a message it was asked to show, rather than on its newest one.

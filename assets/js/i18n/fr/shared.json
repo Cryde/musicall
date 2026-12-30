@@ -9,7 +9,8 @@
     "lookup_failed": "La recherche de ville ne répond pas"
   },
   "mention": {
-    "suggestions": "Suggestions de mention"
+    "suggestions": "Suggestions de mention",
+    "count": "{count} suggestion, flèches haut et bas pour choisir | {count} suggestions, flèches haut et bas pour choisir"
   },
   "contact": {
     "page_title": "Contact - MusicAll",

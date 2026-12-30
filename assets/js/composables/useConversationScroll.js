@@ -96,23 +96,26 @@ export function useConversationScroll({
   }
 
   /**
-   * Older messages grow the list upwards: the one being read stays where it is on screen, so the scroll
-   * moves by exactly how much taller the list got.
+   * Older messages grow the list upwards: the first one held stays where it is on screen. Not measured by how
+   * much taller the list got, which counts what arrived at its end meanwhile (#1665).
    */
   async function loadAbove(load) {
     const element = container.value
-    const previousScrollHeight = element?.scrollHeight ?? 0
-    const scrollTopBefore = element?.scrollTop ?? 0
+    const firstId = messages()[0]?.id
+    const topBefore = topOf(firstId)
     hold()
     try {
       await load()
       await nextTick()
-      if (element) {
-        element.scrollTop = scrollTopBefore + (element.scrollHeight - previousScrollHeight)
-      }
+      const top = topOf(firstId)
+      if (element && top !== null) element.scrollTop += top - topBefore
     } finally {
       release()
     }
+  }
+
+  function topOf(messageId) {
+    return document.getElementById(elementIdOf(messageId))?.getBoundingClientRect().top ?? null
   }
 
   /** Newer messages land below the reader, who reads on from where they are. */

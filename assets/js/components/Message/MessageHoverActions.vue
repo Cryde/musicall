@@ -7,7 +7,7 @@
       alignEnd ? 'right-full flex-row-reverse pr-1.5' : 'left-full pl-1.5',
       overlay
         ? 'opacity-100'
-        : 'opacity-0 group-hover/message:opacity-100 has-focus-visible:opacity-100 in-data-overlay-open:pointer-events-none in-data-overlay-open:opacity-0!'
+        : 'opacity-0 group-hover/message:opacity-100 group-focus-visible/message:opacity-100 has-focus-visible:opacity-100 in-data-overlay-open:pointer-events-none in-data-overlay-open:opacity-0!'
     ]"
   >
     <button

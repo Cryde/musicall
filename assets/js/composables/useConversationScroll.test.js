@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { nextTick, ref, shallowRef } from 'vue'
 import { mountComposable, settled } from './mountComposable.testHelper.js'
 
@@ -67,7 +67,8 @@ class FakePane {
   /** A message `offset` pixels down the conversation. */
   messageAt(offset, height) {
     return {
-      getBoundingClientRect: () => ({ top: PANE_TOP + offset - this.scrollTop, height })
+      getBoundingClientRect: () => ({ top: PANE_TOP + offset - this.scrollTop, height }),
+      focus: mock.fn()
     }
   }
 
@@ -206,11 +207,13 @@ describe('useConversationScroll', () => {
     assert.deepEqual(seeing, [true, false, true])
   })
 
-  it('keeps the message being read in place while older ones load above it', async () => {
+  it('keeps the message being read in place while older ones load above it, and one arrives below', async () => {
     pane.scrollTo(0)
+    elements.set('m1', pane.messageAt(0, 40))
     await scroll.loadAbove(async () => {
-      messages.value = [{ id: 'm0', author: 'lea' }, ...messages.value]
-      pane.height += 700
+      messages.value = [{ id: 'm0', author: 'lea' }, ...messages.value, { id: 'm2', author: 'lea' }]
+      pane.height += 700 + 60
+      elements.set('m1', pane.messageAt(700, 40))
     })
     resize()
     assert.equal(pane.scrollTop, 700)
@@ -231,8 +234,9 @@ describe('useConversationScroll', () => {
     assert.equal(scroll.newBelowCount.value, 1)
   })
 
-  it('is not pulled down from a message it was asked to show', async () => {
-    elements.set('m1', pane.messageAt(530, 40))
+  it('is not pulled down from a message it was asked to show, which takes the focus', async () => {
+    const shown = pane.messageAt(530, 40)
+    elements.set('m1', shown)
     focusRequest.value = { messageId: 'm1' }
     await nextTick()
     resize()
@@ -241,6 +245,8 @@ describe('useConversationScroll', () => {
     resize()
     assert.equal(pane.scrollTop, 300)
     assert.equal(scroll.highlightedMessageId.value, 'm1')
+    // The browser's own scroll would undo the one above.
+    assert.deepEqual(shown.focus.mock.calls[0].arguments, [{ preventScroll: true }])
   })
 
   it('has not seen what is below the message it opens on', async () => {

@@ -37,6 +37,25 @@ export function scrollTopCentring(scrollTop, view, message) {
   return scrollTop + message.top - view.top - spaceAbove
 }
 
+/** The list's own padding: at the first or the last message, the scroll goes all the way. */
+const REVEAL_MARGIN_PX = 16
+
+/**
+ * The scroll that brings what takes the focus into the list, by the least it takes. A message taller than
+ * the list shows its start.
+ *
+ * @param {number} scrollTop the list's now
+ * @param {{top: number, height: number}} view the list's box on screen
+ * @param {{top: number, height: number}} target
+ */
+export function scrollTopRevealing(scrollTop, view, target) {
+  const pastTop = target.top - view.top - REVEAL_MARGIN_PX
+  const pastBottom = target.top + target.height - (view.top + view.height) + REVEAL_MARGIN_PX
+  if (pastTop < 0) return scrollTop + pastTop
+
+  return scrollTop + Math.max(0, Math.min(pastBottom, pastTop))
+}
+
 /**
  * How many messages somebody else wrote after the last one the reader saw. None when that one is not
  * held: nothing has been seen yet, or the pane shows another part of the history.

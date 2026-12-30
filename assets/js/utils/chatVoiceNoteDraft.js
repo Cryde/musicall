@@ -13,6 +13,12 @@ import { recordingExtension } from './chatVoiceNote.js'
  * @property {string} playbackUrl an object URL for listening before resending, revoked with the draft
  */
 
+function fileOf(recording) {
+  return new File([recording], `note-vocale.${recordingExtension(recording.type)}`, {
+    type: recording.type
+  })
+}
+
 /** The real object URL functions, wrapped so the module can take them injected. */
 export function browserObjectUrls() {
   return {
@@ -59,13 +65,11 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
       return false
     }
 
-    const file = new File([recording], `note-vocale.${recordingExtension(recording.type)}`, {
-      type: recording.type
-    })
+    const file = fileOf(recording)
     const wasSent = await deliver(file, durationSeconds)
     // A composer unmounted meanwhile has nobody left to resend, nor to revoke the URL.
     if (!wasSent && !isDisposed) {
-      replaceDraft({ file, durationSeconds, playbackUrl: urls.create(file) })
+      restore({ file, durationSeconds })
     }
 
     return wasSent
@@ -94,6 +98,11 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     }
   }
 
+  /** A recording nobody sent, because it was cut short (#1665): it waits as if its send had failed. */
+  function keep(recording, durationSeconds) {
+    restore({ file: fileOf(recording), durationSeconds })
+  }
+
   /** Puts back the note a composer kept when it left, with a playback URL of its own. */
   function restore({ file, durationSeconds }) {
     replaceDraft({ file, durationSeconds, playbackUrl: urls.create(file) })
@@ -112,5 +121,5 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     replaceDraft(null)
   }
 
-  return { send, resend, restore, discard, dispose }
+  return { send, resend, keep, restore, discard, dispose }
 }

@@ -341,6 +341,126 @@ describe('an open conversation', () => {
     assert.equal(store.loadError, null)
   })
 
+  describe('with older messages to load', () => {
+    const history = (from, to) =>
+      Array.from({ length: to - from }, (_, index) => {
+        const minute = String(from + index).padStart(2, '0')
+        return messageOf(`h${minute}`, {
+          creation_datetime: `2026-12-29T09:${minute.slice(-2)}:00+00:00`
+        })
+      })
+    const older = history(0, 10)
+    const newest = history(10, 60)
+    const arrived = messageOf('new')
+    /** The answers held back, by page, each let go when the test says so. */
+    let answers
+
+    beforeEach(async () => {
+      mock.method(messageApi, 'getMessages', async () => ({
+        member: newest.toReversed(),
+        totalItems: 60
+      }))
+      await open('a')
+      answers = {}
+      mock.method(
+        messageApi,
+        'getMessages',
+        ({ page = 1 }) => new Promise((resolve) => (answers[page] = resolve))
+      )
+    })
+
+    const answerRefresh = () =>
+      answers[1]({ member: [arrived, ...newest.toReversed().slice(0, 49)], totalItems: 61 })
+    const answerOlder = (totalItems = 61) =>
+      answers[2]({ member: [newest[0], ...older.toReversed()], totalItems })
+
+    async function loadBoth() {
+      const loads = [store.loadOlderMessages(), store.handleIncomingMessage('a')]
+      await settled()
+      return loads
+    }
+
+    it('keeps both when one arrives while the older ones load', async () => {
+      const loads = await loadBoth()
+      answerRefresh()
+      await settled()
+      answerOlder()
+      await Promise.all(loads)
+      assert.deepEqual(
+        heldIds(),
+        [...older, ...newest, arrived].map(({ id }) => id)
+      )
+      assert.equal(store.hasOlderMessages, false)
+    })
+
+    it('keeps both when the older ones answer first', async () => {
+      const loads = await loadBoth()
+      answerOlder(60)
+      await settled()
+      answerRefresh()
+      await Promise.all(loads)
+      assert.deepEqual(
+        heldIds(),
+        [...older, ...newest, arrived].map(({ id }) => id)
+      )
+      assert.equal(store.totalMessages, 61)
+    })
+
+    it('still takes the last refresh asked for, not the last to answer', async () => {
+      const first = store.handleIncomingMessage('a')
+      await settled()
+      const answerFirst = answers[1]
+      const second = store.handleIncomingMessage('a')
+      await settled()
+      answers[1]({ member: [{ ...arrived, content: 'edited' }], totalItems: 61 })
+      await second
+      answerFirst({ member: [arrived], totalItems: 61 })
+      await first
+      assert.equal(store.messages.at(-1).content, 'edited')
+    })
+
+    it('drops the older ones after a jump elsewhere, and says nothing of their failure', async () => {
+      mock.method(messageApi, 'getMessageWindow', async () => ({
+        messages: [messageOf('quoted')],
+        has_older: true,
+        has_newer: true
+      }))
+      const load = store.loadOlderMessages()
+      await store.jumpToMessage('quoted')
+      answerOlder()
+      await load
+      assert.deepEqual(heldIds(), ['quoted'])
+
+      mock.method(messageApi, 'getMessageWindow', () => Promise.reject(new Error('500')))
+      const failed = store.loadOlderMessages()
+      store.clearCurrentThread()
+      await failed
+      assert.equal(store.loadOlderError, null)
+    })
+
+    it('drops the older ones asked for while a jump was already on its way', async () => {
+      const answerWindow = {}
+      mock.method(
+        messageApi,
+        'getMessageWindow',
+        (_threadId, { around, before }) =>
+          new Promise((resolve) => (answerWindow[around ?? `before ${before}`] = resolve))
+      )
+      const windowOn = (id) => ({ messages: [messageOf(id)], has_older: true, has_newer: true })
+      const firstJump = store.jumpToMessage('quoted')
+      answerWindow.quoted(windowOn('quoted'))
+      await firstJump
+
+      const secondJump = store.jumpToMessage('other')
+      const load = store.loadOlderMessages()
+      answerWindow.other(windowOn('other'))
+      await secondJump
+      answerWindow['before quoted'](windowOn('older'))
+      await load
+      assert.deepEqual(heldIds(), ['other'])
+    })
+  })
+
   it('gives back the reply being written, unless its message was deleted meanwhile', async () => {
     await open('a')
     store.startReply(store.messages[0])

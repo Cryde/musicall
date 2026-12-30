@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { hasOlderToLoad, mergeMessages, nextOlderPageToLoad } from './messagePagination.js'
+import {
+  hasOlderToLoad,
+  knownTotal,
+  mergeMessages,
+  nextOlderPageToLoad
+} from './messagePagination.js'
 
 const at = (iri, time) => ({ '@id': iri, creation_datetime: time })
 
@@ -41,6 +46,18 @@ describe('hasOlderToLoad', () => {
     // A live message arriving between the count and the render, which must not offer a button that
     // would fetch a page the server does not have.
     assert.equal(hasOlderToLoad(121, 120), false)
+  })
+})
+
+describe('knownTotal', () => {
+  it('goes up with what the server reports, or with what is held', () => {
+    assert.equal(knownTotal(120, 100, 50), 120)
+    assert.equal(knownTotal(100, 100, 101), 101)
+  })
+
+  it('never falls to an answer older than the last message', () => {
+    assert.equal(knownTotal(100, 101, 50), 101)
+    assert.equal(knownTotal(undefined, 101, 50), 101)
   })
 })
 

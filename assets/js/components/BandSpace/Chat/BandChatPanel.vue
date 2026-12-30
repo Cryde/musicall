@@ -1,6 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <ConversationHeader
+      ref="header"
       :name="bandName"
       is-band
       :heading="isBandPage ? 'h1' : 'h2'"
@@ -37,17 +38,13 @@
       <ChatOpenPollsBar :band-space-id="bandSpaceId" />
     </template>
 
-    <Message
+    <ConversationJumpError
       v-if="chatStore.jumpError"
-      severity="warn"
-      :closable="true"
-      class="m-2"
-      @close="chatStore.dismissJumpError()"
-    >
-      {{ chatStore.jumpError }}
-    </Message>
+      :message="chatStore.jumpError"
+      @dismiss="chatStore.dismissJumpError()"
+    />
 
-    <LoadError v-if="chatStore.loadError" :message="chatStore.loadError" @retry="load" />
+    <LoadError v-if="chatStore.loadError" :message="chatStore.loadError" @retry="retry" />
 
     <div v-else-if="isOpening || chatStore.isLoading || isEmptyTextUnknown" class="flex-1 flex items-center justify-center p-8">
       <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
@@ -145,7 +142,6 @@
 
 <script setup>
 import Button from 'primevue/button'
-import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -156,6 +152,7 @@ import { useBandSpaceLiveRefresh } from '../../../composables/useBandSpaceLiveRe
 import { useBandSpaceResource } from '../../../composables/useBandSpaceResource.js'
 import { useChatPresence } from '../../../composables/useChatPresence.js'
 import { useEmptyChatInvite } from '../../../composables/useEmptyChatInvite.js'
+import { useEnterConversation } from '../../../composables/useEnterConversation.js'
 import { BAND_SPACE_ROUTES } from '../../../constants/bandSpace.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { useBandSpaceSettingsStore } from '../../../store/bandSpace/bandSpaceSettings.js'
@@ -166,6 +163,7 @@ import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import { bandChatKey } from '../../../utils/unsentDrafts.js'
 import LoadError from '../../Global/LoadError.vue'
 import ConversationHeader from '../../Message/ConversationHeader.vue'
+import ConversationJumpError from '../../Message/ConversationJumpError.vue'
 import MessageList from '../../Message/MessageList.vue'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatAvatarStack from './ChatAvatarStack.vue'
@@ -213,6 +211,7 @@ const chatStore = useBandSpaceChatStore()
 const settingsStore = useBandSpaceSettingsStore()
 const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
+const header = useTemplateRef('header')
 
 const isPollDialogOpen = ref(false)
 
@@ -332,6 +331,15 @@ const onlineMembers = computed(() =>
   settingsStore.members.filter((member) => chatStore.onlineUserIds.includes(member.user_id))
 )
 onUnmounted(() => chatStore.clear())
+
+const { enter, enterWhenFocusIsLost } = useEnterConversation({ header, composer })
+
+defineExpose({ enter })
+
+async function retry() {
+  await load()
+  enterWhenFocusIsLost()
+}
 
 // Back to the text box, which the close button took the focus from.
 function cancelReply() {

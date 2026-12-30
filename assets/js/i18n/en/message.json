@@ -37,6 +37,7 @@
     "view_profile": "View profile"
   },
   "list": {
+    "keyboard_hint": "Up and down arrows to move from one message to the next.",
     "load_older": "Load older messages",
     "load_newer": "Load newer messages",
     "back_to_latest": "Back to recent messages",

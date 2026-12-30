@@ -30,13 +30,17 @@
     "unsupported": "Unsupported image format (accepted formats: JPEG, PNG, WebP, GIF).",
     "too_large": "The image is too large, the limit is 25 MB.",
     "deleted": "Image deleted",
+    "load_failed": "The image could not be loaded.",
     "alt": "Image sent in the conversation"
   },
   "voice_note": {
     "microphone_denied": "Microphone access was denied. Allow it in your browser settings to record a voice note.",
     "no_microphone": "No microphone found.",
     "recording_failed": "The recording could not start.",
+    "interrupted": "The microphone cut out, nothing was recorded.",
+    "interrupted_kept": "The microphone cut out. What was recorded is kept: send it or delete it.",
     "deleted": "Voice note deleted",
+    "load_failed": "The voice note could not be loaded.",
     "pause": "Pause the voice note",
     "play": "Play the voice note",
     "position": "Position in the voice note"

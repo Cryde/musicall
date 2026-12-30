@@ -21,6 +21,7 @@ export function useChatPin(bandSpaceId) {
   }
 
   async function togglePin(message) {
+    if (isPending(message)) return
     try {
       if (message.is_pinned) {
         await chatStore.unpinMessage(bandSpaceId, message.id)

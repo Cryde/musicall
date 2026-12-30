@@ -5,8 +5,8 @@ import { scrollTopCentring } from '../utils/conversationFollower.js'
 const HIGHLIGHT_DURATION_MS = 2500
 
 /**
- * Scrolls to the message a store was asked to show and lights it up, in the band chat (#1039) and in a
- * conversation (#1380). By the time a request arrives the message is held, whether it was already on
+ * Scrolls to the message a store was asked to show, lights it up and gives it the focus, in the band chat
+ * (#1039) and in a conversation (#1380). By the time a request arrives the message is held, whether it was already on
  * the page or a window was loaded around it, so there is always something to land on. A frame after
  * the DOM update rather than on it, so the landing wins over anything else moving the pane in the
  * same tick.
@@ -38,6 +38,7 @@ export function useMessageFocus(container, focusRequest, elementIdOf, { onStart,
           return
         }
 
+        element.focus({ preventScroll: true })
         highlightedMessageId.value = messageId
         clearTimeout(highlightTimer)
         highlightTimer = setTimeout(() => {

@@ -1,5 +1,9 @@
 <template>
   <div class="relative">
+    <!-- Always there: a live region is only read when it changes. -->
+    <p class="sr-only" role="status">
+      {{ showSuggestions ? t('shared.mention.count', suggestions.length) : '' }}
+    </p>
     <ul
       v-if="showSuggestions"
       :id="listboxId"
@@ -37,9 +41,10 @@
          `whitespace-pre-wrap` is what makes a plain "\n" render, which keeps newlines out of the
          serializer's way: no <br> bookkeeping, Shift+Enter just inserts a character.
 
-         `role="textbox"` and not `combobox`, which does not support `aria-multiline`. The three
-         combobox-ish attributes below are all valid on a textbox, and they are what makes the arrow
-         keys mean something to a screen reader rather than moving a highlight only sighted users see. -->
+         `role="textbox"` and not `combobox`, which does not support `aria-multiline`. The two
+         combobox-ish attributes below are valid on a textbox, and they are what makes the arrow keys
+         mean something to a screen reader rather than moving a highlight only sighted users see.
+         `aria-expanded` is not: the line above says that the list has opened, and how long it is. -->
     <div
       ref="editor"
       :contenteditable="!disabled"
@@ -47,7 +52,6 @@
       aria-multiline="true"
       :aria-label="ariaLabel"
       :aria-placeholder="placeholder || undefined"
-      :aria-expanded="showSuggestions"
       :aria-controls="showSuggestions ? listboxId : undefined"
       :aria-activedescendant="showSuggestions ? optionId(selectedIndex) : undefined"
       :data-placeholder="placeholder"
@@ -117,6 +121,14 @@ let isComposing = false
 
 const listboxId = useId()
 const optionId = (index) => `${listboxId}-option-${index}`
+
+// The list too, not only the highlight: another query opens it at the top again.
+watch(
+  [selectedIndex, suggestions],
+  () =>
+    document.getElementById(optionId(selectedIndex.value))?.scrollIntoView({ block: 'nearest' }),
+  { flush: 'post' }
+)
 
 /** Tailwind sees these as literal strings and generates them, the same as any class in the template. */
 const CHIP_CLASS =

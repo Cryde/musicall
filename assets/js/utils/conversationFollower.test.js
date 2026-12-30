@@ -4,6 +4,7 @@ import {
   followsAfterScroll,
   isNearBottom,
   scrollTopCentring,
+  scrollTopRevealing,
   unseenCount
 } from './conversationFollower.js'
 
@@ -52,6 +53,24 @@ describe('scrollTopCentring', () => {
 
   it('starts at the top of a message taller than the list', () => {
     assert.equal(scrollTopCentring(200, VIEW, { top: 450, height: 900 }), 530)
+  })
+})
+
+describe('scrollTopRevealing', () => {
+  const list = { top: 100, height: 500 }
+
+  it('stays put when the message is in view', () => {
+    assert.equal(scrollTopRevealing(800, list, { top: 300, height: 60 }), 800)
+  })
+
+  it('scrolls by the least it takes, with a little room around the message', () => {
+    assert.equal(scrollTopRevealing(800, list, { top: 60, height: 60 }), 744)
+    assert.equal(scrollTopRevealing(800, list, { top: 580, height: 60 }), 856)
+  })
+
+  it('shows the start of a message taller than the list', () => {
+    assert.equal(scrollTopRevealing(800, list, { top: 580, height: 900 }), 1264)
+    assert.equal(scrollTopRevealing(800, list, { top: -400, height: 900 }), 284)
   })
 })
 

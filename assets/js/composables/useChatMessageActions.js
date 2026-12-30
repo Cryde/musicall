@@ -100,7 +100,13 @@ export function useChatMessageActions({ messages, edit, remove, reactionError })
       message: t('band_space_chat.message_list.delete_confirm_message'),
       header: t('band_space_chat.message_list.delete_confirm_header'),
       icon: 'pi pi-exclamation-triangle',
-      rejectLabel: t('band_space_chat.message_list.delete_confirm_reject'),
+      // On « Annuler » first: the Enter that chose « Supprimer » in the menu must not also confirm it.
+      defaultFocus: 'reject',
+      rejectProps: {
+        label: t('band_space_chat.message_list.delete_confirm_reject'),
+        severity: 'secondary',
+        outlined: true
+      },
       acceptLabel: t('band_space_chat.message_list.delete_confirm_accept'),
       acceptClass: 'p-button-danger',
       accept: () => handleDelete(message)

@@ -54,6 +54,15 @@ export function recordingErrorMessage(error) {
   return i18n.global.t('band_space_chat.voice_note.recording_failed')
 }
 
+/** What to tell a member whose recording ended by itself, and whether there is something of it to send. */
+export function interruptedRecordingMessage(isKept) {
+  return i18n.global.t(
+    isKept
+      ? 'band_space_chat.voice_note.interrupted_kept'
+      : 'band_space_chat.voice_note.interrupted'
+  )
+}
+
 /** Mirrors ChatVoiceNoteConverter::PEAK_MAX. */
 export const PEAK_MAX = 255
 

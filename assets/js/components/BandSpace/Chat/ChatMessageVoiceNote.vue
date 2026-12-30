@@ -1,7 +1,7 @@
 <template>
-  <!-- Deleted from Files, or not playable: the bubble says so rather than offering a dead button. -->
+  <!-- Deleted from Files: the bubble says so rather than offering a dead button. -->
   <span
-    v-if="!voiceNote.is_available || player.hasFailed"
+    v-if="!voiceNote.is_available"
     class="mb-2 last:mb-0 flex items-center gap-2 text-sm italic opacity-80"
   >
     <i class="pi pi-microphone text-xs" aria-hidden="true" />
@@ -55,7 +55,8 @@ const player = reactive(
 const labels = computed(() => ({
   play: t('band_space_chat.voice_note.play'),
   pause: t('band_space_chat.voice_note.pause'),
-  position: t('band_space_chat.voice_note.position')
+  position: t('band_space_chat.voice_note.position'),
+  failed: t('band_space_chat.voice_note.load_failed')
 }))
 
 /** One per player: two notes on a page must not share the clip that shows how far each has played. */

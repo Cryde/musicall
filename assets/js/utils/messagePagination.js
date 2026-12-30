@@ -46,6 +46,20 @@ export function hasOlderToLoad(loadedCount, total) {
 }
 
 /**
+ * The total can only go up. A response issued before a message was sent or received lands with a total that
+ * predates it, and taking it at face value would hide « Charger les messages plus anciens » while there is
+ * still history to read. A deleted message leaves a tombstone, in the list and in the count (#967).
+ *
+ * @param {number|undefined} reported totalItems of the response
+ * @param {number} known the total so far
+ * @param {number} loadedCount messages held once the response has been merged in
+ * @returns {number}
+ */
+export function knownTotal(reported, known, loadedCount) {
+  return Math.max(reported ?? 0, known, loadedCount)
+}
+
+/**
  * Merge a fetched page into the messages already held, oldest first, without duplicates.
  *
  * A two pointer merge rather than a concatenation, because the page can be older than everything

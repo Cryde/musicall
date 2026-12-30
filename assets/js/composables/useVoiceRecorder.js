@@ -1,5 +1,6 @@
 import { computed, getCurrentInstance, onBeforeUnmount, readonly, ref } from 'vue'
 import {
+  interruptedRecordingMessage,
   MAX_VOICE_NOTE_SECONDS,
   MIN_VOICE_NOTE_SECONDS,
   pickRecordingMimeType,
@@ -15,9 +16,12 @@ const TICK_MS = 250
  * send it as if the member had pressed send. The microphone is released as soon as a recording ends,
  * whichever way it ends, so the browser's « recording » indicator never outlives the note.
  *
- * @param {{onLimitReached: (recording: Blob) => void}} options
+ * `onInterrupted` is called with what was recorded when the recording ends by itself, the microphone
+ * unplugged or its permission withdrawn: nobody asked for it to be sent.
+ *
+ * @param {{onLimitReached: (recording: Blob) => void, onInterrupted: (recording: Blob) => void}} options
  */
-export function useVoiceRecorder({ onLimitReached }) {
+export function useVoiceRecorder({ onLimitReached, onInterrupted }) {
   const isRecording = ref(false)
   const elapsedSeconds = ref(0)
   const error = ref('')
@@ -56,6 +60,12 @@ export function useVoiceRecorder({ onLimitReached }) {
       }
       stream = opened
       recorder = new window.MediaRecorder(stream, { mimeType })
+      chunks = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data)
+      }
+      recorder.onstop = () => finish(mimeType)
+      recorder.start()
       pendingStart = null
     } catch (e) {
       if (pendingStart !== thisStart) {
@@ -66,23 +76,26 @@ export function useVoiceRecorder({ onLimitReached }) {
       return
     }
 
-    chunks = []
-    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data)
-    }
-    recorder.onstop = () => {
-      const recording = new Blob(chunks, { type: recorder?.mimeType || mimeType })
-      const seconds = (Date.now() - startedAt) / 1000
-      release()
-      settle?.(seconds >= MIN_VOICE_NOTE_SECONDS ? recording : null)
-      settle = null
-    }
-
-    recorder.start()
     startedAt = Date.now()
     elapsedSeconds.value = 0
     isRecording.value = true
     timer = setInterval(tick, TICK_MS)
+  }
+
+  function finish(mimeType) {
+    const blob = new Blob(chunks, { type: recorder?.mimeType || mimeType })
+    const seconds = (Date.now() - startedAt) / 1000
+    const recording = seconds >= MIN_VOICE_NOTE_SECONDS ? blob : null
+    release()
+    if (settle) {
+      settle(recording)
+      settle = null
+      return
+    }
+
+    // Nobody called stop().
+    error.value = interruptedRecordingMessage(recording !== null)
+    if (recording) onInterrupted(recording)
   }
 
   function tick() {
@@ -108,21 +121,17 @@ export function useVoiceRecorder({ onLimitReached }) {
   }
 
   /**
-   * Safe at any point, including while the microphone opens or a stop() is still settling: `state` turns
-   * inactive as soon as stop() is called but `onstop` fires later, so the pending promise is answered
-   * here with null rather than left for ever unanswered.
+   * Safe at any point, including while the microphone opens or a stop() is still settling: `onstop` fires
+   * later than `state` turns inactive, so a pending stop() is answered here, and `onstop` hands nothing back.
    */
   function cancel() {
-    const pending = settle
+    settle?.(null)
     settle = null
-    pending?.(null)
-
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.onstop = () => release()
-      recorder.stop()
-    } else if (!pending) {
-      release()
+    if (recorder) {
+      recorder.onstop = null
+      if (recorder.state !== 'inactive') recorder.stop()
     }
+    release()
   }
 
   function release() {

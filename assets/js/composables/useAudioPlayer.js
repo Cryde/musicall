@@ -103,15 +103,30 @@ export function useAudioPlayer(loadUrl, durationSeconds = 0, release = () => {})
     audio.currentTime = seconds
   }
 
-  onBeforeUnmount(() => {
-    isUnmounted = true
+  /** An element that failed keeps its error, so the sound is loaded again from the start. */
+  function retry() {
+    discardAudio()
+    hasFailed.value = false
+    return togglePlayback()
+  }
+
+  function discardAudio() {
     if (audio) {
       audio.pause()
       // Ends a stream still downloading rather than leaving it to the garbage collector.
       audio.removeAttribute('src')
       audio.load()
+      // load() drops the `pause` event on its way, and a sound that breaks as it plays sends none.
+      isPlaying.value = false
+      exclusivePlayback.stopped(audio)
+      audio = null
     }
     release()
+  }
+
+  onBeforeUnmount(() => {
+    isUnmounted = true
+    discardAudio()
   })
 
   return {
@@ -122,6 +137,7 @@ export function useAudioPlayer(loadUrl, durationSeconds = 0, release = () => {})
     totalSeconds,
     progress,
     togglePlayback,
-    seek
+    seek,
+    retry
   }
 }

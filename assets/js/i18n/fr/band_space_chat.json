@@ -30,13 +30,17 @@
     "unsupported": "Format d'image non pris en charge (formats acceptés : JPEG, PNG, WebP, GIF).",
     "too_large": "L'image est trop volumineuse, la limite est de 25 Mo.",
     "deleted": "Image supprimée",
+    "load_failed": "Impossible de charger l'image.",
     "alt": "Image envoyée dans la conversation"
   },
   "voice_note": {
     "microphone_denied": "L'accès au micro a été refusé. Autorise-le dans les réglages du navigateur pour enregistrer une note vocale.",
     "no_microphone": "Aucun micro détecté.",
     "recording_failed": "L'enregistrement n'a pas pu démarrer.",
+    "interrupted": "Le micro s'est coupé, rien n'a été enregistré.",
+    "interrupted_kept": "Le micro s'est coupé. Ce qui était enregistré est gardé : envoie-le ou supprime-le.",
     "deleted": "Note vocale supprimée",
+    "load_failed": "Impossible de charger la note vocale.",
     "pause": "Mettre en pause la note vocale",
     "play": "Écouter la note vocale",
     "position": "Position dans la note vocale"
