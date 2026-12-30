@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-1 flex-col">
     <div class="mb-4 flex items-center justify-between md:mb-6">
-      <h1 class="text-2xl font-semibold text-surface-900 dark:text-surface-0">
+      <h1 :id="titleId" tabindex="-1" class="text-2xl font-semibold text-surface-900 dark:text-surface-0">
         {{ t('message.index.title') }}
       </h1>
       <div class="hidden md:block">
@@ -28,7 +28,7 @@
           <div v-if="messageStore.isLoading" class="flex h-full items-center justify-center p-8">
             <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
           </div>
-          <ThreadList v-else @retry="openInbox" />
+          <ThreadList v-else @retry="openInbox" @enter-current="openThread?.enter()" />
         </div>
 
         <!-- min-w-0: a flex item never shrinks below its content's minimum width otherwise, and the
@@ -37,7 +37,7 @@
           class="min-w-0 flex-1"
           :class="messageStore.currentThreadId ? PHONE_SCREEN : 'max-md:hidden'"
         >
-          <Thread :key="messageStore.currentThreadId" @back="handleBack" />
+          <Thread ref="thread" :key="messageStore.currentThreadId" @back="handleBack" />
         </div>
       </div>
     </div>
@@ -65,7 +65,7 @@ import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import SendMessageModal from '../../components/Message/SendMessageModal.vue'
@@ -76,11 +76,15 @@ import { useWholeScreenOnPhone } from '../../composables/useWholeScreenOnPhone.j
 import { CARD, CARD_AREA, PHONE_SCREEN } from '../../constants/conversationLayout.js'
 import { useMessageStore } from '../../store/message/message.js'
 import { conversationTitle } from '../../utils/conversationIdentity.js'
+import { conversationRowId } from '../../utils/conversationRowId.js'
+import { focusWhenLost } from '../../utils/lostFocus.js'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const messageStore = useMessageStore()
+const titleId = useId()
+const openThread = useTemplateRef('thread')
 const showSendModal = ref(false)
 // The address names a conversation that is not in the inbox: deleted, blocked, or never the reader's.
 const isThreadGone = ref(false)
@@ -166,13 +170,29 @@ watch(() => route.query.new, openNewMessageFromRoute)
 
 watch(
   () => route.params.threadId,
-  (threadId) => {
+  async (threadId, previousThreadId) => {
     if (!messageStore.hasLoadedThreads) return
     // Maybe started since the inbox was read: read again before saying it is gone.
-    if (threadId && !findThread(threadId)) openInbox()
+    if (threadId && !findThread(threadId)) await openInbox()
     else showThreadFromRoute()
+    moveFocus(threadId, previousThreadId)
   }
 )
+
+/**
+ * Into the conversation the reader chose, and back to its row once it is closed (#1665). Not into the one
+ * the page opens by itself beside the list: nobody asked to write there.
+ */
+async function moveFocus(threadId, previousThreadId) {
+  await nextTick()
+  if (threadId) {
+    if (previousThreadId || isBelowMd.value) openThread.value?.enter()
+    return
+  }
+  await focusWhenLost(conversationRowId(previousThreadId))
+  // Blocked, the conversation has left the list too.
+  await focusWhenLost(titleId)
+}
 
 // A conversation left open would go on being read by every message arriving in it.
 onUnmounted(() => {

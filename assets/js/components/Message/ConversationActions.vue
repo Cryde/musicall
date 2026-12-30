@@ -1,5 +1,6 @@
 <template>
   <Button
+    :id="buttonId"
     icon="pi pi-ellipsis-v"
     text
     rounded
@@ -33,7 +34,7 @@
 <script setup>
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useBlockUser } from '../../composables/useBlockUser.js'
@@ -60,6 +61,7 @@ const { t } = useI18n()
 const router = useRouter()
 const isPhone = useIsPhone()
 const menu = useTemplateRef('menu')
+const buttonId = useId()
 const isOpen = ref(false)
 const isReportVisible = ref(false)
 
@@ -91,11 +93,19 @@ function close(then) {
   then()
 }
 
+// The menu or the sheet is about to go, and the window an entry opens gives the focus back, as it closes,
+// to what had it when it opened.
+function focusButton() {
+  document.getElementById(buttonId)?.focus()
+}
+
 function openReport() {
+  focusButton()
   isReportVisible.value = true
 }
 
 function block() {
+  focusButton()
   toggleBlock({ onBlocked: () => emit('blocked') })
 }
 

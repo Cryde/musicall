@@ -37,6 +37,7 @@
     "view_profile": "Voir le profil"
   },
   "list": {
+    "keyboard_hint": "Flèches haut et bas pour passer d'un message à l'autre.",
     "load_older": "Charger les messages plus anciens",
     "load_newer": "Charger les messages plus récents",
     "back_to_latest": "Revenir aux messages récents",

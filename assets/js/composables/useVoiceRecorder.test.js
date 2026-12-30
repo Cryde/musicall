@@ -32,6 +32,7 @@ class FakeMediaRecorder {
     this.state = 'recording'
   }
 
+  /** By stop(), or by itself once the microphone is gone. */
   stop() {
     this.state = 'inactive'
     setTimeout(() => {
@@ -187,6 +188,76 @@ describe('useVoiceRecorder', () => {
     assert.equal(stoppedTracks, 1)
     assert.equal(recorder.isRecording.value, false)
     assert.equal(recorder.error.value, "L'enregistrement n'a pas pu démarrer.")
+  })
+
+  it('releases the microphone and says so when the recorder cannot start', async () => {
+    window.MediaRecorder = class extends FakeMediaRecorder {
+      start() {
+        throw new Error('NotSupportedError')
+      }
+    }
+    const recorder = useVoiceRecorder({ onLimitReached: () => {} })
+
+    await recorder.start()
+
+    assert.equal(stoppedTracks, 1)
+    assert.equal(recorder.isRecording.value, false)
+    assert.equal(recorder.error.value, "L'enregistrement n'a pas pu démarrer.")
+  })
+
+  describe('when the microphone goes away while recording', () => {
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+    let kept
+    let recorder
+
+    beforeEach(async () => {
+      kept = []
+      recorder = useVoiceRecorder({
+        onLimitReached: () => {},
+        onInterrupted: (recording) => kept.push(recording)
+      })
+      await recorder.start()
+    })
+
+    it('hands back what it recorded, and says why it stopped', async () => {
+      now = 3000
+      recorders[0].stop()
+      await settled()
+
+      assert.deepEqual(
+        kept.map(({ type }) => type),
+        ['audio/webm;codecs=opus']
+      )
+      assert.match(recorder.error.value, /Le micro s'est coupé\. Ce qui était enregistré est gardé/)
+      assert.equal(recorder.isRecording.value, false)
+      assert.equal(stoppedTracks, 1)
+    })
+
+    it('says that nothing was recorded when it had only just started', async () => {
+      now = 400
+      recorders[0].stop()
+      await settled()
+
+      assert.deepEqual(kept, [])
+      assert.equal(recorder.error.value, "Le micro s'est coupé, rien n'a été enregistré.")
+    })
+
+    it('hands nothing back once cancelled, whoever stopped it', async () => {
+      now = 3000
+      recorders[0].stop()
+      recorder.cancel()
+      await settled()
+      assert.deepEqual(kept, [])
+
+      await recorder.start()
+      now = 6000
+      recorder.stop()
+      recorder.cancel()
+      await settled()
+      assert.deepEqual(kept, [])
+      assert.equal(recorder.error.value, '')
+      assert.equal(stoppedTracks, 2)
+    })
   })
 
   // #1663: it recorded unseen, and the limit sent the note to the conversation open by then.

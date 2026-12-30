@@ -12,6 +12,8 @@
     <div class="min-w-0 flex-1">
       <component
         :is="heading"
+        ref="title"
+        tabindex="-1"
         class="m-0 truncate text-base/[1.375rem] font-semibold text-surface-900 dark:text-surface-0"
       >
         <slot name="name">{{ name }}</slot>
@@ -29,6 +31,7 @@
 
 <script setup>
 import Button from 'primevue/button'
+import { useTemplateRef } from 'vue'
 import OnlineDot from '../User/OnlineDot.vue'
 import ConversationAvatar from './ConversationAvatar.vue'
 
@@ -47,4 +50,8 @@ defineProps({
 })
 
 const emit = defineEmits(['back'])
+
+const title = useTemplateRef('title')
+
+defineExpose({ focus: () => title.value.focus() })
 </script>

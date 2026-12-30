@@ -23,6 +23,7 @@ import {
 import { createCoalescedCall } from '../../utils/coalescedCall.js'
 import {
   hasOlderToLoad,
+  knownTotal,
   mergeMessages,
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
@@ -101,18 +102,6 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   )
   const hasNewerMessages = computed(() => !isAtTail.value && windowHasNewer.value)
 
-  /**
-   * The total can only go up. A response that was issued before a send lands with a total that
-   * predates it, and taking it at face value would hide the « charger les messages plus anciens »
-   * button while history is still unread.
-   *
-   * #967 does not change that: deleting a message leaves a tombstone in the list and in the count,
-   * so the total still never falls.
-   */
-  function knownTotal(reported) {
-    return Math.max(reported ?? 0, totalMessages.value, messages.value.length)
-  }
-
   // Compared after every await: switching space remounts the view, and a slow first page must not
   // land on top of the space the member has already moved to.
   let loadToken = 0
@@ -166,7 +155,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       // is cleared when the view mounts, so on a normal load there is nothing to merge with.
       const newest = (response.member || []).reverse()
       messages.value = mergeMessages(messages.value, newest)
-      totalMessages.value = knownTotal(response.totalItems)
+      totalMessages.value = knownTotal(
+        response.totalItems,
+        totalMessages.value,
+        messages.value.length
+      )
       loadError.value = null
       refreshReplyTarget(newest)
       if (!silent) recheckReplyTarget()
@@ -222,7 +215,11 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
         return
       }
       messages.value = mergeMessages(messages.value, (response.member || []).reverse())
-      totalMessages.value = knownTotal(response.totalItems)
+      totalMessages.value = knownTotal(
+        response.totalItems,
+        totalMessages.value,
+        messages.value.length
+      )
     } catch (e) {
       console.error('Failed to load older chat messages:', e)
       loadOlderError.value = i18n.global.t('band_space_chat.error.load_older')

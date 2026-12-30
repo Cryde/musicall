@@ -1,5 +1,8 @@
 /** Shared by « Messages » and the band's discussion, so the two cannot drift apart. */
 
+/** The id of the messages, for what sits around them to give them the focus. */
+export const MESSAGES_ID = 'conversation-messages'
+
 /** The room for the card: what the window leaves under the page's title, from `md` up. */
 export const CARD_AREA = 'md:relative md:min-h-[400px] md:flex-1'
 

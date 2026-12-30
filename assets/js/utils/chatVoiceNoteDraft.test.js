@@ -70,6 +70,19 @@ describe('createVoiceNoteSender', () => {
     assert.deepEqual(urls.created, [])
   })
 
+  it('keeps a recording cut short without sending it, then sends it as any other', async () => {
+    const built = build([true])
+
+    built.sender.keep(recording, 42)
+    assert.equal(built.delivered.length, 0)
+    assert.equal(built.draft.file.name, 'note-vocale.webm')
+    assert.equal(built.draft.durationSeconds, 42)
+
+    assert.equal(await built.sender.resend(), true)
+    assert.equal(built.delivered[0].name, 'note-vocale.webm')
+    assert.equal(built.draft, null)
+  })
+
   it('keeps a note that failed to send, with its duration and a URL to listen to it', async () => {
     const built = build([false])
 

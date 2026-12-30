@@ -22,6 +22,7 @@ import { createCoalescedCall } from '../../utils/coalescedCall.js'
 import { isChannel } from '../../utils/conversationIdentity.js'
 import {
   hasOlderToLoad,
+  knownTotal,
   mergeMessages,
   nextOlderPageToLoad
 } from '../../utils/messagePagination.js'
@@ -56,6 +57,8 @@ export const useMessageStore = defineStore('message', () => {
   // space stores use.
   let threadsRequestId = 0
   let messagesRequestId = 0
+  // Loads and live refreshes of the newest page alike: the last one asked for wins.
+  let newestPageRequestId = 0
   const isLoadingMessages = ref(false)
   // Until the messages load: an empty pane says nothing about the conversation meanwhile.
   const loadError = ref(null)
@@ -167,12 +170,13 @@ export const useMessageStore = defineStore('message', () => {
    * @returns {Promise<boolean>} whether its messages are on screen
    */
   async function loadMessages(threadId, { silent = false } = {}) {
-    // A window, or a jump on its way to one, has no use for the newest page (#1380), and bumping the
-    // generation for it would drop the jump's answer.
+    // A window, or a jump on its way to one, has no use for the newest page (#1380).
     if (silent && !isAtTail.value) return false
-    const currentRequestId = ++messagesRequestId
     // A refresh that overtakes a load answers for it: what is held is still the conversation left behind.
     const isLoad = !silent || isLoadingMessages.value
+    // Only a load replaces the pane: a refresh that did too would drop the older page on its way (#1665).
+    const currentRequestId = isLoad ? ++messagesRequestId : messagesRequestId
+    const currentRefreshId = ++newestPageRequestId
     if (isLoad) {
       isLoadingMessages.value = true
       loadError.value = null
@@ -182,6 +186,7 @@ export const useMessageStore = defineStore('message', () => {
       // The newest page only belongs in a pane that runs back from the newest message (#1380).
       if (
         currentRequestId !== messagesRequestId ||
+        currentRefreshId !== newestPageRequestId ||
         !mayMergeNewestPage({ silent, isAtTail: isAtTail.value })
       ) {
         return false
@@ -191,7 +196,9 @@ export const useMessageStore = defineStore('message', () => {
       // A silent reload is a live signal refetching the newest page, and the reader may have loaded
       // history behind it. Replacing would throw that away mid-read, so merge instead (#989).
       messages.value = isLoad ? newest : mergeMessages(messages.value, newest)
-      totalMessages.value = response.totalItems ?? newest.length
+      totalMessages.value = isLoad
+        ? (response.totalItems ?? newest.length)
+        : knownTotal(response.totalItems, totalMessages.value, messages.value.length)
       loadError.value = null
       loadOlderError.value = null
       if (isLoad) resetWindow()
@@ -228,16 +235,17 @@ export const useMessageStore = defineStore('message', () => {
       return
     }
 
-    // Joins the same generation the other loaders use. Checking the thread id alone is not enough:
-    // leave this thread and come back while the page is in flight and the id matches again, but
-    // `messages` now holds whatever the thread in between loaded, and this would merge into that.
-    const currentRequestId = ++messagesRequestId
+    // Asked for from the oldest message held, it only belongs above that one: a jump, even one already on its
+    // way, or the thread left meanwhile, puts another first. What arrives below changes nothing (#1665).
+    const oldestId = messages.value[0]?.id
+    const stillBelongs = () =>
+      threadId === currentThreadId.value && messages.value[0]?.id === oldestId
     isLoadingOlderMessages.value = true
     loadOlderError.value = null
     try {
       if (!isAtTail.value) {
-        const page = await messageApi.getMessageWindow(threadId, { before: messages.value[0]?.id })
-        if (currentRequestId !== messagesRequestId || threadId !== currentThreadId.value) return
+        const page = await messageApi.getMessageWindow(threadId, { before: oldestId })
+        if (!stillBelongs()) return
         messages.value = mergeMessages(messages.value, page.messages ?? [])
         windowHasOlder.value = page.has_older
 
@@ -248,12 +256,16 @@ export const useMessageStore = defineStore('message', () => {
         threadId,
         page: nextOlderPageToLoad(messages.value.length)
       })
-      if (currentRequestId !== messagesRequestId || threadId !== currentThreadId.value) return
+      if (!stillBelongs()) return
       messages.value = mergeMessages(messages.value, (response.member || []).reverse())
-      totalMessages.value = response.totalItems ?? totalMessages.value
+      totalMessages.value = knownTotal(
+        response.totalItems,
+        totalMessages.value,
+        messages.value.length
+      )
     } catch (e) {
       console.error('Failed to load older messages:', e)
-      loadOlderError.value = i18n.global.t('message.thread.load_older_error')
+      if (stillBelongs()) loadOlderError.value = i18n.global.t('message.thread.load_older_error')
     } finally {
       isLoadingOlderMessages.value = false
     }
@@ -269,17 +281,19 @@ export const useMessageStore = defineStore('message', () => {
       return
     }
 
-    const currentRequestId = ++messagesRequestId
+    const newestId = messages.value.at(-1)?.id
+    const stillBelongs = () =>
+      threadId === currentThreadId.value && messages.value.at(-1)?.id === newestId
     isLoadingNewerMessages.value = true
     loadNewerError.value = null
     try {
-      const page = await messageApi.getMessageWindow(threadId, { after: messages.value.at(-1)?.id })
-      if (currentRequestId !== messagesRequestId || threadId !== currentThreadId.value) return
+      const page = await messageApi.getMessageWindow(threadId, { after: newestId })
+      if (!stillBelongs()) return
       messages.value = mergeMessages(messages.value, page.messages ?? [])
       applyWindow(page)
     } catch (e) {
       console.error('Failed to load newer messages:', e)
-      loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
+      if (stillBelongs()) loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
     } finally {
       isLoadingNewerMessages.value = false
     }

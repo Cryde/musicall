@@ -4,6 +4,7 @@
     class="shrink-0 border-b border-surface-200 bg-surface-50 dark:border-surface-700 dark:bg-surface-800"
   >
     <button
+      :id="toggleId"
       type="button"
       class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-surface-700 hover:bg-surface-100 dark:text-surface-200 dark:hover:bg-surface-700"
       :aria-expanded="isExpanded"
@@ -50,7 +51,6 @@
           class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 dark:text-surface-300 dark:hover:bg-surface-700"
           :aria-label="t('band_space_chat.pinned_bar.go_to', { author: message.author_display_name })"
           :aria-busy="chatStore.jumpingTo === message.id"
-          :disabled="chatStore.jumpingTo === message.id"
           @click="goTo(message)"
         >
           <i
@@ -62,10 +62,10 @@
         <button
           v-if="!readOnly"
           type="button"
-          class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 disabled:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
-          :disabled="chatPin.isPending(message)"
+          class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 aria-busy:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
+          :aria-busy="chatPin.isPending(message)"
           :aria-label="t('band_space_chat.pinned_bar.unpin', { author: message.author_display_name })"
-          @click="chatPin.togglePin(message)"
+          @click="unpin(message)"
         >
           <i class="pi pi-times text-xs" aria-hidden="true" />
         </button>
@@ -75,11 +75,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatPin } from '../../../composables/useChatPin.js'
+import { MESSAGES_ID } from '../../../constants/conversationLayout.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { autoLink } from '../../../utils/autoLink.js'
+import { focusWhenLost } from '../../../utils/lostFocus.js'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },
@@ -91,6 +93,7 @@ const { t } = useI18n()
 const chatStore = useBandSpaceChatStore()
 const chatPin = useChatPin(props.bandSpaceId)
 
+const toggleId = useId()
 const pinnedMessages = computed(() => chatStore.pinnedMessages)
 
 // Null until the member says otherwise, so the bar opens itself for a single pin and stays out of the
@@ -112,6 +115,13 @@ const toggleLabel = computed(() =>
 
 function toggle() {
   manualExpansion.value = !isExpanded.value
+}
+
+/** Its row goes, then the whole bar with the last one. */
+async function unpin(message) {
+  await chatPin.togglePin(message)
+  await focusWhenLost(toggleId)
+  await focusWhenLost(MESSAGES_ID)
 }
 
 /** Wherever the message is in the history, a year back included (#1039). */

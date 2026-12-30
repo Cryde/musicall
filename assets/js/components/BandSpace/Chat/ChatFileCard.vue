@@ -8,12 +8,7 @@
       </span>
     </RouterLink>
 
-    <template v-if="isPlayable">
-      <p v-if="player.hasFailed" role="alert" class="m-0 text-xs italic opacity-80">
-        {{ t('band_space_chat.message_attachments.file.failed') }}
-      </p>
-      <ChatAudioPlayer v-else :player="player" :labels="labels" with-total />
-    </template>
+    <ChatAudioPlayer v-if="isPlayable" :player="player" :labels="labels" with-total />
   </div>
 </template>
 
@@ -65,6 +60,9 @@ const player = reactive(
 const labels = computed(() => ({
   play: t('band_space_chat.message_attachments.file.play', { name: props.attachment.label }),
   pause: t('band_space_chat.message_attachments.file.pause', { name: props.attachment.label }),
-  position: t('band_space_chat.message_attachments.file.position', { name: props.attachment.label })
+  position: t('band_space_chat.message_attachments.file.position', {
+    name: props.attachment.label
+  }),
+  failed: t('band_space_chat.message_attachments.file.failed')
 }))
 </script>

@@ -5,6 +5,7 @@
          direct conversation leads to the other person's profile. -->
     <BandChatPanel
       v-if="isCurrentChannel"
+      ref="bandPanel"
       :key="currentThread.thread.band_space_id"
       :band-space-id="currentThread.thread.band_space_id"
       :band-name="title"
@@ -15,6 +16,7 @@
 
     <template v-else>
       <ConversationHeader
+        ref="header"
         :name="title"
         :participant="otherParticipant"
         :is-online="isOtherOnline"
@@ -38,20 +40,16 @@
         </template>
       </ConversationHeader>
 
-      <Message
+      <ConversationJumpError
         v-if="messageStore.jumpError"
-        severity="warn"
-        closable
-        class="m-2"
-        @close="messageStore.dismissJumpError()"
-      >
-        {{ messageStore.jumpError }}
-      </Message>
+        :message="messageStore.jumpError"
+        @dismiss="messageStore.dismissJumpError()"
+      />
 
       <LoadError
         v-if="messageStore.loadError"
         :message="messageStore.loadError"
-        @retry="messageStore.selectThread(currentThread)"
+        @retry="retry"
       />
 
       <div v-else-if="messageStore.isLoadingMessages" class="flex flex-1 items-center justify-center p-8">
@@ -82,7 +80,7 @@
            loaded. -->
       <ChatComposer
         v-else-if="!messageStore.loadError"
-        :draft-key="directConversationKey(messageStore.currentThreadId)"
+        :draft-key="directConversationKey(threadId)"
         ref="composer"
         :mentions="false"
         :media="canSendMedia"
@@ -111,7 +109,6 @@
 
 <script setup>
 import { trackUmamiEvent } from '@jaseeey/vue-umami-plugin'
-import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -122,6 +119,7 @@ import ChatReplyBanner from '../../components/BandSpace/Chat/ChatReplyBanner.vue
 import ChatStatusLine from '../../components/BandSpace/Chat/ChatStatusLine.vue'
 import { useChatPresence } from '../../composables/useChatPresence.js'
 import { useDirectConversation } from '../../composables/useDirectConversation.js'
+import { useEnterConversation } from '../../composables/useEnterConversation.js'
 import { useMessageStore } from '../../store/message/message.js'
 import { useNotificationStore } from '../../store/notification/notification.js'
 import { conversationTitle, isChannel } from '../../utils/conversationIdentity.js'
@@ -131,6 +129,7 @@ import UserName from '../User/UserName.vue'
 import ContactOrigin from './ContactOrigin.vue'
 import ConversationActions from './ConversationActions.vue'
 import ConversationHeader from './ConversationHeader.vue'
+import ConversationJumpError from './ConversationJumpError.vue'
 import MessageList from './MessageList.vue'
 
 /** The open conversation. Its page keys this on it, so nothing here follows the reader into the next one. */
@@ -141,6 +140,11 @@ const messageStore = useMessageStore()
 const notificationStore = useNotificationStore()
 const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
+const header = useTemplateRef('header')
+const bandPanel = useTemplateRef('bandPanel')
+
+// Read once, as the page keys this on it: a note that finishes sending goes where it was recorded.
+const threadId = messageStore.currentThreadId
 
 const currentThread = computed(() => messageStore.currentThread)
 const isCurrentChannel = computed(() => isChannel(currentThread.value))
@@ -187,11 +191,21 @@ const canSendMedia = computed(
 const typistNames = computed(() => (messageStore.currentTypists.length > 0 ? [title.value] : []))
 
 // The conversation leaves the inbox and its badge once blocked (#1117), so both are reloaded and the
-// pane closes with it. « Débloquer » stays on the profile and in the privacy settings.
-function handleBlocked() {
-  messageStore.loadThreads({ silent: true }).catch(() => {})
+// pane closes with it. « Débloquer » stays on the profile and in the privacy settings. The inbox first: the
+// page would give the focus to a row about to go.
+async function handleBlocked() {
   notificationStore.loadNotifications().catch(() => {})
+  await messageStore.loadThreads({ silent: true })
   emit('back')
+}
+
+const { enter, enterWhenFocusIsLost } = useEnterConversation({ header, composer })
+
+defineExpose({ enter: () => (bandPanel.value ? bandPanel.value.enter() : enter()) })
+
+async function retry() {
+  await messageStore.selectThread(currentThread.value)
+  enterWhenFocusIsLost()
 }
 
 // Back to the text box, which the close button took the focus from.
@@ -206,11 +220,7 @@ function cancelReply() {
  */
 async function sendToThread(content, _attachments, media) {
   try {
-    await messageStore.postMessageInThread({
-      threadId: messageStore.currentThreadId,
-      content,
-      media
-    })
+    await messageStore.postMessageInThread({ threadId, content, media })
   } catch (e) {
     handleApiError(e)
   }

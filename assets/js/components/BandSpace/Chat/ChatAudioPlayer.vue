@@ -1,10 +1,18 @@
 <template>
-  <div class="flex max-w-full items-center gap-3">
+  <ChatMediaFailure
+    v-if="player.hasFailed"
+    :button-id="retryButtonId"
+    :message="labels.failed"
+    @retry="player.retry()"
+  />
+  <div v-else ref="controls" class="flex max-w-full items-center gap-3">
+    <!-- Busy rather than disabled while the sound loads, which would drop the focus. -->
     <button
+      :id="playButtonId"
       type="button"
-      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25 disabled:opacity-60"
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25 aria-busy:opacity-60"
       :aria-label="player.isPlaying ? labels.pause : labels.play"
-      :disabled="player.isLoading"
+      :aria-busy="player.isLoading"
       @click="player.togglePlayback"
     >
       <i class="pi" :class="player.isLoading ? 'pi-spin pi-spinner' : player.isPlaying ? 'pi-pause' : 'pi-play'" aria-hidden="true" />
@@ -30,13 +38,16 @@
         @change="seekTo(Number($event.target.value))"
       />
     </div>
-    <span v-if="time" class="shrink-0 text-xs tabular-nums opacity-80">{{ time }}</span>
+    <!-- Not for a screen reader: the messages are a live region, which would read it every second. The bar says it. -->
+    <span v-if="time" aria-hidden="true" class="shrink-0 text-xs tabular-nums opacity-80">{{ time }}</span>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { formatVoiceNoteDuration, playerTimeLabel } from '../../../utils/chatVoiceNote.js'
+import { focusWhenLost } from '../../../utils/lostFocus.js'
+import ChatMediaFailure from './ChatMediaFailure.vue'
 
 /**
  * The chat's audio player, for a voice note (#974) and an audio file card (#1549). The default slot draws what fills as
@@ -45,11 +56,23 @@ import { formatVoiceNoteDuration, playerTimeLabel } from '../../../utils/chatVoi
 const props = defineProps({
   /** What useAudioPlayer returns, wrapped in reactive(). */
   player: { type: Object, required: true },
-  /** `play`, `pause` and `position`, for the screen reader. */
+  /** `play`, `pause` and `position` for the screen reader, and `failed` in place of a sound that did not load. */
   labels: { type: Object, required: true },
   /** The length beside how far it has played, for a sound nobody measured before it loads. */
   withTotal: { type: Boolean, default: false }
 })
+
+const playButtonId = useId()
+const retryButtonId = useId()
+const controls = useTemplateRef('controls')
+// Each of the two replaces the other. A sound can fail while it plays, the reader gone elsewhere.
+watch(
+  () => props.player.hasFailed,
+  (hasFailed) => {
+    if (!hasFailed) focusWhenLost(playButtonId)
+    else if (controls.value?.contains(document.activeElement)) focusWhenLost(retryButtonId)
+  }
+)
 
 /**
  * Where the bar is while it is dragged. The sound moves once it is let go, so a streamed file is not asked for a range

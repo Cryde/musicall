@@ -1,5 +1,6 @@
 <template>
   <Button
+    :id="buttonId"
     icon="pi pi-plus"
     severity="secondary"
     outlined
@@ -47,7 +48,9 @@ import BottomSheet from '../../Global/BottomSheet.vue'
 import SheetAction from '../../Global/SheetAction.vue'
 
 /** « + » in the composer (#1644): what a message can carry besides its text. A sheet on a phone. */
-defineProps({
+const props = defineProps({
+  /** For the composer to give it the focus back. */
+  buttonId: { type: String, required: true },
   disabled: { type: Boolean, default: false }
 })
 
@@ -64,20 +67,27 @@ const items = computed(() => [
     icon: 'pi-paperclip',
     label: t('band_space_chat.composer_menu.attach'),
     hint: t('band_space_chat.composer_menu.attach_hint'),
-    command: () => emit('attach')
+    command: () => choose('attach')
   },
   {
     icon: 'pi-image',
     label: t('band_space_chat.composer_menu.photo'),
     needsGesture: true,
-    command: () => emit('photo')
+    command: () => choose('photo')
   },
   {
     icon: 'pi-chart-bar',
     label: t('band_space_chat.composer_menu.poll'),
-    command: () => emit('poll')
+    command: () => choose('poll')
   }
 ])
+
+// The button takes the focus first: the entry is about to go, and the window it opens gives the focus back,
+// as it closes, to what had it when it opened.
+function choose(entry) {
+  document.getElementById(props.buttonId)?.focus()
+  emit(entry)
+}
 
 function open(event) {
   if (isBelowMd.value) isSheetOpen.value = true

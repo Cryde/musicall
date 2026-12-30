@@ -6,7 +6,8 @@
     role="group"
     :aria-label="t('band_space_agenda.availability.my_availability_for', { title: item.title })"
     @click.stop
-    @keydown.stop
+    @keydown.enter.stop
+    @keydown.space.stop
   >
     <span
       v-if="myAnswer === 'absent'"
@@ -15,18 +16,18 @@
     >
       {{ t('band_space_agenda.availability.absence_declared') }}
     </span>
+    <!-- Busy rather than "loading" or disabled, which would drop the focus. -->
     <Button
       v-for="choice in CHOICES"
       :key="choice.value"
       type="button"
       size="small"
-      :icon="choice.icon"
+      :icon="savingAnswer === choice.value ? 'pi pi-spin pi-spinner' : choice.icon"
       :label="t(choice.labelKey)"
       :severity="choice.severity"
       :outlined="myAnswer !== choice.value"
       :aria-pressed="myAnswer === choice.value"
-      :loading="savingAnswer === choice.value"
-      :disabled="savingAnswer !== null"
+      :aria-busy="savingAnswer === choice.value"
       :class="roomy ? 'h-9! px-3.5! text-sm!' : 'py-0.5! px-2! text-xs!'"
       @click="handleAnswer(choice.value)"
     />
@@ -75,7 +76,7 @@ const savingAnswer = ref(null)
 const myAnswer = computed(() => props.item.metadata?.my_availability ?? null)
 
 async function handleAnswer(answer) {
-  if (myAnswer.value === answer) return
+  if (myAnswer.value === answer || savingAnswer.value !== null) return
 
   savingAnswer.value = answer
   try {

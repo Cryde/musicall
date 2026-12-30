@@ -24,8 +24,8 @@
       <button
         v-else-if="task.can_change_status"
         type="button"
-        :class="[PILL_CLASS, statusClass, 'max-sm:h-9 max-sm:px-3.5 max-sm:text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-wait']"
-        :disabled="isSaving"
+        :class="[PILL_CLASS, statusClass, 'max-sm:h-9 max-sm:px-3.5 max-sm:text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 aria-busy:cursor-wait']"
+        :aria-busy="isSaving"
         :aria-label="
           t('band_space_chat.message_attachments.task.change_status', {
             status: statusLabel,
@@ -132,7 +132,7 @@ const statusItems = computed(() =>
 )
 
 async function changeStatus(status) {
-  if (status === task.value.status) return
+  if (status === task.value.status || isSaving.value) return
 
   isSaving.value = true
   try {

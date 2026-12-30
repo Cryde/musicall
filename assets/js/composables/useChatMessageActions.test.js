@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import ConfirmationEventBus from 'primevue/confirmationeventbus'
 import ConfirmationService from 'primevue/confirmationservice'
 import ToastEventBus from 'primevue/toasteventbus'
 import ToastService from 'primevue/toastservice'
@@ -56,5 +57,46 @@ describe('copying a message', () => {
     }
     await copyText({ content: 'samedi' })
     assert.deepEqual(toasts, ['error'])
+  })
+})
+
+describe('deleting a message', () => {
+  let asked
+  let removed
+  let mounted
+
+  const ask = (options) => {
+    asked = options
+  }
+
+  beforeEach(() => {
+    removed = []
+    ConfirmationEventBus.on('confirm', ask)
+    mounted = mountComposable(
+      () =>
+        useChatMessageActions({
+          messages: () => [],
+          edit: async () => {},
+          remove: async (messageId) => removed.push(messageId),
+          reactionError: () => null
+        }),
+      { plugins: [i18n, ToastService, ConfirmationService] }
+    )
+  })
+
+  afterEach(() => {
+    mounted.unmount()
+    ConfirmationEventBus.off('confirm', ask)
+  })
+
+  it('asks first, on « Annuler », so a second Enter deletes nothing', () => {
+    mounted.result.confirmDelete({ id: 'a1' })
+    assert.equal(asked.defaultFocus, 'reject')
+    assert.equal(asked.rejectProps.label, 'Annuler')
+    assert.equal(asked.rejectProps.outlined, true)
+    assert.deepEqual(removed, [])
+
+    asked.accept()
+    assert.deepEqual(removed, ['a1'])
   })
 })

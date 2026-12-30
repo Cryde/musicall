@@ -45,7 +45,6 @@
           type="button"
           class="flex min-h-12 w-full items-center gap-3 rounded-[0.5625rem] border border-surface-200 bg-surface-0 px-3 py-1.5 text-left text-sm text-surface-900 hover:border-surface-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-0 dark:hover:border-surface-500"
           :aria-busy="isJumpingTo(openPoll)"
-          :disabled="isJumpingTo(openPoll)"
           @click="chatStore.jumpToMessage(bandSpaceId, openPoll.message_id)"
         >
           <span class="min-w-0 flex-1">
