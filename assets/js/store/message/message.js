@@ -57,6 +57,8 @@ export const useMessageStore = defineStore('message', () => {
   // space stores use.
   let threadsRequestId = 0
   let messagesRequestId = 0
+  // Of several jumps in a row, only the last one asked for may land.
+  let lastJump = 0
   // Loads and live refreshes of the newest page alike: the last one asked for wins.
   let newestPageRequestId = 0
   const isLoadingMessages = ref(false)
@@ -170,7 +172,7 @@ export const useMessageStore = defineStore('message', () => {
    * @returns {Promise<boolean>} whether its messages are on screen
    */
   async function loadMessages(threadId, { silent = false } = {}) {
-    // A window, or a jump on its way to one, has no use for the newest page (#1380).
+    // A window has no use for the newest page (#1380).
     if (silent && !isAtTail.value) return false
     // A refresh that overtakes a load answers for it: what is held is still the conversation left behind.
     const isLoad = !silent || isLoadingMessages.value
@@ -327,6 +329,7 @@ export const useMessageStore = defineStore('message', () => {
    */
   async function jumpToMessage(messageId) {
     const threadId = currentThreadId.value
+    const jump = ++lastJump
     jumpError.value = null
     if (isHeld(messages.value, messageId)) {
       focusRequest.value = { messageId }
@@ -334,14 +337,13 @@ export const useMessageStore = defineStore('message', () => {
       return
     }
 
-    const currentRequestId = ++messagesRequestId
-    // Out of the live end before the request: a message landing meanwhile must not splice today's
-    // page into the pane the window is about to replace. Put back if the jump fails.
-    const wasAtTail = isAtTail.value
-    isAtTail.value = false
+    // The pane is taken over when the window lands, not before: what was loading still belongs there until
+    // then, and a jump that fails has nothing to put back (#1667).
+    const currentRequestId = messagesRequestId
+    const isCurrent = () => currentRequestId === messagesRequestId && jump === lastJump
     try {
       const page = await messageApi.getMessageWindow(threadId, { around: messageId })
-      if (currentRequestId !== messagesRequestId || threadId !== currentThreadId.value) return
+      if (!isCurrent() || threadId !== currentThreadId.value) return
       messages.value = page.messages ?? []
       loadOlderError.value = null
       loadNewerError.value = null
@@ -349,10 +351,7 @@ export const useMessageStore = defineStore('message', () => {
       focusRequest.value = { messageId }
     } catch (e) {
       console.error('Failed to jump to a message:', e)
-      if (currentRequestId === messagesRequestId) {
-        isAtTail.value = wasAtTail
-        // A message that arrived meanwhile was held back for the window that never came.
-        if (wasAtTail) loadMessages(threadId, { silent: true })
+      if (isCurrent()) {
         jumpError.value =
           e.status === 404
             ? i18n.global.t('band_space_chat.error.message_unavailable')

@@ -249,6 +249,24 @@ describe('useConversationScroll', () => {
     assert.deepEqual(shown.focus.mock.calls[0].arguments, [{ preventScroll: true }])
   })
 
+  it('leaves the newest message once, when what it jumps to replaces it (#1667)', async () => {
+    elements.set('pinned', pane.messageAt(530, 40))
+    messages.value = [
+      { id: 'pinned', author: 'lea' },
+      { id: 'next', author: 'lea' }
+    ]
+    isAtTail.value = false
+    focusRequest.value = { messageId: 'pinned' }
+    await nextTick()
+    resize()
+    await settled()
+    await settled()
+    resize()
+    assert.equal(pane.scrollTop, 300)
+    assert.deepEqual(seeing, [true, false])
+    assert.equal(scroll.newBelowCount.value, 0)
+  })
+
   it('has not seen what is below the message it opens on', async () => {
     unmount()
     messages.value = [...messages.value, { id: 'm2', author: 'lea' }]
