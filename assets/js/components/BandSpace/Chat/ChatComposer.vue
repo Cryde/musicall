@@ -2,7 +2,7 @@
   <!-- Paste and drop are caught on the whole composer, before the editor sees them, so an image
        never lands in the text as markup (#973). -->
   <div
-    class="border-t border-surface-200 dark:border-surface-700 p-4"
+    class="border-t border-surface-200 dark:border-surface-700 p-4 short:py-2"
     @paste.capture="handlePaste"
     @dragover.prevent
     @drop.prevent="handleDrop"
@@ -21,7 +21,7 @@
 
     <!-- Always there, as a live region is only read when it changes. Without the time, which would be every second. -->
     <p class="sr-only" role="status">
-      {{ recorder.isRecording.value ? t('band_space_chat.composer.recording') : '' }}
+      {{ voiceNoteStatus }}
     </p>
 
     <!-- What the parent wants said about the draft, such as the message it answers (#1377). -->
@@ -33,16 +33,15 @@
         :alt="t('band_space_chat.composer.image_alt')"
         class="h-20 w-20 rounded-md object-cover border border-surface-200 dark:border-surface-700"
       />
-      <Button
-        icon="pi pi-times"
-        rounded
-        size="small"
-        severity="secondary"
-        class="absolute! -right-2 -top-2 h-6! w-6!"
+      <button
+        type="button"
+        class="touch-target absolute -right-2 -top-2 flex size-6 cursor-pointer items-center justify-center rounded-full bg-surface-100 text-surface-600 hover:bg-surface-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-surface-800 dark:text-surface-300 dark:hover:bg-surface-700"
         :aria-label="t('band_space_chat.composer.remove_image')"
         :disabled="isSending"
         @click="takeImageOut"
-      />
+      >
+        <i class="pi pi-times text-xs" aria-hidden="true" />
+      </button>
     </div>
 
     <ChatComposerAttachments
@@ -58,65 +57,47 @@
         icon="pi pi-trash"
         severity="secondary"
         outlined
+        class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.cancel_voice_note')"
         @click="recorder.cancel()"
       />
-      <div class="flex flex-1 items-center gap-2 rounded-md border border-surface-200 dark:border-surface-700 px-3 py-2 text-sm">
+      <div class="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-md border border-surface-200 dark:border-surface-700 px-3 text-sm">
         <span class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
-        <span>{{ t('band_space_chat.composer.recording') }}</span>
-        <span class="tabular-nums text-surface-600 dark:text-surface-300">
+        <!-- No room for the word on a phone, beside two buttons. -->
+        <span class="max-sm:hidden">{{ t('band_space_chat.composer.recording') }}</span>
+        <span class="whitespace-nowrap tabular-nums text-surface-600 dark:text-surface-300">
           {{ formatVoiceNoteDuration(recorder.elapsedSeconds.value) }} /
           {{ formatVoiceNoteDuration(MAX_VOICE_NOTE_SECONDS) }}
         </span>
       </div>
       <Button
+        icon="pi pi-stop-circle"
+        severity="secondary"
+        outlined
+        class="shrink-0 pointer-coarse:size-11!"
+        :aria-label="t('band_space_chat.composer.stop_to_listen')"
+        @click="stopToListen"
+      />
+      <Button
         :id="buttonIds.sendRecording"
         icon="pi pi-send"
+        class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.send_voice_note')"
         @click="stopAndSendVoiceNote"
       />
     </div>
 
-    <!-- A voice note that could not be sent waits here to be resent (#1057). It goes alone, so the text
-         box and the microphone stay away until it is sent or discarded. -->
-    <div v-else-if="voiceNoteDraft" class="flex gap-2 items-center" role="status">
-      <Button
-        icon="pi pi-trash"
-        severity="secondary"
-        outlined
-        :aria-label="t('band_space_chat.composer.discard_voice_note')"
-        :disabled="isSending"
-        @click="discardVoiceNote"
-      />
-      <div class="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-surface-200 dark:border-surface-700 py-1.5 pl-1.5 pr-3 text-sm">
-        <button
-          type="button"
-          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25"
-          :aria-label="isDraftPlaying ? t('band_space_chat.voice_note.pause') : t('band_space_chat.voice_note.play')"
-          @click="toggleDraftPlayback"
-        >
-          <i class="pi text-xs" :class="isDraftPlaying ? 'pi-pause' : 'pi-play'" aria-hidden="true" />
-        </button>
-        <span class="min-w-0 leading-tight">{{ t('band_space_chat.composer.voice_note_not_sent') }}</span>
-        <span class="shrink-0 tabular-nums text-surface-600 dark:text-surface-300">
-          {{ formatVoiceNoteDuration(voiceNoteDraft.durationSeconds) }}
-        </span>
-        <audio
-          ref="draftAudio"
-          :src="voiceNoteDraft.playbackUrl"
-          @play="isDraftPlaying = true"
-          @pause="isDraftPlaying = false"
-        />
-      </div>
-      <!-- A spinner rather than `loading`, which disables the button and so drops the focus a failed
-           resend should leave on it. A second click is refused by the sender instead. -->
-      <Button
-        :id="buttonIds.resend"
-        :icon="isSending ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
-        :aria-label="t('band_space_chat.composer.resend_voice_note')"
-        @click="resendVoiceNote"
-      />
-    </div>
+    <!-- It goes alone, so the text box and the microphone stay away until it is sent or discarded (#1057). -->
+    <ChatVoiceNoteDraft
+      v-else-if="voiceNoteDraft"
+      :key="voiceNoteDraft.playbackUrl"
+      :draft="voiceNoteDraft"
+      :is-sending="isSending"
+      :play-button-id="buttonIds.playDraft"
+      :send-button-id="buttonIds.sendDraft"
+      @discard="discardVoiceNote"
+      @send="sendWaitingVoiceNote"
+    />
 
     <div v-else class="flex gap-2 items-end">
       <ChatComposerMenu
@@ -134,6 +115,7 @@
         icon="pi pi-image"
         severity="secondary"
         outlined
+        class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.add_image')"
         :disabled="isSending"
         @click="imageInput?.click()"
@@ -153,7 +135,7 @@
         :members="suggestionSource"
         :aria-label="t('band_space_chat.composer.message_label')"
         :placeholder="t('band_space_chat.composer.message_placeholder')"
-        editor-class="min-h-[3.5rem] max-h-40 rounded-md px-3 py-2"
+        editor-class="min-h-[3.5rem] max-h-40 short:min-h-11 rounded-md px-3 py-2"
         submit-on="enter"
         :disabled="isSending"
         @update:model-value="handleTyped"
@@ -164,6 +146,9 @@
         v-if="canRecord && !canSend && !isResolvingLink"
         :id="buttonIds.record"
         icon="pi pi-microphone"
+        severity="secondary"
+        outlined
+        class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.record_voice_note')"
         :disabled="isSending"
         @click="recorder.start()"
@@ -171,6 +156,7 @@
       <Button
         v-else
         icon="pi pi-send"
+        class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.send')"
         :loading="isSending || isResolvingLink"
         :disabled="!canSend || isSending || isResolvingLink"
@@ -221,6 +207,7 @@ import MentionEditor from '../../Global/MentionEditor.vue'
 import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ChatComposerAttachments from './ChatComposerAttachments.vue'
 import ChatComposerMenu from './ChatComposerMenu.vue'
+import ChatVoiceNoteDraft from './ChatVoiceNoteDraft.vue'
 
 const ChatAttachmentPicker = windowOnDemand(() => import('./ChatAttachmentPicker.vue'))
 
@@ -294,27 +281,37 @@ const recorder = useVoiceRecorder({
   onLimitReached: sendVoiceNote,
   onInterrupted: (recording) => {
     voiceNotes.keep(recording, recorder.elapsedSeconds.value)
-    focusWhenLost(buttonIds.resend)
+    focusWhenLost(buttonIds.sendDraft)
   }
 })
-/** The voice note that failed to send, see chatVoiceNoteDraft. */
+/** The voice note waiting to be sent, see chatVoiceNoteDraft. */
 const voiceNoteDraft = ref(null)
-const draftAudio = ref(null)
-const isDraftPlaying = ref(false)
 const voiceNotes = createVoiceNoteSender({
   deliver: (file, durationSeconds) =>
-    deliver({ ...EMPTY_DRAFT, voiceNote: { file, durationSeconds } }),
+    deliver({ ...EMPTY_DRAFT, voiceNote: { file, durationSeconds, hasFailed: true } }),
   onDraftChange: (draft) => {
     voiceNoteDraft.value = draft
-    isDraftPlaying.value = false
   }
+})
+const voiceNoteStatus = computed(() => {
+  if (recorder.isRecording.value) return t('band_space_chat.composer.recording')
+  if (!voiceNoteDraft.value) return ''
+  return voiceNoteDraft.value.hasFailed
+    ? t('band_space_chat.composer.voice_note_not_sent')
+    : t('band_space_chat.composer.voice_note_ready')
 })
 
 /**
  * For the focus to go back to what started an action when its own button leaves (#1665). Not to the text
  * box, which would bring up the keyboard of a phone.
  */
-const buttonIds = { add: useId(), record: useId(), sendRecording: useId(), resend: useId() }
+const buttonIds = {
+  add: useId(),
+  record: useId(),
+  sendRecording: useId(),
+  playDraft: useId(),
+  sendDraft: useId()
+}
 
 // The recording takes the place of the button that started it, then gives it back.
 watch(recorder.isRecording, (isRecording) =>
@@ -374,7 +371,7 @@ function takeImageOut() {
  * of this Band Space (#972), which becomes an attachment instead of a raw URL in the text.
  */
 function handlePaste(event) {
-  // Nothing joins a voice note waiting to be resent: it goes alone.
+  // Nothing joins a voice note waiting to be sent: it goes alone.
   if (voiceNoteDraft.value) {
     return
   }
@@ -441,13 +438,13 @@ function handleImagePicked(event) {
 }
 
 function currentDraft() {
-  const { file, durationSeconds } = voiceNoteDraft.value ?? {}
+  const { file, durationSeconds, hasFailed } = voiceNoteDraft.value ?? {}
 
   return {
     content: content.value,
     attachments: attachments.value,
     image: image.value?.file ?? null,
-    voiceNote: file ? { file, durationSeconds } : null
+    voiceNote: file ? { file, durationSeconds, hasFailed } : null
   }
 }
 
@@ -499,16 +496,23 @@ async function stopAndSendVoiceNote() {
   }
 }
 
+async function stopToListen() {
+  const recording = await recorder.stop()
+  if (!recording) return
+  voiceNotes.keep(recording, recorder.elapsedSeconds.value)
+  focusWhenLost(buttonIds.playDraft)
+}
+
 /** The five minute limit sends through here too, so its failure is kept for a resend as well. */
 async function sendVoiceNote(recording) {
   const wasSent = await voiceNotes.send(recording, recorder.elapsedSeconds.value)
   if (wasSent) emit('sent')
-  focusWhenLost(wasSent ? buttonIds.record : buttonIds.resend)
+  focusWhenLost(wasSent ? buttonIds.record : buttonIds.sendDraft)
 }
 
-async function resendVoiceNote() {
+async function sendWaitingVoiceNote() {
   recorder.error.value = ''
-  if (await voiceNotes.resend()) {
+  if (await voiceNotes.sendDraft()) {
     emit('sent')
     focusWhenLost(buttonIds.record)
   }
@@ -529,16 +533,6 @@ async function focusTextBox() {
 // Picking a message to answer puts the member in the text box (#1377); another screen can hand the
 // draft a chip (#1548).
 defineExpose({ focus: focusTextBox, attach: addAttachment })
-
-function toggleDraftPlayback() {
-  const audio = draftAudio.value
-  if (!audio.paused) {
-    audio.pause()
-    return
-  }
-
-  audio.play().catch((e) => console.error('Failed to play the voice note:', e))
-}
 
 /**
  * @param {object} draft as currentDraft() gives it

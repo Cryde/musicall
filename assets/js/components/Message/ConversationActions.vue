@@ -5,6 +5,7 @@
     text
     rounded
     severity="secondary"
+    class="shrink-0 pointer-coarse:size-11!"
     :aria-label="t('message.thread.more_actions')"
     :aria-haspopup="isPhone ? 'dialog' : 'menu'"
     :aria-expanded="isOpen"

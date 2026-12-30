@@ -70,7 +70,7 @@
         v-if="view.canAnswer"
         :band-space-id="bandSpaceId"
         :item="view.item"
-        :roomy="isPhone"
+        :roomy="isPhone || hasNoHover"
         stacked
         @answered="emit('answered', $event)"
       />
@@ -82,7 +82,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { useIsPhone } from '../../../composables/useIsPhone.js'
+import { useHasNoHover, useIsPhone } from '../../../composables/useIsPhone.js'
 import { agendaCardText, agendaCardView } from '../../../utils/chatAgendaCard.js'
 import AgendaAvailabilityButtons from '../Agenda/AgendaAvailabilityButtons.vue'
 import AgendaDateTile from '../Agenda/AgendaDateTile.vue'
@@ -101,6 +101,7 @@ const emit = defineEmits(['answered'])
 
 const { t } = useI18n()
 const isPhone = useIsPhone()
+const hasNoHover = useHasNoHover()
 
 const view = computed(() => agendaCardView(props.attachment, props.bandSpaceId))
 const isFaded = computed(() => view.value.isPast || view.value.isCancelled)

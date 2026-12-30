@@ -14,12 +14,13 @@
 
     <template v-if="message">
       <div v-if="canReact" class="flex justify-between gap-1 px-4 pb-3" role="group" :aria-label="t('band_space_chat.reaction.choose')">
-        <!-- Nine buttons share the row, so they shrink on a narrow phone rather than overflow it. -->
+        <!-- Nine buttons share the row, so they shrink on a narrow phone rather than overflow it, and take the finger
+             above and below instead. -->
         <button
           v-for="choice in QUICK_REACTIONS"
           :key="choice.key"
           type="button"
-          class="inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full text-xl transition-colors"
+          class="relative inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full text-xl transition-colors after:absolute after:inset-x-0 after:-inset-y-2"
           :class="hasReacted(message.reactions, choice.key) ? 'bg-primary-100 ring-2 ring-primary dark:bg-primary-950' : 'bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700'"
           :aria-label="chatReactionLabel(choice.key)"
           :aria-pressed="hasReacted(message.reactions, choice.key)"
@@ -30,7 +31,7 @@
         <!-- Any other emoji (#1477): the full picker opens under the row. -->
         <button
           type="button"
-          class="inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full bg-surface-100 text-surface-700 transition-colors hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-200 dark:hover:bg-surface-700"
+          class="relative inline-flex aspect-square min-w-0 max-w-10 flex-1 items-center justify-center rounded-full bg-surface-100 text-surface-700 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:bg-surface-200 dark:bg-surface-800 dark:text-surface-200 dark:hover:bg-surface-700"
           :aria-label="t('band_space_chat.reaction.more')"
           :aria-expanded="isFullPickerOpen"
           @click="isFullPickerOpen = !isFullPickerOpen"

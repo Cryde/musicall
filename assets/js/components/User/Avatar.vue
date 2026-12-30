@@ -14,7 +14,7 @@
     :class="[
       'rounded-full flex items-center justify-center font-semibold',
       sizeClass,
-      size === 'lg' ? 'text-sm' : 'text-[10px]'
+      size === 'lg' ? 'text-sm' : 'text-xs'
     ]"
   >
     {{ shownName.charAt(0).toUpperCase() }}

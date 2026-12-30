@@ -128,6 +128,8 @@
     "remove_image": "Remove the image",
     "cancel_voice_note": "Cancel the voice note",
     "recording": "Recording",
+    "stop_to_listen": "Stop to listen",
+    "voice_note_ready": "Voice note ready to send",
     "send_voice_note": "Send the voice note",
     "voice_note_not_sent": "Voice note not sent",
     "discard_voice_note": "Delete the voice note",

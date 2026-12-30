@@ -1,5 +1,5 @@
 <template>
-  <Message severity="warn" closable class="m-2" @close="dismiss">{{ message }}</Message>
+  <Message severity="warn" closable class="m-2 pointer-coarse:[&_.p-message-close-button]:size-11!" @close="dismiss">{{ message }}</Message>
 </template>
 
 <script setup>

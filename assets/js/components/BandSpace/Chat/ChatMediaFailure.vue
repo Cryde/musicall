@@ -5,7 +5,7 @@
     <button
       :id="buttonId"
       type="button"
-      class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-current/60 px-3 text-xs font-semibold transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+      class="touch-target inline-flex min-h-8 items-center gap-1.5 rounded-full border border-current/60 px-3 text-xs font-semibold transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
       @click="emit('retry')"
     >
       <i class="pi pi-refresh text-xs!" aria-hidden="true" />

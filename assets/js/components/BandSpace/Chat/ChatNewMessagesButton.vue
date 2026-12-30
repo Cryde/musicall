@@ -9,7 +9,7 @@
       icon="pi pi-arrow-down"
       size="small"
       rounded
-      class="pointer-events-auto shrink-0 shadow-md"
+      class="pointer-events-auto shrink-0 shadow-md pointer-coarse:min-h-11!"
       @click="emit('show')"
     />
   </div>

@@ -1,16 +1,17 @@
 import { recordingExtension } from './chatVoiceNote.js'
 
 /**
- * A chat voice note that could not be sent, kept so it can be resent (#1057). The recorder is gone
- * by then, but the Blob it handed back is not, and that is all a resend needs: the same file, once
- * more, in the same multipart POST.
+ * A chat voice note waiting to be sent: one that could not be (#1057), was cut short, or that its author
+ * wants to hear first (#1681). The recorder is gone by then, but the Blob it handed back is not, and that
+ * is all a send needs: the same file, in the same multipart POST.
  */
 
 /**
  * @typedef {Object} VoiceNoteDraft
- * @property {File} file exactly what the failed send uploaded, and what a resend uploads again
+ * @property {File} file what every send uploads, the first and those after it
  * @property {number} durationSeconds
- * @property {string} playbackUrl an object URL for listening before resending, revoked with the draft
+ * @property {boolean} hasFailed whether it was sent once already, for nothing
+ * @property {string} playbackUrl an object URL for listening before sending, revoked with the draft
  */
 
 function fileOf(recording) {
@@ -28,7 +29,7 @@ export function browserObjectUrls() {
 }
 
 /**
- * Sends voice notes for one composer, and keeps the one that failed until it is resent or discarded.
+ * Sends voice notes for one composer, and keeps the one that waits until it is sent or discarded.
  *
  * Pure, with the sending and the object URLs injected, so it tests under `node --test`.
  *
@@ -42,7 +43,7 @@ export function browserObjectUrls() {
 export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserObjectUrls() }) {
   let draft = null
   let isDisposed = false
-  let isResending = false
+  let isSendingDraft = false
 
   function replaceDraft(next) {
     if (draft) {
@@ -69,57 +70,60 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     const wasSent = await deliver(file, durationSeconds)
     // A composer unmounted meanwhile has nobody left to resend, nor to revoke the URL.
     if (!wasSent && !isDisposed) {
-      restore({ file, durationSeconds })
+      restore({ file, durationSeconds, hasFailed: true })
     }
 
     return wasSent
   }
 
   /**
-   * Refused while a resend is already in flight, so a second click never uploads the note twice.
+   * Refused while it is already on its way, so a second click never uploads the note twice.
    *
-   * @returns {Promise<boolean>} whether it went out; a new failure keeps the draft as it was
+   * @returns {Promise<boolean>} whether it went out; a failure keeps the same file and URL
    */
-  async function resend() {
-    if (!draft || isResending) {
+  async function sendDraft() {
+    if (!draft || isSendingDraft) {
       return false
     }
 
-    isResending = true
+    isSendingDraft = true
     try {
       const wasSent = await deliver(draft.file, draft.durationSeconds)
       if (wasSent) {
         replaceDraft(null)
+      } else if (!isDisposed) {
+        draft = { ...draft, hasFailed: true }
+        onDraftChange(draft)
       }
 
       return wasSent
     } finally {
-      isResending = false
+      isSendingDraft = false
     }
   }
 
-  /** A recording nobody sent, because it was cut short (#1665): it waits as if its send had failed. */
+  /** A recording nobody sent yet: cut short (#1665), or stopped to be heard first. */
   function keep(recording, durationSeconds) {
-    restore({ file: fileOf(recording), durationSeconds })
+    restore({ file: fileOf(recording), durationSeconds, hasFailed: false })
   }
 
-  /** Puts back the note a composer kept when it left, with a playback URL of its own. */
-  function restore({ file, durationSeconds }) {
-    replaceDraft({ file, durationSeconds, playbackUrl: urls.create(file) })
+  /** Holds a note, or puts back the one a composer kept when it left, with a playback URL of its own. */
+  function restore({ file, durationSeconds, hasFailed }) {
+    replaceDraft({ file, durationSeconds, hasFailed, playbackUrl: urls.create(file) })
   }
 
-  /** Ignored while a resend is in flight: the upload may still succeed, or fail and need the draft. */
+  /** Ignored while it is on its way: the upload may still succeed, or fail and need the draft. */
   function discard() {
-    if (!isResending) {
+    if (!isSendingDraft) {
       replaceDraft(null)
     }
   }
 
-  /** For the composer's unmount: the draft goes even mid resend, and a send in flight keeps nothing. */
+  /** For the composer's unmount: the draft goes even on its way, and a send in flight keeps nothing. */
   function dispose() {
     isDisposed = true
     replaceDraft(null)
   }
 
-  return { send, resend, keep, restore, discard, dispose }
+  return { send, sendDraft, keep, restore, discard, dispose }
 }

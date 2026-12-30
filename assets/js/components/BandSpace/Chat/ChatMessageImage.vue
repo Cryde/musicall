@@ -14,15 +14,16 @@
     :message="t('band_space_chat.image.load_failed')"
     @retry="hasFailed = false"
   />
-  <!-- A fixed height so a page of images does not push the conversation down as each one loads. -->
+  <!-- A fixed size until it loads, so the conversation does not move. The limit is on the frame: a share of it
+       on the photo would not count in the width of the bubble. -->
   <Image
     v-else
     :src="previewSrc"
     :alt="t('band_space_chat.image.alt')"
     preview
     :preview-button-props="{ id: previewButtonId }"
-    class="mb-2 last:mb-0 block"
-    image-class="h-48 w-auto max-w-64 rounded-lg object-cover"
+    class="mb-2 last:mb-0 block max-w-64"
+    :image-class="['h-48 rounded-lg object-cover', { 'w-64 bg-current/10': !isLoaded }]"
     loading="lazy"
     :pt="{
       mask: { 'aria-label': t('band_space_chat.image.viewer') },
@@ -32,6 +33,7 @@
         class: 'max-h-[90vh]! max-w-[90vw]! object-contain'
       }
     }"
+    @load="handleLoaded"
     @error="hasFailed = true"
     @show="loadFull"
     @hide="focusPreviewButton"
@@ -42,6 +44,7 @@
 import Image from 'primevue/image'
 import { ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isReducedPhoto } from '../../../utils/chatImagePreview.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
 import ChatMediaFailure from './ChatMediaFailure.vue'
 
@@ -67,10 +70,18 @@ watch(hasFailed, (failed) => {
   if (document.activeElement?.id === leavingId) focusWhenLost(nextId)
 })
 
+const isLoaded = ref(false)
 // The viewer opens on the photo the bubble already has, and sharpens once the full one is here.
 const isFullLoaded = ref(false)
+let hasMoreToLoad = true
+
+function handleLoaded({ target: preview }) {
+  isLoaded.value = true
+  hasMoreToLoad = isReducedPhoto(preview)
+}
 
 function loadFull() {
+  if (!hasMoreToLoad) return
   const full = document.createElement('img')
   full.onload = () => {
     isFullLoaded.value = true

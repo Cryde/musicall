@@ -23,9 +23,11 @@
           severity="secondary"
           outlined
           size="small"
+          class="pointer-coarse:min-h-11!"
+          data-load-past="older"
           :icon="conversation.isLoadingOlder ? SPINNER : undefined"
           :aria-busy="conversation.isLoadingOlder"
-          @click="loadOlder"
+          @click="loadOlder($event.currentTarget)"
         />
       </div>
       <Message v-if="conversation.loadOlderError" severity="error" :closable="false">
@@ -131,7 +133,7 @@
 
             <!-- When the last of them was sent. A screen reader hears the time of each with the message. -->
             <p
-              class="mx-1 text-[11px] leading-4 text-surface-500 dark:text-surface-400"
+              class="mx-1 text-xs text-surface-500 dark:text-surface-400"
               :class="{ 'text-right': block.isMine }"
             >
               <time :datetime="block.messages.at(-1).creation_datetime" aria-hidden="true">
@@ -157,9 +159,11 @@
             severity="secondary"
             outlined
             size="small"
+            class="pointer-coarse:min-h-11!"
+            data-load-past="newer"
             :icon="conversation.isLoadingNewer ? SPINNER : undefined"
             :aria-busy="conversation.isLoadingNewer"
-            @click="loadNewer"
+            @click="loadNewer($event.currentTarget)"
           />
         </div>
         <div class="sticky bottom-0 flex justify-center pb-1">
@@ -168,7 +172,7 @@
             icon="pi pi-arrow-down"
             size="small"
             rounded
-            class="shadow-md"
+            class="shadow-md pointer-coarse:min-h-11!"
             @click="returnToLatest"
           />
         </div>
@@ -217,6 +221,7 @@
 </template>
 
 <script setup>
+import { useTimeoutFn } from '@vueuse/core'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
@@ -268,6 +273,8 @@ const props = defineProps({
 const emit = defineEmits(['reply'])
 
 const SPINNER = 'pi pi-spin pi-spinner'
+/** Long enough for a screen reader to have passed over what was just added. */
+const SILENCE_MS = 1000
 
 const { t } = useI18n()
 const today = useToday()
@@ -459,6 +466,7 @@ const {
   isAtTail: () => props.conversation.isAtTail,
   isMine: props.conversation.isMine,
   onSeeingLatest: props.conversation.setSeeingLatest,
+  onApproachingEnd: loadAhead,
   focusRequest: () => props.conversation.focusRequest,
   elementIdOf
 })
@@ -467,23 +475,53 @@ watch(isMenuOrPickerOpen, holdForOverlay)
 
 const { handleKeydown } = useMessageKeyboard(messagesContainer, useTemplateRef('endOfList'))
 
+// The list reads out what it receives, which a page of the history is not. Set by hand: a binding would redraw every
+// message held.
+const { start: readOutSoon, stop: staySilent } = useTimeoutFn(
+  () => messagesContainer.value?.removeAttribute('aria-live'),
+  SILENCE_MS,
+  { immediate: false }
+)
+
 /**
- * The reader stays on the message that was at that end, which keeps its place on screen: what was loaded is
- * one arrow away, and the button is out of view, or gone.
+ * A reader on the button stays on the message that was at that end, which keeps its place on screen: what was
+ * loaded is one arrow away, and the button is out of view, or gone.
  */
-async function loadPast(edge, load, { currentTarget: button }) {
+async function loadPast(edge, load, button) {
   const messageId = props.conversation.messages.at(edge).id
-  await load()
+  staySilent()
+  messagesContainer.value?.setAttribute('aria-live', 'off')
+  try {
+    await load()
+  } finally {
+    readOutSoon()
+  }
   const hasLoaded = props.conversation.messages.at(edge)?.id !== messageId
-  if (hasLoaded && [button, document.body].includes(document.activeElement)) giveFocusTo(messageId)
+  if (button && hasLoaded && [button, document.body].includes(document.activeElement)) {
+    giveFocusTo(messageId)
+  }
 }
 
-function loadOlder(event) {
-  return loadPast(0, () => loadAbove(props.conversation.loadOlder), event)
+/** `button` is the one pressed, null when they load by themselves. */
+function loadOlder(button = null) {
+  if (props.conversation.isLoadingOlder) return
+  loadPast(0, () => loadAbove(props.conversation.loadOlder), button)
 }
 
-function loadNewer(event) {
-  return loadPast(-1, () => loadBelow(props.conversation.loadNewer), event)
+function loadNewer(button = null) {
+  if (props.conversation.isLoadingNewer) return
+  loadPast(-1, () => loadBelow(props.conversation.loadNewer), button)
+}
+
+/**
+ * Before the reader gets there. Not after a failure: the button is there to try again. Nor from the button itself,
+ * which the Tab key only passes over.
+ */
+function loadAhead(end) {
+  if (document.activeElement?.closest(`[data-load-past="${end}"]`)) return
+  const { hasOlder, loadOlderError, hasNewer, loadNewerError } = props.conversation
+  if (end === 'older' && hasOlder && !loadOlderError) loadOlder()
+  if (end === 'newer' && hasNewer && !loadNewerError) loadNewer()
 }
 
 function focusNewestWhenLost() {

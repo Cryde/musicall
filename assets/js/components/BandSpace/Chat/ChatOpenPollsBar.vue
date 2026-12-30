@@ -10,7 +10,7 @@
   >
     <button
       type="button"
-      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm"
+      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm pointer-coarse:min-h-11"
       :class="
         waitingCount > 0
           ? 'font-bold text-primary-800 hover:bg-primary-200/60 dark:text-primary-200 dark:hover:bg-primary-400/10'

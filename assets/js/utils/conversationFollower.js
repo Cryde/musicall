@@ -7,8 +7,28 @@
 const FOLLOWING_THRESHOLD_PX = 120
 
 /** @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} view the scrolling element */
-export function isNearBottom({ scrollTop, scrollHeight, clientHeight }) {
-  return scrollHeight - scrollTop - clientHeight < FOLLOWING_THRESHOLD_PX
+export function isNearBottom(view) {
+  return distanceToBottom(view) < FOLLOWING_THRESHOLD_PX
+}
+
+function distanceToBottom({ scrollTop, scrollHeight, clientHeight }) {
+  return scrollHeight - scrollTop - clientHeight
+}
+
+/**
+ * The end of what is held that the reader scrolls to, once within a screen of it. Being near is not enough, or a
+ * conversation that opens near its first message would load without being read.
+ *
+ * @param {number} previousScrollTop
+ * @param {{scrollTop: number, scrollHeight: number, clientHeight: number}} view
+ * @returns {'older'|'newer'|null}
+ */
+export function endApproached(previousScrollTop, view) {
+  if (view.scrollTop < previousScrollTop && view.scrollTop < view.clientHeight) return 'older'
+  if (view.scrollTop > previousScrollTop && distanceToBottom(view) < view.clientHeight)
+    return 'newer'
+
+  return null
 }
 
 /**

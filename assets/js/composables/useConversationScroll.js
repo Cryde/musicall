@@ -1,6 +1,11 @@
 import { useDocumentVisibility, useEventListener, useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
-import { followsAfterScroll, isNearBottom, unseenCount } from '../utils/conversationFollower.js'
+import {
+  endApproached,
+  followsAfterScroll,
+  isNearBottom,
+  unseenCount
+} from '../utils/conversationFollower.js'
 import { useMessageFocus } from './useMessageFocus.js'
 
 /**
@@ -16,6 +21,8 @@ import { useMessageFocus } from './useMessageFocus.js'
  * @param {(message: object) => boolean} options.isMine
  * @param {(isSeeing: boolean) => void} options.onSeeingLatest whether the newest message is in view, with
  *   the tab in front: said at once, then each time it changes
+ * @param {(end: 'older'|'newer') => void} options.onApproachingEnd the reader scrolls to an end of what is held, and is
+ *   close to it. Never while something else decides where they land
  * @param {() => {messageId: string}|null} options.focusRequest see useMessageFocus()
  * @param {(messageId: string) => string} options.elementIdOf
  */
@@ -26,6 +33,7 @@ export function useConversationScroll({
   isAtTail,
   isMine,
   onSeeingLatest,
+  onApproachingEnd,
   focusRequest,
   elementIdOf
 }) {
@@ -71,7 +79,9 @@ export function useConversationScroll({
         previousScrollTop,
         view: currentTarget
       })
+      const end = holds.value === 0 ? endApproached(previousScrollTop, currentTarget) : null
       previousScrollTop = currentTarget.scrollTop
+      if (end) onApproachingEnd(end)
     },
     { passive: true }
   )
@@ -96,26 +106,42 @@ export function useConversationScroll({
   }
 
   /**
-   * Older messages grow the list upwards: the first one held stays where it is on screen. Not measured by how
-   * much taller the list got, which counts what arrived at its end meanwhile (#1665).
+   * Keeps the first message held where it is on screen. Not by how much taller the list got, which counts what arrived
+   * below (#1665), and as the messages are drawn, not once the load ends: the reader goes on scrolling (#1681).
    */
   async function loadAbove(load) {
-    const element = container.value
     const firstId = messages()[0]?.id
-    const topBefore = topOf(firstId)
+    // A deleted message can join the row of the ones above it.
+    let rowId = elementIdOf(firstId)
+    let topBefore = null
+    const stopMeasuring = watch(messages, () => {
+      topBefore = topOf(rowId)
+    })
+    const stopKeeping = watch(
+      messages,
+      () => {
+        rowId = elementIdOf(firstId)
+        const top = topOf(rowId)
+        // A browser that keeps the place by itself has left nothing to correct, and would stop a scroll under way.
+        if (topBefore !== null && top !== null && top !== topBefore) {
+          container.value.scrollTop += top - topBefore
+        }
+      },
+      { flush: 'post' }
+    )
     hold()
     try {
       await load()
       await nextTick()
-      const top = topOf(firstId)
-      if (element && top !== null) element.scrollTop += top - topBefore
     } finally {
+      stopMeasuring()
+      stopKeeping()
       release()
     }
   }
 
-  function topOf(messageId) {
-    return document.getElementById(elementIdOf(messageId))?.getBoundingClientRect().top ?? null
+  function topOf(elementId) {
+    return document.getElementById(elementId)?.getBoundingClientRect().top ?? null
   }
 
   /** Newer messages land below the reader, who reads on from where they are. */

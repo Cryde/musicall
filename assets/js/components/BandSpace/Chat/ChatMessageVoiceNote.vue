@@ -32,7 +32,7 @@
 import { computed, reactive, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBlobAudio } from '../../../composables/useBlobAudio.js'
-import { voiceNoteEnvelopePath } from '../../../utils/chatVoiceNote.js'
+import { voiceNoteEnvelopePath, voiceNoteLabels } from '../../../utils/chatVoiceNote.js'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
 
 const ENVELOPE_WIDTH = 170
@@ -52,12 +52,7 @@ const player = reactive(
     () => props.voiceNote.duration_seconds
   )
 )
-const labels = computed(() => ({
-  play: t('band_space_chat.voice_note.play'),
-  pause: t('band_space_chat.voice_note.pause'),
-  position: t('band_space_chat.voice_note.position'),
-  failed: t('band_space_chat.voice_note.load_failed')
-}))
+const labels = computed(voiceNoteLabels)
 
 /** One per player: two notes on a page must not share the clip that shows how far each has played. */
 const clipId = `voice-note-clip-${useId()}`

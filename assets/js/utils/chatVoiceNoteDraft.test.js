@@ -3,8 +3,8 @@ import { describe, it } from 'node:test'
 import { createVoiceNoteSender } from './chatVoiceNoteDraft.js'
 
 /**
- * The composer's failed voice note (#1057): kept on a failure, resent as the very same file, gone
- * once it goes out or is discarded, its playback URL revoked with it. Run with `npm test`.
+ * The composer's waiting voice note (#1057, #1681): kept on a failure or to be heard, sent as the very same
+ * file, gone once it goes out or is discarded, its playback URL revoked with it. Run with `npm test`.
  */
 
 const recording = new Blob(['sound'], { type: 'audio/webm;codecs=opus' })
@@ -70,17 +70,29 @@ describe('createVoiceNoteSender', () => {
     assert.deepEqual(urls.created, [])
   })
 
-  it('keeps a recording cut short without sending it, then sends it as any other', async () => {
+  it('keeps a recording without sending it, then sends it as any other', async () => {
     const built = build([true])
 
     built.sender.keep(recording, 42)
     assert.equal(built.delivered.length, 0)
     assert.equal(built.draft.file.name, 'note-vocale.webm')
     assert.equal(built.draft.durationSeconds, 42)
+    assert.equal(built.draft.hasFailed, false)
 
-    assert.equal(await built.sender.resend(), true)
+    assert.equal(await built.sender.sendDraft(), true)
     assert.equal(built.delivered[0].name, 'note-vocale.webm')
     assert.equal(built.draft, null)
+  })
+
+  it('says that a kept recording failed once a send did, and keeps its URL', async () => {
+    const built = build([false])
+    built.sender.keep(recording, 42)
+    const kept = built.draft
+
+    assert.equal(await built.sender.sendDraft(), false)
+
+    assert.deepEqual(built.draft, { ...kept, hasFailed: true })
+    assert.deepEqual(built.urls.revoked, [])
   })
 
   it('keeps a note that failed to send, with its duration and a URL to listen to it', async () => {
@@ -91,6 +103,7 @@ describe('createVoiceNoteSender', () => {
     assert.deepEqual(built.draft, {
       file: built.delivered[0],
       durationSeconds: 42,
+      hasFailed: true,
       playbackUrl: 'blob:test/1'
     })
     assert.deepEqual(built.urls.created, [built.delivered[0]])
@@ -100,7 +113,7 @@ describe('createVoiceNoteSender', () => {
     const built = build([false, true])
     await built.sender.send(recording, 42)
 
-    assert.equal(await built.sender.resend(), true)
+    assert.equal(await built.sender.sendDraft(), true)
 
     assert.equal(built.delivered.length, 2)
     assert.equal(built.delivered[1], built.delivered[0])
@@ -113,9 +126,9 @@ describe('createVoiceNoteSender', () => {
     await built.sender.send(recording, 42)
     const kept = built.draft
 
-    assert.equal(await built.sender.resend(), false)
+    assert.equal(await built.sender.sendDraft(), false)
 
-    assert.equal(built.draft, kept)
+    assert.deepEqual(built.draft, kept)
     assert.equal(built.urls.created.length, 1)
     assert.deepEqual(built.urls.revoked, [])
   })
@@ -128,7 +141,7 @@ describe('createVoiceNoteSender', () => {
 
     assert.equal(built.draft, null)
     assert.deepEqual(built.urls.revoked, ['blob:test/1'])
-    assert.equal(await built.sender.resend(), false)
+    assert.equal(await built.sender.sendDraft(), false)
     assert.equal(built.delivered.length, 1)
   })
 
@@ -137,8 +150,8 @@ describe('createVoiceNoteSender', () => {
     const built = build([false, new Promise((resolve) => (answer = resolve))])
     await built.sender.send(recording, 42)
 
-    const first = built.sender.resend()
-    assert.equal(await built.sender.resend(), false)
+    const first = built.sender.sendDraft()
+    assert.equal(await built.sender.sendDraft(), false)
     answer(true)
 
     assert.equal(await first, true)
@@ -153,12 +166,12 @@ describe('createVoiceNoteSender', () => {
     await built.sender.send(recording, 42)
     const kept = built.draft
 
-    const resending = built.sender.resend()
+    const resending = built.sender.sendDraft()
     built.sender.discard()
     answer(false)
 
     assert.equal(await resending, false)
-    assert.equal(built.draft, kept)
+    assert.deepEqual(built.draft, kept)
     assert.deepEqual(built.urls.revoked, [])
     built.sender.discard()
     assert.equal(built.draft, null)
@@ -195,7 +208,7 @@ describe('createVoiceNoteSender', () => {
     const built = build([false, new Promise((resolve) => (answer = resolve))])
     await built.sender.send(recording, 42)
 
-    const resending = built.sender.resend()
+    const resending = built.sender.sendDraft()
     built.sender.dispose()
     answer(false)
 
@@ -217,14 +230,28 @@ describe('createVoiceNoteSender', () => {
     assert.deepEqual(built.urls.created, [])
   })
 
-  it('puts back a note kept from another composer, to be resent as the same file', async () => {
+  it('puts back a note its author had not sent yet as such', () => {
+    const built = build([])
+    const file = new File(['sound'], 'note-vocale.webm', { type: 'audio/webm' })
+
+    built.sender.restore({ file, durationSeconds: 7, hasFailed: false })
+
+    assert.equal(built.draft.hasFailed, false)
+  })
+
+  it('puts back a note whose send failed after its composer left, to be resent as the same file', async () => {
     const built = build([true])
     const file = new File(['sound'], 'note-vocale.webm', { type: 'audio/webm' })
 
-    built.sender.restore({ file, durationSeconds: 7 })
-    assert.deepEqual(built.draft, { file, durationSeconds: 7, playbackUrl: 'blob:test/1' })
+    built.sender.restore({ file, durationSeconds: 7, hasFailed: true })
+    assert.deepEqual(built.draft, {
+      file,
+      durationSeconds: 7,
+      hasFailed: true,
+      playbackUrl: 'blob:test/1'
+    })
 
-    assert.equal(await built.sender.resend(), true)
+    assert.equal(await built.sender.sendDraft(), true)
     assert.deepEqual(built.delivered, [file])
     assert.deepEqual(built.durations, [7])
     assert.equal(built.draft, null)

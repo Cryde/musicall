@@ -232,7 +232,7 @@ const props = defineProps({
 const emit = defineEmits(['open-reply'])
 
 const FOOTER_ACTION_CLASS =
-  'min-h-9 shrink-0 cursor-pointer rounded px-0.5 text-[0.8125rem] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11'
+  'min-h-9 shrink-0 cursor-pointer rounded px-0.5 text-[0.8125rem] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11 pointer-coarse:min-h-11'
 
 const { t } = useI18n()
 const toast = useToast()

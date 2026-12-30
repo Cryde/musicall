@@ -2,7 +2,7 @@
   <div class="flex items-center justify-between gap-2.5 border-t border-surface-200 px-3 py-1 dark:border-surface-700">
     <button
       type="button"
-      class="min-h-9 cursor-pointer rounded px-0.5 text-[0.8125rem] text-surface-600 underline decoration-surface-300 underline-offset-3 focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11 dark:text-surface-300 dark:decoration-surface-600"
+      class="min-h-9 cursor-pointer rounded px-0.5 text-[0.8125rem] text-surface-600 underline decoration-surface-300 underline-offset-3 focus-visible:outline-2 focus-visible:outline-primary-500 max-md:min-h-11 pointer-coarse:min-h-11 dark:text-surface-300 dark:decoration-surface-600"
       aria-haspopup="dialog"
       @click="isVotersOpen = true"
     >

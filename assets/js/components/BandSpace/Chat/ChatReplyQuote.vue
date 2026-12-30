@@ -3,7 +3,7 @@
        says who was answered and where. -->
   <button
     type="button"
-    class="mb-1 block w-full min-w-0 rounded-lg border-l-4 px-2 py-1 text-left text-xs transition-colors"
+    class="touch-target mb-1 block w-full min-w-0 rounded-lg border-l-4 px-2 py-1 text-left text-xs transition-colors"
     :class="
       isMine
         ? 'border-white/70 bg-primary-800 hover:bg-primary-900'

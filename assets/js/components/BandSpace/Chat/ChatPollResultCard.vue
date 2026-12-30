@@ -24,7 +24,7 @@
     >
       <Button
         v-if="offersDates"
-        class="h-9 flex-auto whitespace-nowrap max-md:h-11"
+        class="h-9 flex-auto whitespace-nowrap max-md:h-11 pointer-coarse:h-11"
         :label="t('band_space_chat.poll_result.propose_dates')"
         icon="pi pi-calendar-plus"
         size="small"
@@ -34,7 +34,7 @@
       <!-- Nothing to do came out of a poll nobody answered: the message's own actions still make a task of it. -->
       <Button
         v-if="hasAnswers"
-        class="h-9 flex-auto whitespace-nowrap max-md:h-11"
+        class="h-9 flex-auto whitespace-nowrap max-md:h-11 pointer-coarse:h-11"
         :label="t('band_space_chat.poll_result.create_task')"
         icon="pi pi-check-square"
         severity="secondary"

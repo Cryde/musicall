@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import { mountComposable, settled } from './mountComposable.testHelper.js'
 
 /** The browser the composable watches: one ResizeObserver, and a tab in front or not. */
@@ -89,6 +89,9 @@ describe('useConversationScroll', () => {
   let isAtTail
   let focusRequest
   let seeing
+  let approached
+  /** The row a message is drawn in, when it is not its own. */
+  let rows
   let scroll
   let unmount
 
@@ -107,6 +110,8 @@ describe('useConversationScroll', () => {
 
   function mount() {
     seeing = []
+    approached = []
+    rows = {}
     const mounted = mountComposable(() =>
       useConversationScroll({
         container: shallowRef(pane),
@@ -115,8 +120,9 @@ describe('useConversationScroll', () => {
         isAtTail: () => isAtTail.value,
         isMine,
         onSeeingLatest: (isSeeing) => seeing.push(isSeeing),
+        onApproachingEnd: (end) => approached.push(end),
         focusRequest: () => focusRequest.value,
-        elementIdOf: (id) => id
+        elementIdOf: (id) => rows[id] ?? id
       })
     )
     scroll = mounted.result
@@ -130,6 +136,19 @@ describe('useConversationScroll', () => {
     pane.height += height
     await nextTick()
     resize()
+  }
+
+  /** Older messages arrive, then the page draws them, which is what moves the first one held down. */
+  async function growAbove(height, ...arrivedBelow) {
+    // Watched last, so it runs where the page is drawn: after what looks at it as it was.
+    const stopDrawing = watch(messages, () => {
+      pane.height += height
+      elements.delete('m1')
+      elements.set(rows.m1 ?? 'm1', pane.messageAt(height, 40))
+    })
+    messages.value = [{ id: 'm0', author: 'lea' }, ...messages.value, ...arrivedBelow]
+    await nextTick()
+    stopDrawing()
   }
 
   async function setTabVisible(isVisible) {
@@ -211,12 +230,65 @@ describe('useConversationScroll', () => {
     pane.scrollTo(0)
     elements.set('m1', pane.messageAt(0, 40))
     await scroll.loadAbove(async () => {
-      messages.value = [{ id: 'm0', author: 'lea' }, ...messages.value, { id: 'm2', author: 'lea' }]
-      pane.height += 700 + 60
-      elements.set('m1', pane.messageAt(700, 40))
+      await growAbove(700, { id: 'm2', author: 'lea' })
+      pane.height += 60
     })
     resize()
     assert.equal(pane.scrollTop, 700)
+  })
+
+  it('keeps in place a reader who went on scrolling while they loaded', async () => {
+    pane.scrollTo(400)
+    elements.set('m1', pane.messageAt(0, 40))
+    await scroll.loadAbove(async () => {
+      pane.scrollTo(150)
+      await growAbove(700)
+    })
+
+    assert.equal(pane.scrollTop, 850)
+  })
+
+  it('leaves the scroll alone when the browser has kept the place by itself', async () => {
+    pane.scrollTo(400)
+    elements.set('m1', pane.messageAt(0, 40))
+    const corrections = []
+    let position = pane.scrollTop
+    Object.defineProperty(pane, 'scrollTop', {
+      get: () => position,
+      set: (corrected) => corrections.push(corrected)
+    })
+    await scroll.loadAbove(async () => {
+      const stopAnchoring = watch(messages, () => {
+        position += 700
+      })
+      await growAbove(700)
+      stopAnchoring()
+    })
+
+    assert.deepEqual(corrections, [])
+  })
+
+  it('leaves a reader where they went on to, when the load fails after a message arrived', async () => {
+    pane.scrollTo(400)
+    elements.set('m1', pane.messageAt(0, 40))
+    await scroll.loadAbove(async () => {
+      messages.value = [...messages.value, { id: 'm2', author: 'lea' }]
+      await nextTick()
+      pane.scrollTo(100)
+    })
+
+    assert.equal(pane.scrollTop, 100)
+  })
+
+  it('keeps in place a deleted message that joins the row of the ones loaded above it', async () => {
+    pane.scrollTo(400)
+    elements.set('m1', pane.messageAt(0, 40))
+    await scroll.loadAbove(async () => {
+      rows.m1 = 'm0'
+      await growAbove(700)
+    })
+
+    assert.equal(pane.scrollTop, 1100)
   })
 
   it('leaves the reader where newer messages start, though they were at the end of the window', async () => {
@@ -232,6 +304,39 @@ describe('useConversationScroll', () => {
     resize()
     assert.equal(pane.scrollTop, 1500)
     assert.equal(scroll.newBelowCount.value, 1)
+  })
+
+  it('tells of the end the reader scrolls to, once close to it', () => {
+    pane.scrollTo(900)
+    assert.deepEqual(approached, [])
+
+    pane.scrollTo(400)
+    pane.scrollTo(300)
+    assert.deepEqual(approached, ['older', 'older'])
+
+    pane.scrollTo(1200)
+    assert.deepEqual(approached, ['older', 'older', 'newer'])
+  })
+
+  it('tells of no end while messages load above, nor when it puts the reader back in place', async () => {
+    pane.scrollTo(400)
+    approached = []
+    elements.set('m1', pane.messageAt(0, 40))
+    await scroll.loadAbove(async () => {
+      pane.scrollTo(100)
+      await growAbove(200)
+    })
+    // The browser tells of the scroll that put them back.
+    pane.scrollTo(pane.scrollTop)
+
+    assert.deepEqual(approached, [])
+  })
+
+  it('tells of no end when it follows the newest message', async () => {
+    await grow(80, { id: 'm2', author: 'lea' })
+    pane.scrollTo(pane.scrollTop)
+
+    assert.deepEqual(approached, [])
   })
 
   it('is not pulled down from a message it was asked to show, which takes the focus', async () => {

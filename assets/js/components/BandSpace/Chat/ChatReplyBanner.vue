@@ -17,6 +17,7 @@
       text
       rounded
       size="small"
+      class="shrink-0 pointer-coarse:size-11!"
       :aria-label="t('band_space_chat.reply.cancel')"
       @click="emit('cancel')"
     />

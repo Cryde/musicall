@@ -63,6 +63,18 @@ export function interruptedRecordingMessage(isKept) {
   )
 }
 
+/** What ChatAudioPlayer says of a voice note, sent or not. */
+export function voiceNoteLabels() {
+  const { t } = i18n.global
+
+  return {
+    play: t('band_space_chat.voice_note.play'),
+    pause: t('band_space_chat.voice_note.pause'),
+    position: t('band_space_chat.voice_note.position'),
+    failed: t('band_space_chat.voice_note.load_failed')
+  }
+}
+
 /** Mirrors ChatVoiceNoteConverter::PEAK_MAX. */
 export const PEAK_MAX = 255
 
