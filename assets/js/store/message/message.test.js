@@ -177,6 +177,24 @@ describe('an open conversation', () => {
   }
   const threadOf = (id) => store.threads.find(({ thread }) => thread.id === id)
   const heldIds = () => store.messages.map(({ id }) => id)
+  const windowOn = (id, overrides = {}) => ({
+    messages: [messageOf(id)],
+    has_older: true,
+    has_newer: true,
+    total_items: 1000,
+    ...overrides
+  })
+
+  /** The windows asked for and not answered yet, by the message each was asked from. */
+  function holdWindows() {
+    const windows = {}
+    mock.method(messageApi, 'getMessageWindow', (_threadId, { around, before, after }) => {
+      const answer = Promise.withResolvers()
+      windows[around ?? before ?? after] = answer
+      return answer.promise
+    })
+    return windows
+  }
 
   async function receive(id) {
     pages.a = [...pages.a, messageOf(id)]
@@ -437,27 +455,166 @@ describe('an open conversation', () => {
       await failed
       assert.equal(store.loadOlderError, null)
     })
+  })
 
-    it('drops the older ones asked for while a jump was already on its way', async () => {
-      const answerWindow = {}
-      mock.method(
-        messageApi,
-        'getMessageWindow',
-        (_threadId, { around, before }) =>
-          new Promise((resolve) => (answerWindow[around ?? `before ${before}`] = resolve))
-      )
-      const windowOn = (id) => ({ messages: [messageOf(id)], has_older: true, has_newer: true })
-      const firstJump = store.jumpToMessage('quoted')
-      answerWindow.quoted(windowOn('quoted'))
-      await firstJump
+  describe('jumping away from its newest messages (#1667)', () => {
+    let windows
 
-      const secondJump = store.jumpToMessage('other')
-      const load = store.loadOlderMessages()
-      answerWindow.other(windowOn('other'))
-      await secondJump
-      answerWindow['before quoted'](windowOn('older'))
-      await load
-      assert.deepEqual(heldIds(), ['other'])
+    beforeEach(async () => {
+      mock.method(messageApi, 'getMessages', async () => ({
+        member: pages.a.toReversed(),
+        totalItems: 60
+      }))
+      await open('a')
+      windows = holdWindows()
+    })
+
+    it('stays at them when the second of two jumps in a row fails', async () => {
+      const jumps = [store.jumpToMessage('older'), store.jumpToMessage('quoted')]
+      windows.older.resolve(windowOn('older'))
+      windows.quoted.reject(new Error('500'))
+      await Promise.all(jumps)
+
+      assert.deepEqual(heldIds(), ['a1'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
+      assert.notEqual(store.jumpError, null)
+    })
+
+    it('shows what arrives during a jump that then fails', async () => {
+      const jump = store.jumpToMessage('quoted')
+      await receive('a2')
+      assert.deepEqual(heldIds(), ['a1', 'a2'])
+      windows.quoted.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['a1', 'a2'])
+    })
+
+    it('shows and reads what was arriving when a jump that then fails started', async () => {
+      threads[0].unread_count = 1
+      markRead.mock.resetCalls()
+      const newest = Promise.withResolvers()
+      mock.method(messageApi, 'getMessages', () => newest.promise)
+      const arrival = store.handleIncomingMessage('a')
+      await settled()
+      const jump = store.jumpToMessage('quoted')
+      newest.resolve({ member: [messageOf('a2'), messageOf('a1')], totalItems: 61 })
+      await arrival
+      windows.quoted.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['a1', 'a2'])
+      assert.equal(markRead.mock.callCount(), 1)
+    })
+
+    it('stays on a message already there, asked for after the one still on its way', async () => {
+      const jump = store.jumpToMessage('quoted')
+      await store.jumpToMessage('a1')
+      windows.quoted.resolve(windowOn('quoted'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['a1'])
+      assert.deepEqual(store.focusRequest, { messageId: 'a1' })
+    })
+
+    it('neither lands nor says it failed once the conversation is opened again', async () => {
+      for (const answer of ['resolve', 'reject']) {
+        const jump = store.jumpToMessage('quoted')
+        store.clearCurrentThread()
+        await open('a')
+        windows.quoted[answer](answer === 'resolve' ? windowOn('quoted') : new Error('500'))
+        await jump
+
+        assert.deepEqual(heldIds(), ['a1'])
+        assert.equal(store.jumpError, null)
+      }
+    })
+
+    it('keeps what arrives during a jump out of the messages it lands on', async () => {
+      const newest = Promise.withResolvers()
+      mock.method(messageApi, 'getMessages', () => newest.promise)
+      const jump = store.jumpToMessage('quoted')
+      const arrival = store.handleIncomingMessage('a')
+      await settled()
+      windows.quoted.resolve(windowOn('quoted'))
+      await jump
+      newest.resolve({ member: [messageOf('a2'), messageOf('a1')], totalItems: 61 })
+      await arrival
+
+      assert.deepEqual(heldIds(), ['quoted'])
+      assert.equal(store.hasNewerMessages, true)
+    })
+
+    it('lands on its message, though the reader sent one meanwhile', async () => {
+      mock.method(messageApi, 'postMessageInThread', async () => messageOf('a2'))
+      const jump = store.jumpToMessage('quoted')
+      await store.postMessageInThread({ threadId: 'a', content: 'Salut' })
+      assert.deepEqual(heldIds(), ['a1', 'a2'])
+
+      windows.quoted.resolve(windowOn('quoted'))
+      await jump
+      assert.deepEqual(heldIds(), ['quoted'])
+    })
+  })
+
+  describe('from an old part of it', () => {
+    let windows
+
+    beforeEach(async () => {
+      await open('a')
+      windows = holdWindows()
+      const jump = store.jumpToMessage('read')
+      windows.read.resolve(windowOn('read'))
+      await jump
+    })
+
+    const PAGES = [
+      { side: 'older', load: 'loadOlderMessages', error: 'loadOlderError' },
+      { side: 'newer', load: 'loadNewerMessages', error: 'loadNewerError' }
+    ]
+
+    for (const { side, load, error } of PAGES) {
+      it(`drops the ${side} ones asked for while a jump was already on its way`, async () => {
+        const jump = store.jumpToMessage('quoted')
+        const page = store[load]()
+        windows.quoted.resolve(windowOn('quoted'))
+        await jump
+        windows.read.resolve(windowOn('late', { has_older: false, has_newer: false }))
+        await page
+
+        assert.deepEqual(heldIds(), ['quoted'])
+        assert.equal(store.hasOlderMessages, true)
+        assert.equal(store.hasNewerMessages, true)
+      })
+
+      it(`says the ${side} ones failed, unless a jump left where they were asked for`, async () => {
+        const failed = store[load]()
+        windows.read.reject(new Error('500'))
+        await failed
+        assert.notEqual(store[error], null)
+
+        const late = store[load]()
+        const jump = store.jumpToMessage('quoted')
+        windows.quoted.resolve(windowOn('quoted'))
+        await jump
+        windows.read.reject(new Error('500'))
+        await late
+        assert.equal(store[error], null)
+      })
+    }
+
+    it('stays at the newest message, reached while a jump that then fails was on its way', async () => {
+      const page = store.loadNewerMessages()
+      const jump = store.jumpToMessage('quoted')
+      windows.read.resolve(windowOn('newest', { has_newer: false }))
+      await page
+      windows.quoted.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['read', 'newest'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
     })
   })
 

@@ -102,9 +102,12 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   )
   const hasNewerMessages = computed(() => !isAtTail.value && windowHasNewer.value)
 
-  // Compared after every await: switching space remounts the view, and a slow first page must not
-  // land on top of the space the member has already moved to.
+  // Compared after the await of whatever fills or refreshes the pane: switching space remounts the view,
+  // and a slow first page must not land on top of the space the member has already moved to. A page read
+  // on from either end checks that end instead, see loadOlderMessages().
   let loadToken = 0
+  // Of several jumps in a row, only the last one asked for may land.
+  let lastJump = 0
 
   // What was changed from a card (#1547, #1550), put back on any read that left before it landed.
   const cardChanges = createCardChangeLedger()
@@ -127,10 +130,9 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
    * already readable, and a failure leaves what is on screen alone rather than replacing a working
    * pane with an error nobody asked for.
    *
-   * It deliberately does **not** bump `loadToken`, it reads the current one the way
-   * loadOlderMessages() does. Bumping it would cancel a « charger les messages plus anciens » that is
-   * in flight, so a message arriving at the wrong moment would silently throw away the page of
-   * history the member just asked for.
+   * It deliberately does **not** bump `loadToken`, it only reads the current one. Bumping it would
+   * cancel a first load or a jump that is in flight, so a message arriving at the wrong moment would
+   * silently throw away what the member just asked for.
    *
    * @returns {Promise<boolean>} whether its messages are on screen
    */
@@ -190,18 +192,18 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       return
     }
 
-    const token = loadToken
+    // Asked for from the oldest message held, it only belongs above that one: a jump, even one already on its
+    // way, or the chat left meanwhile, puts another first. What arrives below changes nothing (#1667).
+    const oldestId = messages.value[0]?.id
+    const stillBelongs = () =>
+      bandSpaceId === openBandSpaceId.value && messages.value[0]?.id === oldestId
     isLoadingOlder.value = true
     loadOlderError.value = null
 
     try {
       if (!isAtTail.value) {
-        const page = await readWindow(bandSpaceId, {
-          before: messages.value[0]?.id
-        })
-        if (token !== loadToken) {
-          return
-        }
+        const page = await readWindow(bandSpaceId, { before: oldestId })
+        if (!stillBelongs()) return
         messages.value = mergeMessages(messages.value, page.messages ?? [])
         windowHasOlder.value = page.has_older
 
@@ -211,9 +213,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       const response = await readMessages(bandSpaceId, {
         page: nextOlderPageToLoad(messages.value.length)
       })
-      if (token !== loadToken) {
-        return
-      }
+      if (!stillBelongs()) return
       messages.value = mergeMessages(messages.value, (response.member || []).reverse())
       totalMessages.value = knownTotal(
         response.totalItems,
@@ -222,7 +222,9 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       )
     } catch (e) {
       console.error('Failed to load older chat messages:', e)
-      loadOlderError.value = i18n.global.t('band_space_chat.error.load_older')
+      if (stillBelongs()) {
+        loadOlderError.value = i18n.global.t('band_space_chat.error.load_older')
+      }
     } finally {
       isLoadingOlder.value = false
     }
@@ -238,22 +240,22 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       return
     }
 
-    const token = loadToken
+    const newestId = messages.value.at(-1)?.id
+    const stillBelongs = () =>
+      bandSpaceId === openBandSpaceId.value && messages.value.at(-1)?.id === newestId
     isLoadingNewer.value = true
     loadNewerError.value = null
 
     try {
-      const page = await readWindow(bandSpaceId, {
-        after: messages.value.at(-1)?.id
-      })
-      if (token !== loadToken) {
-        return
-      }
+      const page = await readWindow(bandSpaceId, { after: newestId })
+      if (!stillBelongs()) return
       messages.value = mergeMessages(messages.value, page.messages ?? [])
       applyWindow(page)
     } catch (e) {
       console.error('Failed to load newer chat messages:', e)
-      loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
+      if (stillBelongs()) {
+        loadNewerError.value = i18n.global.t('band_space_chat.error.load_newer')
+      }
     } finally {
       isLoadingNewer.value = false
     }
@@ -278,6 +280,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   async function jumpToMessage(bandSpaceId, messageId) {
     jumpError.value = null
     if (isHeld(messages.value, messageId)) {
+      lastJump += 1
+      jumpingTo.value = null
       focusRequest.value = { messageId }
 
       return
@@ -287,27 +291,27 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       return
     }
 
-    const token = ++loadToken
-    // Out of the live end before the request rather than after it: a message landing while this is in
-    // flight must take the window branch of handleIncomingMessage(), not splice today's page into the
-    // pane the window is about to replace. Put back if the jump fails.
-    const wasAtTail = isAtTail.value
-    isAtTail.value = false
+    // The pane is taken over when the window lands, not before: what was loading still belongs there until
+    // then, and a jump that fails has nothing to put back (#1667).
+    const token = loadToken
+    const jump = ++lastJump
+    const isCurrent = () => token === loadToken && jump === lastJump
     jumpingTo.value = messageId
     try {
       const page = await readWindow(bandSpaceId, { around: messageId })
-      if (token !== loadToken) {
-        return
-      }
+      if (!isCurrent()) return
+      loadToken += 1
       messages.value = page.messages ?? []
+      // The first load too, answered or not: this is what is shown instead.
+      isLoading.value = false
+      loadError.value = null
       loadOlderError.value = null
       loadNewerError.value = null
       applyWindow(page)
       focusRequest.value = { messageId }
     } catch (e) {
       console.error('Failed to jump to a chat message:', e)
-      if (token === loadToken) {
-        isAtTail.value = wasAtTail
+      if (isCurrent()) {
         jumpError.value =
           e.status === 404
             ? i18n.global.t('band_space_chat.error.message_unavailable')
@@ -862,9 +866,8 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       }
       try {
         const page = await readWindow(bandSpaceId, { around: messageId })
-        if (token !== loadToken) {
-          return
-        }
+        // The bar below is still to be read: it does not depend on the messages shown.
+        if (token !== loadToken) break
         const fetched = page.messages ?? []
         for (const message of fetched) {
           refreshed.add(message.id)

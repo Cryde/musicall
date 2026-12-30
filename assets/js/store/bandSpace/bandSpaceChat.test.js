@@ -547,6 +547,25 @@ describe('reading the band chat', () => {
     held = [...held, messageOf(id)]
     return store.handleIncomingMessage(SPACE_ID)
   }
+  const heldIds = () => store.messages.map(({ id }) => id)
+  const windowOn = (id, overrides = {}) => ({
+    messages: [messageOf(id)],
+    has_older: true,
+    has_newer: true,
+    total_items: 1000,
+    ...overrides
+  })
+
+  /** The windows asked for and not answered yet, by the message each was asked from. */
+  function holdWindows() {
+    const windows = {}
+    mock.method(bandSpaceChatApi, 'getMessageWindow', (_spaceId, { around, before, after }) => {
+      const answer = Promise.withResolvers()
+      windows[around ?? before ?? after] = answer
+      return answer.promise
+    })
+    return windows
+  }
 
   it('reads what it opens on once the reader sees the newest message, and only then', async () => {
     assert.equal(markAsRead.mock.callCount(), 0)
@@ -653,13 +672,250 @@ describe('reading the band chat', () => {
     answer(messageOf('m2'))
     await sent
 
-    assert.deepEqual(
-      store.messages.map(({ id }) => id),
-      ['n1']
-    )
+    assert.deepEqual(heldIds(), ['n1'])
     store.clear()
     await store.loadMessages(SPACE_ID)
     assert.equal(store.replyTarget, null)
+  })
+
+  it('drops the older ones after a jump elsewhere, and says nothing of their failure once left', async () => {
+    let older
+    mock.method(bandSpaceChatApi, 'getMessages', (_spaceId, { page } = {}) => {
+      if (!page) return Promise.resolve({ member: held, totalItems: 60 })
+      older = Promise.withResolvers()
+      return older.promise
+    })
+    mock.method(bandSpaceChatApi, 'getMessageWindow', async () => ({
+      messages: [messageOf('pinned')],
+      has_older: true,
+      has_newer: true
+    }))
+    await store.loadMessages(SPACE_ID)
+    const load = store.loadOlderMessages(SPACE_ID)
+    await store.jumpToMessage(SPACE_ID, 'pinned')
+    older.resolve({ member: [messageOf('late')], totalItems: 60 })
+    await load
+    assert.deepEqual(heldIds(), ['pinned'])
+
+    await store.returnToLatest(SPACE_ID)
+    const failed = store.loadOlderMessages(SPACE_ID)
+    store.clear()
+    held = [messageOf('n1')]
+    await store.loadMessages(OTHER_SPACE_ID)
+    older.reject(new Error('500'))
+    await failed
+    assert.equal(store.loadOlderError, null)
+  })
+
+  describe('jumping away from its newest messages (#1667)', () => {
+    let windows
+
+    beforeEach(async () => {
+      mock.method(bandSpaceChatApi, 'getMessages', async () => ({
+        member: held.toReversed(),
+        totalItems: 60
+      }))
+      await store.loadMessages(SPACE_ID)
+      windows = holdWindows()
+    })
+
+    it('stays at them when the second of two jumps in a row fails', async () => {
+      const jumps = [
+        store.jumpToMessage(SPACE_ID, 'pinned'),
+        store.jumpToMessage(SPACE_ID, 'quoted')
+      ]
+      windows.pinned.resolve(windowOn('pinned'))
+      windows.quoted.reject(new Error('500'))
+      await Promise.all(jumps)
+
+      assert.deepEqual(heldIds(), ['m1'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
+      assert.notEqual(store.jumpError, null)
+    })
+
+    it('shows what arrives during a jump that then fails', async () => {
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      await receive('m2')
+      windows.pinned.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['m1', 'm2'])
+    })
+
+    it('shows and reads what was arriving when a jump that then fails started', async () => {
+      await store.setSeeingLatest(true)
+      markAsRead.mock.resetCalls()
+      const newest = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'getMessages', () => newest.promise)
+      const arrival = store.handleIncomingMessage(SPACE_ID)
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      newest.resolve({ member: [messageOf('m2'), messageOf('m1')], totalItems: 61 })
+      await arrival
+      windows.pinned.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['m1', 'm2'])
+      assert.equal(markAsRead.mock.callCount(), 1)
+    })
+
+    for (const first of ['load', 'jump']) {
+      it(`lands on its message when asked for during the first load, the ${first} answering first`, async () => {
+        store.clear()
+        const newest = Promise.withResolvers()
+        mock.method(bandSpaceChatApi, 'getMessages', () => newest.promise)
+        const load = store.loadMessages(SPACE_ID)
+        const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+        const answers = {
+          load: () => newest.resolve({ member: [messageOf('m1')], totalItems: 60 }),
+          jump: () => windows.pinned.resolve(windowOn('pinned'))
+        }
+        answers[first]()
+        await settled()
+        answers[first === 'load' ? 'jump' : 'load']()
+        await Promise.all([load, jump])
+
+        assert.deepEqual(heldIds(), ['pinned'])
+        assert.equal(store.isLoading, false)
+      })
+    }
+
+    it('stays on a message already there, asked for after the one still on its way', async () => {
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      await store.jumpToMessage(SPACE_ID, 'm1')
+      assert.equal(store.jumpingTo, null)
+      windows.pinned.resolve(windowOn('pinned'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['m1'])
+      assert.deepEqual(store.focusRequest, { messageId: 'm1' })
+    })
+
+    it('reads the pinned bar again, though a jump landed while the unpinned message was re-read', async () => {
+      mock.timers.enable({ apis: ['setTimeout'] })
+      const pinned = mock.method(bandSpaceChatApi, 'getPinnedMessages', async () => [])
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      store.handleMessageChanged({ bandSpaceId: SPACE_ID, messageId: 'm1', change: 'pin' })
+      mock.timers.runAll()
+      windows.pinned.resolve(windowOn('pinned'))
+      await jump
+      windows.m1.resolve(windowOn('m1'))
+      await settled()
+      mock.timers.reset()
+
+      assert.equal(pinned.mock.callCount(), 1)
+      assert.deepEqual(heldIds(), ['pinned'])
+    })
+
+    it('neither lands nor says it failed in the band opened meanwhile', async () => {
+      for (const answer of ['resolve', 'reject']) {
+        const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+        store.clear()
+        await store.loadMessages(OTHER_SPACE_ID)
+        windows.pinned[answer](answer === 'resolve' ? windowOn('pinned') : new Error('500'))
+        await jump
+
+        assert.deepEqual(heldIds(), ['m1'])
+        assert.equal(store.jumpError, null)
+      }
+    })
+
+    it('lands on its message though the first load failed meanwhile', async () => {
+      store.clear()
+      mock.method(bandSpaceChatApi, 'getMessages', () => Promise.reject(new Error('500')))
+      const load = store.loadMessages(SPACE_ID)
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      await load
+      windows.pinned.resolve(windowOn('pinned'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['pinned'])
+      assert.equal(store.loadError, null)
+    })
+
+    it('keeps what arrives during a jump out of the messages it lands on', async () => {
+      const newest = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'getMessages', () => newest.promise)
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      const arrival = store.handleIncomingMessage(SPACE_ID)
+      windows.pinned.resolve(windowOn('pinned'))
+      await jump
+      newest.resolve({ member: [messageOf('m2'), messageOf('m1')], totalItems: 61 })
+      await arrival
+
+      assert.deepEqual(heldIds(), ['pinned'])
+      assert.equal(store.hasNewerMessages, true)
+    })
+
+    it('lands on its message, though the reader sent one meanwhile', async () => {
+      mock.method(bandSpaceChatApi, 'postMessage', async () => messageOf('m2'))
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      await store.sendMessage(SPACE_ID, 'Salut')
+      assert.deepEqual(heldIds(), ['m1', 'm2'])
+
+      windows.pinned.resolve(windowOn('pinned'))
+      await jump
+      assert.deepEqual(heldIds(), ['pinned'])
+    })
+  })
+
+  describe('from an old part of it (#1667)', () => {
+    let windows
+
+    beforeEach(async () => {
+      windows = holdWindows()
+      const jump = store.jumpToMessage(SPACE_ID, 'read')
+      windows.read.resolve(windowOn('read'))
+      await jump
+    })
+
+    const PAGES = [
+      { side: 'older', load: 'loadOlderMessages', error: 'loadOlderError' },
+      { side: 'newer', load: 'loadNewerMessages', error: 'loadNewerError' }
+    ]
+
+    for (const { side, load, error } of PAGES) {
+      it(`drops the ${side} ones asked for while a jump was already on its way`, async () => {
+        const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+        const page = store[load](SPACE_ID)
+        windows.pinned.resolve(windowOn('pinned'))
+        await jump
+        windows.read.resolve(windowOn('late', { has_older: false, has_newer: false }))
+        await page
+
+        assert.deepEqual(heldIds(), ['pinned'])
+        assert.equal(store.hasOlderMessages, true)
+        assert.equal(store.hasNewerMessages, true)
+      })
+
+      it(`says the ${side} ones failed, unless a jump left where they were asked for`, async () => {
+        const failed = store[load](SPACE_ID)
+        windows.read.reject(new Error('500'))
+        await failed
+        assert.notEqual(store[error], null)
+
+        const late = store[load](SPACE_ID)
+        const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+        windows.pinned.resolve(windowOn('pinned'))
+        await jump
+        windows.read.reject(new Error('500'))
+        await late
+        assert.equal(store[error], null)
+      })
+    }
+
+    it('stays at the newest message, reached while a jump that then fails was on its way', async () => {
+      const page = store.loadNewerMessages(SPACE_ID)
+      const jump = store.jumpToMessage(SPACE_ID, 'pinned')
+      windows.read.resolve(windowOn('newest', { has_newer: false }))
+      await page
+      windows.pinned.reject(new Error('500'))
+      await jump
+
+      assert.deepEqual(heldIds(), ['read', 'newest'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
+    })
   })
 })
 
