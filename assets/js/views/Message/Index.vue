@@ -20,14 +20,13 @@
     <!-- Two columns from `md` up. On a phone the inbox fills the page edge to edge, and an open
          conversation the whole screen. -->
     <div class="max-md:-mx-6" :class="CARD_AREA">
-      <div class="md:flex" :class="CARD">
+      <EmptyInbox v-if="isInboxEmpty" :class="CARD" />
+      <div v-else class="md:flex" :class="CARD">
         <div
           class="w-full md:w-1/3 md:border-r md:border-surface-200 md:dark:border-surface-700"
-          :class="{ 'max-md:hidden': messageStore.currentThreadId }"
+          :class="{ 'max-md:hidden': isConversationShown }"
         >
-          <div v-if="messageStore.isLoading" class="flex h-full items-center justify-center p-8">
-            <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
-          </div>
+          <ConversationRowsSkeleton v-if="messageStore.isLoading" :count="6" />
           <ThreadList v-else @retry="openInbox" @enter-current="openThread?.enter()" />
         </div>
 
@@ -35,17 +34,18 @@
              chat composer's editor has one wider than a phone. -->
         <div
           class="min-w-0 flex-1"
-          :class="messageStore.currentThreadId ? PHONE_SCREEN : 'max-md:hidden'"
+          :class="isConversationShown ? PHONE_SCREEN : 'max-md:hidden'"
         >
-          <Thread ref="thread" :key="messageStore.currentThreadId" @back="handleBack" />
+          <Thread ref="thread" :key="messageStore.currentThreadId" :is-opening="isOpening" @back="handleBack" />
         </div>
       </div>
     </div>
 
-    <!-- On a phone « Nouveau message » floats over the list, where the thumb is. -->
+    <!-- On a phone « Nouveau message » floats over the list, where the thumb is, down to a place of its own
+         after it: the last conversation and the page's footer are never under it. -->
     <div
-      v-if="!messageStore.currentThreadId"
-      class="fixed right-5 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-10 md:hidden"
+      v-if="!isConversationShown"
+      class="sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-10 mt-auto self-end pt-4 md:hidden"
     >
       <Button
         :label="t('message.index.new_message')"
@@ -64,10 +64,11 @@
 import { useTitle } from '@vueuse/core'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
-import ProgressSpinner from 'primevue/progressspinner'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import ConversationRowsSkeleton from '../../components/Message/ConversationRowsSkeleton.vue'
+import EmptyInbox from '../../components/Message/EmptyInbox.vue'
 import SendMessageModal from '../../components/Message/SendMessageModal.vue'
 import Thread from '../../components/Message/Thread.vue'
 import ThreadList from '../../components/Message/ThreadList.vue'
@@ -88,11 +89,27 @@ const openThread = useTemplateRef('thread')
 const showSendModal = ref(false)
 // The address names a conversation that is not in the inbox: deleted, blocked, or never the reader's.
 const isThreadGone = ref(false)
+// Until the page knows what it opens: nothing says to choose a conversation while one is on its way.
+const isOpening = ref(true)
 
 // From `md` up, two columns: a conversation can be shown beside the list without being asked for.
 const isBelowMd = useIsBelowMd()
 
-useWholeScreenOnPhone(() => Boolean(messageStore.currentThreadId))
+// On a phone, the one a link names covers the screen before it is known, not the list first.
+const isConversationShown = computed(() =>
+  Boolean(messageStore.currentThreadId || (isOpening.value && route.params.threadId))
+)
+// Not while one is still open: blocking the only person empties the list first, and closes theirs next.
+const isInboxEmpty = computed(
+  () =>
+    !isOpening.value &&
+    !messageStore.isLoading &&
+    !messageStore.haveThreadsFailed &&
+    !messageStore.currentThreadId &&
+    messageStore.orderedThreads.length === 0
+)
+
+useWholeScreenOnPhone(() => isConversationShown.value)
 
 // A parameter, because vue-i18n reads a literal pipe as a plural separator.
 const TITLE_SEPARATOR = '|'
@@ -133,8 +150,7 @@ function showThreadFromRoute() {
 
   const newest = messageStore.orderedThreads[0]
   if (!isBelowMd.value && newest) {
-    router.replace({ name: 'app_messages', params: { threadId: newest.thread.id } })
-    return
+    return router.replace({ name: 'app_messages', params: { threadId: newest.thread.id } })
   }
   messageStore.clearCurrentThread()
 }
@@ -158,10 +174,12 @@ function openNewMessageFromRoute() {
 let hasLeftPage = false
 
 async function openInbox() {
+  isOpening.value = true
   await messageStore.loadThreads()
   if (hasLeftPage) return
   openNewMessageFromRoute()
-  showThreadFromRoute()
+  await showThreadFromRoute()
+  isOpening.value = false
 }
 
 onMounted(openInbox)

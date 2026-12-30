@@ -10,9 +10,9 @@ import { useUserSecurityStore } from '../store/user/security.js'
  * confirmed first, an unblock is not, and either says how it went in a toast.
  *
  * @param {import('vue').MaybeRefOrGetter<string>} userId
- * @param {import('vue').MaybeRefOrGetter<string>} username
+ * @param {import('vue').MaybeRefOrGetter<string>} name what the page calls them
  */
-export function useBlockUser(userId, username) {
+export function useBlockUser(userId, name) {
   const userSecurityStore = useUserSecurityStore()
   const userBlockStore = useUserBlockStore()
   const confirm = useConfirm()
@@ -56,17 +56,17 @@ export function useBlockUser(userId, username) {
 
   /** Blocks after a confirmation, or unblocks straight away. */
   function toggleBlock({ onBlocked, onUnblocked } = {}) {
-    const name = toValue(username)
+    const username = toValue(name)
     if (isBlocked.value) {
       run(
         () => userBlockStore.unblockUser(toValue(userId)),
-        t('profile.block.unblocked_toast', { username: name }),
+        t('profile.block.unblocked_toast', { username }),
         onUnblocked
       )
       return
     }
     confirm.require({
-      header: t('profile.block.confirm_header', { username: name }),
+      header: t('profile.block.confirm_header', { username }),
       message: t('profile.block.confirm_message'),
       icon: 'pi pi-ban',
       rejectLabel: t('profile.block.cancel'),
@@ -75,7 +75,7 @@ export function useBlockUser(userId, username) {
       accept: () =>
         run(
           () => userBlockStore.blockUser(toValue(userId)),
-          t('profile.block.blocked_toast', { username: name }),
+          t('profile.block.blocked_toast', { username }),
           onBlocked
         )
     })

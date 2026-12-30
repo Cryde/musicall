@@ -86,12 +86,13 @@
     </MessageList>
 
     <ChatStatusLine :names="typistNames" />
+    <LongPressHint v-if="canWrite && !isOpening && chatStore.messages.length > 0" />
 
     <ChatDeletionNotice v-if="deletionDate" :band-space-id="bandSpaceId" :scheduled-for="deletionDate" />
     <!-- Escape drops the reply. The `@` suggestions stop their own Escape first, so closing the list
          keeps the reply. Gone while the messages could not be loaded: what is sent would not show. -->
     <ChatComposer
-      v-else-if="!chatStore.loadError"
+      v-else-if="canWrite"
       ref="composer"
       :draft-key="bandChatKey(bandSpaceId)"
       :members="settingsStore.members"
@@ -164,6 +165,7 @@ import { bandChatKey } from '../../../utils/unsentDrafts.js'
 import LoadError from '../../Global/LoadError.vue'
 import ConversationHeader from '../../Message/ConversationHeader.vue'
 import ConversationJumpError from '../../Message/ConversationJumpError.vue'
+import LongPressHint from '../../Message/LongPressHint.vue'
 import MessageList from '../../Message/MessageList.vue'
 import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatAvatarStack from './ChatAvatarStack.vue'
@@ -303,6 +305,7 @@ const spaceRead = useBandSpaceResource({
 })
 const space = computed(() => props.space ?? spaceRead.data)
 const deletionDate = computed(() => space.value?.deletion_scheduled_datetime ?? null)
+const canWrite = computed(() => !deletionDate.value && !chatStore.loadError)
 
 const conversation = useBandConversation({
   bandSpaceId,

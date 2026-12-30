@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import {
+  agendaCardText,
   agendaCardView,
   agendaDayLabel,
   agendaDraftAttachment,
@@ -96,6 +97,22 @@ for (const timeZone of ['Europe/Paris', 'America/Martinique']) {
       })
     })
 
+    describe('agendaCardText day', () => {
+      it('names an all day date on the day it was written for', () => {
+        const allDay = card({
+          starts_at: '2030-07-06T00:00:00+00:00',
+          ends_at: null,
+          is_all_day: true,
+          location: null
+        })
+
+        assert.equal(
+          agendaCardText(allDay, BEFORE_THE_DATE),
+          'Répète, samedi 6 juillet, Toute la journée'
+        )
+      })
+    })
+
     describe('agendaCardView tile', () => {
       it('shows the day of a timed date where the reader lives it', () => {
         assert.deepEqual(agendaCardView(card(), SPACE, BEFORE_THE_DATE).tile, {
@@ -120,6 +137,26 @@ for (const timeZone of ['Europe/Paris', 'America/Martinique']) {
 }
 
 describeInTimeZone('Europe/Paris', () => {
+  describe('agendaCardText', () => {
+    it('says the day, the hours and the place, as the card shows them', () => {
+      assert.equal(
+        agendaCardText(card(), BEFORE_THE_DATE),
+        'Répète, mardi 16 juillet, 20:00 → 22:00, Studio Bleu'
+      )
+    })
+
+    it('says that a date is cancelled or past, and its year when it is not this one', () => {
+      assert.equal(
+        agendaCardText(card({ status: 'cancelled', location: null }), BEFORE_THE_DATE),
+        'Répète, mardi 16 juillet, 20:00 → 22:00, Date annulée'
+      )
+      assert.equal(
+        agendaCardText(card({ location: null }), new Date('2031-01-02T12:00:00Z')),
+        'Répète, mardi 16 juillet 2030, 20:00 → 22:00, Passé'
+      )
+    })
+  })
+
   describe('agendaCardView', () => {
     it('reads an upcoming date that asks, with its tally and the buttons', () => {
       const view = agendaCardView(card(), SPACE, BEFORE_THE_DATE)

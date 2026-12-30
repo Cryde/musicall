@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="openPolls.length > 0"
-    class="shrink-0 border-b border-surface-200 dark:border-surface-700"
+    class="flex min-h-9 flex-col border-b border-surface-200 dark:border-surface-700"
     :class="
       waitingCount > 0
         ? 'bg-primary-100 dark:bg-primary-400/20'
@@ -10,7 +10,7 @@
   >
     <button
       type="button"
-      class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm"
+      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm"
       :class="
         waitingCount > 0
           ? 'font-bold text-primary-800 hover:bg-primary-200/60 dark:text-primary-200 dark:hover:bg-primary-400/10'
@@ -34,7 +34,8 @@
       />
     </button>
 
-    <!-- Nothing caps how many polls stay open, so the list scrolls rather than push the chat away. -->
+    <!-- Nothing caps how many polls stay open, so the list scrolls rather than push the chat away. Opened
+         under the pinned messages on a small screen, both shrink before the text box leaves it. -->
     <ul
       v-show="isExpanded"
       id="chat-open-polls"

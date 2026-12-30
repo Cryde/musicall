@@ -1,13 +1,15 @@
 <template>
   <BottomSheet v-model:visible="visible" :title="t('message.actions.open')">
     <template #header>
-      <time
-        v-if="message"
-        :datetime="message.creation_datetime"
-        class="text-sm text-surface-600 dark:text-surface-400"
-      >
-        {{ absoluteDate(message.creation_datetime) }}
-      </time>
+      <!-- The sheet can cover the message it is about. -->
+      <div v-if="message" class="min-w-0 flex-1 text-sm">
+        <p class="m-0 truncate text-surface-600 dark:text-surface-300">
+          <span class="font-semibold text-surface-900 dark:text-surface-0">{{ quote.author_display_name }}</span>
+          ·
+          <time :datetime="message.creation_datetime">{{ absoluteDate(message.creation_datetime) }}</time>
+        </p>
+        <p class="m-0 truncate text-surface-700 dark:text-surface-200">{{ replyQuoteText(quote, t) }}</p>
+      </div>
     </template>
 
     <template v-if="message">
@@ -69,6 +71,7 @@ import {
 } from '../../constants/chatReactions.js'
 import absoluteDate from '../../helper/date/absolute-date.js'
 import { hasReacted } from '../../utils/chatReactionToggle.js'
+import { replyQuoteText } from '../../utils/chatReply.js'
 import BottomSheet from '../Global/BottomSheet.vue'
 import SheetAction from '../Global/SheetAction.vue'
 
@@ -81,6 +84,8 @@ const EmojiPickerPanel = defineAsyncComponent(() => import('../Global/EmojiPicke
  */
 defineProps({
   message: { type: Object, default: null },
+  /** The message as a reply would quote it: who wrote it, and its first words. */
+  quote: { type: Object, default: null },
   canReact: { type: Boolean, default: false },
   items: { type: Array, default: () => [] }
 })

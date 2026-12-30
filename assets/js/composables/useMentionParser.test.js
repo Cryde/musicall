@@ -72,6 +72,36 @@ describe('getSuggestions', () => {
     assert.deepEqual(getSuggestions('zz', MEMBERS), [])
   })
 
+  it('finds somebody by any word of the name shown, accents or not', () => {
+    const members = [
+      { user_id: 'u1', username: 'rex46', display_name: 'Jérôme Le-Gall' },
+      { user_id: 'u2', username: 'batteur', display_name: null }
+    ]
+    for (const query of ['jero', 'JÉRÔ', 'le', 'gall', 'rex']) {
+      assert.deepEqual(
+        getSuggestions(query, members).map((m) => m.username),
+        ['rex46'],
+        query
+      )
+    }
+    assert.deepEqual(getSuggestions('rome', members), [])
+  })
+
+  it('goes on past the hyphen of a double name', () => {
+    const members = [{ user_id: 'u1', username: 'rex46', display_name: 'Jean-Pierre Martin' }]
+    for (const query of ['jean', 'jean-', 'jean-p', 'pierre', 'mart']) {
+      assert.deepEqual(getSuggestions(query, members), members, query)
+    }
+    assert.deepEqual(getSuggestions('jean-m', members), [])
+  })
+
+  it('leaves the reader out, whatever they type', () => {
+    const [tous, bassiste, batteur] = MEMBERS
+
+    assert.deepEqual(getSuggestions('', MEMBERS, bassiste.user_id), [tous, batteur])
+    assert.deepEqual(getSuggestions('bas', MEMBERS, bassiste.user_id), [])
+  })
+
   it('offers tous like anybody else', () => {
     assert.deepEqual(
       getSuggestions('to', MEMBERS).map((m) => m.username),

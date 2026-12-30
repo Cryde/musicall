@@ -1,5 +1,5 @@
-import { useMediaQuery } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
+import { useHasNoHover } from './useIsPhone.js'
 
 /**
  * What is open over a message of the conversation, one thing on one message at a time: its « ⋮ » menu, the
@@ -11,7 +11,7 @@ import { computed, ref, watch } from 'vue'
  * @param {() => ReadonlyArray<{id: string, is_deleted?: boolean}>} messages the conversation's messages
  */
 export function useMessageOverlay(messages) {
-  const actionsInSheet = useMediaQuery('(hover: none)')
+  const actionsInSheet = useHasNoHover()
   /** @type {import('vue').Ref<'menu'|'picker'|'sheet'|null>} */
   const overlay = ref(null)
   // Kept once closed: the sheet still shows the message while it slides away.

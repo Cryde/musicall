@@ -4,11 +4,12 @@
     ref="popover"
     class="rounded-xl! before:hidden! after:hidden!"
     :pt="{ content: { class: 'p-1.5!' } }"
+    :aria-label="t('band_space_chat.reaction.choose')"
     @show="focusFirstEmoji"
     @hide="emit('hide', message.id)"
   >
     <div ref="content">
-      <div class="flex gap-0.5" role="group" :aria-label="t('band_space_chat.reaction.choose')">
+      <div class="flex gap-0.5">
         <button
           v-for="choice in QUICK_REACTIONS"
           :key="choice.key"

@@ -1,3 +1,4 @@
+import { colon } from '../i18n/formatLocale.js'
 import { i18n } from '../i18n/index.js'
 import { absentLabel, slotLabel } from './chatPollSlot.js'
 import { nameInSentence } from './chatReactors.js'
@@ -49,6 +50,43 @@ export function onlyWinner(result) {
   const winners = result.options.filter((option) => option.is_winner)
 
   return winners.length === 1 ? winners[0] : null
+}
+
+/** A poll or its result in words, for whoever hears the message rather than its card. */
+export function pollText(message) {
+  const result = pollResultOf(message)
+  if (result) return pollResultText(result)
+
+  const { poll } = message
+  const kind = isDatePoll(poll) ? 'band_space_chat.poll.kind_dates' : 'band_space_chat.poll.kind'
+  const answers = poll.closed_datetime
+    ? i18n.global.t('band_space_chat.poll.closed_count', poll.answered.length)
+    : i18n.global.t(
+        'band_space_chat.poll.answered_count',
+        { total: pollMemberCount(poll) },
+        poll.answered.length
+      )
+
+  return `${i18n.global.t(kind)}${colon()} ${poll.question}, ${answers}`
+}
+
+function pollResultText(result) {
+  return `${i18n.global.t('band_space_chat.poll_result.label', { question: result.question })}, ${pollOutcome(result)}`
+}
+
+/** What was kept says more than what came first: the band may have kept another date. */
+function pollOutcome(result) {
+  const kept = result.options.filter((option) => option.slot?.is_kept)
+  if (kept.length > 0) return outcomeText('band_space_chat.poll.kept', kept)
+
+  const winners = result.options.filter((option) => option.is_winner)
+  if (winners.length > 0) return outcomeText('band_space_chat.poll_result.winner', winners)
+
+  return i18n.global.t('band_space_chat.poll_result.none')
+}
+
+function outcomeText(labelKey, options) {
+  return `${i18n.global.t(labelKey)}${colon()} ${options.map(optionText).join(', ')}`
 }
 
 /** Whoever has not answered yet, all of them: nameList()'s « et 2 autres » would not say who to wait for. */

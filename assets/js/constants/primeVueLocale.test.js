@@ -29,6 +29,13 @@ describe('PRIME_VUE_LOCALES', () => {
     assert.equal(en.monthNames[0], 'January')
   })
 
+  it('names the buttons of the photo viewer in French, on every page that has one', () => {
+    for (const key of ['zoomImage', 'zoomIn', 'zoomOut', 'rotateRight', 'rotateLeft', 'close']) {
+      assert.ok(fr.aria[key], key)
+      assert.notEqual(fr.aria[key], defaultOptions.locale.aria[key], key)
+    }
+  })
+
   // A key PrimeVue renames would leave its English default on a French page.
   it('only names keys PrimeVue has', () => {
     const { aria, ...wording } = defaultOptions.locale

@@ -68,6 +68,8 @@
       </MessageList>
 
       <ChatStatusLine :names="typistNames" />
+      <!-- One hint at a time: before they reply, the one under the text box says more. -->
+      <LongPressHint v-if="canWrite && hasMessages && canSendMedia" />
 
       <p
         v-if="isRecipientDeleted"
@@ -79,7 +81,7 @@
            shows when it refuses, a block from either side included. Gone while the messages could not be
            loaded. -->
       <ChatComposer
-        v-else-if="!messageStore.loadError"
+        v-else-if="canWrite"
         :draft-key="directConversationKey(threadId)"
         ref="composer"
         :mentions="false"
@@ -96,7 +98,20 @@
           @cancel="cancelReply"
         />
       </ChatComposer>
+      <p
+        v-if="canWrite && hasMessages && !canSendMedia"
+        class="m-0 -mt-2 px-4 pb-3 text-xs text-surface-600 dark:text-surface-300"
+      >
+        {{ t('message.thread.media_after_reply') }}
+      </p>
     </template>
+  </div>
+
+  <div v-else-if="isOpening" class="flex h-full flex-col">
+    <ConversationHeader class="md:hidden" :back-label="t('message.thread.back')" @back="emit('back')" />
+    <div class="flex flex-1 items-center justify-center p-8">
+      <ProgressSpinner style="width: 2.5rem; height: 2.5rem" />
+    </div>
   </div>
 
   <div v-else class="hidden md:flex h-full items-center justify-center text-surface-500 dark:text-surface-400 p-4 text-center">
@@ -130,9 +145,15 @@ import ContactOrigin from './ContactOrigin.vue'
 import ConversationActions from './ConversationActions.vue'
 import ConversationHeader from './ConversationHeader.vue'
 import ConversationJumpError from './ConversationJumpError.vue'
+import LongPressHint from './LongPressHint.vue'
 import MessageList from './MessageList.vue'
 
 /** The open conversation. Its page keys this on it, so nothing here follows the reader into the next one. */
+defineProps({
+  /** The page does not know yet which conversation it opens, if any. */
+  isOpening: { type: Boolean, default: false }
+})
+
 const emit = defineEmits(['back'])
 
 const { t } = useI18n()
@@ -160,6 +181,11 @@ const otherParticipant = computed(() => {
 const title = computed(() => conversationTitle(currentThread.value, otherParticipant.value))
 
 const isRecipientDeleted = computed(() => !!otherParticipant.value?.deletion_datetime)
+
+const canWrite = computed(() => !isRecipientDeleted.value && !messageStore.loadError)
+const hasMessages = computed(
+  () => !messageStore.isLoadingMessages && messageStore.messages.length > 0
+)
 
 const conversation = useDirectConversation({ isRecipientDeleted: () => isRecipientDeleted.value })
 

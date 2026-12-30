@@ -42,7 +42,7 @@
           class="mb-2 text-center text-xs text-surface-500 dark:text-surface-400"
         >
           <time :datetime="block.messages[0].creation_datetime">
-            {{ absoluteDate(block.messages[0].creation_datetime) }}
+            {{ absoluteDate(block.messages[0].creation_datetime, today) }}
           </time>
         </p>
 
@@ -77,10 +77,10 @@
             </template>
 
             <div
-              v-for="(message, index) in block.messages"
+              v-for="({ message, ids }, index) in block.rows"
               :id="elementIdOf(message.id)"
               :key="message['@id']"
-              data-message
+              :data-message="message.id"
               role="article"
               tabindex="-1"
               :aria-label="block.author.displayName"
@@ -88,7 +88,7 @@
               class="group/message flex flex-col rounded-2xl transition-shadow duration-300 focus-visible:outline-2 focus-visible:outline-primary-500"
               :class="[
                 widthOf(message),
-                { 'ring-2 ring-primary-500': highlightedMessageId === message.id }
+                { 'ring-2 ring-primary-500': ids.includes(highlightedMessageId) }
               ]"
             >
               <slot name="above" :message="message" />
@@ -96,7 +96,9 @@
                 :message="message"
                 :element-id="elementIdOf(message.id)"
                 :is-mine="block.isMine"
-                :corner-classes="bubbleCornerClasses(index, block.messages.length, block.isMine)"
+                :deleted-count="ids.length"
+                :today="today"
+                :corner-classes="bubbleCornerClasses(index, block.rows.length, block.isMine)"
                 :is-editing="editingId === message.id"
                 :image-src="message.image ? conversation.imageUrl(message.image.file_id) : null"
                 :load-voice-note="conversation.loadVoiceNote"
@@ -107,7 +109,7 @@
                 @reply="act('reply', message)"
                 @open-reply="conversation.jumpTo(message.reply_to.id)"
                 @toggle-overlay="(kind, event) => toggleOverlay(kind, message, event)"
-                @open-actions="openOverlay('sheet', message)"
+                @open-actions="openSheet(message)"
               >
                 <ChatMessageEditBox
                   v-model="editContent"
@@ -185,6 +187,7 @@
       v-if="actionsInSheet"
       v-model:visible="isSheetOpen"
       :message="overlayMessage"
+      :quote="overlayMessage ? replyQuoteFromMessage(overlayMessage, conversation.authorOf) : null"
       :can-react="overlayActions.canReact"
       :items="overlayMessage ? messageActionItems(overlayMessage, overlayActions) : []"
       @react="(emojiKey) => react(overlayMessage, emojiKey)"
@@ -218,8 +221,10 @@ import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from
 import { useI18n } from 'vue-i18n'
 import { useChatMessageActions } from '../../composables/useChatMessageActions.js'
 import { useConversationScroll } from '../../composables/useConversationScroll.js'
+import { useLongPressHint } from '../../composables/useLongPressHint.js'
 import { useMessageKeyboard } from '../../composables/useMessageKeyboard.js'
 import { useMessageOverlay } from '../../composables/useMessageOverlay.js'
+import { useToday } from '../../composables/useToday.js'
 import {
   MESSAGE_WIDTH,
   MESSAGES_ID,
@@ -228,6 +233,8 @@ import {
 } from '../../constants/conversationLayout.js'
 import absoluteDate, { timeOfDay } from '../../helper/date/absolute-date.js'
 import { isPollMessage } from '../../utils/chatPoll.js'
+import { replyQuoteFromMessage } from '../../utils/chatReply.js'
+import { messageRows } from '../../utils/deletedMessageRuns.js'
 import { focusWhenLost } from '../../utils/lostFocus.js'
 import { messageActionItems, messageMenuItems } from '../../utils/messageActionItems.js'
 import { bubbleCornerClasses } from '../../utils/messageBubbleCorners.js'
@@ -259,6 +266,8 @@ const emit = defineEmits(['reply'])
 const SPINNER = 'pi pi-spin pi-spinner'
 
 const { t } = useI18n()
+const today = useToday()
+const { dismiss: dismissLongPressHint } = useLongPressHint()
 const keyboardHintId = useId()
 const messagesContainer = useTemplateRef('messagesContainer')
 const messagesContent = useTemplateRef('messagesContent')
@@ -271,6 +280,7 @@ const messageBlocks = computed(() =>
     (message) => props.conversation.authorOf(message).id
   ).map((block) => ({
     ...block,
+    rows: messageRows(block.messages),
     author: props.conversation.authorOf(block.messages[0]),
     isMine: props.conversation.isMine(block.messages[0])
   }))
@@ -290,6 +300,12 @@ const isSheetOpen = computed({
   get: () => overlay.value === 'sheet',
   set: () => closeOverlay('sheet', overlayMessage.value?.id)
 })
+
+/** The long press is known from here on. */
+function openSheet(message) {
+  dismissLongPressHint()
+  openOverlay('sheet', message)
+}
 
 async function toggleOverlay(kind, message, { currentTarget: button }) {
   if (overlayOf(message) === kind) {
@@ -316,9 +332,15 @@ const {
 } = useChatMessageActions({
   messages: () => props.conversation.messages,
   edit: props.conversation.editMessage,
-  remove: props.conversation.deleteMessage,
+  remove: deleteMessage,
   reactionError: () => props.conversation.reactionError
 })
+
+/** Beside another deleted one, both become one row: whoever was on this one stays there. */
+async function deleteMessage(messageId) {
+  await props.conversation.deleteMessage(messageId)
+  focusWhenLost(elementIdOf(messageId))
+}
 
 /**
  * Which buttons a message has; what its menu holds is only drawn once it opens. Edited or not, the answer is
@@ -383,19 +405,35 @@ function widthOf(message) {
   return isPollMessage(message) ? POLL_WIDTH : MESSAGE_WIDTH
 }
 
+/** The message a deleted one is shown with, by id: only those that are not the first of their row. */
+const rowIdOfMessage = computed(
+  () =>
+    new Map(
+      messageBlocks.value.flatMap(({ rows }) =>
+        rows.flatMap(({ ids: [rowId, ...others] }) => others.map((id) => [id, rowId]))
+      )
+    )
+)
+
 function elementIdOf(messageId) {
-  return `message-${messageId}`
+  return `message-${rowIdOfMessage.value.get(messageId) ?? messageId}`
 }
 
 /** What is read of a message that takes the focus, after its author. An id not on the page is ignored. */
 function descriptionIdsOf(message) {
   const elementId = elementIdOf(message.id)
-  return `${elementId}-text ${elementId}-time`
+  return `${elementId}-text ${elementId}-cards ${elementId}-time`
 }
 
 function giveFocusTo(messageId) {
   document.getElementById(elementIdOf(messageId))?.focus({ preventScroll: true })
 }
+
+// Deleted by its author under the reader's focus: it may have joined the row of the one before.
+watch(messageBlocks, () => {
+  const messageId = document.activeElement?.closest('[data-message]')?.dataset.message
+  if (messageId) focusWhenLost(elementIdOf(messageId))
+})
 
 // Saved, given up, or its message gone: the box had the focus.
 watch(editingId, (messageId, previousId) => {

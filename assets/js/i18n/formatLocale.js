@@ -14,6 +14,8 @@ const FORMATS = {
     tag: 'fr-FR',
     dateFns: fr,
     datePatterns: {
+      todayTime: "'Aujourd''hui à' HH:mm",
+      yesterdayTime: "'Hier à' HH:mm",
       dayMonthTime: "d MMMM 'à' HH:mm",
       dayMonthYearTime: "d MMMM yyyy 'à' HH:mm",
       weekdayDateTime: "EEEE d MMMM yyyy 'à' HH:mm"
@@ -33,6 +35,8 @@ const FORMATS = {
     tag: 'en-GB',
     dateFns: enGB,
     datePatterns: {
+      todayTime: "'Today at' HH:mm",
+      yesterdayTime: "'Yesterday at' HH:mm",
       dayMonthTime: "d MMMM 'at' HH:mm",
       dayMonthYearTime: "d MMMM yyyy 'at' HH:mm",
       weekdayDateTime: "EEEE d MMMM yyyy 'at' HH:mm"
@@ -65,7 +69,7 @@ export function dateFnsLocale() {
   return forActiveLocale(FORMATS).dateFns
 }
 
-/** A date-fns pattern by name: `dayMonthTime`, `dayMonthYearTime` or `weekdayDateTime`. */
+/** A date-fns pattern by name, one of the `datePatterns` above. */
 export function datePattern(name) {
   return forActiveLocale(FORMATS).datePatterns[name]
 }

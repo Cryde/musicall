@@ -31,7 +31,8 @@
     "too_large": "The image is too large, the limit is 25 MB.",
     "deleted": "Image deleted",
     "load_failed": "The image could not be loaded.",
-    "alt": "Image sent in the conversation"
+    "alt": "Image sent in the conversation",
+    "viewer": "Enlarged image"
   },
   "voice_note": {
     "microphone_denied": "Microphone access was denied. Allow it in your browser settings to record a voice note.",
@@ -60,7 +61,9 @@
     "failed": "The message could not be pinned or unpinned.",
     "pin": "Pin this message",
     "unpin": "Unpin this message",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "unpinned": "Message unpinned for the whole band.",
+    "undo": "Undo"
   },
   "pinned_bar": {
     "headline": "{count} pinned messages | {count} pinned message | {count} pinned messages",
@@ -69,7 +72,8 @@
     "attachment_only": "Attachment",
     "pinned_by": "{author}, pinned by {pinner}",
     "go_to": "Go to {author}'s message",
-    "unpin": "Unpin {author}'s message"
+    "unpin": "Unpin for the whole band: message from {author}",
+    "unpin_tooltip": "Unpin for the whole band"
   },
   "open_polls_bar": {
     "waiting": "{count} poll is waiting for your answer | {count} polls are waiting for your answer",
@@ -83,7 +87,7 @@
     "action": "Reply",
     "banner": "Replying to {name}",
     "cancel": "Cancel the reply",
-    "open_quoted": "See the message from {name}",
+    "open_quoted": "Reply to {name}: {text}. See the quoted message",
     "photo": "Photo",
     "voice_note": "Voice note",
     "attachment": "Attachment",
@@ -261,7 +265,7 @@
     "agenda": {
       "past": "Past",
       "cancelled": "Date cancelled",
-      "open": "Open {title} in the calendar"
+      "open": "{card}. Open in the calendar"
     },
     "file": {
       "play": "Play {name}",
@@ -271,7 +275,7 @@
       "failed": "Cannot play it. Open the file to download it."
     },
     "task": {
-      "open": "Open {title} in the tasks",
+      "open": "{card}. Open in the tasks",
       "change_status": "{status}, change the status of {title}",
       "archived": "Archived",
       "overdue": "Overdue",
@@ -283,7 +287,7 @@
     "label": "Chat messages",
     "cancel": "Cancel",
     "save": "Save",
-    "deleted": "Message deleted",
+    "deleted": "Message deleted | {count} messages deleted",
     "edited": "Edited",
     "create_task": "Create a task from this message",
     "report": "Report this message",

@@ -31,7 +31,8 @@
     "too_large": "L'image est trop volumineuse, la limite est de 25 Mo.",
     "deleted": "Image supprimée",
     "load_failed": "Impossible de charger l'image.",
-    "alt": "Image envoyée dans la conversation"
+    "alt": "Image envoyée dans la conversation",
+    "viewer": "Image en grand"
   },
   "voice_note": {
     "microphone_denied": "L'accès au micro a été refusé. Autorise-le dans les réglages du navigateur pour enregistrer une note vocale.",
@@ -60,7 +61,9 @@
     "failed": "Le message n'a pas pu être épinglé ou détaché.",
     "pin": "Épingler ce message",
     "unpin": "Détacher ce message",
-    "pinned": "Épinglé"
+    "pinned": "Épinglé",
+    "unpinned": "Message détaché pour tout le groupe.",
+    "undo": "Annuler"
   },
   "pinned_bar": {
     "headline": "{count} messages épinglés | {count} message épinglé | {count} messages épinglés",
@@ -69,7 +72,8 @@
     "attachment_only": "Pièce jointe",
     "pinned_by": "{author}, épinglé par {pinner}",
     "go_to": "Aller au message de {author}",
-    "unpin": "Détacher le message de {author}"
+    "unpin": "Détacher pour tout le groupe : message de {author}",
+    "unpin_tooltip": "Détacher pour tout le groupe"
   },
   "open_polls_bar": {
     "waiting": "{count} sondage attend ta réponse | {count} sondages attendent ta réponse",
@@ -83,7 +87,7 @@
     "action": "Répondre",
     "banner": "Réponse à {name}",
     "cancel": "Annuler la réponse",
-    "open_quoted": "Voir le message de {name}",
+    "open_quoted": "Réponse à {name} : {text}. Voir le message cité",
     "photo": "Photo",
     "voice_note": "Note vocale",
     "attachment": "Pièce jointe",
@@ -261,7 +265,7 @@
     "agenda": {
       "past": "Passé",
       "cancelled": "Date annulée",
-      "open": "Ouvrir {title} dans l'agenda"
+      "open": "{card}. Ouvrir dans l'agenda"
     },
     "file": {
       "play": "Écouter {name}",
@@ -271,7 +275,7 @@
       "failed": "Lecture impossible. Ouvre le fichier pour le télécharger."
     },
     "task": {
-      "open": "Ouvrir {title} dans les tâches",
+      "open": "{card}. Ouvrir dans les tâches",
       "change_status": "{status}, changer le statut de {title}",
       "archived": "Archivée",
       "overdue": "En retard",
@@ -283,7 +287,7 @@
     "label": "Messages de la discussion",
     "cancel": "Annuler",
     "save": "Enregistrer",
-    "deleted": "Message supprimé",
+    "deleted": "Message supprimé | {count} messages supprimés",
     "edited": "Modifié",
     "create_task": "Créer une tâche depuis ce message",
     "report": "Signaler ce message",

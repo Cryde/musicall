@@ -13,17 +13,32 @@ after(() => {
 })
 
 describe('absoluteDate', () => {
-  it('gives the time alone for a moment earlier today', () => {
+  it('says the day even today, and names yesterday', () => {
+    const now = new Date('2026-12-30T00:20:00+01:00')
+
+    assert.equal(absoluteDate('2026-12-30T00:05:00+01:00', now), "Aujourd'hui à 00:05")
+    assert.equal(absoluteDate('2026-12-29T23:58:00+01:00', now), 'Hier à 23:58')
+    assert.equal(absoluteDate('2026-12-28T23:58:00+01:00', now), '28 décembre à 23:58')
+  })
+
+  it('names yesterday across a new year', () => {
+    const now = new Date('2027-01-01T10:00:00+01:00')
+
+    assert.equal(absoluteDate('2026-12-31T22:13:00+01:00', now), 'Hier à 22:13')
+    assert.equal(absoluteDate('2026-12-30T22:13:00+01:00', now), '30 décembre 2026 à 22:13')
+  })
+
+  it('reads the clock when it is not given one', () => {
     const earlierToday = new Date()
     earlierToday.setHours(9, 5, 0, 0)
 
-    assert.equal(absoluteDate(earlierToday.toISOString()), '09:05')
+    assert.equal(absoluteDate(earlierToday.toISOString()), "Aujourd'hui à 09:05")
   })
 
   it('names the day for an older moment in the same year', () => {
-    const thisYear = new Date().getFullYear()
+    const now = new Date('2026-12-30T10:00:00+01:00')
 
-    assert.equal(absoluteDate(`${thisYear}-01-08T22:13:00+01:00`), '8 janvier à 22:13')
+    assert.equal(absoluteDate('2026-01-08T22:13:00+01:00', now), '8 janvier à 22:13')
   })
 
   it('carries the year once the moment is not in this one', () => {
@@ -37,9 +52,11 @@ describe('absoluteDate', () => {
 
     it('names the day and the time with its own word', () => {
       i18n.global.locale.value = 'en'
-      const thisYear = new Date().getFullYear()
+      const now = new Date('2026-12-30T10:00:00+01:00')
 
-      assert.equal(absoluteDate(`${thisYear}-01-08T22:13:00+01:00`), '8 January at 22:13')
+      assert.equal(absoluteDate('2026-12-30T09:05:00+01:00', now), 'Today at 09:05')
+      assert.equal(absoluteDate('2026-12-29T09:05:00+01:00', now), 'Yesterday at 09:05')
+      assert.equal(absoluteDate('2026-01-08T22:13:00+01:00', now), '8 January at 22:13')
       assert.equal(absoluteDate('2019-05-08T22:13:00+02:00'), '8 May 2019 at 22:13')
     })
   })

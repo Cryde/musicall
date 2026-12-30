@@ -24,7 +24,10 @@
     class="mb-2 last:mb-0 block"
     image-class="h-48 w-auto max-w-64 rounded-lg object-cover"
     loading="lazy"
-    :pt="{ original: { class: 'max-h-[90vh]! max-w-[90vw]! object-contain' } }"
+    :pt="{
+      mask: { 'aria-label': t('band_space_chat.image.viewer') },
+      original: { alt: t('band_space_chat.image.alt'), class: 'max-h-[90vh]! max-w-[90vw]! object-contain' }
+    }"
     @error="hasFailed = true"
     @hide="focusPreviewButton"
   />
