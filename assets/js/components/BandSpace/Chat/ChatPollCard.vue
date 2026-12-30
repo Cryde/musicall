@@ -81,7 +81,7 @@
                 poll.allows_multiple ? 'rounded-[0.3125rem]' : 'rounded-full',
                 option.is_my_vote
                   ? 'border-primary bg-primary text-primary-contrast'
-                  : 'border-surface-400 bg-surface-0 dark:bg-surface-950'
+                  : 'border-surface-500 bg-surface-0 dark:border-surface-400 dark:bg-surface-950'
               ]"
             >
               <i v-if="option.is_my_vote" class="pi pi-check text-[0.6875rem]" />

@@ -13,7 +13,7 @@
     </span>
     <span
       v-if="hiddenCount > 0"
-      class="flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-surface-0 bg-surface-200 px-1 text-[10px] font-semibold text-surface-600 dark:border-surface-900 dark:bg-surface-700 dark:text-surface-300"
+      class="flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-surface-0 bg-surface-200 px-1 text-xs font-semibold text-surface-600 dark:border-surface-900 dark:bg-surface-700 dark:text-surface-300"
     >
       +{{ hiddenCount }}
     </span>

@@ -9,7 +9,7 @@
     >
       <TaskStatusMark :status="task.status" />
       <span class="line-clamp-2 min-w-0 flex-1 font-semibold">{{ attachment.label }}</span>
-      <i class="pi pi-chevron-right shrink-0 text-xs text-surface-400" aria-hidden="true" />
+      <i class="pi pi-chevron-right shrink-0 text-xs text-surface-500 dark:text-surface-400" aria-hidden="true" />
     </RouterLink>
 
     <div

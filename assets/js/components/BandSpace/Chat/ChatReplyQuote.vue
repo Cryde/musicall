@@ -6,7 +6,7 @@
     class="mb-1 block w-full min-w-0 rounded-lg border-l-4 px-2 py-1 text-left text-xs transition-colors"
     :class="
       isMine
-        ? 'border-white/70 bg-white/15 hover:bg-white/25'
+        ? 'border-white/70 bg-primary-800 hover:bg-primary-900'
         : 'border-primary-500 bg-surface-200 hover:bg-surface-300 dark:bg-surface-600 dark:hover:bg-surface-500'
     "
     :aria-label="t('band_space_chat.reply.open_quoted', { name: quote.author_display_name })"

@@ -13,7 +13,7 @@
         class="w-12 rounded-lg py-1"
         :class="
           isFaded
-            ? 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'
+            ? 'bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-400'
             : 'bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-200'
         "
       />
@@ -52,7 +52,7 @@
         </span>
       </span>
 
-      <i class="pi pi-chevron-right shrink-0 text-xs text-surface-400" aria-hidden="true" />
+      <i class="pi pi-chevron-right shrink-0 text-xs text-surface-500 dark:text-surface-400" aria-hidden="true" />
     </RouterLink>
 
     <div
