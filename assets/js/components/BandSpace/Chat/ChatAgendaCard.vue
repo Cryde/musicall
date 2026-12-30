@@ -5,7 +5,7 @@
     <RouterLink
       :to="view.link"
       class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline hover:bg-surface-50 dark:hover:bg-surface-800"
-      :aria-label="t('band_space_chat.message_attachments.agenda.open', { title: attachment.label })"
+      :aria-label="t('band_space_chat.message_attachments.agenda.open', { card: agendaCardText(attachment) })"
     >
       <AgendaDateTile
         v-if="view.tile"
@@ -83,7 +83,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useIsPhone } from '../../../composables/useIsPhone.js'
-import { agendaCardView } from '../../../utils/chatAgendaCard.js'
+import { agendaCardText, agendaCardView } from '../../../utils/chatAgendaCard.js'
 import AgendaAvailabilityButtons from '../Agenda/AgendaAvailabilityButtons.vue'
 import AgendaDateTile from '../Agenda/AgendaDateTile.vue'
 

@@ -1,12 +1,12 @@
 <template>
   <section
     v-if="pinnedMessages.length > 0"
-    class="shrink-0 border-b border-surface-200 bg-surface-50 dark:border-surface-700 dark:bg-surface-800"
+    class="flex min-h-9 flex-col border-b border-surface-200 bg-surface-50 dark:border-surface-700 dark:bg-surface-800"
   >
     <button
       :id="toggleId"
       type="button"
-      class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-surface-700 hover:bg-surface-100 dark:text-surface-200 dark:hover:bg-surface-700"
+      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm text-surface-700 hover:bg-surface-100 dark:text-surface-200 dark:hover:bg-surface-700"
       :aria-expanded="isExpanded"
       aria-controls="chat-pinned-messages"
       :aria-label="toggleLabel"
@@ -21,7 +21,8 @@
       />
     </button>
 
-    <ul v-show="isExpanded" id="chat-pinned-messages" class="space-y-2 px-4 pb-3">
+    <!-- Ten pins take more than a phone's screen: the list scrolls, and the text box stays in view. -->
+    <ul v-show="isExpanded" id="chat-pinned-messages" class="max-h-[40dvh] space-y-2 overflow-y-auto px-4 pb-3">
       <li v-for="message in pinnedMessages" :key="message['@id']" class="flex items-start gap-2">
         <!-- A convenience for the mouse only: the button beside it is the control, because the excerpt
              holds links of its own and a button may not contain them (#1039). -->
@@ -61,13 +62,14 @@
         </button>
         <button
           v-if="!readOnly"
+          v-tooltip.left="hasNoHover ? null : t('band_space_chat.pinned_bar.unpin_tooltip')"
           type="button"
           class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 aria-busy:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
           :aria-busy="chatPin.isPending(message)"
           :aria-label="t('band_space_chat.pinned_bar.unpin', { author: message.author_display_name })"
           @click="unpin(message)"
         >
-          <i class="pi pi-times text-xs" aria-hidden="true" />
+          <i class="pi pi-bookmark-fill text-xs text-primary-700 dark:text-primary-300" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -78,6 +80,7 @@
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useChatPin } from '../../../composables/useChatPin.js'
+import { useHasNoHover } from '../../../composables/useIsPhone.js'
 import { MESSAGES_ID } from '../../../constants/conversationLayout.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
 import { autoLink } from '../../../utils/autoLink.js'
@@ -93,6 +96,8 @@ const { t } = useI18n()
 const chatStore = useBandSpaceChatStore()
 const chatPin = useChatPin(props.bandSpaceId)
 
+// A tap would leave the tooltip open, over the next pin.
+const hasNoHover = useHasNoHover()
 const toggleId = useId()
 const pinnedMessages = computed(() => chatStore.pinnedMessages)
 

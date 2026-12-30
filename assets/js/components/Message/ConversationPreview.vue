@@ -1,14 +1,6 @@
 <template>
   <div class="flex flex-col">
-    <div v-if="!messageStore.hasLoadedThreads" class="flex flex-col gap-3 px-4 py-3" aria-hidden="true">
-      <div v-for="i in 3" :key="i" class="flex items-center gap-3">
-        <Skeleton shape="circle" size="3rem" />
-        <div class="flex flex-1 flex-col gap-2">
-          <Skeleton width="50%" height="0.875rem" />
-          <Skeleton width="80%" height="0.75rem" />
-        </div>
-      </div>
-    </div>
+    <ConversationRowsSkeleton v-if="!messageStore.hasLoadedThreads" :count="3" />
     <ul v-else-if="latestThreads.length" class="m-0 list-none divide-y divide-surface-200 p-0 dark:divide-surface-700">
       <li v-for="threadMeta in latestThreads" :key="threadMeta.thread.id">
         <ConversationRow :thread-meta="threadMeta" compact />
@@ -37,12 +29,12 @@
 </template>
 
 <script setup>
-import Skeleton from 'primevue/skeleton'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useMessageStore } from '../../store/message/message.js'
 import ConversationRow from './ConversationRow.vue'
+import ConversationRowsSkeleton from './ConversationRowsSkeleton.vue'
 
 /**
  * The envelope's preview: the latest conversations, each one tap from its thread. Looking marks

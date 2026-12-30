@@ -3,8 +3,8 @@
  * DatePicker starts its weeks on Monday and names its days and months in the language, like the
  * agenda (FullCalendar `firstDay: 1`), and a list with no match or a dialog's close button speaks it too.
  *
- * Only what a DatePicker, the pickers (Select, MultiSelect, AutoComplete) and the dialogs read: the
- * rest is set per component. Keyed by app locale, picked with `forActiveLocale()`. Both entries carry
+ * Only what a DatePicker, the pickers (Select, MultiSelect, AutoComplete), the dialogs and the photo
+ * viewer read: the rest is set per component. Keyed by app locale, picked with `forActiveLocale()`. Both entries carry
  * the same keys, so switching from one to the other replaces every one of them.
  */
 const FRENCH = Object.freeze({
@@ -69,7 +69,12 @@ const FRENCH = Object.freeze({
     close: 'Fermer',
     listLabel: 'Liste des choix',
     selectAll: 'Tous les choix sont sélectionnés',
-    unselectAll: 'Tous les choix ne sont pas sélectionnés'
+    unselectAll: 'Tous les choix ne sont pas sélectionnés',
+    zoomImage: "Agrandir l'image",
+    zoomIn: 'Zoom avant',
+    zoomOut: 'Zoom arrière',
+    rotateRight: 'Pivoter vers la droite',
+    rotateLeft: 'Pivoter vers la gauche'
   })
 })
 
@@ -136,7 +141,12 @@ const ENGLISH = Object.freeze({
     close: 'Close',
     listLabel: 'Options',
     selectAll: 'All options selected',
-    unselectAll: 'Not all options selected'
+    unselectAll: 'Not all options selected',
+    zoomImage: 'Enlarge the image',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    rotateRight: 'Rotate right',
+    rotateLeft: 'Rotate left'
   })
 })
 

@@ -35,10 +35,6 @@
       :message="t('message.thread_list.load_error')"
       @retry="emit('retry')"
     />
-
-    <div v-else class="flex flex-1 items-center justify-center p-4 text-center text-surface-600 dark:text-surface-400">
-      {{ t('message.thread_list.empty') }}
-    </div>
   </div>
 </template>
 

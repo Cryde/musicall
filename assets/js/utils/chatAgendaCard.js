@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { format, isSameYear } from 'date-fns'
 import { dateFnsLocale } from '../i18n/formatLocale.js'
 import { i18n } from '../i18n/index.js'
 import { availabilitySummary, isOccurrencePast } from './agendaAvailability.js'
@@ -24,6 +24,15 @@ export function agendaDayLabel(value, isAllDay = true, now = new Date()) {
   return date.getFullYear() === now.getFullYear()
     ? formatDayWithWeekday(date)
     : formatDateWithWeekday(date)
+}
+
+/** « mardi 16 juillet », with its year when it is not this one: whole words, for a screen reader. */
+function agendaDayInWords(value, isAllDay, now) {
+  const date = toAgendaDate(value, isAllDay)
+  if (!date) return ''
+  const pattern = isSameYear(date, now) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy'
+
+  return format(date, pattern, { locale: dateFnsLocale() })
 }
 
 /** The leaf of a calendar a date is shown as, « ven. », « 8 », « janv. », or null without a usable date. */
@@ -80,6 +89,34 @@ function asAgendaItem(attachment) {
   }
 }
 
+/** A date that went by while the chat stayed open is past at once, on the server's rule. */
+function cardStatus(agenda, now) {
+  const isCancelled = agenda.status === 'cancelled'
+
+  return {
+    isCancelled,
+    isPast:
+      !isCancelled && (agenda.status === 'past' || isOccurrencePast(agenda.occurrence_date, now))
+  }
+}
+
+/** The card in words, for whoever hears it: « Concert, samedi 16 janvier, 20:00 → 22:00, Le Bikini, Passé ». */
+export function agendaCardText(attachment, now = new Date()) {
+  const { agenda } = attachment
+  const { isCancelled, isPast } = cardStatus(agenda, now)
+
+  return [
+    attachment.label,
+    agendaDayInWords(agenda.starts_at, agenda.is_all_day, now),
+    agendaHoursLabel(asAgendaItem(attachment)),
+    agenda.location,
+    isCancelled && i18n.global.t('band_space_chat.message_attachments.agenda.cancelled'),
+    isPast && i18n.global.t('band_space_chat.message_attachments.agenda.past')
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /**
  * What one agenda card shows. A date that went by while the chat stayed open reads as past at once,
  * on the server's rule, rather than offering buttons the server would refuse.
@@ -91,9 +128,7 @@ function asAgendaItem(attachment) {
 export function agendaCardView(attachment, bandSpaceId, now = new Date()) {
   const { agenda } = attachment
   const item = asAgendaItem(attachment)
-  const isCancelled = agenda.status === 'cancelled'
-  const isPast =
-    !isCancelled && (agenda.status === 'past' || isOccurrencePast(agenda.occurrence_date, now))
+  const { isCancelled, isPast } = cardStatus(agenda, now)
   const showsAvailability = agenda.asks_availability && !isCancelled
 
   return {

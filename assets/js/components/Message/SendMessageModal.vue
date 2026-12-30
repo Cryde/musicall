@@ -8,6 +8,7 @@
       header: { class: 'pb-0 border-0' },
       content: { class: 'pt-4' }
     }"
+    :aria-labelledby="titleId"
     @hide="reset"
   >
     <template #header>
@@ -15,27 +16,24 @@
         <div class="flex items-center justify-center w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30">
           <i class="pi pi-envelope text-primary-600 dark:text-primary-400 text-lg" />
         </div>
-        <div>
-          <h2 class="text-xl font-semibold text-surface-900 dark:text-surface-0 m-0">
-            {{ t('message.send_modal.title') }}
-          </h2>
-          <p class="text-sm text-surface-500 dark:text-surface-400 m-0">
-            {{ t('message.send_modal.subtitle') }}
-          </p>
-        </div>
+        <h2 :id="titleId" class="text-xl font-semibold text-surface-900 dark:text-surface-0 m-0">
+          {{ t('message.send_modal.title') }}
+        </h2>
       </div>
     </template>
 
     <div class="flex flex-col gap-4">
       <!-- Recipient selection -->
       <div v-if="!selectedRecipient">
-        <label for="message-recipient" class="sr-only">{{ t('message.send_modal.recipient') }}</label>
+        <label :for="RECIPIENT_ID" class="sr-only">{{ t('message.send_modal.recipient') }}</label>
         <AutoComplete
-          inputId="message-recipient"
+          :inputId="RECIPIENT_ID"
           :model-value="recipient"
           :suggestions="recipientsOptions"
           :disabled="isSending"
-          optionLabel="username"
+          :optionLabel="displayName"
+          :invalid="isRecipientMissing"
+          :pt="RECIPIENT_PT"
           :placeholder="t('message.send_modal.recipient_placeholder')"
           fluid
           @update:model-value="writeRecipient"
@@ -61,10 +59,21 @@
                 role="img"
                 :aria-label="t('message.avatar.initial', { name: option.username })"
               />
-              <div class="font-medium">{{ displayName(option) }}</div>
+              <div class="min-w-0 truncate font-medium">{{ displayName(option) }}</div>
+              <div v-if="userHandle(option.username, option.display_name)" class="ml-auto shrink-0 text-xs text-surface-600 dark:text-surface-300">
+                {{ userHandle(option.username, option.display_name) }}
+              </div>
             </div>
           </template>
         </AutoComplete>
+        <p
+          :id="RECIPIENT_HINT_ID"
+          role="status"
+          class="m-0 mt-1 text-[0.8125rem]"
+          :class="isRecipientMissing ? 'text-red-700 dark:text-red-400' : 'text-surface-600 dark:text-surface-300'"
+        >
+          {{ isRecipientMissing ? t('message.send_modal.recipient_unpicked') : t('message.send_modal.recipient_hint') }}
+        </p>
       </div>
 
       <!-- Selected recipient card -->
@@ -101,6 +110,7 @@
         :model-value="content"
         :aria-label="t('message.send_modal.content_aria_label')"
         :disabled="isSending"
+        :autofocus="Boolean(selectedRecipient)"
         rows="5"
         fluid
         :placeholder="t('message.send_modal.content_placeholder')"
@@ -142,14 +152,17 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 import Textarea from 'primevue/textarea'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import userSearchApi from '../../api/search/user.js'
 import { useSendMessage } from '../../composables/useSendMessage.js'
 import { displayName } from '../../helper/user/displayName.js'
 import { useUserSecurityStore } from '../../store/user/security.js'
 import { getAvatarStyle } from '../../utils/avatar.js'
+import { isPickedRecipient } from '../../utils/messageRecipient.js'
+import { revealField } from '../../utils/revealField.js'
 import { unsentMessages } from '../../utils/unsentDrafts.js'
+import { userHandle } from '../../utils/userHandle.js'
 
 const props = defineProps({
   selectedRecipient: {
@@ -178,26 +191,34 @@ const props = defineProps({
 const emit = defineEmits(['sign-in-required'])
 const visible = defineModel('visible', { type: Boolean, default: false })
 
+const RECIPIENT_ID = 'message-recipient'
+const RECIPIENT_HINT_ID = 'message-recipient-hint'
+// PrimeVue's Dialog gives the focus to what carries `autofocus`, and to its close button otherwise.
+const RECIPIENT_PT = {
+  pcInputText: { root: { autofocus: true, 'aria-describedby': RECIPIENT_HINT_ID } }
+}
+
 const { t } = useI18n()
+const titleId = useId()
 const userSecurityStore = useUserSecurityStore()
 
+// The person once picked in the list, and until then what is typed.
 const recipient = ref(null)
+// Said on « Envoyer », then until something else is typed or picked.
+const isRecipientMissing = ref(false)
 const content = ref('')
 const recipientsOptions = ref([])
 const { isSending, errorMessage, send, resetError } = useSendMessage()
 
-const isRecipientDeleted = computed(() => {
-  const target = props.selectedRecipient || recipient.value
-  return !!target?.deletion_datetime
-})
+const targetRecipient = computed(() => props.selectedRecipient || recipient.value)
+const isRecipientDeleted = computed(() => !!targetRecipient.value?.deletion_datetime)
 
 // Not while the session is checked: a visitor's click would reach the API, and its 401 would lose the message.
 const canSend = computed(() => {
-  const hasRecipient = props.selectedRecipient || recipient.value
   return (
     !userSecurityStore.isAuthenticatedLoading &&
     content.value.trim().length > 0 &&
-    hasRecipient &&
+    targetRecipient.value &&
     !isSending.value &&
     !isRecipientDeleted.value
   )
@@ -218,6 +239,7 @@ function writeContent(text) {
 
 function writeRecipient(picked) {
   recipient.value = picked
+  isRecipientMissing.value = false
   keepUnsent()
 }
 
@@ -263,7 +285,11 @@ function searchUsers(event) {
 
 async function sendMessage() {
   if (!canSend.value) return
-  const targetRecipient = props.selectedRecipient || recipient.value
+  if (!isPickedRecipient(targetRecipient.value)) {
+    isRecipientMissing.value = true
+    revealField(RECIPIENT_ID)
+    return
+  }
   if (!userSecurityStore.isAuthenticatedLoading && !userSecurityStore.isAuthenticated) {
     emit('sign-in-required', { content: content.value })
     return
@@ -274,7 +300,7 @@ async function sendMessage() {
   const sentMessage = { recipient: recipient.value, content: content.value }
   unsentMessages.forget(sentKey)
   const sent = await send({
-    recipientId: targetRecipient.id,
+    recipientId: targetRecipient.value.id,
     content: sentMessage.content,
     contactOrigin: props.selectedRecipient ? props.contactOrigin : null
   })
@@ -287,6 +313,7 @@ function reset() {
   content.value = ''
   recipient.value = null
   recipientsOptions.value = []
+  isRecipientMissing.value = false
   resetError()
 }
 </script>

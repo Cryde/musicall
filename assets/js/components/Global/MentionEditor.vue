@@ -9,7 +9,7 @@
       :id="listboxId"
       role="listbox"
       :aria-label="t('shared.mention.suggestions')"
-      class="absolute bottom-full left-0 mb-1 w-56 max-h-40 overflow-y-auto z-50 rounded-lg shadow-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 list-none m-0 p-0"
+      class="absolute bottom-full left-0 mb-1 w-[min(17.5rem,calc(100vw-6rem))] max-h-[min(16.25rem,40dvh)] overflow-y-auto z-50 rounded-lg shadow-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 list-none m-0 p-0"
     >
       <li
         v-for="(member, index) in suggestions"
@@ -29,11 +29,15 @@
         <Avatar
           class="shrink-0"
           :username="member.username"
+          :display-name="member.display_name"
           :picture-url="member.profile_picture_url"
           aria-hidden="true"
         />
-        <span class="truncate">{{ member.username }}</span>
-        <span v-if="member.hint" class="ml-auto text-xs text-surface-600 dark:text-surface-300">{{ member.hint }}</span>
+        <span class="truncate">{{ displayName(member) }}</span>
+        <span
+          v-if="hintOf(member)"
+          class="ml-auto max-w-1/2 shrink-0 truncate text-xs text-surface-600 dark:text-surface-300"
+        >{{ hintOf(member) }}</span>
       </li>
     </ul>
 
@@ -72,15 +76,19 @@
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMentionParser } from '../../composables/useMentionParser.js'
+import { displayName } from '../../helper/user/displayName.js'
+import { useUserSecurityStore } from '../../store/user/security.js'
 import {
   buildEditorNodes,
   MENTION_ID_ATTRIBUTE,
   nameMentionChips,
   serializeEditor
 } from '../../utils/mentionEditor.js'
+import { userHandle } from '../../utils/userHandle.js'
 import Avatar from '../User/Avatar.vue'
 
 const { t } = useI18n()
+const userSecurityStore = useUserSecurityStore()
 
 /** What the caller reads and writes: the stored `@[uuid]` format, never what is on screen. */
 const content = defineModel({ type: String, default: '' })
@@ -118,6 +126,11 @@ const showSuggestions = ref(false)
 const selectedIndex = ref(0)
 // Not a ref: nothing renders from it, and an IME must not make the dropdown flicker mid-word.
 let isComposing = false
+
+/** What the message will call them, when the list shows another name, or what `@tous` means. */
+function hintOf(member) {
+  return member.hint ?? userHandle(member.username, member.display_name)
+}
 
 const listboxId = useId()
 const optionId = (index) => `${listboxId}-option-${index}`
@@ -208,7 +221,7 @@ function updateSuggestions() {
     return
   }
 
-  suggestions.value = getSuggestions(query, props.members)
+  suggestions.value = getSuggestions(query, props.members, userSecurityStore.userProfile?.id)
   showSuggestions.value = suggestions.value.length > 0
   selectedIndex.value = 0
 }

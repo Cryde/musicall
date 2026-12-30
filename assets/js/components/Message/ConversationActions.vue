@@ -51,7 +51,7 @@ import ReportDialog from '../Report/ReportDialog.vue'
 const props = defineProps({
   // The other person: id and username, as the conversation's participant.
   participant: { type: Object, required: true },
-  // What the conversation calls them.
+  // What the conversation calls them, here too: reporting and blocking name the person in the header.
   name: { type: String, required: true }
 })
 
@@ -67,20 +67,18 @@ const isReportVisible = ref(false)
 
 const { canBlock, isBlocked, isWorking, toggleBlock } = useBlockUser(
   () => props.participant.id,
-  () => props.participant.username
+  () => props.name
 )
 
 const profileRoute = computed(() => ({
   name: 'app_user_public_profile',
   params: { username: props.participant.username }
 }))
-const reportLabel = computed(() =>
-  t('profile.public.report', { username: props.participant.username })
-)
+const reportLabel = computed(() => t('profile.public.report', { username: props.name }))
 const blockLabel = computed(() =>
   isBlocked.value
-    ? t('profile.block.unblock_user', { username: props.participant.username })
-    : t('profile.block.block_user', { username: props.participant.username })
+    ? t('profile.block.unblock_user', { username: props.name })
+    : t('profile.block.block_user', { username: props.name })
 )
 
 function toggle(event) {

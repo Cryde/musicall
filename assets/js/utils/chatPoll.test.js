@@ -16,6 +16,7 @@ import {
   pollOptionLabel,
   pollResultOf,
   pollShare,
+  pollText,
   rankedOptions,
   withMyVotes,
   withPollChanged
@@ -48,6 +49,50 @@ describe('pollShare', () => {
   it('leaves the row empty while the results are hidden', () => {
     const poll = pollWith([hidden('a')], { are_results_hidden: true })
     assert.equal(pollShare(poll, poll.options[0]), 0)
+  })
+})
+
+describe('pollText', () => {
+  const NOON = '2026-12-27T12:00:00+00:00'
+
+  it('says the question and how many answered', () => {
+    const poll = pollWith([pollOption('a', [MAX]), pollOption('b', [LEA])])
+    assert.equal(pollText({ poll }), 'Sondage\u00a0: Quelle chanson ?, 2 réponses sur 3')
+
+    const dates = datePollWith([slotOption('s1')])
+    assert.equal(
+      pollText({ poll: dates }),
+      'Sondage de dates\u00a0: Enregistrement : Nuit blanche, 0 réponse sur 3'
+    )
+  })
+
+  it('says that it is closed', () => {
+    const poll = closedPollWith([pollOption('a', [MAX])])
+    assert.equal(pollText({ poll }), 'Sondage\u00a0: Quelle chanson ?, Clôturé, 1 réponse')
+  })
+
+  it('says what a result decided: what was kept, else what came first', () => {
+    const resultWith = (options) => ({
+      poll_result: { question: 'Quand ?', options, closed_datetime: NOON }
+    })
+    const winner = pollOption('Mardi', [MAX, LEA], { is_winner: true })
+
+    assert.equal(pollText(resultWith([winner])), 'Résultat : Quand ?, En tête\u00a0: Mardi')
+    assert.equal(
+      pollText(
+        resultWith([
+          { ...slotOption('s1', [MAX, LEA]), is_winner: true },
+          slotOption('s2', [MAX], {
+            is_kept: true,
+            is_all_day: true,
+            start_datetime: '2027-01-09T00:00:00+00:00',
+            end_datetime: null
+          })
+        ])
+      ),
+      'Résultat : Quand ?, Retenu\u00a0: samedi 9 janvier, toute la journée'
+    )
+    assert.equal(pollText(resultWith([pollOption('Mardi')])), 'Résultat : Quand ?, Aucune réponse')
   })
 })
 

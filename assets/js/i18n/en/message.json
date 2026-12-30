@@ -22,13 +22,19 @@
     "no_match": "No conversation matches.",
     "load_error": "Could not load your conversations."
   },
+  "empty_inbox": {
+    "title": "You don't have any messages yet",
+    "text": "Find someone to play with and write to them: your conversations will show up here.",
+    "find_musicians": "Find musicians"
+  },
   "thread": {
     "page_title": "{name} - Messages {separator} MusicAll",
     "label": "Conversation messages",
     "load_error": "Could not load the conversation.",
     "unavailable": "This conversation is no longer available.",
     "load_older_error": "Could not load older messages.",
-    "recipient_deleted": "You can no longer send messages to this user.",
+    "recipient_deleted": "This account has been deleted: you can still read the conversation, but no longer reply.",
+    "media_after_reply": "You can send photos and voice notes once they reply.",
     "none_selected": "Select a conversation or send a new message.",
     "seen": "Seen",
     "online": "Online",
@@ -38,6 +44,8 @@
   },
   "list": {
     "keyboard_hint": "Up and down arrows to move from one message to the next.",
+    "long_press_hint": "Press and hold a message to react or reply.",
+    "long_press_dismiss": "Hide this tip",
     "load_older": "Load older messages",
     "load_newer": "Load newer messages",
     "back_to_latest": "Back to recent messages",
@@ -46,9 +54,10 @@
   },
   "send_modal": {
     "title": "New message",
-    "subtitle": "Send a private message",
     "recipient": "Recipient",
     "recipient_placeholder": "Search for a recipient...",
+    "recipient_hint": "Type at least 3 letters of their username.",
+    "recipient_unpicked": "Pick the person from the list.",
     "about_announce": "About their ad: {announce}",
     "content_aria_label": "Your message",
     "content_placeholder": "Write your message...",

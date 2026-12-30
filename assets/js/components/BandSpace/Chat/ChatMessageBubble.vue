@@ -12,7 +12,7 @@
       class="rounded-2xl bg-surface-100 px-4 py-2 text-sm italic text-surface-600 dark:bg-surface-800 dark:text-surface-300"
       :class="cornerClasses"
     >
-      {{ t('band_space_chat.message_list.deleted') }}
+      {{ t('band_space_chat.message_list.deleted', deletedCount) }}
     </div>
 
     <template v-else>
@@ -64,6 +64,8 @@
           <div v-if="message.content" v-html="autoLink(message.content)" />
         </div>
         <slot name="attachments" :message="message" />
+        <!-- For the message that takes the focus, which its cards are otherwise left out of. -->
+        <span v-if="cardsText" :id="`${elementId}-cards`" hidden>{{ cardsText }}</span>
 
         <!-- A keyboard or a screen reader opens the sheet from here: out of sight until focused, since a
              finger opens it with a long press, and over the message, whose place it must not take. -->
@@ -90,7 +92,7 @@
 
     <!-- To the eye, the time is under the group. -->
     <time v-if="!isEditing" :id="`${elementId}-time`" class="sr-only" :datetime="message.creation_datetime">
-      {{ absoluteDate(message.creation_datetime) }}
+      {{ absoluteDate(message.creation_datetime, today) }}
     </time>
 
     <!-- A sibling of the bubble, never markup injected into its `v-html`: the preview is built by the
@@ -114,6 +116,7 @@ import { useLongPress } from '../../../composables/useLongPress.js'
 import absoluteDate from '../../../helper/date/absolute-date.js'
 import { autoLink } from '../../../utils/autoLink.js'
 import { isCardOnlyMessage } from '../../../utils/cardOnlyMessage.js'
+import { messageCardsText } from '../../../utils/messageCardsText.js'
 import MessageHoverActions from '../../Message/MessageHoverActions.vue'
 import MusicLinkPreview from '../../Message/MusicLinkPreview.vue'
 import ChatMessageImage from './ChatMessageImage.vue'
@@ -128,9 +131,13 @@ import ChatReplyQuote from './ChatReplyQuote.vue'
  */
 const props = defineProps({
   message: { type: Object, required: true },
-  /** The list's element for this message, which its text and its time describe. */
+  /** The list's element for this message, which its text, its cards and its time describe. */
   elementId: { type: String, required: true },
   isMine: { type: Boolean, default: false },
+  /** How many deleted messages this one stands for, itself included: see messageRows(). */
+  deletedCount: { type: Number, default: 1 },
+  /** From useToday(). */
+  today: { type: Number, required: true },
   /** From bubbleCornerClasses(), which needs the message's place in its block. */
   cornerClasses: { type: String, default: '' },
   isEditing: { type: Boolean, default: false },
@@ -162,6 +169,7 @@ const emit = defineEmits([
 
 const { t } = useI18n()
 
+const cardsText = computed(() => messageCardsText(props.message))
 const hasActions = computed(() => props.canReact || props.canReply || props.hasMenu)
 
 useLongPress(useTemplateRef('pressable'), () => {

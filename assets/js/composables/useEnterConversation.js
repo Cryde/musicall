@@ -1,6 +1,6 @@
 import { useMediaQuery } from '@vueuse/core'
 import { focusWhenLost } from '../utils/lostFocus.js'
-import { BELOW_MD_MEDIA_QUERY } from './useIsPhone.js'
+import { BELOW_MD_MEDIA_QUERY, NO_HOVER_MEDIA_QUERY } from './useIsPhone.js'
 
 /**
  * Gives the focus to a conversation the reader has just opened (#1665): to its text box, or to its name
@@ -11,7 +11,7 @@ import { BELOW_MD_MEDIA_QUERY } from './useIsPhone.js'
  * @param {import('vue').Ref<{focus: () => void}|null>} parts.composer
  */
 export function useEnterConversation({ header, composer }) {
-  const hasKeyboardOnScreen = useMediaQuery(`(hover: none), ${BELOW_MD_MEDIA_QUERY}`)
+  const hasKeyboardOnScreen = useMediaQuery(`${NO_HOVER_MEDIA_QUERY}, ${BELOW_MD_MEDIA_QUERY}`)
 
   function enter() {
     const target = hasKeyboardOnScreen.value ? header.value : (composer.value ?? header.value)

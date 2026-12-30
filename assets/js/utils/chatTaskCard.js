@@ -1,4 +1,6 @@
 import { format } from 'date-fns'
+import { TASK_STATUSES } from '../constants/taskStatuses.js'
+import { i18n } from '../i18n/index.js'
 import { withCardsChanged } from './chatCardChanges.js'
 import { formatDateCompactInYear } from './date.js'
 
@@ -33,6 +35,40 @@ export function taskCardView(task, now = new Date()) {
     dueDate: task.due_date ? formatDateCompactInYear(task.due_date, now) : null,
     isOverdue: isTaskOverdue(task, now)
   }
+}
+
+/** The task's status, « À faire », in the board's words. */
+export function taskStatusLabel(status) {
+  const labelKey = TASK_STATUSES.find(({ value }) => value === status)?.labelKey
+
+  return labelKey ? i18n.global.t(labelKey) : ''
+}
+
+/** The names of whoever the task is assigned to, or null when it is nobody's. */
+export function taskAssigneesText(task) {
+  return task.assignees.length > 0
+    ? i18n.global.t('band_space_chat.message_attachments.task.assigned_to', {
+        names: task.assignees.map((assignee) => assignee.display_name).join(', ')
+      })
+    : null
+}
+
+/** The card in words, for whoever hears it: « Réparer l'ampli, En cours, Échéance 4 janv., En retard ». */
+export function taskCardText(attachment, now = new Date()) {
+  const { task } = attachment
+  const { dueDate, isOverdue } = taskCardView(task, now)
+
+  return [
+    attachment.label,
+    task.is_archived
+      ? i18n.global.t('band_space_chat.message_attachments.task.archived')
+      : taskStatusLabel(task.status),
+    dueDate && `${i18n.global.t('band_space_tasks.field.due')} ${dueDate}`,
+    isOverdue && i18n.global.t('band_space_chat.message_attachments.task.overdue'),
+    taskAssigneesText(task)
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /**

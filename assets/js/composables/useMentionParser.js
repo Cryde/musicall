@@ -1,7 +1,13 @@
 import { EVERYONE_MENTION_ID } from '../constants/chatMention.js'
 import { findMentioned } from '../utils/mentionEditor.js'
+import { foldForSearch } from '../utils/searchText.js'
 
 const MENTION_REGEX = /@\[([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|tous)\]/gi
+
+/** « Jean-Pierre Martin » read from each of its words: whole, « Pierre Martin », « Martin ». */
+function fromEachWord(name) {
+  return name.split(/(?<=[\s-])/).map((_, index, words) => words.slice(index).join(''))
+}
 
 export function useMentionParser() {
   /**
@@ -89,11 +95,20 @@ export function useMentionParser() {
    * every other chat does. Whether that is wanted is the caller's business, not this function's, and
    * returning nothing for an empty query used to hide `@tous` behind guessing that you had to type
    * `@t` to find it.
+   *
+   * By the start of the username or of any word of the name shown, and on from there: « jean-p » finds
+   * Jean-Pierre. Never the reader: nobody mentions themselves.
    */
-  function getSuggestions(query, members) {
-    if (!query) return members
-    const lower = query.toLowerCase()
-    return members.filter((m) => m.username.toLowerCase().startsWith(lower))
+  function getSuggestions(query, members, readerId) {
+    const others = members.filter((member) => member.user_id !== readerId)
+    const needle = foldForSearch(query)
+    if (!needle) return others
+
+    return others.filter((member) =>
+      [member.username, ...fromEachWord(member.display_name ?? '')].some((name) =>
+        foldForSearch(name).startsWith(needle)
+      )
+    )
   }
 
   return { parseToParts, findMentionQuery, getSuggestions }

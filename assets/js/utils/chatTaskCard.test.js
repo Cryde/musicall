@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { isTaskOverdue, taskAttachmentFor, taskCardView, withTaskStatus } from './chatTaskCard.js'
+import {
+  isTaskOverdue,
+  taskAttachmentFor,
+  taskCardText,
+  taskCardView,
+  withTaskStatus
+} from './chatTaskCard.js'
 
 /**
  * What a task card in the chat shows (#1550), read from the `task` object of an attachment. « En
@@ -119,6 +125,30 @@ describe('taskCardView', () => {
 
   it('adds the year of a due date in another year', () => {
     assert.equal(taskCardView(card({ due_date: '2027-01-08' }).task, now).dueDate, '8 janv. 2027')
+  })
+})
+
+describe('taskCardText', () => {
+  it('says the status, the due date and who does it, everybody included', () => {
+    const task = card({ assignees: ['Léa', 'Sam', 'Alex', 'Max'].map(assignee) })
+
+    assert.equal(
+      taskCardText(task, new Date('2026-12-20T12:00:00Z')),
+      "Réparer l'ampli, En cours, Échéance 23 déc., Assignée à Léa, Sam, Alex, Max"
+    )
+  })
+
+  it('says when it is late, or archived in place of its status', () => {
+    const late = new Date('2026-12-28T12:00:00Z')
+
+    assert.equal(
+      taskCardText(card({ status: 'todo' }), late),
+      "Réparer l'ampli, À faire, Échéance 23 déc., En retard"
+    )
+    assert.equal(
+      taskCardText(card({ is_archived: true, due_date: null }), late),
+      "Réparer l'ampli, Archivée"
+    )
   })
 })
 

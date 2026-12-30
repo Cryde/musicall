@@ -5,7 +5,7 @@
     <RouterLink
       :to="route"
       class="flex items-center gap-3 px-3 py-2.5 text-inherit no-underline hover:bg-surface-50 dark:hover:bg-surface-800"
-      :aria-label="t('band_space_chat.message_attachments.task.open', { title: attachment.label })"
+      :aria-label="linkLabel"
     >
       <TaskStatusMark :status="task.status" />
       <span class="line-clamp-2 min-w-0 flex-1 font-semibold">{{ attachment.label }}</span>
@@ -68,7 +68,7 @@
         v-if="view.assignees.length"
         class="ml-auto"
         role="img"
-        :aria-label="t('band_space_chat.message_attachments.task.assigned_to', { names: assigneeNames })"
+        :aria-label="taskAssigneesText(task)"
         :people="view.assignees"
         :hidden-count="view.hiddenAssigneeCount"
       />
@@ -84,7 +84,12 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { TASK_STATUSES } from '../../../constants/taskStatuses.js'
 import { useBandSpaceChatStore } from '../../../store/bandSpace/bandSpaceChat.js'
-import { taskCardView } from '../../../utils/chatTaskCard.js'
+import {
+  taskAssigneesText,
+  taskCardText,
+  taskCardView,
+  taskStatusLabel
+} from '../../../utils/chatTaskCard.js'
 import TaskStatusMark from '../Task/TaskStatusMark.vue'
 import ChatAvatarStack from './ChatAvatarStack.vue'
 
@@ -115,13 +120,11 @@ const isSaving = ref(false)
 
 const task = computed(() => props.attachment.task)
 const view = computed(() => taskCardView(task.value))
-const statusLabel = computed(() =>
-  t(TASK_STATUSES.find((status) => status.value === task.value.status)?.labelKey ?? '')
+const linkLabel = computed(() =>
+  t('band_space_chat.message_attachments.task.open', { card: taskCardText(props.attachment) })
 )
+const statusLabel = computed(() => taskStatusLabel(task.value.status))
 const statusClass = computed(() => STATUS_CLASS[task.value.status] ?? STATUS_CLASS.todo)
-const assigneeNames = computed(() =>
-  task.value.assignees.map((assignee) => assignee.display_name).join(', ')
-)
 
 const statusItems = computed(() =>
   TASK_STATUSES.map((status) => ({
