@@ -92,6 +92,22 @@ describe('reloadOnceForStaleBuild', () => {
     assert.equal(reloaded, true)
   })
 
+  it('keeps the page when offline, unless the reader was leaving it (#1678)', () => {
+    const loads = []
+    const failOffline = (url) =>
+      reloadOnceForStaleBuild({
+        storage: memoryStorage(),
+        now: () => 50_000,
+        load: (target) => loads.push(target),
+        url,
+        isOffline: true
+      })
+
+    assert.equal(failOffline(null), false)
+    assert.equal(failOffline('/agenda'), true)
+    assert.deepEqual(loads, ['/agenda'])
+  })
+
   it('does not reload when storage is blocked, as nothing could stop a loop', () => {
     const storage = {
       getItem: () => {

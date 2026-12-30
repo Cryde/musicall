@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { readonly, ref } from 'vue'
 import notificationApi from '../../api/notification/notification.js'
+import { createOneAtATime } from '../../utils/oneAtATime.js'
 
 export const useNotificationStore = defineStore('notification', () => {
   // The navbar envelope, Band Space channels included (#994).
@@ -13,12 +14,11 @@ export const useNotificationStore = defineStore('notification', () => {
   // through chatUnreadFor() rather than indexing the map.
   const bandSpaceChatUnread = ref({})
 
-  // One live signal can ask for this twice, once from the chat store and once from the inbox marking
-  // the conversation read, so an older response landing last would put the badge back to the count it
-  // had before the read. Same generation guard the message stores use.
+  // A load that hangs is overtaken by the next one, and landing last it would put the badges back to what
+  // they were. Same generation guard the message stores use.
   let loadToken = 0
 
-  async function loadNotifications() {
+  const loadNotifications = createOneAtATime(async () => {
     const token = ++loadToken
     try {
       const data = await notificationApi.getNotifications()
@@ -34,7 +34,7 @@ export const useNotificationStore = defineStore('notification', () => {
     } catch (e) {
       console.error('Failed to load notifications:', e)
     }
-  }
+  })
 
   function chatUnreadFor(bandSpaceId) {
     return bandSpaceChatUnread.value[bandSpaceId] ?? 0

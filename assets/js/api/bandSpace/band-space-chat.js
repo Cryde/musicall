@@ -249,6 +249,15 @@ export default {
     return Routing.generate('api_band_space_chat_images_get', { bandSpaceId, id: fileId })
   },
 
+  /** Smaller, for the bubble. */
+  imagePreviewUrl(bandSpaceId, fileId) {
+    return Routing.generate('api_band_space_chat_images_get', {
+      bandSpaceId,
+      id: fileId,
+      size: 'preview'
+    })
+  },
+
   /** The whole note as a blob, a couple of megabytes at most. */
   getVoiceNote(bandSpaceId, fileId) {
     return axios

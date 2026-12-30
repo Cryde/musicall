@@ -179,7 +179,7 @@
     </div>
 
     <ChatAttachmentPicker
-      v-if="canAttach"
+      v-if="canAttach && isPickerVisible !== null"
       v-model:visible="isPickerVisible"
       :band-space-id="bandSpaceId"
       :picked-ids="pickedTargets"
@@ -218,9 +218,11 @@ import { formatVoiceNoteDuration, MAX_VOICE_NOTE_SECONDS } from '../../../utils/
 import { createVoiceNoteSender } from '../../../utils/chatVoiceNoteDraft.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
 import MentionEditor from '../../Global/MentionEditor.vue'
-import ChatAttachmentPicker from './ChatAttachmentPicker.vue'
+import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ChatComposerAttachments from './ChatComposerAttachments.vue'
 import ChatComposerMenu from './ChatComposerMenu.vue'
+
+const ChatAttachmentPicker = windowOnDemand(() => import('./ChatAttachmentPicker.vue'))
 
 const props = defineProps({
   members: { type: Array, default: () => [] },
@@ -284,7 +286,7 @@ const canSend = computed(
   () => canSendDraft(content.value, attachments.value) || image.value !== null
 )
 const attachmentError = ref('')
-const isPickerVisible = ref(false)
+const isPickerVisible = ref(null)
 
 const canAttach = computed(() => !!props.bandSpaceId)
 

@@ -32,6 +32,8 @@ import {
   MESSAGE_CHANGE_COALESCE_MS,
   READ_RECEIPT_COALESCE_MS
 } from '../../utils/messageSignal.js'
+import { createOneAtATime } from '../../utils/oneAtATime.js'
+import { createOwnSends } from '../../utils/ownSends.js'
 import { bandChatKey, unsentReplies } from '../../utils/unsentDrafts.js'
 import { useMessageStore } from '../message/message.js'
 import { useNotificationStore } from '../notification/notification.js'
@@ -94,6 +96,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   // has been seen by nobody, and waits as unread until it is. So does what a chat holds when it opens.
   let isSeeingLatest = false
   let hasUnread = true
+  const ownSends = createOwnSends()
 
   const hasOlderMessages = computed(() =>
     isAtTail.value
@@ -355,7 +358,7 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
     isSending.value = true
 
     try {
-      const message = await post(replyToId)
+      const message = await ownSends.track(post(replyToId))
       typingNotifier.reset()
       // Unless another message was picked meanwhile: that reply is still to be written.
       const replyKey = bandChatKey(bandSpaceId)
@@ -686,19 +689,16 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
   /**
    * A message landed in one of this member's channels (#963).
    *
-   * The signal carries a band space id and nothing else, so what is on screen is refetched from the
-   * API rather than patched from the payload: no message content travels over the hub. A null id is a
+   * The signal carries ids and nothing else, so what is on screen is refetched from the API rather
+   * than patched from the payload: no message content travels over the hub. A null space is a
    * reconnect, which means the conversation on screen, whichever it is, is stale.
-   *
-   * Exactly one notification refresh per signal, whichever branch runs. markAsRead() refreshes the
-   * badge on its way out, so refreshing it here too would race the count back to the value it had
-   * before the read landed.
    */
-  async function handleIncomingMessage(bandSpaceId) {
+  async function handleIncomingMessage({ bandSpaceId, messageId }) {
+    if (await ownSends.claim(messageId)) return
     const openId = openBandSpaceId.value
     if (!isForTheOpenConversation(bandSpaceId, openId)) {
       // None of this conversation is on screen, so the sidebar badge is the whole of the update.
-      await useNotificationStore().loadNotifications()
+      useNotificationStore().loadNotifications()
 
       return
     }
@@ -710,39 +710,41 @@ export const useBandSpaceChatStore = defineStore('bandSpaceChat', () => {
       openPollsRefresh.request()
     }
 
-    // Reading a window far up the history: splicing today's page into it would break the pane, and the
-    // member has not seen the new message, so it waits behind « Revenir aux messages récents » and the
-    // badge counts it.
-    if (!isAtTail.value) {
-      windowHasNewer.value = true
-      hasUnread = true
-      // It may be a poll: the signal does not say, and the message is not loaded.
-      openPollsRefresh.request()
-      await useNotificationStore().loadNotifications()
+    await refreshOpenChat()
+    // A real arrival only: a reconnect resyncs the same newest message, whose author may be writing again.
+    if (bandSpaceId !== null) forgetTypistOf(messages.value.at(-1))
+  }
+
+  /**
+   * The message first (#1678): what follows is not waited for, or the next one would show later. One of the
+   * two at the end: markAsRead() refreshes the badge itself.
+   */
+  const refreshOpenChat = createOneAtATime(async () => {
+    const openId = openBandSpaceId.value
+    const isOnScreen =
+      openId !== null && isAtTail.value && (await loadMessages(openId, { silent: true }))
+    // Checked after the refetch: the member can leave while it is in flight, and marking the chat read then
+    // would clear the badge for a message nobody saw.
+    if (openId === null || openBandSpaceId.value !== openId) {
+      useNotificationStore().loadNotifications()
 
       return
     }
 
-    const isOnScreen = await loadMessages(openId, { silent: true })
-    // Off the tail again when the member jumped away during that load.
+    // Reading a window far up the history, maybe since that refetch: splicing today's page into it would
+    // break the pane, so the message waits behind « Revenir aux messages récents » and the badge counts it.
+    if (!isAtTail.value) windowHasNewer.value = true
+    // Up there it may be a poll: the signal does not say, and the message is not loaded.
     if (!isAtTail.value || holdsUnlistedPoll(messages.value, openPolls.value)) {
       openPollsRefresh.request()
     }
-    // A real arrival only: a reconnect resyncs the same newest message, whose author may be writing again.
-    if (bandSpaceId !== null) forgetTypistOf(messages.value.at(-1))
-
-    // Still on the same channel, checked again after the refetch: the member can leave it while that is
-    // in flight, and marking it read then would clear the badge for a message nobody saw.
-    if (openBandSpaceId.value === openId) {
-      if (isOnScreen && isSeeingLatest) {
-        await markAsRead(openId)
-
-        return
-      }
+    if (isOnScreen && isSeeingLatest) {
+      markAsRead(openId)
+    } else {
       hasUnread = true
+      useNotificationStore().loadNotifications()
     }
-    await useNotificationStore().loadNotifications()
-  }
+  })
 
   const readReceiptRefresh = createCoalescedCall({
     delayMs: READ_RECEIPT_COALESCE_MS,

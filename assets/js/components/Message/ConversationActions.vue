@@ -28,7 +28,12 @@
   </BottomSheet>
   <Menu v-else ref="menu" :model="menuItems" :pt="DANGER_MENU_PT" popup @show="isOpen = true" @hide="isOpen = false" />
 
-  <ReportDialog v-model:visible="isReportVisible" target-type="user" :target-id="participant.id" />
+  <ReportDialog
+    v-if="isReportVisible !== null"
+    v-model:visible="isReportVisible"
+    target-type="user"
+    :target-id="participant.id"
+  />
 </template>
 
 <script setup>
@@ -42,7 +47,9 @@ import { useIsPhone } from '../../composables/useIsPhone.js'
 import { DANGER_MENU_PT } from '../../constants/dangerMenu.js'
 import BottomSheet from '../Global/BottomSheet.vue'
 import SheetAction from '../Global/SheetAction.vue'
-import ReportDialog from '../Report/ReportDialog.vue'
+import { windowOnDemand } from '../Global/windowOnDemand.js'
+
+const ReportDialog = windowOnDemand(() => import('../Report/ReportDialog.vue'))
 
 /**
  * « ⋮ » in a direct conversation's header: the other person's profile, reporting them, blocking them.
@@ -63,7 +70,7 @@ const isPhone = useIsPhone()
 const menu = useTemplateRef('menu')
 const buttonId = useId()
 const isOpen = ref(false)
-const isReportVisible = ref(false)
+const isReportVisible = ref(null)
 
 const { canBlock, isBlocked, isWorking, toggleBlock } = useBlockUser(
   () => props.participant.id,

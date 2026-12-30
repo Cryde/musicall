@@ -58,7 +58,12 @@
             :is-mine="isMine"
             @open="emit('open-reply')"
           />
-          <ChatMessageImage v-if="message.image && imageSrc" :image="message.image" :src="imageSrc" />
+          <ChatMessageImage
+            v-if="message.image && imageSrc"
+            :image="message.image"
+            :src="imageSrc"
+            :preview-src="imagePreviewSrc"
+          />
           <ChatMessageVoiceNote v-if="message.voice_note && loadVoiceNote" :voice-note="message.voice_note" :fetch-blob="loadVoiceNote" />
           <!-- A message can carry no text (#971), and an empty line here would pad the bubble. -->
           <div v-if="message.content" v-html="autoLink(message.content)" />
@@ -142,6 +147,7 @@ const props = defineProps({
   cornerClasses: { type: String, default: '' },
   isEditing: { type: Boolean, default: false },
   imageSrc: { type: String, default: null },
+  imagePreviewSrc: { type: String, default: null },
   /** Fetches a voice note as a blob; null where the conversation has none. */
   loadVoiceNote: { type: Function, default: null },
   /** The conversation decides on each of these, a deleted message included: see its allowedActions(). */

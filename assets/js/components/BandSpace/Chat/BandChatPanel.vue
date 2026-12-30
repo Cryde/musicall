@@ -116,6 +116,7 @@
     </ChatComposer>
 
     <ChatPollCreateDialog
+      v-if="isPollDialogOpen !== null"
       v-model:visible="isPollDialogOpen"
       :band-space-id="bandSpaceId"
       @sent="messageList?.scrollToLatest()"
@@ -123,7 +124,7 @@
 
     <!-- Of its own for each result, so what was typed for one is never sent for another. -->
     <ChatPollCreateDialog
-      v-if="followedPoll"
+      v-if="isDatesDialogOpen !== null"
       :key="followedPoll.messageId"
       v-model:visible="isDatesDialogOpen"
       :band-space-id="bandSpaceId"
@@ -133,6 +134,7 @@
 
     <!-- Out of the empty chat, so someone joining or writing does not close it on an address being typed. -->
     <InviteMembersDialog
+      v-if="isInviteDialogOpen !== null"
       v-model:visible="isInviteDialogOpen"
       v-model:sending="isInviting"
       :band-space-id="bandSpaceId"
@@ -163,20 +165,22 @@ import { memberNames } from '../../../utils/chatTyping.js'
 import { takeChatAttachment } from '../../../utils/pendingChatAttachment.js'
 import { bandChatKey } from '../../../utils/unsentDrafts.js'
 import LoadError from '../../Global/LoadError.vue'
+import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ConversationHeader from '../../Message/ConversationHeader.vue'
 import ConversationJumpError from '../../Message/ConversationJumpError.vue'
 import LongPressHint from '../../Message/LongPressHint.vue'
 import MessageList from '../../Message/MessageList.vue'
-import InviteMembersDialog from '../InviteMembersDialog.vue'
 import ChatAvatarStack from './ChatAvatarStack.vue'
 import ChatComposer from './ChatComposer.vue'
 import ChatDeletionNotice from './ChatDeletionNotice.vue'
 import ChatMessageCards from './ChatMessageCards.vue'
 import ChatOpenPollsBar from './ChatOpenPollsBar.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
-import ChatPollCreateDialog from './ChatPollCreateDialog.vue'
 import ChatReplyBanner from './ChatReplyBanner.vue'
 import ChatStatusLine from './ChatStatusLine.vue'
+
+const ChatPollCreateDialog = windowOnDemand(() => import('./ChatPollCreateDialog.vue'))
+const InviteMembersDialog = windowOnDemand(() => import('../InviteMembersDialog.vue'))
 
 /**
  * A band's chat, everything but the frame around it (#1244): the Band Space tab and « Messages » both
@@ -215,10 +219,10 @@ const messageList = useTemplateRef('messageList')
 const composer = useTemplateRef('composer')
 const header = useTemplateRef('header')
 
-const isPollDialogOpen = ref(false)
+const isPollDialogOpen = ref(null)
 
 const followedPoll = ref(null)
-const isDatesDialogOpen = ref(false)
+const isDatesDialogOpen = ref(null)
 
 /** « Proposer des dates » once a poll has decided (#1646), on what it decided. */
 function proposeDates(result) {
@@ -284,7 +288,7 @@ for (const kind of ['agenda', 'task']) {
   })
 }
 
-const isInviteDialogOpen = ref(false)
+const isInviteDialogOpen = ref(null)
 // Each invitation sent signals this panel too: one refetch once they are all out.
 const isInviting = ref(false)
 

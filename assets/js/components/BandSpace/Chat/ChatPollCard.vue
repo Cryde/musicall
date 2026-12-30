@@ -208,14 +208,16 @@ import {
   pollShare
 } from '../../../utils/chatPoll.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
-import ChatDatePollCloseDialog from './ChatDatePollCloseDialog.vue'
-import ChatPollCloseDialog from './ChatPollCloseDialog.vue'
+import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ChatPollFooter from './ChatPollFooter.vue'
 import ChatPollOptionText from './ChatPollOptionText.vue'
 import ChatPollOptionVotes from './ChatPollOptionVotes.vue'
 import ChatPollRanking from './ChatPollRanking.vue'
-import ChatPollSlotAddDialog from './ChatPollSlotAddDialog.vue'
 import ChatReplyQuote from './ChatReplyQuote.vue'
+
+const ChatDatePollCloseDialog = windowOnDemand(() => import('./ChatDatePollCloseDialog.vue'))
+const ChatPollCloseDialog = windowOnDemand(() => import('./ChatPollCloseDialog.vue'))
+const ChatPollSlotAddDialog = windowOnDemand(() => import('./ChatPollSlotAddDialog.vue'))
 
 /**
  * A question the band votes on (#1644), or dates (#1646), in place of the message's bubble: it says the

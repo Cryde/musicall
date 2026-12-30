@@ -6,6 +6,7 @@ namespace App\Tests\Api\BandSpace\Chat;
 
 use App\Entity\BandSpace\BandSpace;
 use App\Entity\BandSpace\BandSpaceFile;
+use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
@@ -13,6 +14,7 @@ use App\Repository\BandSpace\BandSpaceFileAttachmentRepository;
 use App\Repository\BandSpace\BandSpaceFileRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\BandSpace\Chat\ChatImageConverter;
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
 use App\Tests\Double\UnreliableStorageAdapter;
@@ -291,6 +293,79 @@ class ChatImageTest extends ApiTestCase
         $this->assertSame(self::STORED_BYTES, $this->client->getInternalResponse()->getContent());
     }
 
+    public function test_the_bubble_gets_a_small_version(): void
+    {
+        [$member, $space, $channel] = $this->memberWithChannel();
+        [$file] = $this->seedChatImage($space, $channel, $member, $this->photoBytes());
+
+        $this->client->loginUser($member);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/images/' . $file->id . '?size=preview');
+
+        $this->assertResponseIsSuccessful();
+        $headers = $this->client->getResponse()->headers;
+        $this->assertSame('image/webp', $headers->get('Content-Type'));
+        $this->assertSame('inline; filename=photo.webp', $headers->get('Content-Disposition'));
+        $this->assertSame('nosniff', $headers->get('X-Content-Type-Options'));
+        $this->assertSame('max-age=86400, private', $headers->get('Cache-Control'));
+        $size = getimagesizefromstring($this->client->getInternalResponse()->getContent());
+        $this->assertSame([640, 480, IMAGETYPE_WEBP], $size === false ? null : array_slice($size, 0, 3));
+    }
+
+    public function test_another_size_is_refused(): void
+    {
+        [$member, $space, $channel] = $this->memberWithChannel();
+        [$file] = $this->seedChatImage($space, $channel, $member);
+
+        $this->client->loginUser($member);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/images/' . $file->id . '?size=huge', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'size',
+                    'message' => 'Taille d\'image inconnue',
+                    'code' => '8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+                ],
+            ],
+            'detail' => 'size: Taille d\'image inconnue',
+            'type' => '/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            'title' => 'An error occurred',
+            'description' => 'size: Taille d\'image inconnue',
+        ]);
+    }
+
+    public function test_a_non_member_cannot_see_the_small_version(): void
+    {
+        [$member, $space, $channel] = $this->memberWithChannel();
+        [$file] = $this->seedChatImage($space, $channel, $member, $this->photoBytes());
+        $version = $file->currentVersion;
+        $this->assertInstanceOf(BandSpaceFileVersion::class, $version);
+        // Made and kept already, for a member.
+        self::getContainer()->get(ChatImagePreviewStreamer::class)->stream($version, $version->mimeType, $file->originalName, $version->size);
+        $outsider = UserFactory::new()->asBaseUser()->create(['username' => 'intrus', 'email' => 'intrus@test.com']);
+
+        $this->client->disableReboot();
+        $this->client->loginUser($outsider);
+        $this->client->request('GET', '/api/band_spaces/' . $space->id . '/chat/images/' . $file->id . '?size=preview', [], [], ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/403',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'detail' => 'Tu n\'es pas membre de ce Band Space',
+            'status' => 403,
+            'type' => '/errors/403',
+            'description' => 'Tu n\'es pas membre de ce Band Space',
+        ]);
+    }
+
     public function test_a_file_the_chat_did_not_store_is_not_streamed_inline(): void
     {
         [$member, $space] = $this->memberWithChannel();
@@ -465,7 +540,7 @@ class ChatImageTest extends ApiTestCase
      *
      * @return array{BandSpaceFile, Message}
      */
-    private function seedChatImage(BandSpace $space, MessageThread $channel, User $author): array
+    private function seedChatImage(BandSpace $space, MessageThread $channel, User $author, string $bytes = self::STORED_BYTES): array
     {
         $file = BandSpaceFileFactory::new(['bandSpace' => $space, 'createdBy' => $author, 'originalName' => 'photo.webp'])->create();
         $storagePath = 'chat-' . bin2hex(random_bytes(4)) . '.webp';
@@ -473,7 +548,7 @@ class ChatImageTest extends ApiTestCase
             'bandSpaceFile' => $file,
             'createdBy' => $author,
             'mimeType' => 'image/webp',
-            'size' => strlen(self::STORED_BYTES),
+            'size' => strlen($bytes),
             'storagePath' => $storagePath,
         ])->create();
         $file->currentVersion = $version;
@@ -495,7 +570,7 @@ class ChatImageTest extends ApiTestCase
 
         /** @var FilesystemOperator $filesystem */
         $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
-        $filesystem->write('/band_space_files/' . $space->id . '/' . $storagePath, self::STORED_BYTES);
+        $filesystem->write('/band_space_files/' . $space->id . '/' . $storagePath, $bytes);
 
         return [$file, $message];
     }
@@ -546,6 +621,14 @@ class ChatImageTest extends ApiTestCase
         ];
 
         return $withContext ? ['@context' => '/api/contexts/ChatMessage'] + $expected : $expected;
+    }
+
+    private function photoBytes(): string
+    {
+        ob_start();
+        imagewebp(imagecreatetruecolor(1600, 1200));
+
+        return (string) ob_get_clean();
     }
 
     private function postImage(BandSpace $space, UploadedFile $image, ?string $content = null): void

@@ -5,6 +5,7 @@ namespace App\Tests\Api\Message;
 use PHPUnit\Framework\Attributes\DataProvider;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Entity\User;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Enum\BandSpace\MembershipStatus;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
@@ -17,6 +18,8 @@ use App\Tests\Factory\Message\MessageParticipantFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\Message\MessageThreadMetaFactory;
 use App\Tests\Factory\User\UserFactory;
+use App\Tests\Factory\User\UserProfilePictureFactory;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
 
@@ -136,6 +139,38 @@ class MessageThreadMetaGetCollectionTest extends ApiTestCase
             ],
             'totalItems' => 1,
         ]);
+    }
+
+    public function test_the_people_of_the_inbox_come_with_it(): void
+    {
+        $viewer = UserFactory::new()->asBaseUser()->create(['username' => 'viewer', 'email' => 'viewer@email.com']);
+        foreach (['alice', 'bob', 'carla'] as $username) {
+            $other = UserFactory::new()->asBaseUser()->create([
+                'username' => $username,
+                'email' => $username . '@email.com',
+                'profilePicture' => UserProfilePictureFactory::new(['imageName' => $username . '.webp']),
+            ]);
+            $thread = MessageThreadFactory::new()->create();
+            MessageParticipantFactory::new(['thread' => $thread, 'participant' => $viewer])->create();
+            MessageParticipantFactory::new(['thread' => $thread, 'participant' => $other])->create();
+            $thread->lastMessage = MessageFactory::new(['author' => $other, 'thread' => $thread, 'content' => 'salut'])->create();
+            \Zenstruck\Foundry\Persistence\save($thread);
+            MessageThreadMetaFactory::new(['user' => $viewer, 'thread' => $thread])->create();
+        }
+        // The factories leave everybody managed, which would answer from memory and hide the queries.
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $this->client->loginUser($entityManager->find(User::class, (string) $viewer->id));
+        $this->client->enableProfiler();
+        self::getContainer()->get('doctrine.debug_data_holder')->reset();
+        $this->client->request('GET', '/api/message_thread_metas');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(3, $this->getResponseAsArray()['member']);
+        foreach (['user_profile', 'user_profile_picture', 'user_musician_profile', 'user_notification_preference'] as $table) {
+            $this->assertNoQueryReadsTable($table, 'One query for each person of the inbox: ' . $table);
+        }
     }
 
     public function test_a_band_space_channel_appears_for_a_member(): void

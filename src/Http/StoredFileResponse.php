@@ -34,10 +34,36 @@ readonly class StoredFileResponse
             throw new NotFoundHttpException('band_space.file.version_binary_not_found');
         }
 
-        // Every upload is stored under a new path, so the path stands for the bytes. Hashed, because it stays private.
-        $etag = hash('sha256', (string) $this->vichStorage->resolvePath($uploadable, $fieldName));
+        // Every upload is stored under a new path, so the path stands for the bytes.
+        $identity = (string) $this->vichStorage->resolvePath($uploadable, $fieldName);
 
-        $response = new ByteRangeStreamedResponse($stream, $size, $etag);
+        return $this->respond($stream, $size, $identity, $mimeType, $fileName, $inline);
+    }
+
+    /**
+     * Bytes made from a stored upload, such as a smaller photo (#1678), which the page shows in place.
+     *
+     * @param string $identity changes whenever the bytes do
+     */
+    public function streamBytes(string $bytes, string $identity, string $mimeType, string $fileName): ByteRangeStreamedResponse
+    {
+        $stream = fopen('php://memory', 'r+b');
+        if ($stream === false) {
+            throw new \RuntimeException('Could not open a memory stream');
+        }
+        fwrite($stream, $bytes);
+        rewind($stream);
+
+        return $this->respond($stream, strlen($bytes), $identity, $mimeType, $fileName, inline: true);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function respond($stream, ?int $size, string $identity, string $mimeType, string $fileName, bool $inline): ByteRangeStreamedResponse
+    {
+        // Hashed, because a storage path stays private.
+        $response = new ByteRangeStreamedResponse($stream, $size, hash('sha256', $identity));
         $response->headers->set('Content-Type', $mimeType);
         // Stop browsers from MIME-sniffing the body into an executable type
         // (defence-in-depth alongside the attachment disposition below).

@@ -64,8 +64,8 @@ readonly class MessagePostedListener
         // published nothing at all for a band (#959). It answers both shapes, and for a direct
         // message it answers with those same rows.
         foreach ($this->threadMemberResolver->activeMembersOf($message->thread) as $member) {
-            // The sender included, so a send from their laptop still updates their phone. Their own
-            // tab pays one idempotent refetch for that.
+            // The sender included, so a send from their laptop still updates their phone. The page
+            // that sent it knows the message by its id, and skips it.
             $topics[] = $this->mercureTopic->userNotifications((string) $member->id);
             $members[] = $member;
         }
@@ -166,6 +166,8 @@ readonly class MessagePostedListener
      * chat API takes. A channel carries **both** ids since #994, because the inbox now lists it too
      * and keys what it is showing by thread. #1013 is what makes the thread id load bearing rather
      * than merely convenient, once one space has several channels.
+     *
+     * The message id lets the page that sent it skip its own signal, which it already shows (#1678).
      */
     private static function tagFor(Message $message): string
     {
@@ -175,8 +177,13 @@ readonly class MessagePostedListener
                 'type' => 'band_space_message',
                 'band_space_id' => (string) $thread->bandSpace->id,
                 'thread_id' => (string) $thread->id,
+                'message_id' => (string) $message->id,
             ]
-            : ['type' => 'message', 'thread_id' => (string) $thread->id];
+            : [
+                'type' => 'message',
+                'thread_id' => (string) $thread->id,
+                'message_id' => (string) $message->id,
+            ];
 
         return json_encode($tag, JSON_THROW_ON_ERROR);
     }

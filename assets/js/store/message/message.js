@@ -32,6 +32,8 @@ import {
   MESSAGE_CHANGE_COALESCE_MS,
   READ_RECEIPT_COALESCE_MS
 } from '../../utils/messageSignal.js'
+import { createOneAtATime } from '../../utils/oneAtATime.js'
+import { createOwnSends } from '../../utils/ownSends.js'
 import { directConversationKey, unsentReplies } from '../../utils/unsentDrafts.js'
 import { useNotificationStore } from '../notification/notification.js'
 import { useUserSecurityStore } from '../user/security.js'
@@ -94,15 +96,20 @@ export const useMessageStore = defineStore('message', () => {
   // Whether the newest message is under the reader's eyes, which the list says: anything else landing
   // has been seen by nobody.
   let isSeeingLatest = false
+  // Something arrived since the inbox was read, so its row does not count it yet.
+  let hasUncountedArrival = false
+  // The list request each row was marked read after: one asked for earlier still says it is unread.
+  const readMarks = new Map()
+  const ownSends = createOwnSends()
 
   // Newest conversation first.
   const orderedThreads = computed(() =>
-    [...threads.value].sort((a, b) => {
-      const dateA = new Date(a.thread.last_message?.creation_datetime || 0)
-      const dateB = new Date(b.thread.last_message?.creation_datetime || 0)
-      return dateB - dateA
-    })
+    [...threads.value].sort((a, b) => lastWrittenAt(b) - lastWrittenAt(a))
   )
+
+  function lastWrittenAt(threadMeta) {
+    return new Date(threadMeta.thread.last_message?.creation_datetime || 0)
+  }
 
   const hasOlderMessages = computed(() =>
     isAtTail.value
@@ -132,7 +139,9 @@ export const useMessageStore = defineStore('message', () => {
     try {
       const response = await messageApi.getThreads()
       if (currentRequestId !== threadsRequestId) return
-      threads.value = response.member || []
+      threads.value = (response.member || []).map((threadMeta) =>
+        withOwnActions(threadMeta, currentRequestId)
+      )
       hasLoadedThreads.value = true
       haveThreadsFailed.value = false
     } catch (e) {
@@ -146,6 +155,21 @@ export const useMessageStore = defineStore('message', () => {
       if (currentRequestId === threadsRequestId) {
         isLoading.value = false
       }
+    }
+  }
+
+  /** A list asked for before the server answered the reader's own read or send does not know of it yet. */
+  function withOwnActions(threadMeta, requestId) {
+    const isRead = requestId <= readMarks.get(threadMeta.id)
+    const held = threads.value.find((t) => t.id === threadMeta.id)
+    const isBehind = held && lastWrittenAt(held) > lastWrittenAt(threadMeta)
+
+    return {
+      ...threadMeta,
+      unread_count: isRead ? 0 : threadMeta.unread_count,
+      thread: isBehind
+        ? { ...threadMeta.thread, last_message: held.thread.last_message }
+        : threadMeta.thread
     }
   }
 
@@ -376,13 +400,14 @@ export const useMessageStore = defineStore('message', () => {
     await markLatestAsRead()
   }
 
+  /** @returns {Promise<boolean>} whether it was marked, and the badges refreshed */
   async function markLatestAsRead() {
-    if (!isSeeingLatest || isLoadingMessages.value || loadError.value) return
+    if (!isSeeingLatest || isLoadingMessages.value || loadError.value) return false
     const threadMeta = currentThread.value
-    if (!threadMeta || isChannel(threadMeta)) return
-    if (threadMeta.unread_count > 0) {
-      await markAsRead(threadMeta)
-    }
+    if (!threadMeta || isChannel(threadMeta)) return false
+    if (threadMeta.unread_count === 0 && !hasUncountedArrival) return false
+
+    return markAsRead(threadMeta)
   }
 
   function startReply(message) {
@@ -422,21 +447,25 @@ export const useMessageStore = defineStore('message', () => {
   /** A direct conversation only: a channel is marked read by the band chat that shows it (#1244). */
   async function markAsRead(threadMeta) {
     const unreadCount = threadMeta.unread_count
+    const hadUncountedArrival = hasUncountedArrival
     // Before the answer: the end of the loading and the list it shows both ask for it.
     threadMeta.unread_count = 0
+    hasUncountedArrival = false
     try {
       await messageApi.markThreadAsRead({ threadMetaId: threadMeta.id })
+      readMarks.set(threadMeta.id, threadsRequestId)
       // Found again: the inbox may have been read meanwhile, from before the mark.
       const thread = threads.value.find((t) => t.id === threadMeta.id)
-      if (thread) {
-        thread.unread_count = 0
-        // Refresh navbar notification count
-        const notificationStore = useNotificationStore()
-        notificationStore.loadNotifications()
-      }
+      if (thread) thread.unread_count = 0
+      useNotificationStore().loadNotifications()
+
+      return true
     } catch (e) {
       threadMeta.unread_count = unreadCount
+      hasUncountedArrival = hadUncountedArrival
       console.error('Failed to mark thread as read:', e)
+
+      return false
     }
   }
 
@@ -460,7 +489,9 @@ export const useMessageStore = defineStore('message', () => {
     isAddingMessage.value = true
     const replyTo = replyTarget.value?.id ?? null
     try {
-      const newMessage = await messageApi.postMessageInThread({ threadId, content, media, replyTo })
+      const newMessage = await ownSends.track(
+        messageApi.postMessageInThread({ threadId, content, media, replyTo })
+      )
       typingNotifier.reset()
       // Unless another message was picked meanwhile: that reply is still to be written.
       const replyKey = directConversationKey(threadId)
@@ -481,6 +512,7 @@ export const useMessageStore = defineStore('message', () => {
         // publishes inside the send and answers afterwards. That refetch has already put the message
         // in the list, so pushing it again would show it twice.
         messages.value.push(newMessage)
+        totalMessages.value++
       }
     } finally {
       isAddingMessage.value = false
@@ -557,9 +589,14 @@ export const useMessageStore = defineStore('message', () => {
     call: () => refreshChangedMessages()
   })
 
+  /** Without waiting for a burst to end. Never opened, there is no list to refresh. */
+  const refreshInboxAtOnce = createOneAtATime(async () => {
+    if (hasLoadedThreads.value) await loadThreads({ silent: true })
+  })
+
   const inboxRefresh = createCoalescedCall({
     delayMs: MESSAGE_CHANGE_COALESCE_MS,
-    call: () => loadThreads({ silent: true })
+    call: refreshInboxAtOnce
   })
 
   /**
@@ -568,11 +605,6 @@ export const useMessageStore = defineStore('message', () => {
    */
   function refreshInboxAfter(change) {
     if (hasLoadedThreads.value && (change === 'edit' || change === 'delete')) inboxRefresh.request()
-  }
-
-  /** After the reader's own edit or delete: the row beside the conversation does not wait. */
-  function refreshInboxAtOnce() {
-    if (hasLoadedThreads.value) loadThreads({ silent: true })
   }
 
   function handleMessageChanged({ threadId, messageId, change }) {
@@ -633,39 +665,57 @@ export const useMessageStore = defineStore('message', () => {
   /**
    * A message landed somewhere in this user's threads (#989).
    *
-   * The signal carries a thread id and nothing else, so what is on screen is refetched from the API
-   * rather than patched from the payload: no message content travels over the hub.
+   * The signal carries ids and nothing else, so what is on screen is refetched from the API rather
+   * than patched from the payload: no message content travels over the hub.
    */
-  async function handleIncomingMessage(threadId) {
-    const openThreadId = currentThreadId.value
-    // Never opened, so there is nothing on screen to refresh. Not `threads.length`, which would miss
-    // somebody's very first message.
-    if (!hasLoadedThreads.value) {
-      return
-    }
-    // Silent: the user did not ask for this refresh and the panes should not blink.
-    await loadThreads({ silent: true })
+  async function handleIncomingMessage({ threadId, messageId }) {
+    // Unless a load is on its way: asked for before the send, it would take the message off the screen.
+    if ((await ownSends.claim(messageId)) && !isLoadingMessages.value) return
+    if (!isForTheOpenConversation(threadId, currentThreadId.value)) {
+      refreshInboxAndBadges()
 
-    if (!isForTheOpenConversation(threadId, openThreadId)) {
-      return
-    }
-    // An open channel is the band chat's to refetch and mark read (#1244).
-    if (isChannel(threads.value.find((t) => t.thread.id === openThreadId))) {
       return
     }
 
-    // A window up the history: today's page has nowhere to go, the way down just grows (#1380).
-    if (!isAtTail.value) {
-      windowHasNewer.value = true
-      return
-    }
-
-    const isOnScreen = await loadMessages(openThreadId, { silent: true })
+    await refreshOpenConversation()
     // Their message has landed, so they are no longer writing it. Not on a reconnect, which resyncs
     // the same newest message and would hide somebody still writing the next one.
     if (threadId !== null) typists.forget(messages.value.at(-1)?.author?.id)
+  }
 
-    if (isOnScreen) await markLatestAsRead()
+  function refreshInboxAndBadges() {
+    refreshInboxAtOnce()
+    useNotificationStore().loadNotifications()
+  }
+
+  /** The message first (#1678): what follows is not waited for, or the next one would show later. */
+  const refreshOpenConversation = createOneAtATime(async () => {
+    const threadId = currentThreadId.value
+    // An open channel is the band chat's to refetch and mark read (#1244).
+    if (!threadId || isChannel(currentThread.value)) {
+      refreshInboxAndBadges()
+
+      return
+    }
+    // A window up the history: today's page has nowhere to go, the way down just grows (#1380).
+    if (!isAtTail.value) {
+      windowHasNewer.value = true
+      refreshInboxAndBadges()
+
+      return
+    }
+
+    // Silent: the user did not ask for this refresh and the pane should not blink.
+    const isOnScreen = await loadMessages(threadId, { silent: true })
+    if (isOnScreen) hasUncountedArrival = true
+    followArrival(isOnScreen)
+  })
+
+  /** The list is read after the mark, or it would say unread again. */
+  async function followArrival(isOnScreen) {
+    const hasMarked = isOnScreen && (await markLatestAsRead())
+    if (hasMarked) refreshInboxAtOnce()
+    else refreshInboxAndBadges()
   }
 
   // --- « X écrit… » in a direct conversation (#1242) ------------------------------------------------
@@ -770,6 +820,7 @@ export const useMessageStore = defineStore('message', () => {
     ++messagesRequestId
     isLoadingMessages.value = false
     isSeeingLatest = false
+    hasUncountedArrival = false
     loadError.value = null
     forgetTyping()
     presenceRefresh.cancel()

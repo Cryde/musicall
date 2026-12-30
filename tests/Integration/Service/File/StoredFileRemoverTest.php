@@ -10,6 +10,7 @@ use App\Entity\Service\ServiceAudio;
 use App\Entity\Service\ServiceMedia;
 use App\Entity\Service\ServiceWork;
 use App\Entity\Service\ServiceWorkImage;
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\Service\File\StoredFileRemover;
 use App\Tests\Double\RecordedLogs;
 use App\Tests\Double\UnreliableStorageAdapter;
@@ -143,6 +144,7 @@ class StoredFileRemoverTest extends KernelTestCase
             self::getContainer()->get(PropertyMappingFactoryInterface::class),
             $this->filesystem(),
             $cacheManager,
+            self::getContainer()->get(ChatImagePreviewStreamer::class),
             new Logger('test', [$records]),
         );
 

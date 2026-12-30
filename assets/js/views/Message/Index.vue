@@ -56,7 +56,7 @@
       />
     </div>
 
-    <SendMessageModal v-model:visible="showSendModal" />
+    <SendMessageModal v-if="showSendModal !== null" v-model:visible="showSendModal" />
   </div>
 </template>
 
@@ -67,9 +67,9 @@ import Message from 'primevue/message'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { windowOnDemand } from '../../components/Global/windowOnDemand.js'
 import ConversationRowsSkeleton from '../../components/Message/ConversationRowsSkeleton.vue'
 import EmptyInbox from '../../components/Message/EmptyInbox.vue'
-import SendMessageModal from '../../components/Message/SendMessageModal.vue'
 import Thread from '../../components/Message/Thread.vue'
 import ThreadList from '../../components/Message/ThreadList.vue'
 import { useIsBelowMd } from '../../composables/useIsPhone.js'
@@ -80,13 +80,17 @@ import { conversationTitle } from '../../utils/conversationIdentity.js'
 import { conversationRowId } from '../../utils/conversationRowId.js'
 import { focusWhenLost } from '../../utils/lostFocus.js'
 
+const SendMessageModal = windowOnDemand(
+  () => import('../../components/Message/SendMessageModal.vue')
+)
+
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const messageStore = useMessageStore()
 const titleId = useId()
 const openThread = useTemplateRef('thread')
-const showSendModal = ref(false)
+const showSendModal = ref(null)
 // The address names a conversation that is not in the inbox: deleted, blocked, or never the reader's.
 const isThreadGone = ref(false)
 // Until the page knows what it opens: nothing says to choose a conversation while one is on its way.

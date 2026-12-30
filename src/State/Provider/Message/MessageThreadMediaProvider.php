@@ -11,6 +11,7 @@ use App\Http\StoredFileResponse;
 use App\Repository\Message\MessageFileRepository;
 use App\Security\Message\DirectThreadChecker;
 use App\Service\BandSpace\Chat\ChatImageConverter;
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\Service\BandSpace\Chat\ChatVoiceNoteConverter;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,6 +32,7 @@ readonly class MessageThreadMediaProvider implements ProviderInterface
         private DirectThreadChecker $directThreadChecker,
         private MessageFileRepository $messageFileRepository,
         private StoredFileResponse $storedFileResponse,
+        private ChatImagePreviewStreamer $previewStreamer,
         private Security $security,
     ) {
     }
@@ -55,7 +57,10 @@ readonly class MessageThreadMediaProvider implements ProviderInterface
             throw new NotFoundHttpException($notFoundKey);
         }
 
-        $response = $this->storedFileResponse->stream($file, 'uploadedFile', $file->mimeType, $file->originalName, $file->size, inline: true);
+        // Only a photo takes the parameter.
+        $response = $operation->getParameters()?->get('size')?->getValue() === ChatImagePreviewStreamer::SIZE
+            ? $this->previewStreamer->stream($file, $file->mimeType, $file->originalName, $file->size)
+            : $this->storedFileResponse->stream($file, 'uploadedFile', $file->mimeType, $file->originalName, $file->size, inline: true);
         $response->setPrivate();
         $response->setMaxAge(self::CACHE_MAX_AGE_SECONDS);
 

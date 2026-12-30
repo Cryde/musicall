@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick, ref } from 'vue'
 import { useUserSecurityStore } from '../store/user/security.js'
+import { carryDrafts, takeCarriedDrafts } from '../utils/draftsOverReload.js'
 import { clearUnsentDrafts, directConversationKey } from '../utils/unsentDrafts.js'
 import { mountComposable } from './mountComposable.testHelper.js'
 import { useUnsentChatDraft } from './useUnsentChatDraft.js'
@@ -106,6 +107,23 @@ describe('the draft of a conversation', () => {
     second.held.value = EMPTY
     second.leave()
     assert.deepEqual(openComposer().held.value, EMPTY)
+  })
+
+  it('comes back after the reload of a stale tab, which no composer leaves before (#1678)', () => {
+    const values = new Map()
+    const storage = {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key)
+    }
+    openComposer().type('Salut')
+    openComposer(ELSEWHERE)
+    carryDrafts(storage)
+    clearUnsentDrafts()
+    takeCarriedDrafts(storage)
+
+    assert.deepEqual(openComposer().held.value, textDraft('Salut'))
+    assert.deepEqual(openComposer(ELSEWHERE).held.value, EMPTY)
   })
 
   it('does not come back when it was on its way and went out', async () => {

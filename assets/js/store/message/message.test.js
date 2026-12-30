@@ -198,7 +198,7 @@ describe('an open conversation', () => {
 
   async function receive(id) {
     pages.a = [...pages.a, messageOf(id)]
-    await store.handleIncomingMessage('a')
+    await store.handleIncomingMessage({ threadId: 'a', messageId: id })
   }
 
   it('says it could not be loaded, and stays unread until it is', async () => {
@@ -318,7 +318,7 @@ describe('an open conversation', () => {
 
   it('shows its own messages only, when one arrives while it is loading', async () => {
     await open('b')
-    await Promise.all([open('a'), store.handleIncomingMessage('a')])
+    await Promise.all([open('a'), store.handleIncomingMessage({ threadId: 'a', messageId: null })])
     assert.equal(store.isLoadingMessages, false)
     assert.deepEqual(heldIds(), ['a1'])
   })
@@ -353,10 +353,219 @@ describe('an open conversation', () => {
     await open('a')
     markRead.mock.resetCalls()
     delete pages.a
-    await store.handleIncomingMessage('a')
+    await store.handleIncomingMessage({ threadId: 'a', messageId: null })
     assert.equal(markRead.mock.callCount(), 0)
     assert.deepEqual(heldIds(), ['a1'])
     assert.equal(store.loadError, null)
+  })
+
+  describe('when messages arrive (#1678)', () => {
+    let requests
+
+    /** What is asked of the server, in order, each answered at once unless a test holds it back. */
+    beforeEach(async () => {
+      await open('a')
+      requests = []
+      const record = (name, target, method) => {
+        const answer = target[method]
+        mock.method(target, method, (...args) => {
+          requests.push(name)
+          return answer(...args)
+        })
+      }
+      record('messages', messageApi, 'getMessages')
+      record('read', messageApi, 'markThreadAsRead')
+      record('inbox', messageApi, 'getThreads')
+      record('badges', useNotificationStore(), 'loadNotifications')
+    })
+
+    const signal = (messageId, threadId = 'a') =>
+      store.handleIncomingMessage({ threadId, messageId })
+
+    function holdInbox() {
+      const answers = []
+      mock.method(messageApi, 'getThreads', () => {
+        const answer = Promise.withResolvers()
+        answers.push(answer)
+        return answer.promise
+      })
+      return answers
+    }
+
+    it('shows the message first, then marks it read, then reads the inbox and the badges', async () => {
+      await receive('a2')
+      await settled()
+      assert.deepEqual(heldIds(), ['a1', 'a2'])
+      assert.deepEqual(requests, ['messages', 'read', 'badges', 'inbox'])
+    })
+
+    it('shows it without waiting for the inbox', async () => {
+      holdInbox()
+      await receive('a2')
+      await receive('a3')
+      assert.deepEqual(heldIds(), ['a1', 'a2', 'a3'])
+    })
+
+    it('shows the next one without waiting for the read mark of this one', async () => {
+      mock.method(messageApi, 'markThreadAsRead', () => new Promise(() => {}))
+      await receive('a2')
+      await receive('a3')
+      assert.deepEqual(heldIds(), ['a1', 'a2', 'a3'])
+    })
+
+    it('refreshes twice for five at once, and holds them all', async () => {
+      const five = ['a2', 'a3', 'a4', 'a5', 'a6']
+      const arrivals = five.map((id) => receive(id))
+      await Promise.all(arrivals)
+      await settled()
+      assert.deepEqual(heldIds(), ['a1', ...five])
+      for (const name of ['messages', 'read', 'inbox', 'badges']) {
+        assert.equal(requests.filter((request) => request === name).length, 2, name)
+      }
+    })
+
+    it('leaves the pane and the read mark alone for another conversation', async () => {
+      await signal('b2', 'b')
+      await settled()
+      assert.deepEqual(requests, ['inbox', 'badges'])
+    })
+
+    it('asks for the badges alone when the inbox was never opened', async () => {
+      setActivePinia(createPinia())
+      const badges = mock.method(useNotificationStore(), 'loadNotifications', async () => {})
+      await useMessageStore().handleIncomingMessage({ threadId: 'a', messageId: 'a2' })
+      assert.deepEqual(requests, [])
+      assert.equal(badges.mock.callCount(), 1)
+    })
+
+    it('leaves an open channel to the band chat, on a reconnect too', async () => {
+      await store.selectThread(threadOf('band'))
+      requests.length = 0
+      await signal(null, null)
+      await settled()
+      assert.deepEqual(requests, ['inbox', 'badges'])
+    })
+
+    it('refreshes the conversation opened meanwhile, not the one the signal was about', async () => {
+      const held = Promise.withResolvers()
+      mock.method(messageApi, 'getMessages', () => held.promise, { times: 1 })
+      const first = signal('a2')
+      const second = signal('a3')
+      await settled()
+      await open('b')
+      held.resolve({ member: [messageOf('a2')], totalItems: 2 })
+      await Promise.all([first, second])
+      assert.deepEqual(heldIds(), ['b1'])
+    })
+
+    it('stays read when the inbox answers from before the reader came down to it', async () => {
+      await store.setSeeingLatest(false)
+      const answers = holdInbox()
+      await receive('a2')
+      await settled()
+      await store.setSeeingLatest(true)
+      assert.equal(requests.filter((request) => request === 'read').length, 1)
+
+      answers[0].resolve({ member: [metaOf('a'), metaOf('b')] })
+      await settled()
+      assert.equal(threadOf('a').unread_count, 0)
+      assert.equal(threadOf('b').unread_count, 1)
+    })
+
+    it('counts what arrived after the reader left the newest message', async () => {
+      await store.setSeeingLatest(false)
+      await receive('a2')
+      await settled()
+      assert.equal(threadOf('a').unread_count, 1)
+      assert.ok(!requests.includes('read'))
+    })
+
+    describe('sent by the reader', () => {
+      const ME = { id: 'me', username: 'me', display_name: 'Moi' }
+      const sent = messageOf('mine', { author: ME, content_preview: 'mine' })
+      let send
+
+      beforeEach(() => {
+        send = Promise.withResolvers()
+        mock.method(messageApi, 'postMessageInThread', () => send.promise)
+      })
+
+      function answerSend() {
+        pages.a = [...pages.a, sent]
+        send.resolve(sent)
+      }
+
+      it('asks for nothing once the send was answered', async () => {
+        const post = store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        answerSend()
+        await post
+        await signal('mine')
+        await settled()
+        assert.deepEqual(requests, [])
+        assert.deepEqual(heldIds(), ['a1', 'mine'])
+        assert.equal(threadOf('a').thread.last_message.content_preview, 'mine')
+      })
+
+      it('asks for nothing when its signal comes before the answer', async () => {
+        const post = store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        const signalled = signal('mine')
+        await settled()
+        answerSend()
+        await Promise.all([post, signalled])
+        await settled()
+        assert.deepEqual(requests, [])
+        assert.deepEqual(heldIds(), ['a1', 'mine'])
+      })
+
+      it('stays on the inbox row when a list asked for before it answers after it', async () => {
+        const rowEndingWith = (last_message) => ({
+          member: [metaOf('a', { last_message }), metaOf('b')]
+        })
+        const answers = holdInbox()
+        await signal('b2', 'b')
+        const post = store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        answerSend()
+        await post
+        await signal('mine')
+        const before = messageOf('a1', { creation_datetime: '2026-12-29T09:59:00+00:00' })
+        answers[0].resolve(rowEndingWith(before))
+        await settled()
+        assert.equal(threadOf('a').thread.last_message.id, 'mine')
+
+        await signal('b3', 'b')
+        const after = messageOf('a3', { creation_datetime: '2026-12-29T10:01:00+00:00' })
+        answers[1].resolve(rowEndingWith(after))
+        await settled()
+        assert.equal(threadOf('a').thread.last_message.id, 'a3')
+      })
+
+      it('shows what somebody else sent meanwhile', async () => {
+        const post = store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        const arrival = receive('a2')
+        answerSend()
+        await Promise.all([post, arrival])
+        assert.deepEqual(new Set(heldIds()), new Set(['a1', 'a2', 'mine']))
+      })
+
+      it('shows what they sent from another tab or device', async () => {
+        pages.a = [...pages.a, sent]
+        await signal('mine')
+        assert.deepEqual(heldIds(), ['a1', 'mine'])
+      })
+
+      it('keeps it on screen when the conversation was still loading', async () => {
+        const page = Promise.withResolvers()
+        mock.method(messageApi, 'getMessages', () => page.promise, { times: 1 })
+        const opened = open('a')
+        const post = store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        answerSend()
+        await post
+        await signal('mine')
+        page.resolve({ member: [messageOf('a1')], totalItems: 1 })
+        await opened
+        assert.deepEqual(heldIds(), ['a1', 'mine'])
+      })
+    })
   })
 
   describe('with older messages to load', () => {
@@ -393,10 +602,24 @@ describe('an open conversation', () => {
       answers[2]({ member: [newest[0], ...older.toReversed()], totalItems })
 
     async function loadBoth() {
-      const loads = [store.loadOlderMessages(), store.handleIncomingMessage('a')]
+      const loads = [
+        store.loadOlderMessages(),
+        store.handleIncomingMessage({ threadId: 'a', messageId: null })
+      ]
       await settled()
       return loads
     }
+
+    it('still offers them once the reader has sent as many as there are left', async () => {
+      for (const { id } of older) {
+        const sent = messageOf(`mine-${id}`)
+        mock.method(messageApi, 'postMessageInThread', async () => sent)
+        await store.postMessageInThread({ threadId: 'a', content: 'mine' })
+        await store.handleIncomingMessage({ threadId: 'a', messageId: sent.id })
+      }
+      assert.equal(heldIds().length, 60)
+      assert.equal(store.hasOlderMessages, true)
+    })
 
     it('keeps both when one arrives while the older ones load', async () => {
       const loads = await loadBoth()
@@ -425,16 +648,18 @@ describe('an open conversation', () => {
     })
 
     it('still takes the last refresh asked for, not the last to answer', async () => {
-      const first = store.handleIncomingMessage('a')
-      await settled()
-      const answerFirst = answers[1]
-      const second = store.handleIncomingMessage('a')
+      mock.timers.enable({ apis: ['setTimeout'] })
+      store.handleThreadRead('a')
+      mock.timers.runAll()
+      const answerRead = answers[1]
+      const arrival = store.handleIncomingMessage({ threadId: 'a', messageId: null })
       await settled()
       answers[1]({ member: [{ ...arrived, content: 'edited' }], totalItems: 61 })
-      await second
-      answerFirst({ member: [arrived], totalItems: 61 })
-      await first
+      await arrival
+      answerRead({ member: [arrived], totalItems: 61 })
+      await settled()
       assert.equal(store.messages.at(-1).content, 'edited')
+      mock.timers.reset()
     })
 
     it('drops the older ones after a jump elsewhere, and says nothing of their failure', async () => {
@@ -496,7 +721,7 @@ describe('an open conversation', () => {
       markRead.mock.resetCalls()
       const newest = Promise.withResolvers()
       mock.method(messageApi, 'getMessages', () => newest.promise)
-      const arrival = store.handleIncomingMessage('a')
+      const arrival = store.handleIncomingMessage({ threadId: 'a', messageId: null })
       await settled()
       const jump = store.jumpToMessage('quoted')
       newest.resolve({ member: [messageOf('a2'), messageOf('a1')], totalItems: 61 })
@@ -535,7 +760,7 @@ describe('an open conversation', () => {
       const newest = Promise.withResolvers()
       mock.method(messageApi, 'getMessages', () => newest.promise)
       const jump = store.jumpToMessage('quoted')
-      const arrival = store.handleIncomingMessage('a')
+      const arrival = store.handleIncomingMessage({ threadId: 'a', messageId: null })
       await settled()
       windows.quoted.resolve(windowOn('quoted'))
       await jump

@@ -24,7 +24,9 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pollMemberCount } from '../../../utils/chatPoll.js'
-import ChatPollVotersDialog from './ChatPollVotersDialog.vue'
+import { windowOnDemand } from '../../Global/windowOnDemand.js'
+
+const ChatPollVotersDialog = windowOnDemand(() => import('./ChatPollVotersDialog.vue'))
 
 /** How many members answered, opening « Qui a voté », then what the card holding it can do. */
 defineProps({
