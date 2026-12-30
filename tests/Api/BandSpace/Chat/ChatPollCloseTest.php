@@ -69,7 +69,7 @@ class ChatPollCloseTest extends ChatPollTestCase
         // The new message first, then the poll that folds: two private signals, and no vote in either.
         $signals = array_map(static fn ($update): array => json_decode($update->getData(), true, flags: JSON_THROW_ON_ERROR), $hub->updates);
         $this->assertSame([
-            ['type' => 'band_space_message', 'band_space_id' => (string) $space->id, 'thread_id' => (string) $channel->id],
+            ['type' => 'band_space_message', 'band_space_id' => (string) $space->id, 'thread_id' => (string) $channel->id, 'message_id' => (string) $result->id],
             ['type' => 'band_space_message_changed', 'band_space_id' => (string) $space->id, 'thread_id' => (string) $channel->id, 'message_id' => (string) $poll->message->id, 'change' => 'poll'],
         ], $signals);
 

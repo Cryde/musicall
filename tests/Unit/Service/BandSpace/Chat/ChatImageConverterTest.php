@@ -3,6 +3,7 @@
 namespace App\Tests\Unit\Service\BandSpace\Chat;
 
 use App\Service\BandSpace\Chat\ChatImageConverter;
+use Imagine\Gd\Imagine;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\File;
 
@@ -61,6 +62,20 @@ class ChatImageConverterTest extends TestCase
         $this->temporaryFiles[] = $converted->file->getPathname();
 
         $this->assertSame([800, 1600, IMAGETYPE_WEBP], $this->dimensionsAndType($converted->file));
+    }
+
+    /** At the 30 megapixels accepted, two at full size take 240 MB, and the limit is 256 MB. */
+    public function test_a_photo_on_its_side_never_takes_twice_its_size_in_memory(): void
+    {
+        $image = (new Imagine())->open($this->jpeg(3000, 2000, exifOrientation: 6)->getPathname());
+        $decoded = 3000 * 2000 * 4;
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        $reduced = (new ChatImageConverter())->fitWithin($image, 640);
+
+        $this->assertSame([427, 640], [$reduced->getSize()->getWidth(), $reduced->getSize()->getHeight()]);
+        $this->assertLessThan($decoded / 2, memory_get_peak_usage() - $before);
     }
 
     public function test_a_gif_is_kept_as_it_came_so_its_animation_survives(): void

@@ -38,7 +38,7 @@ class MessagePostedSignalTest extends KernelTestCase
         $second = UserFactory::new()->asBaseUser()->create(['username' => 'second', 'email' => 'second@test.com']);
         $thread = $this->threadWith($sender, $first, $second);
 
-        self::getContainer()->get(MessageSenderProcedure::class)->processByThread($thread, $sender, 'hello');
+        $message = self::getContainer()->get(MessageSenderProcedure::class)->processByThread($thread, $sender, 'hello');
 
         // The sender too: a send from the laptop has to update the same person's phone.
         self::assertSame(
@@ -54,9 +54,10 @@ class MessagePostedSignalTest extends KernelTestCase
         // Without this the hub stops consulting subscriber topic selectors and hands the signal to
         // every connected browser, whatever their token says.
         self::assertTrue($update->isPrivate());
-        // A tag, not the message: no content travels over the hub, so nothing here renders it.
+        // A tag, not the message: no content travels over the hub, so nothing here renders it. Its id
+        // is how the page that sent it skips a signal it has nothing to learn from (#1678).
         self::assertSame(
-            '{"type":"message","thread_id":"' . $thread->id . '"}',
+            '{"type":"message","thread_id":"' . $thread->id . '","message_id":"' . $message->id . '"}',
             $update->getData()
         );
     }
@@ -165,7 +166,7 @@ class MessagePostedSignalTest extends KernelTestCase
 
         [$space, $channel, $sender, $others, $kicked, $stranger] = $this->band();
 
-        self::getContainer()->get(MessageSenderProcedure::class)->processByThread($channel, $sender, 'on répète mardi');
+        $message = self::getContainer()->get(MessageSenderProcedure::class)->processByThread($channel, $sender, 'on répète mardi');
 
         // The two absences by name first, so a leak is reported as "the kicked member" rather than as
         // one uuid missing from a diff of three.
@@ -189,7 +190,7 @@ class MessagePostedSignalTest extends KernelTestCase
         // inbox started listing channels too (#994): the space is what the chat API takes, the thread
         // is how the inbox knows whether the conversation on screen is this one.
         self::assertSame(
-            '{"type":"band_space_message","band_space_id":"' . $space->id . '","thread_id":"' . $channel->id . '"}',
+            '{"type":"band_space_message","band_space_id":"' . $space->id . '","thread_id":"' . $channel->id . '","message_id":"' . $message->id . '"}',
             $update->getData()
         );
     }

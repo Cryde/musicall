@@ -78,6 +78,7 @@ export function useDirectConversation({ isRecipientDeleted }) {
     deleteMessage: messageStore.deleteMessage,
     toggleReaction: messageStore.toggleReaction,
     imageUrl: (fileId) => messageApi.imageUrl(messageStore.currentThreadId, fileId),
+    imagePreviewUrl: (fileId) => messageApi.imagePreviewUrl(messageStore.currentThreadId, fileId),
     loadVoiceNote: (fileId) => messageApi.getVoiceNote(messageStore.currentThreadId, fileId)
   })
 }

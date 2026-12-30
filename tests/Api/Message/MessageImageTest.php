@@ -10,6 +10,7 @@ use App\Entity\Message\MessageThread;
 use App\Entity\User;
 use App\Repository\Message\MessageFileRepository;
 use App\Repository\Message\MessageRepository;
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\Service\Procedure\User\DeleteAccountProcedure;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
@@ -281,6 +282,76 @@ class MessageImageTest extends ApiTestCase
         $this->assertSame(self::STORED_BYTES, $this->client->getInternalResponse()->getContent());
     }
 
+    public function test_the_bubble_gets_a_small_version(): void
+    {
+        [$thread, $me, $other] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me, $this->photoBytes());
+
+        $this->client->loginUser($other);
+        $this->client->request('GET', '/api/message_threads/' . $thread->id . '/images/' . $file->id . '?size=preview');
+
+        $this->assertResponseIsSuccessful();
+        $headers = $this->client->getResponse()->headers;
+        $this->assertSame('image/webp', $headers->get('Content-Type'));
+        $this->assertSame('inline; filename=photo.webp', $headers->get('Content-Disposition'));
+        $this->assertSame('nosniff', $headers->get('X-Content-Type-Options'));
+        $this->assertSame('max-age=86400, private', $headers->get('Cache-Control'));
+        $size = getimagesizefromstring($this->client->getInternalResponse()->getContent());
+        $this->assertSame([640, 480, IMAGETYPE_WEBP], $size === false ? null : array_slice($size, 0, 3));
+    }
+
+    public function test_another_size_is_refused(): void
+    {
+        [$thread, $me] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me);
+
+        $this->client->loginUser($me);
+        $this->client->request('GET', '/api/message_threads/' . $thread->id . '/images/' . $file->id . '?size=huge', server: ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ConstraintViolation',
+            '@id' => '/api/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            '@type' => 'ConstraintViolation',
+            'status' => 422,
+            'violations' => [
+                [
+                    'propertyPath' => 'size',
+                    'message' => 'Taille d\'image inconnue',
+                    'code' => '8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+                ],
+            ],
+            'detail' => 'size: Taille d\'image inconnue',
+            'type' => '/validation_errors/8e179f1b-97aa-4560-a02f-2a8b42e49df7',
+            'title' => 'An error occurred',
+            'description' => 'size: Taille d\'image inconnue',
+        ]);
+    }
+
+    public function test_a_stranger_cannot_see_the_small_version(): void
+    {
+        [$thread, $me] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me, $this->photoBytes());
+        // Made and kept already, for somebody of the conversation.
+        self::getContainer()->get(ChatImagePreviewStreamer::class)->stream($file, $file->mimeType, $file->originalName, $file->size);
+
+        $this->client->disableReboot();
+        $this->client->loginUser($this->user('intrus'));
+        $this->client->request('GET', '/api/message_threads/' . $thread->id . '/images/' . $file->id . '?size=preview', server: ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'status' => 404,
+            'type' => '/errors/404',
+            'detail' => 'Thread not found.',
+            'description' => 'Thread not found.',
+        ]);
+    }
+
     public function test_a_stranger_cannot_see_the_image(): void
     {
         [$thread, $me] = $this->conversationWithReply();
@@ -420,6 +491,34 @@ class MessageImageTest extends ApiTestCase
             [['Could not remove the media of a deleted direct message', $fileId]],
             array_map(static fn ($record): array => [$record->message, $record->context['file_id'] ?? null], $records->getRecords()),
         );
+    }
+
+    public function test_the_small_version_of_a_deleted_message_is_not_found(): void
+    {
+        [$thread, $me, $other] = $this->conversationWithReply();
+        $file = $this->seedImage($thread, $me, $this->photoBytes());
+        // Kept for thirty days, whatever becomes of the message.
+        self::getContainer()->get(ChatImagePreviewStreamer::class)->stream($file, $file->mimeType, $file->originalName, $file->size);
+        $message = $this->sentBy($me, $thread);
+        $message->deletionDatetime = new \DateTimeImmutable('2026-10-20 21:00:00');
+        $message->imageFileId = null;
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->client->disableReboot();
+        $this->client->loginUser($other);
+        $this->client->request('GET', '/api/message_threads/' . $thread->id . '/images/' . $file->id . '?size=preview', server: ['HTTP_ACCEPT' => 'application/ld+json']);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/Error',
+            '@id' => '/api/errors/404',
+            '@type' => 'Error',
+            'title' => 'An error occurred',
+            'status' => 404,
+            'type' => '/errors/404',
+            'detail' => 'Image introuvable',
+            'description' => 'Image introuvable',
+        ]);
     }
 
     /** Its row can outlive the message, when the storage refused to delete the file. */
@@ -565,13 +664,13 @@ class MessageImageTest extends ApiTestCase
     }
 
     /** What DirectMessageMediaStore leaves behind: the file row, its bytes, and the message carrying it. */
-    private function seedImage(MessageThread $thread, User $author): MessageFile
+    private function seedImage(MessageThread $thread, User $author, string $bytes = self::STORED_BYTES): MessageFile
     {
         $storagePath = 'chat-' . bin2hex(random_bytes(4)) . '.webp';
         $file = MessageFileFactory::new([
             'thread' => $thread,
             'uploadedBy' => $author,
-            'size' => strlen(self::STORED_BYTES),
+            'size' => strlen($bytes),
             'storagePath' => $storagePath,
         ])->create();
         MessageFactory::new([
@@ -584,9 +683,17 @@ class MessageImageTest extends ApiTestCase
 
         /** @var FilesystemOperator $filesystem */
         $filesystem = self::getContainer()->get('oneup_flysystem.musicall_filesystem');
-        $filesystem->write('/message_files/' . $thread->id . '/' . $storagePath, self::STORED_BYTES);
+        $filesystem->write('/message_files/' . $thread->id . '/' . $storagePath, $bytes);
 
         return $file;
+    }
+
+    private function photoBytes(): string
+    {
+        ob_start();
+        imagewebp(imagecreatetruecolor(1600, 1200));
+
+        return (string) ob_get_clean();
     }
 
     private function sentBy(User $author, MessageThread $thread): Message

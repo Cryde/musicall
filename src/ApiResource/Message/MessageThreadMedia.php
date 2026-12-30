@@ -6,9 +6,12 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Link;
+use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\State\Provider\Message\MessageThreadMediaProvider;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * An image or a voice note of a direct conversation (#1247), streamed inline to its two participants,
@@ -29,6 +32,10 @@ use Symfony\Component\Routing\Requirement\Requirement;
             output: false,
             name: self::IMAGE_OPERATION,
             provider: MessageThreadMediaProvider::class,
+            parameters: [
+                // Smaller, for the bubble (#1678). Without it, the photo as stored.
+                'size' => new QueryParameter(key: 'size', constraints: [new Assert\Choice(choices: [ChatImagePreviewStreamer::SIZE], message: 'band_space.chat.image_size_invalid')]),
+            ],
         ),
         new Get(
             uriTemplate: '/message_threads/{threadId}/voice_notes/{id}',

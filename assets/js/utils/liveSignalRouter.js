@@ -9,9 +9,9 @@
  *   while we were down is gone for good and everything is refreshed
  * @param {object} handlers
  * @param {() => unknown} handlers.refreshBell
- * @param {() => unknown} handlers.refreshNotificationCounts the navbar and sidebar badges
- * @param {(threadId: string | null) => unknown} handlers.inboxMessage
- * @param {(bandSpaceId: string | null) => unknown} handlers.chatMessage
+ * @param {(message: {threadId: string | null, messageId: string | null}) => unknown} handlers.inboxMessage
+ * @param {() => unknown} handlers.refreshInbox
+ * @param {(message: {bandSpaceId: string | null, messageId: string | null}) => unknown} handlers.chatMessage
  * @param {(bandSpaceId: string) => unknown} handlers.chatRead
  * @param {(change: {bandSpaceId: string, messageId: string, change: string}) => unknown} handlers.chatMessageChanged
  * @param {(typing: {bandSpaceId: string, userId: string}) => unknown} handlers.chatTyping
@@ -28,22 +28,28 @@ export function routeLiveSignal(payload, handlers) {
   if (type === null || type === 'notification') {
     handlers.refreshBell()
   }
-  if (type === null || type === 'message') {
-    // The navbar count, which is live even for somebody who never opens the inbox.
-    handlers.refreshNotificationCounts()
-  }
   if (type === null || type === 'band_space_message') {
     // A Band Space channel. The band chat refetches it wherever it is shown, the Band Space tab or
     // « Messages » (#1244).
     //
     // The chat store refreshes the sidebar badge itself, because whether the member is looking at
     // the conversation is also what decides whether the signal marks it read.
-    handlers.chatMessage(payload?.band_space_id ?? null)
+    handlers.chatMessage({
+      bandSpaceId: payload?.band_space_id ?? null,
+      messageId: payload?.message_id ?? null
+    })
   }
-  if (type === null || type === 'message' || type === 'band_space_message') {
-    // The inbox lists both kinds of conversation, and no-ops when it was never opened. On its own
-    // rather than in the two branches above, or a reconnect fetches the list twice (#1611).
-    handlers.inboxMessage(payload?.thread_id ?? null)
+  if (type === null || type === 'message') {
+    // The message store refreshes the badges itself, for the same reason as the chat store.
+    handlers.inboxMessage({
+      threadId: payload?.thread_id ?? null,
+      messageId: payload?.message_id ?? null
+    })
+  }
+  if (type === 'band_space_message') {
+    // The inbox lists the channels too, and what the reader sent comes back without the preview its row shows.
+    // Not on a reconnect, where the branch above has read the list (#1611).
+    handlers.refreshInbox()
   }
   // Somebody else read a channel (#977). Only the band space tab draws « Vu par », so the inbox never
   // hears it, and nothing here touches a badge: their read is not new content for you. Not part of

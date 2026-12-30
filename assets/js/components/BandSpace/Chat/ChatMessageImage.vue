@@ -17,7 +17,7 @@
   <!-- A fixed height so a page of images does not push the conversation down as each one loads. -->
   <Image
     v-else
-    :src="src"
+    :src="previewSrc"
     :alt="t('band_space_chat.image.alt')"
     preview
     :preview-button-props="{ id: previewButtonId }"
@@ -26,9 +26,14 @@
     loading="lazy"
     :pt="{
       mask: { 'aria-label': t('band_space_chat.image.viewer') },
-      original: { alt: t('band_space_chat.image.alt'), class: 'max-h-[90vh]! max-w-[90vw]! object-contain' }
+      original: {
+        src: isFullLoaded ? src : previewSrc,
+        alt: t('band_space_chat.image.alt'),
+        class: 'max-h-[90vh]! max-w-[90vw]! object-contain'
+      }
     }"
     @error="hasFailed = true"
+    @show="loadFull"
     @hide="focusPreviewButton"
   />
 </template>
@@ -40,11 +45,13 @@ import { useI18n } from 'vue-i18n'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
 import ChatMediaFailure from './ChatMediaFailure.vue'
 
-defineProps({
+const props = defineProps({
   /** The `image` of one ChatMessage, straight from the API. */
   image: { type: Object, required: true },
   /** Where the conversation that owns the image serves it from. */
-  src: { type: String, required: true }
+  src: { type: String, required: true },
+  /** The same photo, smaller: what the bubble shows. */
+  previewSrc: { type: String, required: true }
 })
 
 const { t } = useI18n()
@@ -59,6 +66,17 @@ watch(hasFailed, (failed) => {
     : [retryButtonId, previewButtonId]
   if (document.activeElement?.id === leavingId) focusWhenLost(nextId)
 })
+
+// The viewer opens on the photo the bubble already has, and sharpens once the full one is here.
+const isFullLoaded = ref(false)
+
+function loadFull() {
+  const full = document.createElement('img')
+  full.onload = () => {
+    isFullLoaded.value = true
+  }
+  full.src = props.src
+}
 
 // PrimeVue gives the focus back on Escape only. Its close button still has it here, on its way out.
 function focusPreviewButton() {

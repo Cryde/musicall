@@ -22,6 +22,8 @@ import { setLocale } from './i18n/locale.js'
 import router from './router/index.js'
 import { useUserSecurityStore } from './store/user/security.js'
 import MusicAllPreset from './theme/musicAllPreset.js'
+import { carryDrafts, takeCarriedDrafts } from './utils/draftsOverReload.js'
+import { openRequestDraftStorage } from './utils/requestDraft.js'
 import {
   classifyRefreshFailure,
   hasLiveToken,
@@ -230,6 +232,8 @@ app.use(ToastService)
 app.use(ConfirmationService)
 app.use(pinia)
 app.use(router)
+// Before any composer is on screen, which takes its own draft as it mounts.
+takeCarriedDrafts(openRequestDraftStorage())
 app.mount('#app')
 
 // After a deploy, a tab opened before it asks for chunks that no longer exist (#1105). The reload
@@ -247,8 +251,13 @@ function reloadForStaleBuild() {
   return reloadOnceForStaleBuild({
     storage: window.sessionStorage,
     now: Date.now,
-    load: (target) => (target ? window.location.assign(target) : window.location.reload()),
-    url: pendingNavigation
+    load: (target) => {
+      carryDrafts(window.sessionStorage)
+      if (target) window.location.assign(target)
+      else window.location.reload()
+    },
+    url: pendingNavigation,
+    isOffline: !navigator.onLine
   })
 }
 

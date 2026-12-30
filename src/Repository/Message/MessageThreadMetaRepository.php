@@ -183,7 +183,8 @@ class MessageThreadMetaRepository extends ServiceEntityRepository
     public function findByUserAndNotDeleted(User $user): mixed
     {
         return $this->createQueryBuilder('message_thread_meta')
-            ->select('message_thread_meta, thread, band_space, last_message, author, author_profile, message_participants, participant, participant_profile')
+            ->select('message_thread_meta, thread, band_space, last_message, author, author_profile, author_picture, message_participants, participant, participant_profile, participant_picture')
+            ->addSelect('author_musician_profile, author_preference, participant_musician_profile, participant_preference')
             ->join('message_thread_meta.thread', 'thread')
             // Left, because a Band Space channel has no participant rows at all: its members are
             // derived from the space (#959). These two joins being inner is what kept channels out of
@@ -192,12 +193,20 @@ class MessageThreadMetaRepository extends ServiceEntityRepository
             ->leftJoin('message_participants.participant', 'participant')
             // Both profiles because the inbox names the other participant and the last author (#1118).
             ->leftJoin('participant.profile', 'participant_profile')
+            ->leftJoin('participant.profilePicture', 'participant_picture')
             ->leftJoin('thread.bandSpace', 'band_space')
             // Still inner, deliberately: a conversation with nothing said in it has nothing to show
             // and nothing to sort by, so an empty channel stays out until somebody writes in it.
             ->join('thread.lastMessage', 'last_message')
             ->join('last_message.author', 'author')
             ->join('author.profile', 'author_profile')
+            ->leftJoin('author.profilePicture', 'author_picture')
+            // The two that User cannot lazy load: without them, two queries for each person of the inbox (#1678).
+            // Delete these four when #730 does.
+            ->leftJoin('author.musicianProfile', 'author_musician_profile')
+            ->leftJoin('author.notificationPreference', 'author_preference')
+            ->leftJoin('participant.musicianProfile', 'participant_musician_profile')
+            ->leftJoin('participant.notificationPreference', 'participant_preference')
             // A channel only belongs to somebody still in the band. The read-state row survives a
             // leave or a kick (#948 concerns 1 and 3), so without this a former member keeps the
             // channel in their inbox, unread count and last message preview included.

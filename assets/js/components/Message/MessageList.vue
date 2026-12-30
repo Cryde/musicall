@@ -101,6 +101,7 @@
                 :corner-classes="bubbleCornerClasses(index, block.rows.length, block.isMine)"
                 :is-editing="editingId === message.id"
                 :image-src="message.image ? conversation.imageUrl(message.image.file_id) : null"
+                :image-preview-src="message.image ? conversation.imagePreviewUrl(message.image.file_id) : null"
                 :load-voice-note="conversation.loadVoiceNote"
                 :actions-in-sheet="actionsInSheet"
                 v-bind="buttonsOf(message)"
@@ -178,6 +179,7 @@
     <span ref="endOfList" tabindex="-1" class="sr-only" />
 
     <ReportDialog
+      v-if="isReportVisible !== null"
       v-model:visible="isReportVisible"
       :target-type="conversation.reportTargetType"
       :target-id="reportedMessageId"
@@ -243,11 +245,13 @@ import ChatMessageBubble from '../BandSpace/Chat/ChatMessageBubble.vue'
 import ChatMessageEditBox from '../BandSpace/Chat/ChatMessageEditBox.vue'
 import ChatNewMessagesButton from '../BandSpace/Chat/ChatNewMessagesButton.vue'
 import ChatPresenceAvatar from '../BandSpace/Chat/ChatPresenceAvatar.vue'
-import ReportDialog from '../Report/ReportDialog.vue'
+import { windowOnDemand } from '../Global/windowOnDemand.js'
 import UserName from '../User/UserName.vue'
 import MessageActionsMenu from './MessageActionsMenu.vue'
 import MessageActionsSheet from './MessageActionsSheet.vue'
 import MessageReactionPicker from './MessageReactionPicker.vue'
+
+const ReportDialog = windowOnDemand(() => import('../Report/ReportDialog.vue'))
 
 /**
  * The messages of a conversation, a direct one or a band's (#1658). No store inside: useDirectConversation()
@@ -271,7 +275,7 @@ const { dismiss: dismissLongPressHint } = useLongPressHint()
 const keyboardHintId = useId()
 const messagesContainer = useTemplateRef('messagesContainer')
 const messagesContent = useTemplateRef('messagesContent')
-const isReportVisible = ref(false)
+const isReportVisible = ref(null)
 const reportedMessageId = ref(null)
 
 const messageBlocks = computed(() =>

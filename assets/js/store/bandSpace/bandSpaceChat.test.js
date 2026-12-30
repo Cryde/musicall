@@ -437,14 +437,14 @@ describe('a poll in the band chat (#1644)', () => {
     it('is read when a poll arrives, not when a text does', async () => {
       const held = store.messages[0]
       show(messageOf('text', { creation_datetime: '2026-12-27T10:01:00+00:00' }), held)
-      await store.handleIncomingMessage(SPACE_ID)
+      await store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
       await letTheRereadLand()
       assert.equal(reads.mock.callCount(), 0)
 
       const arrived = messageOf('m2', { poll: pollWith([pollOption('x'), pollOption('y')]) })
       mock.method(bandSpaceChatApi, 'getMessages', async () => ({ member: [arrived, held] }))
       reads = listing(openPollOf('m2'), openPollOf('m1'))
-      await store.handleIncomingMessage(SPACE_ID)
+      await store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
       await letTheRereadLand()
 
       assert.equal(reads.mock.callCount(), 1)
@@ -461,7 +461,7 @@ describe('a poll in the band chat (#1644)', () => {
       await store.jumpToMessage(SPACE_ID, 'old')
       reads = listing(openPollOf('m2'), openPollOf('m1'))
 
-      await store.handleIncomingMessage(SPACE_ID)
+      await store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
       await letTheRereadLand()
 
       assert.equal(reads.mock.callCount(), 1)
@@ -478,7 +478,7 @@ describe('a poll in the band chat (#1644)', () => {
 
       mock.method(bandSpaceChatApi, 'getPinnedMessages', async () => [])
       reads = listing()
-      await store.handleIncomingMessage(null)
+      await store.handleIncomingMessage({ bandSpaceId: null, messageId: null })
       await letTheRereadLand()
       assert.equal(reads.mock.callCount(), 1)
       assert.deepEqual(store.openPolls, [])
@@ -545,7 +545,7 @@ describe('reading the band chat', () => {
 
   const receive = (id) => {
     held = [...held, messageOf(id)]
-    return store.handleIncomingMessage(SPACE_ID)
+    return store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: id })
   }
   const heldIds = () => store.messages.map(({ id }) => id)
   const windowOn = (id, overrides = {}) => ({
@@ -605,12 +605,133 @@ describe('reading the band chat', () => {
     await store.setSeeingLatest(true)
     markAsRead.mock.resetCalls()
     held = null
-    await store.handleIncomingMessage(SPACE_ID)
+    await store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
     assert.equal(markAsRead.mock.callCount(), 0)
 
     await store.setSeeingLatest(false)
     await store.setSeeingLatest(true)
     assert.equal(markAsRead.mock.callCount(), 1)
+  })
+
+  describe('when messages arrive (#1678)', () => {
+    let requests
+
+    /** What is asked of the server, in order, each answered at once unless a test holds it back. */
+    beforeEach(async () => {
+      await store.setSeeingLatest(true)
+      requests = []
+      const record = (name, target, method) => {
+        const answer = target[method]
+        mock.method(target, method, (...args) => {
+          requests.push(name)
+          return answer(...args)
+        })
+      }
+      record('messages', bandSpaceChatApi, 'getMessages')
+      record('read', bandSpaceChatApi, 'markAsRead')
+      record('badges', useNotificationStore(), 'loadNotifications')
+    })
+
+    const signal = (messageId, bandSpaceId = SPACE_ID) =>
+      store.handleIncomingMessage({ bandSpaceId, messageId })
+
+    it('shows the message first, then marks it read, then refreshes the badge', async () => {
+      await receive('m2')
+      await settled()
+      assert.deepEqual(heldIds(), ['m1', 'm2'])
+      assert.deepEqual(requests, ['messages', 'read', 'badges'])
+    })
+
+    it('shows the next one without waiting for the read mark of this one', async () => {
+      mock.method(bandSpaceChatApi, 'markAsRead', () => new Promise(() => {}))
+      await receive('m2')
+      await receive('m3')
+      assert.deepEqual(heldIds(), ['m1', 'm2', 'm3'])
+    })
+
+    it('refreshes twice for five at once, and holds them all', async () => {
+      const five = ['m2', 'm3', 'm4', 'm5', 'm6']
+      const arrivals = five.map((id) => receive(id))
+      await Promise.all(arrivals)
+      await settled()
+      assert.deepEqual(heldIds(), ['m1', ...five])
+      for (const name of ['messages', 'read', 'badges']) {
+        assert.equal(requests.filter((request) => request === name).length, 2, name)
+      }
+    })
+
+    it('refreshes the badge alone for another band', async () => {
+      await signal('n1', OTHER_SPACE_ID)
+      await settled()
+      assert.deepEqual(requests, ['badges'])
+    })
+
+    it('marks nothing read in the band left while it was on its way', async () => {
+      const page = Promise.withResolvers()
+      mock.method(bandSpaceChatApi, 'getMessages', () => page.promise)
+      const arrivals = [signal('m2'), signal('m3')]
+      await settled()
+      store.clear()
+      page.resolve({ member: [messageOf('m2')], totalItems: 2 })
+      await Promise.all(arrivals)
+      await settled()
+      assert.deepEqual(heldIds(), [])
+      assert.deepEqual(new Set(requests), new Set(['badges']))
+    })
+
+    describe('sent by the reader', () => {
+      let send
+
+      beforeEach(() => {
+        send = Promise.withResolvers()
+        mock.method(bandSpaceChatApi, 'postMessage', () => send.promise)
+      })
+
+      function answerSend() {
+        held = [...held, messageOf('mine')]
+        send.resolve(messageOf('mine'))
+      }
+
+      it('asks for nothing once the send was answered', async () => {
+        const post = store.sendMessage(SPACE_ID, 'mine')
+        answerSend()
+        await post
+        await signal('mine')
+        await settled()
+        assert.deepEqual(requests, [])
+        assert.deepEqual(heldIds(), ['m1', 'mine'])
+      })
+
+      it('asks for nothing when its signal comes before the answer', async () => {
+        const post = store.sendMessage(SPACE_ID, 'mine')
+        const signalled = signal('mine')
+        await settled()
+        answerSend()
+        await Promise.all([post, signalled])
+        await settled()
+        assert.deepEqual(requests, [])
+        assert.deepEqual(heldIds(), ['m1', 'mine'])
+      })
+
+      it('shows what they sent from another tab or device', async () => {
+        held = [...held, messageOf('mine')]
+        await signal('mine')
+        assert.deepEqual(heldIds(), ['m1', 'mine'])
+      })
+
+      it('keeps it on screen when the chat was still loading', async () => {
+        const page = Promise.withResolvers()
+        mock.method(bandSpaceChatApi, 'getMessages', () => page.promise)
+        const load = store.loadMessages(SPACE_ID)
+        const post = store.sendMessage(SPACE_ID, 'mine')
+        answerSend()
+        await post
+        await signal('mine')
+        page.resolve({ member: [messageOf('m1')], totalItems: 1 })
+        await load
+        assert.deepEqual(heldIds(), ['m1', 'mine'])
+      })
+    })
   })
 
   it('asks for no message any more once back at the newest one', async () => {
@@ -748,7 +869,7 @@ describe('reading the band chat', () => {
       markAsRead.mock.resetCalls()
       const newest = Promise.withResolvers()
       mock.method(bandSpaceChatApi, 'getMessages', () => newest.promise)
-      const arrival = store.handleIncomingMessage(SPACE_ID)
+      const arrival = store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
       const jump = store.jumpToMessage(SPACE_ID, 'pinned')
       newest.resolve({ member: [messageOf('m2'), messageOf('m1')], totalItems: 61 })
       await arrival
@@ -837,7 +958,7 @@ describe('reading the band chat', () => {
       const newest = Promise.withResolvers()
       mock.method(bandSpaceChatApi, 'getMessages', () => newest.promise)
       const jump = store.jumpToMessage(SPACE_ID, 'pinned')
-      const arrival = store.handleIncomingMessage(SPACE_ID)
+      const arrival = store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
       windows.pinned.resolve(windowOn('pinned'))
       await jump
       newest.resolve({ member: [messageOf('m2'), messageOf('m1')], totalItems: 61 })

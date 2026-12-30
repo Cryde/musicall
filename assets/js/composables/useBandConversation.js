@@ -145,6 +145,7 @@ export function useBandConversation({ bandSpaceId, members, isReadOnly }) {
     togglePin: chatPin.togglePin,
     createTask,
     imageUrl: (fileId) => bandSpaceChatApi.imageUrl(bandSpaceId, fileId),
+    imagePreviewUrl: (fileId) => bandSpaceChatApi.imagePreviewUrl(bandSpaceId, fileId),
     loadVoiceNote: (fileId) => bandSpaceChatApi.getVoiceNote(bandSpaceId, fileId)
   })
 }

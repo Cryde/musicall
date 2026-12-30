@@ -26,7 +26,7 @@ readonly class ChatImageConverter
     /** SVG stays out, as it does for every band space file: it can carry inline scripts. */
     public const array ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-    public const string MAX_UPLOAD_SIZE = '25M';
+    public const int MAX_UPLOAD_SIZE = 25_000_000;
 
     /**
      * GD decodes to four bytes a pixel before anything is resized, so this caps the memory one upload
@@ -34,10 +34,10 @@ readonly class ChatImageConverter
      */
     public const int MAX_PIXELS = 30_000_000;
 
-    private const int WEBP_QUALITY = 82;
+    public const int WEBP_QUALITY = 82;
 
     /** GD would keep only the first frame, so an animated GIF is stored as it came. */
-    private const string PASSTHROUGH_MIME_TYPE = 'image/gif';
+    public const string PASSTHROUGH_MIME_TYPE = 'image/gif';
 
     public function convert(File $image, string $mimeType): ConvertedChatImage
     {
@@ -45,22 +45,14 @@ readonly class ChatImageConverter
             return new ConvertedChatImage($image, $mimeType, false);
         }
 
-        $imagine = new Imagine();
-        $decoded = $imagine->open($image->getPathname());
-        (new Autorotate())->apply($decoded);
-        $decoded->strip();
-
-        $size = $decoded->getSize();
-        if (max($size->getWidth(), $size->getHeight()) > self::MAX_EDGE_PX) {
-            $decoded->resize($this->fitWithin($size->getWidth(), $size->getHeight()), ImageInterface::FILTER_LANCZOS);
-        }
+        $converted = $this->fitWithin((new Imagine())->open($image->getPathname()), self::MAX_EDGE_PX);
 
         $path = tempnam(sys_get_temp_dir(), 'chat_image_');
         if ($path === false) {
             throw new \RuntimeException('Could not create a temporary file for a chat image');
         }
         try {
-            $decoded->save($path, ['format' => 'webp', 'webp_quality' => self::WEBP_QUALITY]);
+            $converted->save($path, ['format' => 'webp', 'webp_quality' => self::WEBP_QUALITY]);
         } catch (\Throwable $e) {
             unlink($path);
             throw $e;
@@ -70,10 +62,21 @@ readonly class ChatImageConverter
         return new ConvertedChatImage(new ReplacingFile($path), self::OUTPUT_MIME_TYPE, true);
     }
 
-    private function fitWithin(int $width, int $height): Box
+    /** Upright, without its metadata, and never upscaled. */
+    public function fitWithin(ImageInterface $image, int $maxEdgePx): ImageInterface
     {
-        $ratio = self::MAX_EDGE_PX / max($width, $height);
+        $size = $image->getSize();
+        $ratio = $maxEdgePx / max($size->getWidth(), $size->getHeight());
+        if ($ratio < 1) {
+            $image->resize(
+                new Box(max(1, (int) round($size->getWidth() * $ratio)), max(1, (int) round($size->getHeight() * $ratio))),
+                ImageInterface::FILTER_LANCZOS,
+            );
+        }
+        // Last: GD turns a photo into a second one, and two at full size do not fit under the memory limit.
+        (new Autorotate())->apply($image);
+        $image->strip();
 
-        return new Box(max(1, (int) round($width * $ratio)), max(1, (int) round($height * $ratio)));
+        return $image;
     }
 }

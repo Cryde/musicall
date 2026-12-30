@@ -11,8 +11,8 @@ function route(payload) {
       calls.push([name, ...args])
   routeLiveSignal(payload, {
     refreshBell: record('refreshBell'),
-    refreshNotificationCounts: record('refreshNotificationCounts'),
     inboxMessage: record('inboxMessage'),
+    refreshInbox: record('refreshInbox'),
     chatMessage: record('chatMessage'),
     chatRead: record('chatRead'),
     chatMessageChanged: record('chatMessageChanged'),
@@ -124,9 +124,8 @@ describe('routeLiveSignal', () => {
     // The inbox above all: its list of conversations is the most expensive request of the site (#1611).
     assert.deepEqual(route(null), [
       ['refreshBell'],
-      ['refreshNotificationCounts'],
-      ['chatMessage', null],
-      ['inboxMessage', null],
+      ['chatMessage', { bandSpaceId: null, messageId: null }],
+      ['inboxMessage', { threadId: null, messageId: null }],
       ['bandSpaceChanged', null]
     ])
   })
@@ -139,21 +138,29 @@ describe('routeLiveSignal', () => {
     assert.deepEqual(route({ type: 'notification' }), [['refreshBell']])
   })
 
-  it('routes a direct message to the counts and the inbox', () => {
-    assert.deepEqual(route({ type: 'message', thread_id: 'thread-1' }), [
-      ['refreshNotificationCounts'],
-      ['inboxMessage', 'thread-1']
+  it('routes a direct message to the message store alone, which refreshes the badges', () => {
+    assert.deepEqual(route({ type: 'message', thread_id: 'thread-1', message_id: 'm1' }), [
+      ['inboxMessage', { threadId: 'thread-1', messageId: 'm1' }]
     ])
   })
 
-  it('routes a channel message to the chat and the inbox', () => {
+  it('routes a channel message to the chat, and to the list of conversations', () => {
     assert.deepEqual(
-      route({ type: 'band_space_message', band_space_id: 'space-1', thread_id: 'thread-1' }),
-      [
-        ['chatMessage', 'space-1'],
-        ['inboxMessage', 'thread-1']
-      ]
+      route({
+        type: 'band_space_message',
+        band_space_id: 'space-1',
+        thread_id: 'thread-1',
+        message_id: 'm1'
+      }),
+      [['chatMessage', { bandSpaceId: 'space-1', messageId: 'm1' }], ['refreshInbox']]
     )
+  })
+
+  it('still routes a message that does not say which one it is', () => {
+    // Published by the version before this one, while a deploy is under way.
+    assert.deepEqual(route({ type: 'message', thread_id: 'thread-1' }), [
+      ['inboxMessage', { threadId: 'thread-1', messageId: null }]
+    ])
   })
 
   it('sends a module change to its own handler and nowhere else', () => {

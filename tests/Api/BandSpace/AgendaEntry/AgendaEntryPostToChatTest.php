@@ -85,7 +85,7 @@ class AgendaEntryPostToChatTest extends ApiTestCase
         // The message behaves as any other: every member's chat refetches, and it counts as unread.
         $this->assertSame(
             $this->sortedTopicsOf($creator, $alice, $bob),
-            $this->chatSignalTopics($space, $channel),
+            $this->chatSignalTopics($space, $message),
         );
         $messageRepository = self::getContainer()->get(MessageRepository::class);
         $this->assertSame([(string) $space->id => 1], $messageRepository->countUnreadChannelsForUser($alice));
@@ -402,13 +402,13 @@ class AgendaEntryPostToChatTest extends ApiTestCase
     }
 
     /**
-     * The topics of the one private chat signal published for this channel.
+     * The topics of the one private chat signal published for this message.
      *
      * @return list<string>
      */
-    private function chatSignalTopics(BandSpace $space, MessageThread $channel): array
+    private function chatSignalTopics(BandSpace $space, Message $message): array
     {
-        $tag = json_encode(['type' => 'band_space_message', 'band_space_id' => (string) $space->id, 'thread_id' => (string) $channel->id]);
+        $tag = json_encode(['type' => 'band_space_message', 'band_space_id' => (string) $space->id, 'thread_id' => (string) $message->thread->id, 'message_id' => (string) $message->id]);
         $updates = array_values(array_filter(
             self::getContainer()->get(RecordingHub::class)->updates,
             static fn (Update $update): bool => $update->getData() === $tag,

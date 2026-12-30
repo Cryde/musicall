@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\File;
 
+use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
 use Liip\ImagineBundle\Imagine\Cache\CacheManager;
@@ -13,8 +14,8 @@ use Vich\UploaderBundle\Mapping\PropertyMappingFactoryInterface;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
- * Deletes a stored file, and with it the copies LiipImagine resized from it. Nothing does it on its own when a row is
- * removed: whoever removes the row calls this.
+ * Deletes a stored file, and with it the copies resized from it, by LiipImagine or for a chat bubble. Nothing does it
+ * on its own when a row is removed: whoever removes the row calls this.
  */
 readonly class StoredFileRemover
 {
@@ -24,6 +25,7 @@ readonly class StoredFileRemover
         #[Target('musicallFilesystem')]
         private FilesystemOperator $musicallFilesystem,
         private CacheManager $cacheManager,
+        private ChatImagePreviewStreamer $chatImagePreviewStreamer,
         private LoggerInterface $logger,
     ) {
     }
@@ -81,6 +83,7 @@ readonly class StoredFileRemover
         $this->musicallFilesystem->delete($path);
 
         try {
+            $this->chatImagePreviewStreamer->forget($path);
             $this->cacheManager->remove($path);
         } catch (\Throwable $exception) {
             // The file itself is gone: a copy left on the local disk is no reason to keep its row.

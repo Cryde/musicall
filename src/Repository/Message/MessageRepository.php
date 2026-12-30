@@ -283,7 +283,7 @@ class MessageRepository extends ServiceEntityRepository
      * How many messages in each of this user's threads they have not read yet, keyed by thread id.
      *
      * One grouped query for the whole inbox rather than one per thread: the message list is already
-     * hydrated with five joins by MessageThreadMetaRepository::findByUserAndNotDeleted(), and adding
+     * hydrated with all its joins by MessageThreadMetaRepository::findByUserAndNotDeleted(), and adding
      * a count per row on top of that is how an inbox starts costing dozens of queries.
      *
      * A thread the user has read entirely is absent from the result, not present with a zero, so

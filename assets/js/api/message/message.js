@@ -52,6 +52,15 @@ export default {
     return Routing.generate('api_message_thread_images_get', { threadId, id: fileId })
   },
 
+  /** Smaller, for the bubble. */
+  imagePreviewUrl(threadId, fileId) {
+    return Routing.generate('api_message_thread_images_get', {
+      threadId,
+      id: fileId,
+      size: 'preview'
+    })
+  },
+
   /** The whole note as a blob, as in the band chat. */
   getVoiceNote(threadId, fileId) {
     return axios

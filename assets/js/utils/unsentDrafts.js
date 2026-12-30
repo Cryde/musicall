@@ -3,6 +3,7 @@ import { shallowReactive } from 'vue'
 /**
  * What was typed in a dialog and not sent, given back when it reopens for the same thing. In memory only, and cleared
  * when a session expires: logging in or out reloads the page, so the next person on a shared computer never finds it.
+ * The reload of a stale tab is the one exception, see draftsOverReload.
  * Reactive, for what follows a draft while it is on screen.
  *
  * @param {(draft: object) => boolean} [isBlank]  a draft with nothing worth giving back
@@ -28,6 +29,13 @@ function createUnsentDrafts(isBlank = () => false) {
     },
     clear() {
       drafts.clear()
+    },
+    /** @returns {Array<[string, object]>} for restore(), after a reload */
+    entries() {
+      return [...drafts]
+    },
+    restore(entries) {
+      for (const [key, draft] of entries) drafts.set(key, draft)
     }
   }
 }

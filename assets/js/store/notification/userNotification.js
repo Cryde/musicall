@@ -8,7 +8,6 @@ import { createNotificationStream, notificationTopic } from '../../utils/notific
 import { useBandSpaceChatStore } from '../bandSpace/bandSpaceChat.js'
 import { useMessageStore } from '../message/message.js'
 import { useUserSecurityStore } from '../user/security.js'
-import { useNotificationStore } from './notification.js'
 
 export const useUserNotificationStore = defineStore('userNotification', () => {
   // Bell dropdown feed (latest page only).
@@ -132,9 +131,9 @@ export const useUserNotificationStore = defineStore('userNotification', () => {
     onSignal: (payload) =>
       routeLiveSignal(payload, {
         refreshBell: loadCount,
-        refreshNotificationCounts: () => useNotificationStore().loadNotifications(),
-        inboxMessage: (threadId) => useMessageStore().handleIncomingMessage(threadId),
-        chatMessage: (bandSpaceId) => useBandSpaceChatStore().handleIncomingMessage(bandSpaceId),
+        inboxMessage: (message) => useMessageStore().handleIncomingMessage(message),
+        refreshInbox: () => useMessageStore().refreshInboxAtOnce(),
+        chatMessage: (message) => useBandSpaceChatStore().handleIncomingMessage(message),
         chatRead: (bandSpaceId) => useBandSpaceChatStore().handleChatRead(bandSpaceId),
         chatMessageChanged: (change) => {
           useBandSpaceChatStore().handleMessageChanged(change)

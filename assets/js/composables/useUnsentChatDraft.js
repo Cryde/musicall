@@ -1,6 +1,7 @@
 import { onBeforeUnmount, watch } from 'vue'
 import { useUserSecurityStore } from '../store/user/security.js'
 import { addToDraft } from '../utils/chatAttachmentDraft.js'
+import { onReload } from '../utils/draftsOverReload.js'
 import { unsentChatDrafts } from '../utils/unsentDrafts.js'
 
 /**
@@ -44,10 +45,16 @@ export function useUnsentChatDraft({
     { immediate: true }
   )
 
-  onBeforeUnmount(() => {
-    hasLeft = true
+  function keepWhatIsHeld() {
     // On its way: kept below if it fails, or a message that went out would come back as a draft.
     if (!isSending && !isBlank()) keep(currentDraft())
+  }
+
+  const forgetReload = onReload(keepWhatIsHeld)
+  onBeforeUnmount(() => {
+    hasLeft = true
+    forgetReload()
+    keepWhatIsHeld()
   })
 
   /** Sends the draft, and keeps it if that fails with nobody left on the conversation to resend it. */

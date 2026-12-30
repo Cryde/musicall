@@ -23,9 +23,15 @@ export function isChunkLoadError(error) {
  * Reloads unless a reload already happened within the guard window. Returns whether it did, so the
  * caller lets the error through otherwise.
  *
- * @param {{ storage: Storage, now: () => number, load: (url?: string) => void, url?: string }} options
+ * Offline, nothing says that the build is stale, and reloading would lose the page for a window that did not
+ * open. A navigation, which has a `url`, goes on.
+ *
+ * @param {{ storage: Storage, now: () => number, load: (url?: string) => void, url?: string,
+ *   isOffline?: boolean }} options
  */
-export function reloadOnceForStaleBuild({ storage, now, load, url }) {
+export function reloadOnceForStaleBuild({ storage, now, load, url, isOffline = false }) {
+  if (isOffline && !url) return false
+
   let last = 0
   try {
     last = Number(storage.getItem(STALE_BUILD_RELOAD_KEY)) || 0
