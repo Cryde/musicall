@@ -57,7 +57,7 @@ export const directConversationKey = (threadId) => ['direct', threadId]
 
 /**
  * What waits in the composer of a conversation, `{ content, attachments, image, voiceNote }`: the image as its
- * File, the voice note that failed to send as `{ file, durationSeconds }`.
+ * File, the voice note as `{ file, durationSeconds, hasFailed }`, see chatVoiceNoteDraft.
  */
 export const unsentChatDrafts = createUnsentDrafts()
 

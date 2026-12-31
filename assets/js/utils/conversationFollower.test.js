@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  endApproached,
   followsAfterScroll,
   isNearBottom,
   scrollTopCentring,
@@ -39,6 +40,30 @@ describe('followsAfterScroll', () => {
   it('starts again at the bottom only', () => {
     assert.equal(follows(false, 1000, viewAt(1200)), false)
     assert.equal(follows(false, 1200, viewAt(1500)), true)
+  })
+})
+
+describe('endApproached', () => {
+  it('is the first message, once the reader scrolls up to within a screen of it', () => {
+    assert.equal(endApproached(700, viewAt(500)), null)
+    assert.equal(endApproached(700, viewAt(499)), 'older')
+  })
+
+  it('is the last one, once they scroll down to within a screen of it', () => {
+    assert.equal(endApproached(900, viewAt(1000)), null)
+    assert.equal(endApproached(900, viewAt(1001)), 'newer')
+  })
+
+  it('is neither for a reader close to one who goes away from it, or does not move', () => {
+    assert.equal(endApproached(100, viewAt(200)), null)
+    assert.equal(endApproached(1400, viewAt(1300)), null)
+    assert.equal(endApproached(200, viewAt(200)), null)
+  })
+
+  it('is the one they go to when both are within a screen', () => {
+    const shortView = (scrollTop) => viewAt(scrollTop, 800)
+    assert.equal(endApproached(200, shortView(100)), 'older')
+    assert.equal(endApproached(100, shortView(200)), 'newer')
   })
 })
 

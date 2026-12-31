@@ -128,6 +128,8 @@
     "remove_image": "Retirer l'image",
     "cancel_voice_note": "Annuler la note vocale",
     "recording": "Enregistrement",
+    "stop_to_listen": "Arrêter pour écouter",
+    "voice_note_ready": "Note vocale prête à envoyer",
     "send_voice_note": "Envoyer la note vocale",
     "voice_note_not_sent": "Note vocale non envoyée",
     "discard_voice_note": "Supprimer la note vocale",

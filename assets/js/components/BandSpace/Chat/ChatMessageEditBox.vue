@@ -20,6 +20,7 @@
         size="small"
         severity="secondary"
         text
+        class="pointer-coarse:min-h-11!"
         :disabled="isSaving"
         @click="emit('cancel')"
       />
@@ -27,6 +28,7 @@
         :label="t('band_space_chat.message_list.save')"
         size="small"
         icon="pi pi-check"
+        class="pointer-coarse:min-h-11!"
         :loading="isSaving"
         :disabled="!canSave || isSaving"
         @click="emit('save')"

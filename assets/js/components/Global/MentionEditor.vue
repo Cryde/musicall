@@ -59,7 +59,7 @@
       :aria-controls="showSuggestions ? listboxId : undefined"
       :aria-activedescendant="showSuggestions ? optionId(selectedIndex) : undefined"
       :data-placeholder="placeholder"
-      class="mention-editor w-full overflow-y-auto whitespace-pre-wrap break-words border border-surface-300 dark:border-surface-600 bg-surface-0 dark:bg-surface-950 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary-500"
+      class="mention-editor w-full overflow-y-auto whitespace-pre-wrap break-words border border-surface-300 dark:border-surface-600 bg-surface-0 dark:bg-surface-950 text-sm pointer-coarse:text-base focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary-500"
       :class="[editorClass, { 'is-empty': isEmpty }]"
       @input="handleInput"
       @keydown="handleKeydown"

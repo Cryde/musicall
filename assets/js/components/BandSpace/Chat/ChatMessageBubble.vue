@@ -20,7 +20,7 @@
            the list says what is pinned, this says which one. -->
       <p
         v-if="message.is_pinned || message.update_datetime"
-        class="mx-1 my-0.5 flex gap-2 text-[11px] leading-4 text-surface-600 dark:text-surface-400"
+        class="mx-1 my-0.5 flex gap-2 text-xs text-surface-600 dark:text-surface-400"
       >
         <span v-if="message.is_pinned" class="inline-flex items-center gap-1">
           <i class="pi pi-bookmark-fill text-[10px]!" aria-hidden="true" />
@@ -77,7 +77,7 @@
         <button
           v-if="actionsInSheet && hasActions"
           type="button"
-          class="sr-only focus-visible:not-sr-only focus-visible:absolute! focus-visible:top-1 focus-visible:right-1 focus-visible:rounded-full focus-visible:bg-surface-200 focus-visible:px-2 focus-visible:py-0.5 focus-visible:text-[11px] focus-visible:text-surface-900 dark:focus-visible:bg-surface-700 dark:focus-visible:text-surface-0"
+          class="sr-only focus-visible:not-sr-only focus-visible:absolute! focus-visible:top-1 focus-visible:right-1 focus-visible:rounded-full focus-visible:bg-surface-200 focus-visible:px-2 focus-visible:py-0.5 focus-visible:text-xs focus-visible:text-surface-900 dark:focus-visible:bg-surface-700 dark:focus-visible:text-surface-0"
           @click="emit('open-actions')"
         >
           {{ t('message.actions.open') }}

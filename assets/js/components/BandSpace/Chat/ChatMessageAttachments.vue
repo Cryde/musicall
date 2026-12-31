@@ -29,7 +29,7 @@
       <RouterLink
         v-else-if="card.route"
         :to="card.route"
-        class="no-underline"
+        class="touch-target no-underline"
         :class="CHIP_CLASS"
       >
         <i :class="['pi', card.icon, 'text-xs', 'shrink-0']" aria-hidden="true" />

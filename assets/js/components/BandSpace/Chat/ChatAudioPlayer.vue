@@ -10,7 +10,7 @@
     <button
       :id="playButtonId"
       type="button"
-      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25 aria-busy:opacity-60"
+      class="touch-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-current/15 transition-colors hover:bg-current/25 aria-busy:opacity-60"
       :aria-label="player.isPlaying ? labels.pause : labels.play"
       :aria-busy="player.isLoading"
       @click="player.togglePlayback"
@@ -25,15 +25,18 @@
           <div class="h-full rounded-full bg-current" :style="{ width: `${shownProgress * 100}%` }" />
         </div>
       </slot>
+      <!-- A finger held on it moves through the sound: the message's own long press stays out of it (#1681). -->
       <input
         type="range"
-        class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        class="absolute inset-0 h-full w-full cursor-pointer opacity-0 pointer-coarse:-top-1 pointer-coarse:h-11"
         min="0"
         :max="player.totalSeconds"
         step="0.1"
         :value="shownSeconds"
         :aria-label="labels.position"
         :aria-valuetext="formatVoiceNoteDuration(shownSeconds)"
+        @pointerdown.stop
+        @contextmenu.stop
         @input="draggedSeconds = Number($event.target.value)"
         @change="seekTo(Number($event.target.value))"
       />
@@ -59,10 +62,12 @@ const props = defineProps({
   /** `play`, `pause` and `position` for the screen reader, and `failed` in place of a sound that did not load. */
   labels: { type: Object, required: true },
   /** The length beside how far it has played, for a sound nobody measured before it loads. */
-  withTotal: { type: Boolean, default: false }
+  withTotal: { type: Boolean, default: false },
+  /** For the parent to give the play button the focus. */
+  buttonId: { type: String, default: null }
 })
 
-const playButtonId = useId()
+const playButtonId = props.buttonId ?? useId()
 const retryButtonId = useId()
 const controls = useTemplateRef('controls')
 // Each of the two replaces the other. A sound can fail while it plays, the reader gone elsewhere.

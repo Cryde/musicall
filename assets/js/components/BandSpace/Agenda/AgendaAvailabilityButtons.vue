@@ -28,7 +28,7 @@
       :outlined="myAnswer !== choice.value"
       :aria-pressed="myAnswer === choice.value"
       :aria-busy="savingAnswer === choice.value"
-      :class="roomy ? 'h-9! px-3.5! text-sm!' : 'py-0.5! px-2! text-xs!'"
+      :class="roomy ? 'h-9! px-3.5! text-sm! pointer-coarse:h-11!' : 'py-0.5! px-2! text-xs!'"
       @click="handleAnswer(choice.value)"
     />
   </div>
@@ -45,7 +45,7 @@ const props = defineProps({
   bandSpaceId: { type: String, required: true },
   // An agenda feed item: a manual entry that asks, on a date still ahead (canAnswerFromAgenda).
   item: { type: Object, required: true },
-  // A thumb's size, 36px high, for a phone: the compact pair is about 26px.
+  // For a thumb: 44px high under a finger, 36px with a mouse. The compact pair is about 26px.
   roomy: { type: Boolean, default: false },
   // « Absence déclarée » on its own line above the buttons, for a narrow card.
   stacked: { type: Boolean, default: false }

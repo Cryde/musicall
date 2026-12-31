@@ -9,7 +9,7 @@
       @back="emit('back')"
     >
       <template v-if="!isBandPage" #name>
-        <RouterLink :to="{ name: BAND_SPACE_ROUTES.CHAT, params: { id: bandSpaceId } }" class="transition-colors hover:text-primary">{{ bandName }}</RouterLink>
+        <RouterLink :to="{ name: BAND_SPACE_ROUTES.CHAT, params: { id: bandSpaceId } }" class="touch-target transition-colors hover:text-primary">{{ bandName }}</RouterLink>
       </template>
       <!-- The line is there while the roster loads, so the name does not move when it lands. -->
       <template #status>

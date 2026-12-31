@@ -28,14 +28,18 @@
             :username="otherParticipant.username"
             :display-name="title"
             :to="{ name: 'app_user_public_profile', params: { username: otherParticipant.username } }"
-            class="transition-colors hover:text-primary"
+            class="touch-target transition-colors hover:text-primary"
           />
-        </template>
-        <template v-if="isOtherOnline" #status>
-          <span class="text-emerald-700 dark:text-emerald-400">{{ t('message.thread.online') }}</span>
         </template>
         <!-- The profile, reporting and blocking, behind one « ⋮ »: a sheet on a phone, a menu elsewhere. -->
         <template v-if="otherParticipant?.id && !isRecipientDeleted" #end>
+          <!-- Beside the name, where a band shows who is there: under it, the name would move as they come and go. -->
+          <span
+            v-if="isOtherOnline"
+            class="shrink-0 text-xs text-emerald-700 max-[22.5rem]:sr-only dark:text-emerald-400"
+          >
+            {{ t('message.thread.online') }}
+          </span>
           <ConversationActions :participant="otherParticipant" :name="title" @blocked="handleBlocked" />
         </template>
       </ConversationHeader>

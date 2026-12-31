@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isShown"
-    class="flex shrink-0 items-center gap-3 bg-surface-100 py-1 pr-2 pl-4 text-[0.8125rem] leading-[1.125rem] text-surface-700 dark:bg-surface-800 dark:text-surface-200"
+    class="flex shrink-0 items-center gap-3 bg-surface-100 pr-2 pl-4 short:hidden text-[0.8125rem] leading-[1.125rem] text-surface-700 dark:bg-surface-800 dark:text-surface-200"
   >
     <p class="m-0 flex-1">{{ t('message.list.long_press_hint') }}</p>
     <Button
@@ -10,6 +10,7 @@
       text
       rounded
       size="small"
+      class="size-11! shrink-0"
       :aria-label="t('message.list.long_press_dismiss')"
       @click="close"
     />

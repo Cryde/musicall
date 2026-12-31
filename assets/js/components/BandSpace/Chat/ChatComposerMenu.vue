@@ -4,6 +4,7 @@
     icon="pi pi-plus"
     severity="secondary"
     outlined
+    class="shrink-0 pointer-coarse:size-11!"
     :aria-label="t('band_space_chat.composer_menu.open')"
     :aria-haspopup="isBelowMd ? 'dialog' : 'menu'"
     :disabled="disabled"

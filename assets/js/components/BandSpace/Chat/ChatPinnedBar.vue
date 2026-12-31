@@ -6,7 +6,7 @@
     <button
       :id="toggleId"
       type="button"
-      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm text-surface-700 hover:bg-surface-100 dark:text-surface-200 dark:hover:bg-surface-700"
+      class="flex w-full shrink-0 items-center gap-2 px-4 py-2 text-left text-sm text-surface-700 pointer-coarse:min-h-11 hover:bg-surface-100 dark:text-surface-200 dark:hover:bg-surface-700"
       :aria-expanded="isExpanded"
       aria-controls="chat-pinned-messages"
       :aria-label="toggleLabel"
@@ -49,7 +49,7 @@
 
         <button
           type="button"
-          class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 dark:text-surface-300 dark:hover:bg-surface-700"
+          class="shrink-0 rounded-full px-2 py-1 text-surface-600 pointer-coarse:size-11 hover:bg-surface-200 dark:text-surface-300 dark:hover:bg-surface-700"
           :aria-label="t('band_space_chat.pinned_bar.go_to', { author: message.author_display_name })"
           :aria-busy="chatStore.jumpingTo === message.id"
           @click="goTo(message)"
@@ -64,7 +64,7 @@
           v-if="!readOnly"
           v-tooltip.left="hasNoHover ? null : t('band_space_chat.pinned_bar.unpin_tooltip')"
           type="button"
-          class="shrink-0 rounded-full px-2 py-1 text-surface-600 hover:bg-surface-200 aria-busy:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
+          class="shrink-0 rounded-full px-2 py-1 text-surface-600 pointer-coarse:size-11 hover:bg-surface-200 aria-busy:opacity-50 dark:text-surface-300 dark:hover:bg-surface-700"
           :aria-busy="chatPin.isPending(message)"
           :aria-label="t('band_space_chat.pinned_bar.unpin', { author: message.author_display_name })"
           @click="unpin(message)"

@@ -2,7 +2,7 @@
   <div
     v-if="reactions.length > 0"
     ref="row"
-    class="mt-1 flex flex-wrap items-center gap-1"
+    class="mt-1 flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4.5"
     :class="{ 'justify-end': alignEnd }"
   >
     <button
@@ -10,7 +10,7 @@
       :key="reaction.key"
       v-tooltip.top="namesInSheet ? null : reactorNames(reaction, viewerId).join('\n')"
       type="button"
-      class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-5 transition-colors"
+      class="touch-target inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-5 transition-colors"
       :class="[
         reaction.has_reacted
           ? 'border-primary-700 bg-primary-50 text-primary-800 dark:border-primary-400 dark:bg-primary-950 dark:text-primary-200'

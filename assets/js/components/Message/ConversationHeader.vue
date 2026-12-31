@@ -1,20 +1,21 @@
 <template>
   <header
-    class="flex h-16 shrink-0 items-center gap-3 border-b border-surface-200 px-4 dark:border-surface-700"
+    class="flex h-16 shrink-0 items-center gap-3 border-b border-surface-200 px-4 dark:border-surface-700 short:h-12"
   >
     <span class="-mr-1 -ml-2 md:hidden">
-      <Button icon="pi pi-arrow-left" text rounded :aria-label="backLabel" @click="emit('back')" />
+      <Button icon="pi pi-arrow-left" text rounded class="pointer-coarse:size-11!" :aria-label="backLabel" @click="emit('back')" />
     </span>
     <span v-if="name" class="relative inline-flex shrink-0">
       <ConversationAvatar :name="name" :participant="participant" :is-band="isBand" class="size-9!" />
       <OnlineDot v-if="isOnline" />
     </span>
     <div v-if="name" class="min-w-0 flex-1">
+      <!-- Taller under a finger, for the link its name can be: what overflows it is cut. -->
       <component
         :is="heading"
         ref="title"
         tabindex="-1"
-        class="m-0 truncate text-base/[1.375rem] font-semibold text-surface-900 dark:text-surface-0"
+        class="m-0 truncate pointer-coarse:-my-3 pointer-coarse:py-3 text-base/[1.375rem] font-semibold text-surface-900 dark:text-surface-0"
       >
         <slot name="name">{{ name }}</slot>
       </component>
