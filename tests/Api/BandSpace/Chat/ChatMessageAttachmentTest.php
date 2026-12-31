@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Api\BandSpace\Chat;
 
 use App\Entity\BandSpace\BandSpace;
+use App\Entity\Message\MessageAttachment;
 use App\Entity\Message\MessageThread;
 use App\Enum\BandSpace\BandSpaceSearchResultType;
 use App\Enum\BandSpace\FinanceEntryScope;
@@ -12,6 +13,7 @@ use App\Repository\Message\MessageAttachmentRepository;
 use App\Repository\Message\MessageRepository;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\RecordingHub;
 use App\Tests\Factory\BandSpace\AgendaEntryFactory;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
@@ -27,6 +29,9 @@ use App\Tests\Factory\Message\MessageFactory;
 use App\Tests\Factory\Message\MessageThreadFactory;
 use App\Tests\Factory\User\UserFactory;
 use App\Validator\Message\ValidChatAttachmentsValidator;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Event\PostPersistEventArgs;
+use Doctrine\ORM\Events;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 use Zenstruck\Foundry\Attribute\ResetDatabase;
@@ -230,6 +235,45 @@ class ChatMessageAttachmentTest extends ApiTestCase
         $this->assertSame(
             ['Concert au Botanique', 'contrat.pdf', 'Location du local', 'Idées de reprises', 'Réparer l\'ampli'],
             array_column($stored, 'label'),
+        );
+    }
+
+    /**
+     * The message is sent by then: its members hear of it all the same. Fails inside the flush, as a database
+     * would, which closes the entity manager on what comes after (#1683).
+     */
+    public function test_a_message_whose_attachments_cannot_be_saved_still_reaches_its_members(): void
+    {
+        $this->client->disableReboot();
+        $member = UserFactory::new()->asBaseUser()->create(['username' => 'batteur', 'email' => 'batteur@test.com']);
+        $singer = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        $space = BandSpaceFactory::new()->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $member])->create();
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $singer])->create();
+        $channel = $this->channelOf($space);
+        $task = TaskFactory::new()->create(['bandSpace' => $space, 'title' => 'Réparer l\'ampli']);
+        self::getContainer()->get(EntityManagerInterface::class)->getEventManager()->addEventListener(Events::postPersist, new class {
+            public function postPersist(PostPersistEventArgs $event): void
+            {
+                if ($event->getObject() instanceof MessageAttachment) {
+                    throw new \RuntimeException('The database is on strike.');
+                }
+            }
+        });
+
+        $this->client->loginUser($member);
+        $this->post($space, 'regarde ça', ['task-' . $task->id]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $message = self::getContainer()->get(MessageRepository::class)->findOneBy(['thread' => $channel->id]);
+        $this->assertNotNull($message);
+        $this->assertJsonEquals([
+            '@context' => '/api/contexts/ChatMessage',
+            ...$this->expectedMessage($message, $space, $member, 'regarde ça', $message->creationDatetime->format('c'), [], 'regarde ça'),
+        ]);
+        $this->assertEqualsCanonicalizing(
+            ['/users/' . $member->id . '/notifications', '/users/' . $singer->id . '/notifications'],
+            self::getContainer()->get(RecordingHub::class)->publishedTopics(),
         );
     }
 

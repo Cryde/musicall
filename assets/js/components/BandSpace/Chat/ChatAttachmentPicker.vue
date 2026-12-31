@@ -19,12 +19,15 @@
       <Message v-if="dateStep.error" severity="error" :closable="false" class="mb-3">
         {{ t('band_space_chat.picker.date_step.error') }}
       </Message>
-      <p
-        v-else-if="!dateStep.isLoading && dateStep.occurrences.length === 0"
-        class="m-0 text-sm text-surface-600 dark:text-surface-300"
-      >
-        {{ t('band_space_chat.picker.date_step.none') }}
-      </p>
+      <!-- Always there, as a live region is only read when it changes. -->
+      <div role="status">
+        <p
+          v-if="!dateStep.error && !dateStep.isLoading && dateStep.occurrences.length === 0"
+          class="m-0 text-sm text-surface-600 dark:text-surface-300"
+        >
+          {{ t('band_space_chat.picker.date_step.none') }}
+        </p>
+      </div>
 
       <ul
         v-if="dateStep.occurrences.length > 0"
@@ -60,13 +63,14 @@
         </li>
       </ul>
 
-      <p v-if="dateStep.isLoading" class="m-0 mt-3 text-sm text-surface-600 dark:text-surface-300" aria-live="polite">
+      <p v-if="dateStep.isLoading && dateStep.occurrences.length === 0" class="m-0 mt-3 text-sm text-surface-600 dark:text-surface-300" aria-live="polite">
         <i class="pi pi-spin pi-spinner mr-2 text-xs" aria-hidden="true" />{{ t('band_space_chat.picker.date_step.loading') }}
       </p>
-      <Button
+      <BusyButton
         v-else-if="dateStep.hasMore || dateStep.error"
         :label="t('band_space_chat.picker.date_step.more')"
         icon="pi pi-angle-down"
+        :busy="dateStep.isLoading"
         severity="secondary"
         text
         size="small"
@@ -173,6 +177,8 @@ import {
 } from '../../../utils/chatAgendaCard.js'
 import { readUpcomingOccurrences } from '../../../utils/chatAgendaDates.js'
 import { fullDraftMessage, MAX_CHAT_ATTACHMENTS } from '../../../utils/chatAttachmentDraft.js'
+import { focusWhenLost } from '../../../utils/lostFocus.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import BandSpaceSearchResults from '../BandSpaceSearchResults.vue'
 
 /**
@@ -337,7 +343,11 @@ async function loadDates() {
   } catch {
     if (token === dateStepToken) step.error = true
   } finally {
-    if (token === dateStepToken) step.isLoading = false
+    if (token === dateStepToken) {
+      step.isLoading = false
+      // « Plus de dates » leaves with the last of them, and while a first read is tried again.
+      focusWhenLost(dateIntro.value)
+    }
   }
 }
 

@@ -18,11 +18,10 @@
       </span>
       <ChatAudioPlayer :button-id="playButtonId" :player="audio" :labels="labels" />
     </div>
-    <!-- A spinner rather than `loading`, which disables the button and so drops the focus a failed send
-         should leave on it. A second click is refused by the sender instead. -->
-    <Button
+    <BusyButton
       :id="sendButtonId"
-      :icon="sendIcon"
+      :icon="draft.hasFailed ? 'pi pi-refresh' : 'pi pi-send'"
+      :busy="isSending"
       class="shrink-0 pointer-coarse:size-11!"
       :aria-label="draft.hasFailed ? t('band_space_chat.composer.resend_voice_note') : t('band_space_chat.composer.send_voice_note')"
       @click="emit('send')"
@@ -36,6 +35,7 @@ import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAudioPlayer } from '../../../composables/useAudioPlayer.js'
 import { voiceNoteLabels } from '../../../utils/chatVoiceNote.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import ChatAudioPlayer from './ChatAudioPlayer.vue'
 
 /**
@@ -61,8 +61,4 @@ const audio = reactive(
   )
 )
 const labels = computed(voiceNoteLabels)
-const sendIcon = computed(() => {
-  if (props.isSending) return 'pi pi-spin pi-spinner'
-  return props.draft.hasFailed ? 'pi pi-refresh' : 'pi pi-send'
-})
 </script>

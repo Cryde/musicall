@@ -79,29 +79,30 @@
           :disabled="isBusy"
           @click="visible = false"
         />
-        <Button
+        <BusyButton
           :label="t('band_space_chat.poll_dates_close.show_results')"
           class="max-md:min-h-11"
-          :loading="isBusy"
+          :busy="isBusy"
           @click="emit('show-results')"
         />
       </template>
       <template v-else>
-        <Button
+        <BusyButton
           :label="t('band_space_chat.poll_dates_close.without_date')"
           class="max-md:min-h-11"
           severity="secondary"
           text
-          :disabled="isBusy"
-          @click="emit('close-poll')"
+          :busy="isBusy && !isKeepingSlots"
+          :disabled="isBusy && isKeepingSlots"
+          @click="close()"
         />
-        <Button
+        <BusyButton
           v-if="slots.length > 0"
           :label="t('band_space_chat.poll_dates_close.create_events', draft.optionIds.length)"
           class="max-md:min-h-11"
-          :loading="isBusy"
-          :disabled="!keptSlots || isBusy"
-          @click="emit('close-poll', keptSlots)"
+          :busy="isBusy && isKeepingSlots"
+          :disabled="!keptSlots || (isBusy && !isKeepingSlots)"
+          @click="close(keptSlots)"
         />
       </template>
     </template>
@@ -129,6 +130,7 @@ import { notAnsweredNames, pollMemberCount } from '../../../utils/chatPoll.js'
 import { absentLabel, slotLabel } from '../../../utils/chatPollSlot.js'
 import { nameInSentence } from '../../../utils/chatReactors.js'
 import { nameList } from '../../../utils/nameList.js'
+import BusyButton from '../../Global/BusyButton.vue'
 
 /**
  * « Quel créneau garder ? » (#1646): what closing a date poll puts in the agenda. The votes are what one
@@ -155,6 +157,13 @@ const slots = computed(() => slotsToChoose(props.poll))
 const draft = ref(closingDraft(props.poll))
 const isFull = computed(() => draft.value.optionIds.length >= MAX_KEPT_SLOTS)
 const keptSlots = computed(() => keptSlotsFromDraft(draft.value))
+/** Which of the two ways to close was chosen: that button waits, and the other is turned off. */
+const isKeepingSlots = ref(false)
+
+function close(slotsToKeep) {
+  isKeepingSlots.value = slotsToKeep !== undefined
+  emit('close-poll', slotsToKeep)
+}
 
 // Once the votes can be read, and afresh each time the dialog opens: they may have changed in between.
 watch([visible, () => props.poll.are_results_hidden], () => {

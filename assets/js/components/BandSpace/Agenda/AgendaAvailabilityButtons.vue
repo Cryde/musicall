@@ -16,18 +16,17 @@
     >
       {{ t('band_space_agenda.availability.absence_declared') }}
     </span>
-    <!-- Busy rather than "loading" or disabled, which would drop the focus. -->
-    <Button
+    <BusyButton
       v-for="choice in CHOICES"
       :key="choice.value"
       type="button"
       size="small"
-      :icon="savingAnswer === choice.value ? 'pi pi-spin pi-spinner' : choice.icon"
+      :icon="choice.icon"
+      :busy="savingAnswer === choice.value"
       :label="t(choice.labelKey)"
       :severity="choice.severity"
       :outlined="myAnswer !== choice.value"
       :aria-pressed="myAnswer === choice.value"
-      :aria-busy="savingAnswer === choice.value"
       :class="roomy ? 'h-9! px-3.5! text-sm! pointer-coarse:h-11!' : 'py-0.5! px-2! text-xs!'"
       @click="handleAnswer(choice.value)"
     />
@@ -35,11 +34,11 @@
 </template>
 
 <script setup>
-import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceAgendaApi from '../../../api/bandSpace/band-space-agenda.js'
+import BusyButton from '../../Global/BusyButton.vue'
 
 const props = defineProps({
   bandSpaceId: { type: String, required: true },

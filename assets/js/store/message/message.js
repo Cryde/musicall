@@ -24,7 +24,8 @@ import {
   hasOlderToLoad,
   knownTotal,
   mergeMessages,
-  nextOlderPageToLoad
+  nextOlderPageToLoad,
+  withNewestPage
 } from '../../utils/messagePagination.js'
 import {
   isForTheOpenConversation,
@@ -72,7 +73,6 @@ export const useMessageStore = defineStore('message', () => {
   // And its own error, so a page that fails to load leaves the conversation on screen (#955).
   const loadOlderError = ref(null)
   const totalMessages = ref(0)
-  const isAddingMessage = ref(false)
   const reactionError = ref(null)
 
   // Whether `messages` runs back from the newest message with no gap, as in the band chat (#1039). It
@@ -98,6 +98,8 @@ export const useMessageStore = defineStore('message', () => {
   let isSeeingLatest = false
   // Something arrived since the inbox was read, so its row does not count it yet.
   let hasUncountedArrival = false
+  // One was asked for and is not on screen yet: whichever refresh brings it counts it (#1683).
+  let isArrivalOnItsWay = false
   // The list request each row was marked read after: one asked for earlier still says it is unread.
   const readMarks = new Map()
   const ownSends = createOwnSends()
@@ -219,17 +221,21 @@ export const useMessageStore = defineStore('message', () => {
       }
       // Reverse to show oldest first
       const newest = (response.member || []).reverse()
-      // A silent reload is a live signal refetching the newest page, and the reader may have loaded
-      // history behind it. Replacing would throw that away mid-read, so merge instead (#989).
-      messages.value = isLoad ? newest : mergeMessages(messages.value, newest)
-      totalMessages.value = isLoad
-        ? (response.totalItems ?? newest.length)
-        : knownTotal(response.totalItems, totalMessages.value, messages.value.length)
+      refreshReplyTarget(newest)
+      if (isLoad) {
+        messages.value = newest
+        totalMessages.value = response.totalItems ?? newest.length
+        resetWindow()
+        recheckReplyTarget()
+      } else if (!addNewestPage(newest, response.totalItems)) {
+        return false
+      }
       loadError.value = null
       loadOlderError.value = null
-      if (isLoad) resetWindow()
-      refreshReplyTarget(newest)
-      if (isLoad) recheckReplyTarget()
+      if (isArrivalOnItsWay) {
+        isArrivalOnItsWay = false
+        hasUncountedArrival = true
+      }
 
       return true
     } catch (e) {
@@ -246,6 +252,26 @@ export const useMessageStore = defineStore('message', () => {
         isLoadingMessages.value = false
       }
     }
+  }
+
+  /**
+   * A live signal refetched the newest page, and the reader may have loaded history behind it. Replacing would
+   * throw that away mid-read, so it is merged (#989), unless messages are missing before it: withNewestPage().
+   *
+   * @returns {boolean} whether it is on screen
+   */
+  function addNewestPage(newest, total) {
+    const hadOlder = hasOlderMessages.value
+    const pane = withNewestPage(messages.value, newest, isSeeingLatest)
+    messages.value = pane.messages
+    if (!pane.isAtTail) {
+      applyWindow({ has_older: hadOlder, has_newer: true })
+
+      return false
+    }
+    totalMessages.value = knownTotal(total, totalMessages.value, messages.value.length)
+
+    return true
   }
 
   /**
@@ -470,7 +496,6 @@ export const useMessageStore = defineStore('message', () => {
   }
 
   async function postMessage({ recipientId, content, contactOrigin = null }) {
-    isAddingMessage.value = true
     try {
       const newMessage = await messageApi.postMessage({ recipientId, content, contactOrigin })
       // Reload threads to get the new/updated thread
@@ -479,43 +504,36 @@ export const useMessageStore = defineStore('message', () => {
       return newMessage.thread?.id || null
     } catch (error) {
       handleApiError(error)
-    } finally {
-      isAddingMessage.value = false
     }
   }
 
   /** `media` is an image or a voice note (#1247), `{ image }` or `{ voiceNote }`. */
   async function postMessageInThread({ threadId, content, media = null }) {
-    isAddingMessage.value = true
     const replyTo = replyTarget.value?.id ?? null
-    try {
-      const newMessage = await ownSends.track(
-        messageApi.postMessageInThread({ threadId, content, media, replyTo })
-      )
-      typingNotifier.reset()
-      // Unless another message was picked meanwhile: that reply is still to be written.
-      const replyKey = directConversationKey(threadId)
-      if (unsentReplies.read(replyKey)?.id === replyTo) unsentReplies.forget(replyKey)
+    const newMessage = await ownSends.track(
+      messageApi.postMessageInThread({ threadId, content, media, replyTo })
+    )
+    typingNotifier.reset()
+    // Unless another message was picked meanwhile: that reply is still to be written.
+    const replyKey = directConversationKey(threadId)
+    if (unsentReplies.read(replyKey)?.id === replyTo) unsentReplies.forget(replyKey)
 
-      const thread = threads.value.find((t) => t.thread.id === threadId)
-      if (thread) {
-        thread.thread.last_message = newMessage
-      }
-      // Sent, then left for another conversation, which is the one on screen.
-      if (threadId !== currentThreadId.value) return
-      // Written from a window up the history: appending it there would open a gap between the window
-      // and today. The member wrote it, so they mean to see it, where it really is.
-      if (!isAtTail.value) {
-        await returnToLatest()
-      } else if (!isMessageAlreadyListed(messages.value, newMessage)) {
-        // The signal for this very message can arrive before this promise resolves, because the server
-        // publishes inside the send and answers afterwards. That refetch has already put the message
-        // in the list, so pushing it again would show it twice.
-        messages.value.push(newMessage)
-        totalMessages.value++
-      }
-    } finally {
-      isAddingMessage.value = false
+    const thread = threads.value.find((t) => t.thread.id === threadId)
+    if (thread) {
+      thread.thread.last_message = newMessage
+    }
+    // Sent, then left for another conversation, which is the one on screen.
+    if (threadId !== currentThreadId.value) return
+    // Written from a window up the history: appending it there would open a gap between the window
+    // and today. The member wrote it, so they mean to see it, where it really is.
+    if (!isAtTail.value) {
+      await returnToLatest()
+    } else if (!isMessageAlreadyListed(messages.value, newMessage)) {
+      // The signal for this very message can arrive before this promise resolves, because the server
+      // publishes inside the send and answers afterwards. That refetch has already put the message
+      // in the list, so adding it again would count it twice.
+      messages.value = mergeMessages(messages.value, [newMessage])
+      totalMessages.value++
     }
   }
 
@@ -705,10 +723,9 @@ export const useMessageStore = defineStore('message', () => {
       return
     }
 
+    isArrivalOnItsWay = true
     // Silent: the user did not ask for this refresh and the pane should not blink.
-    const isOnScreen = await loadMessages(threadId, { silent: true })
-    if (isOnScreen) hasUncountedArrival = true
-    followArrival(isOnScreen)
+    followArrival(await loadMessages(threadId, { silent: true }))
   })
 
   /** The list is read after the mark, or it would say unread again. */
@@ -796,10 +813,9 @@ export const useMessageStore = defineStore('message', () => {
   }
 
   /**
-   * The other person read this conversation (#1243), so a « Vu » on screen may be stale. Refetched
-   * quietly, once for a burst, and never marked read in return: answering a read
-   * with a read is how two tabs feed each other. Except when it overtakes the load that opens the
-   * conversation, which it then answers for.
+   * The other person read this conversation (#1243), so a « Vu » on screen may be stale. Refetched quietly,
+   * once for a burst. Marked read only for what it brings: it can overtake the refresh of an arrival (#1683), or
+   * the load that opens the conversation. Answering every read with a read is how two tabs feed each other.
    */
   function handleThreadRead(threadId) {
     if (threadId && threadId === currentThreadId.value) readReceiptRefresh.request()
@@ -808,9 +824,7 @@ export const useMessageStore = defineStore('message', () => {
   const readReceiptRefresh = createCoalescedCall({
     delayMs: READ_RECEIPT_COALESCE_MS,
     call: async () => {
-      const isOpening = isLoadingMessages.value
-      const isOnScreen = await loadMessages(currentThreadId.value, { silent: true })
-      if (isOpening && isOnScreen) await markLatestAsRead()
+      if (await loadMessages(currentThreadId.value, { silent: true })) await markLatestAsRead()
     }
   })
 
@@ -821,6 +835,7 @@ export const useMessageStore = defineStore('message', () => {
     isLoadingMessages.value = false
     isSeeingLatest = false
     hasUncountedArrival = false
+    isArrivalOnItsWay = false
     loadError.value = null
     forgetTyping()
     presenceRefresh.cancel()
@@ -874,7 +889,6 @@ export const useMessageStore = defineStore('message', () => {
     jumpError: readonly(jumpError),
     focusRequest: readonly(focusRequest),
     replyTarget,
-    isAddingMessage: readonly(isAddingMessage),
     reactionError: readonly(reactionError),
     orderedThreads,
     currentThread,

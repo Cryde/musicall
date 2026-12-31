@@ -201,7 +201,9 @@ app.use(PrimeVue, {
     options: {
       darkModeSelector: '.dark-mode'
     }
-  }
+  },
+  // PrimeVue gives its spinner the role of a progress bar and no name.
+  pt: { progressspinner: { root: () => ({ 'aria-label': i18n.global.t('shared.loading') }) } }
 })
 // PrimeVue merges its locale in once, at install, so a later switch has to be copied into its config.
 watch(i18n.global.locale, () => {

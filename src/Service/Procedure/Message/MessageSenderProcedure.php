@@ -124,8 +124,10 @@ class MessageSenderProcedure
      *                                                 (#1247) before the flush, so that a reader refetching
      *                                                 on the live signal already finds it
      * @param bool $pushesRecipients see MessagePostedEvent
+     * @param (callable(Message): void)|null $afterCommit saves what can wait for the locks to go, but not for
+     *                                                    that signal (#1683). It must not throw: the message is sent
      */
-    public function processByThread(MessageThread $thread, User $sender, string|\Closure $content, ?callable $complete = null, bool $pushesRecipients = true): Message
+    public function processByThread(MessageThread $thread, User $sender, string|\Closure $content, ?callable $complete = null, bool $pushesRecipients = true, ?callable $afterCommit = null): Message
     {
         /** @var MessageSentEvent[] $eventsToDispatch */
         $eventsToDispatch = [];
@@ -151,6 +153,10 @@ class MessageSenderProcedure
 
             return $message;
         });
+
+        if ($afterCommit !== null) {
+            $afterCommit($message);
+        }
 
         // Same rule as process(): only emit notifications once the message is
         // actually persisted, never before.

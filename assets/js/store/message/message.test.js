@@ -359,6 +359,82 @@ describe('an open conversation', () => {
     assert.equal(store.loadError, null)
   })
 
+  describe('when more were missed than a page holds (#1683)', () => {
+    const late = (id) => messageOf(id, { creation_datetime: '2026-12-29T12:00:00+00:00' })
+
+    beforeEach(async () => {
+      threads[0].unread_count = 0
+      await open('a')
+      markRead.mock.resetCalls()
+      mock.method(messageApi, 'getMessages', async () => ({
+        member: [late('a62'), late('a61')],
+        totalItems: 62
+      }))
+      threads[0].unread_count = 61
+    })
+
+    const reconnect = () => store.handleIncomingMessage({ threadId: 'a', messageId: null })
+
+    it('starts again from the newest ones, for who was reading them', async () => {
+      await reconnect()
+      assert.deepEqual(heldIds(), ['a61', 'a62'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
+      assert.equal(markRead.mock.callCount(), 1)
+    })
+
+    it('keeps what is read higher up, the missing ones being loaded on the way down', async () => {
+      await store.setSeeingLatest(false)
+      await reconnect()
+      assert.deepEqual(heldIds(), ['a1'])
+      assert.equal(store.isAtTail, false)
+      assert.equal(store.hasOlderMessages, false)
+      assert.equal(store.hasNewerMessages, true)
+      assert.equal(markRead.mock.callCount(), 0)
+
+      const windows = holdWindows()
+      const newer = store.loadNewerMessages()
+      windows.a1.resolve({ messages: [late('a60'), late('a61'), late('a62')], has_newer: false })
+      await newer
+      assert.deepEqual(heldIds(), ['a1', 'a60', 'a61', 'a62'])
+      assert.equal(store.isAtTail, true)
+      await store.setSeeingLatest(true)
+      assert.equal(markRead.mock.callCount(), 1)
+    })
+
+    it('goes to the message the reader sends from there', async () => {
+      await store.setSeeingLatest(false)
+      await reconnect()
+      mock.method(messageApi, 'postMessageInThread', async () => late('a62'))
+      await store.postMessageInThread({ threadId: 'a', content: 'Salut' })
+      assert.deepEqual(heldIds(), ['a61', 'a62'])
+      assert.equal(store.isAtTail, true)
+    })
+  })
+
+  it('is marked read once, when the refresh of a read overtakes the one of an arrival (#1683)', async () => {
+    threads[0].unread_count = 0
+    await open('a')
+    markRead.mock.resetCalls()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const overtaken = Promise.withResolvers()
+    mock.method(messageApi, 'getMessages', () => overtaken.promise, { times: 1 })
+    const arrival = receive('a2')
+    await settled()
+
+    for (let i = 0; i < 2; i++) {
+      store.handleThreadRead('a')
+      mock.timers.runAll()
+      await settled()
+    }
+    overtaken.resolve({ member: pages.a.toReversed(), totalItems: 2 })
+    await arrival
+
+    assert.deepEqual(heldIds(), ['a1', 'a2'])
+    assert.equal(markRead.mock.callCount(), 1)
+    mock.timers.reset()
+  })
+
   describe('when messages arrive (#1678)', () => {
     let requests
 
@@ -832,7 +908,8 @@ describe('an open conversation', () => {
     it('stays at the newest message, reached while a jump that then fails was on its way', async () => {
       const page = store.loadNewerMessages()
       const jump = store.jumpToMessage('quoted')
-      windows.read.resolve(windowOn('newest', { has_newer: false }))
+      const newest = messageOf('newest', { creation_datetime: '2026-12-29T11:00:00+00:00' })
+      windows.read.resolve(windowOn('newest', { has_newer: false, messages: [newest] }))
       await page
       windows.quoted.reject(new Error('500'))
       await jump

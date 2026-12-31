@@ -102,7 +102,6 @@
         (content, attachments, media) =>
           chatStore.sendMessage(bandSpaceId, content, attachments, media)
       "
-      :is-sending="chatStore.isSending"
       @create-poll="isPollDialogOpen = true"
       @sent="messageList?.scrollToLatest()"
       @typing="chatStore.notifyTyping()"

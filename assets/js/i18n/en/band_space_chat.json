@@ -259,6 +259,8 @@
     "end": "End, {day}",
     "remove": "Remove this slot, {day}",
     "ends_next_day": "Ends the next day",
+    "unknown_hour": "That time doesn't exist. Enter a time between 00:00 and 23:59.",
+    "start_missing": "Enter the start time, or tick \"All day\".",
     "cancel": "Cancel",
     "add": "Add"
   },

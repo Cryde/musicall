@@ -24,13 +24,13 @@
         :disabled="isSaving"
         @click="emit('cancel')"
       />
-      <Button
+      <BusyButton
         :label="t('band_space_chat.message_list.save')"
         size="small"
         icon="pi pi-check"
         class="pointer-coarse:min-h-11!"
-        :loading="isSaving"
-        :disabled="!canSave || isSaving"
+        :busy="isSaving"
+        :disabled="!canSave"
         @click="emit('save')"
       />
     </div>
@@ -42,6 +42,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BusyButton from '../../Global/BusyButton.vue'
 import MentionEditor from '../../Global/MentionEditor.vue'
 
 /**

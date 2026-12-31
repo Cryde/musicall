@@ -18,11 +18,11 @@
         :disabled="isSaving"
         @click="visible = false"
       />
-      <Button
+      <BusyButton
         :label="t('band_space_chat.poll_slots.add')"
         class="max-md:min-h-11"
-        :loading="isSaving"
-        :disabled="!slot || isSaving"
+        :busy="isSaving"
+        :disabled="!slot"
         @click="emit('add', slot)"
       />
     </template>
@@ -36,6 +36,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSheetDialog } from '../../../composables/useSheetDialog.js'
 import { slotFromRow } from '../../../utils/chatDatePollDraft.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import ChatPollSlotPicker from './ChatPollSlotPicker.vue'
 
 /** « Ajouter un créneau » to a date poll that lets the members add some (#1646). */

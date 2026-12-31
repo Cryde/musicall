@@ -91,7 +91,6 @@
         :mentions="false"
         :media="canSendMedia"
         :send-message="sendToThread"
-        :is-sending="messageStore.isAddingMessage"
         @sent="messageList?.scrollToLatest()"
         @typing="messageStore.notifyTyping()"
         @keydown.esc="messageStore.cancelReply()"

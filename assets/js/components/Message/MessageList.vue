@@ -16,17 +16,15 @@
   >
     <p :id="keyboardHintId" hidden>{{ t('message.list.keyboard_hint') }}</p>
     <div ref="messagesContent" class="space-y-4">
-      <!-- A spinner rather than `loading`, here and below: that disables the button, which loses the focus. -->
       <div v-if="conversation.hasOlder" class="flex justify-center">
-        <Button
+        <BusyButton
           :label="t('message.list.load_older')"
           severity="secondary"
           outlined
           size="small"
           class="pointer-coarse:min-h-11!"
           data-load-past="older"
-          :icon="conversation.isLoadingOlder ? SPINNER : undefined"
-          :aria-busy="conversation.isLoadingOlder"
+          :busy="conversation.isLoadingOlder"
           @click="loadOlder($event.currentTarget)"
         />
       </div>
@@ -154,15 +152,14 @@
           {{ conversation.loadNewerError }}
         </Message>
         <div class="flex justify-center">
-          <Button
+          <BusyButton
             :label="t('message.list.load_newer')"
             severity="secondary"
             outlined
             size="small"
             class="pointer-coarse:min-h-11!"
             data-load-past="newer"
-            :icon="conversation.isLoadingNewer ? SPINNER : undefined"
-            :aria-busy="conversation.isLoadingNewer"
+            :busy="conversation.isLoadingNewer"
             @click="loadNewer($event.currentTarget)"
           />
         </div>
@@ -250,6 +247,7 @@ import ChatMessageBubble from '../BandSpace/Chat/ChatMessageBubble.vue'
 import ChatMessageEditBox from '../BandSpace/Chat/ChatMessageEditBox.vue'
 import ChatNewMessagesButton from '../BandSpace/Chat/ChatNewMessagesButton.vue'
 import ChatPresenceAvatar from '../BandSpace/Chat/ChatPresenceAvatar.vue'
+import BusyButton from '../Global/BusyButton.vue'
 import { windowOnDemand } from '../Global/windowOnDemand.js'
 import UserName from '../User/UserName.vue'
 import MessageActionsMenu from './MessageActionsMenu.vue'
@@ -272,7 +270,6 @@ const props = defineProps({
 /** A message was picked to answer, so whoever holds the composer can put the reader in it. */
 const emit = defineEmits(['reply'])
 
-const SPINNER = 'pi pi-spin pi-spinner'
 /** Long enough for a screen reader to have passed over what was just added. */
 const SILENCE_MS = 1000
 

@@ -21,10 +21,10 @@
         :disabled="isClosing"
         @click="visible = false"
       />
-      <Button
+      <BusyButton
         :label="t('band_space_chat.poll_close.confirm')"
         class="max-md:min-h-11"
-        :loading="isClosing"
+        :busy="isClosing"
         @click="emit('confirm')"
       />
     </template>
@@ -38,6 +38,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSheetDialog } from '../../../composables/useSheetDialog.js'
 import { notAnsweredNames } from '../../../utils/chatPoll.js'
+import BusyButton from '../../Global/BusyButton.vue'
 
 /** « Clôturer le sondage ? » (#1645): there is no reopening, so whoever has not answered yet is named. */
 const props = defineProps({

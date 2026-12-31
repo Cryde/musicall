@@ -153,13 +153,13 @@
         :disabled="isSending"
         @click="recorder.start()"
       />
-      <Button
+      <BusyButton
         v-else
         icon="pi pi-send"
         class="shrink-0 pointer-coarse:size-11!"
         :aria-label="t('band_space_chat.composer.send')"
-        :loading="isSending || isResolvingLink"
-        :disabled="!canSend || isSending || isResolvingLink"
+        :busy="isSending || isResolvingLink"
+        :disabled="!canSend"
         @click="send"
       />
     </div>
@@ -201,8 +201,9 @@ import {
 import { attachmentIdentifierForUrl } from '../../../utils/chatPastedUrl.js'
 import { chatSendErrorMessage } from '../../../utils/chatSendError.js'
 import { formatVoiceNoteDuration, MAX_VOICE_NOTE_SECONDS } from '../../../utils/chatVoiceNote.js'
-import { createVoiceNoteSender } from '../../../utils/chatVoiceNoteDraft.js'
+import { createVoiceNoteSender, unsentVoiceNote } from '../../../utils/chatVoiceNoteDraft.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import MentionEditor from '../../Global/MentionEditor.vue'
 import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ChatComposerAttachments from './ChatComposerAttachments.vue'
@@ -220,7 +221,6 @@ const props = defineProps({
   sendMessage: { type: Function, required: true },
   /** Which conversation the draft belongs to. Read once: another one mounts another composer. */
   draftKey: { type: Array, required: true },
-  isSending: { type: Boolean, default: false },
   /**
    * Which space the picker searches, and by its presence whether « + » offers it, with a poll (#1644) and
    * the photo (#971). A direct conversation has none, and keeps a button of its own for the photo.
@@ -280,7 +280,7 @@ const canAttach = computed(() => !!props.bandSpaceId)
 const recorder = useVoiceRecorder({
   onLimitReached: sendVoiceNote,
   onInterrupted: (recording) => {
-    voiceNotes.keep(recording, recorder.elapsedSeconds.value)
+    holdRecording(recording)
     focusWhenLost(buttonIds.sendDraft)
   }
 })
@@ -456,7 +456,7 @@ function putBack(draft) {
 }
 
 // Before the hook below, which empties what it keeps.
-const { whileSending } = useUnsentChatDraft({
+const { isSending, whileSending, keepIfLeft } = useUnsentChatDraft({
   draftKey: props.draftKey,
   isBlank: () => !canSend.value && !voiceNoteDraft.value,
   currentDraft,
@@ -471,7 +471,7 @@ onBeforeUnmount(() => {
 })
 
 async function send() {
-  if (!canSend.value || props.isSending || isResolvingLink.value) {
+  if (!canSend.value || isSending.value || isResolvingLink.value) {
     return
   }
 
@@ -499,8 +499,14 @@ async function stopAndSendVoiceNote() {
 async function stopToListen() {
   const recording = await recorder.stop()
   if (!recording) return
-  voiceNotes.keep(recording, recorder.elapsedSeconds.value)
+  holdRecording(recording)
   focusWhenLost(buttonIds.playDraft)
+}
+
+/** Here, or with the unsent drafts when the conversation was left before the recording ended (#1683). */
+function holdRecording(recording) {
+  const voiceNote = unsentVoiceNote(recording, recorder.elapsedSeconds.value)
+  if (!keepIfLeft({ ...EMPTY_DRAFT, voiceNote })) voiceNotes.restore(voiceNote)
 }
 
 /** The five minute limit sends through here too, so its failure is kept for a resend as well. */

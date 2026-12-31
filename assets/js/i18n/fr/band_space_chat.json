@@ -259,6 +259,8 @@
     "end": "Fin, {day}",
     "remove": "Retirer ce créneau, {day}",
     "ends_next_day": "Fin le lendemain",
+    "unknown_hour": "Cette heure n'existe pas. Indique une heure entre 00:00 et 23:59.",
+    "start_missing": "Indique l'heure de début, ou coche « Toute la journée ».",
     "cancel": "Annuler",
     "add": "Ajouter"
   },

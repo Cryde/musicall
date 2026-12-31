@@ -17,7 +17,7 @@ const TICK_MS = 250
  * whichever way it ends, so the browser's « recording » indicator never outlives the note.
  *
  * `onInterrupted` is called with what was recorded when the recording ends by itself, the microphone
- * unplugged or its permission withdrawn: nobody asked for it to be sent.
+ * unplugged or its permission withdrawn, or the conversation left (#1683): nobody asked for it to be sent.
  *
  * @param {{onLimitReached: (recording: Blob) => void, onInterrupted: (recording: Blob) => void}} options
  */
@@ -93,7 +93,7 @@ export function useVoiceRecorder({ onLimitReached, onInterrupted }) {
       return
     }
 
-    // Nobody called stop().
+    // Nobody asked for it to end.
     error.value = interruptedRecordingMessage(recording !== null)
     if (recording) onInterrupted(recording)
   }
@@ -150,9 +150,19 @@ export function useVoiceRecorder({ onLimitReached, onInterrupted }) {
     }
   }
 
+  /** A stop() still settling goes on: what was sent, or stopped to be heard, is not lost for leaving at once. */
+  function leave() {
+    if (!isRecording.value) {
+      // The microphone may still be opening.
+      cancel()
+    } else if (recorder.state !== 'inactive') {
+      recorder.stop()
+    }
+  }
+
   // Outside a component (a unit test) there is nothing to unmount.
   if (getCurrentInstance()) {
-    onBeforeUnmount(cancel)
+    onBeforeUnmount(leave)
   }
 
   return {

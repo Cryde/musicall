@@ -10,11 +10,11 @@
  * rather than from a counter, so the window follows the list instead of drifting away from it, and
  * pages are merged rather than concatenated, so a repeated row is dropped instead of shown twice.
  *
- * Repeats are the only failure mode here, not holes: nothing deletes a message yet, so the list only
- * ever grows at the head and no row can slide out of a window before it was read. Deleting a message
- * is #967, and that is the point to revisit this for a keyset cursor, which would need
- * `(creation_datetime, id)` because the id carries no order of its own (rows before #1178 are uuid4).
+ * Reading back meets repeats only, never holes: a deleted message leaves a tombstone (#967). Holes come at
+ * the newest end, when more was missed than a page holds, see withNewestPage().
  */
+
+import { isMessageAlreadyListed } from './messageSignal.js'
 
 /** Rows per request, matching `paginationItemsPerPage` on the operation. Capped server side at 200. */
 export const MESSAGES_PAGE_SIZE = 50
@@ -64,9 +64,8 @@ export function knownTotal(reported, known, loadedCount) {
  *
  * A two pointer merge rather than a concatenation, because the page can be older than everything
  * held (loading history) or overlap its newest end (a live signal refetching the first page), and one
- * function should not have to be told which. Both inputs are already oldest first, so comparing
- * timestamps and keeping the input order on a tie is enough: the second granular column produces ties
- * constantly, and a stable merge simply does not care.
+ * function should not have to be told which. Both inputs are already oldest first. Two messages of the
+ * same second go by id, as the server orders them, or they would swap places after a refresh (#1683).
  *
  * Matched on `@id`, which every serialization carries, like `isMessageAlreadyListed` in
  * messageSignal.js. A message with no `@id` is kept rather than dropped: showing one twice is
@@ -107,7 +106,7 @@ export function mergeMessages(held, incoming) {
   let left = 0
   let right = 0
   while (left < held.length && right < incoming.length) {
-    if (writtenAt(held[left]) <= writtenAt(incoming[right])) {
+    if (comesFirst(held[left], incoming[right])) {
       push(held[left++])
     } else {
       push(incoming[right++])
@@ -121,6 +120,42 @@ export function mergeMessages(held, incoming) {
   }
 
   return merged
+}
+
+/**
+ * The newest page put into a pane that runs back from the newest message. A page that no longer reaches
+ * what is held (a laptop that slept, a stream that dropped) would leave messages missing in between with
+ * nothing to show it (#1683).
+ *
+ * @param {object[]} held oldest first
+ * @param {object[]} newest the newest page, oldest first
+ * @param {boolean} isSeeingLatest they follow the conversation, rather than reading higher up or away
+ * @returns {{messages: object[], isAtTail: boolean}} not at the tail once what they read is kept instead:
+ *   the pane then stops before what is missing, to be loaded on the way down
+ */
+export function withNewestPage(held, newest, isSeeingLatest) {
+  if (!leavesGap(held, newest)) return { messages: mergeMessages(held, newest), isAtTail: true }
+
+  // What is held past the gap was sent from here, before the page showed how much was missed.
+  const isBeforeGap = (message) => comesFirst(message, newest[0])
+  if (!isSeeingLatest) return { messages: held.filter(isBeforeGap), isAtTail: false }
+
+  const pastGap = held.filter((message) => !isBeforeGap(message))
+  return { messages: mergeMessages(pastGap, newest), isAtTail: true }
+}
+
+/** Nothing is missing when all that is held is newer: a message sent while the first page was loading. */
+function leavesGap(held, newest) {
+  if (held.length === 0 || newest.length === 0) return false
+  const [oldestOfPage] = newest
+
+  return writtenAt(held[0]) < writtenAt(oldestOfPage) && !isMessageAlreadyListed(held, oldestOfPage)
+}
+
+function comesFirst(message, other) {
+  const [at, otherAt] = [writtenAt(message), writtenAt(other)]
+
+  return at === otherAt ? (message.id ?? '') <= (other.id ?? '') : at < otherAt
 }
 
 /** Unparseable or missing sorts oldest, so a malformed row cannot jump to the end of a conversation. */

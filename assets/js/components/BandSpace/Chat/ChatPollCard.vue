@@ -113,12 +113,12 @@
             :placeholder="t('band_space_chat.poll.new_option_placeholder')"
             @keydown.esc.stop="closeOptionForm"
           />
-          <Button
+          <BusyButton
             type="submit"
             class="h-11 shrink-0"
             :label="t('band_space_chat.poll.add')"
-            :loading="isSavingOption"
-            :disabled="!newOption.trim() || isSavingOption"
+            :busy="isSavingOption"
+            :disabled="!newOption.trim()"
           />
         </form>
         <button
@@ -192,7 +192,6 @@
 </template>
 
 <script setup>
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
@@ -208,6 +207,7 @@ import {
   pollShare
 } from '../../../utils/chatPoll.js'
 import { focusWhenLost } from '../../../utils/lostFocus.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import { windowOnDemand } from '../../Global/windowOnDemand.js'
 import ChatPollFooter from './ChatPollFooter.vue'
 import ChatPollOptionText from './ChatPollOptionText.vue'

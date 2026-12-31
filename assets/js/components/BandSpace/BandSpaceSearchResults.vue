@@ -37,6 +37,13 @@
     </button>
   </div>
 
+  <!-- Always there, as a live region is only read when it changes. -->
+  <div role="status">
+    <p v-if="hasNoResult" class="py-6 m-0 text-center text-surface-600 dark:text-surface-300">
+      {{ t('band_space.search.no_result_for', { query: query.trim() }) }}
+    </p>
+  </div>
+
   <div v-if="isSearching" class="py-8 flex justify-center">
     <ProgressSpinner style="width: 2rem; height: 2rem" />
   </div>
@@ -81,12 +88,8 @@
     </p>
   </div>
 
-  <p v-else-if="groups.length === 0" class="py-6 m-0 text-center text-surface-600 dark:text-surface-300">
-    {{ t('band_space.search.no_result_for', { query: query.trim() }) }}
-  </p>
-
   <div
-    v-else
+    v-else-if="groups.length > 0"
     :id="listboxId"
     ref="listboxRef"
     role="listbox"
@@ -169,6 +172,9 @@ const { t } = useI18n()
 const listboxRef = ref(null)
 
 const isQueryShort = computed(() => props.query.trim().length < MIN_SEARCH_QUERY_LENGTH)
+const hasNoResult = computed(
+  () => props.hasSearched && !props.isSearching && !props.searchError && props.groups.length === 0
+)
 const isOpenedOrder = computed(() => props.order === RECENTS_ORDER.OPENED)
 // A short history is topped up with the band's latest changes, so the list starts with what was
 // opened rather than holding only that, and the heading says so.

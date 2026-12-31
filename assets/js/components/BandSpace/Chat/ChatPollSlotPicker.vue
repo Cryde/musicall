@@ -49,6 +49,9 @@
                 :invalid="!parseTimeText(row.start)"
                 :placeholder="t('band_space_agenda.entry.time_placeholder')"
                 :aria-label="t('band_space_chat.poll_slots.start', { day: dayLabel(row) })"
+                :aria-describedby="problemId(row)"
+                @focus="dayBeingTyped = row.day"
+                @blur="dayBeingTyped = null"
               />
               <InputMask
                 v-model="row.end"
@@ -57,6 +60,7 @@
                 :invalid="Boolean(row.end) && !parseTimeText(row.end)"
                 :placeholder="t('band_space_agenda.entry.time_placeholder')"
                 :aria-label="t('band_space_chat.poll_slots.end', { day: dayLabel(row) })"
+                :aria-describedby="problemId(row)"
               />
             </template>
             <Button
@@ -83,6 +87,8 @@
             <span v-if="absencesOn(row.day).length > 0" class="text-amber-800 dark:text-amber-300">
               {{ absentLabel(absencesOn(row.day)) }}
             </span>
+            <!-- Always there, as a live region is only read when it changes. -->
+            <span :id="problemId(row)" role="status" class="text-red-700 dark:text-red-400">{{ rowProblem(row, { isTypingStart: dayBeingTyped === row.day }) }}</span>
           </div>
         </li>
       </ul>
@@ -101,7 +107,7 @@ import { useI18n } from 'vue-i18n'
 import bandSpaceAbsenceApi from '../../../api/bandSpace/band-space-absence.js'
 import { dateFnsLocale } from '../../../i18n/formatLocale.js'
 import { absenceSentence, absencesBetween } from '../../../utils/absenceRange.js'
-import { endsNextDay, rowsForDays } from '../../../utils/chatDatePollDraft.js'
+import { endsNextDay, rowProblem, rowsForDays } from '../../../utils/chatDatePollDraft.js'
 import { POLL_MAX_OPTIONS } from '../../../utils/chatPoll.js'
 import { absentLabel } from '../../../utils/chatPollSlot.js'
 import { formatDayWithWeekday } from '../../../utils/date.js'
@@ -125,6 +131,10 @@ const today = startOfToday()
 const days = computed(() => rows.value.map((row) => row.day))
 /** Spelled out for a screen reader, the row showing « ven. 8 janv. ». */
 const dayLabel = (row) => format(row.day, 'EEEE d MMMM', { locale: dateFnsLocale() })
+
+/** Whose start is being typed: emptied to be typed again, it is not missing yet. */
+const dayBeingTyped = ref(null)
+const problemId = (row) => `${id}-problem-${row.day.getTime()}`
 
 function chooseDays(chosen) {
   rows.value = rowsForDays(rows.value, [chosen ?? []].flat())

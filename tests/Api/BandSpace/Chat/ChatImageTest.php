@@ -10,13 +10,17 @@ use App\Entity\BandSpace\BandSpaceFileVersion;
 use App\Entity\Message\Message;
 use App\Entity\Message\MessageThread;
 use App\Entity\User;
+use App\Event\MessagePostedEvent;
 use App\Repository\BandSpace\BandSpaceFileAttachmentRepository;
 use App\Repository\BandSpace\BandSpaceFileRepository;
+use App\Repository\Message\MessageAttachmentRepository;
+use App\Repository\Message\MessageMentionRepository;
 use App\Repository\Message\MessageRepository;
 use App\Service\BandSpace\Chat\ChatImageConverter;
 use App\Service\BandSpace\Chat\ChatImagePreviewStreamer;
 use App\Tests\ApiTestAssertionsTrait;
 use App\Tests\ApiTestCase;
+use App\Tests\Double\ScriptedEventListener;
 use App\Tests\Double\UnreliableStorageAdapter;
 use App\Tests\Factory\BandSpace\BandSpaceFactory;
 use App\Tests\Factory\BandSpace\BandSpaceMembershipFactory;
@@ -167,6 +171,51 @@ class ChatImageTest extends ApiTestCase
             ],
         ];
         $this->assertJsonEquals($expected);
+    }
+
+    /** Whoever refetches it on the live signal must find it whole (#1683). */
+    public function test_the_message_is_complete_by_the_time_members_are_told(): void
+    {
+        $this->client->disableReboot();
+        [$member, $space] = $this->memberWithChannel();
+        $singer = UserFactory::new()->asBaseUser()->create(['username' => 'chanteuse', 'email' => 'chanteuse@test.com']);
+        BandSpaceMembershipFactory::new(['bandSpace' => $space, 'user' => $singer])->create();
+        $task = TaskFactory::new()->create(['bandSpace' => $space, 'title' => 'Imprimer la setlist']);
+
+        // Read back from the database, where the refetch of another member looks.
+        $foundWhenTold = [];
+        self::getContainer()->get(ScriptedEventListener::class)->on(
+            MessagePostedEvent::class,
+            static function (MessagePostedEvent $event) use (&$foundWhenTold): void {
+                $messageId = (string) $event->message->id;
+                $container = self::getContainer();
+                $foundWhenTold = [
+                    'image' => $container->get(MessageRepository::class)->findForThread($event->message->thread, 1, 0)[0]['imageFileId'] ?? null,
+                    'mentions' => $container->get(MessageMentionRepository::class)->findUsernamesByMessageIds([$messageId], 'Compte supprimé'),
+                    'attachments' => array_column($container->get(MessageAttachmentRepository::class)->findByMessageIds([$messageId])[$messageId] ?? [], 'targetId'),
+                ];
+            },
+        );
+
+        $this->client->loginUser($member);
+        $this->client->request(
+            'POST',
+            '/api/band_spaces/' . $space->id . '/chat/messages',
+            ['content' => 'la setlist @[' . $singer->id . ']', 'attachments' => ['task-' . $task->id]],
+            ['image' => $this->jpegUpload(800, 600, 'setlist.jpg')],
+            ['CONTENT_TYPE' => 'multipart/form-data', 'HTTP_ACCEPT' => 'application/ld+json'],
+        );
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $file = self::getContainer()->get(BandSpaceFileRepository::class)->findOneBy(['bandSpace' => $space->id]);
+        $this->assertInstanceOf(BandSpaceFile::class, $file);
+        $message = self::getContainer()->get(MessageRepository::class)->findOneBy(['imageFileId' => $file->id]);
+        $this->assertInstanceOf(Message::class, $message);
+        $this->assertSame([
+            'image' => (string) $file->id,
+            'mentions' => [(string) $message->id => [(string) $singer->id => 'chanteuse']],
+            'attachments' => [(string) $task->id],
+        ], $foundWhenTold);
     }
 
     /** Re-encoding through GD would keep only the first frame, so a GIF is stored as it came. */
