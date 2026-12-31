@@ -89,27 +89,27 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
         $replyTo = $this->replyTargetResolver->resolve($data->replyTo, $channel);
 
         $content = $this->contentOf($data);
+        $mentionedUsers = $this->chatMentionResolver->resolve($bandSpace, $content);
         $image = $data->image instanceof File ? $this->chatMediaStore->storeImage($data->image, $bandSpace, $user) : null;
         $voiceNote = $data->voiceNote instanceof File ? $this->chatMediaStore->storeVoiceNote($data->voiceNote, $bandSpace, $user) : null;
         $media = $image ?? $voiceNote?->file;
-        $message = $this->sendMessage($channel, $user, $content, $media, $replyTo, $data->poll);
+        $message = $this->sendMessage($channel, $user, $content, $media, $replyTo, $data->poll, function (Message $message) use ($image, $voiceNote, $media, $user, $mentionedUsers, $data, $bandSpaceId, $membership): void {
+            // Set before attachMedia(), whose flush writes them along with the attachment row.
+            if ($image instanceof BandSpaceFile) {
+                $message->imageFileId = (string) $image->id;
+            }
+            if ($voiceNote instanceof StoredVoiceNote) {
+                $message->voiceNoteFileId = (string) $voiceNote->file->id;
+                $message->voiceNoteDurationSeconds = $voiceNote->durationSeconds;
+                $message->voiceNotePeaks = $voiceNote->peaks;
+            }
+            if ($media instanceof BandSpaceFile) {
+                $this->attachMedia($media, $message, $user);
+            }
 
-        // Set before attachMedia(), whose flush writes them along with the attachment row.
-        if ($image instanceof BandSpaceFile) {
-            $message->imageFileId = (string) $image->id;
-        }
-        if ($voiceNote instanceof StoredVoiceNote) {
-            $message->voiceNoteFileId = (string) $voiceNote->file->id;
-            $message->voiceNoteDurationSeconds = $voiceNote->durationSeconds;
-            $message->voiceNotePeaks = $voiceNote->peaks;
-        }
-        if ($media instanceof BandSpaceFile) {
-            $this->attachMedia($media, $message, $user);
-        }
-
-        $mentionedUsers = $this->chatMentionResolver->resolve($bandSpace, $content);
-        $this->recordMentions($message, $mentionedUsers);
-        $this->recordAttachments($message, $data->attachments, $bandSpaceId, $membership);
+            $this->recordMentions($message, $mentionedUsers);
+            $this->recordAttachments($message, $data->attachments, $bandSpaceId, $membership);
+        });
 
         // Built before the dispatch, so a listener cannot change what the sender is answered with.
         $result = $this->chatMessageBuilder->buildItem($message, $bandSpaceId, $membership);
@@ -124,22 +124,25 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
     /**
      * The media is already stored at this point, so a message that could not be sent takes it back
      * out: otherwise it would sit in the Files root, attached to nothing.
+     *
+     * @param \Closure(Message): void $recordWhatItCarries see MessageSenderProcedure::processByThread()
      */
-    private function sendMessage(MessageThread $channel, User $user, string $content, ?BandSpaceFile $media, ?Message $replyTo, ?ChatPollCreate $poll): Message
+    private function sendMessage(MessageThread $channel, User $user, string $content, ?BandSpaceFile $media, ?Message $replyTo, ?ChatPollCreate $poll, \Closure $recordWhatItCarries): Message
     {
         try {
             return $this->messageSenderProcedure->processByThread(
                 $channel,
                 $user,
                 $content,
-                // The poll in the message's own transaction, unlike what is recorded after it below: a poll
-                // message without its answers would be a question nobody can answer.
+                // The poll in the message's own transaction, unlike what is recorded once it is committed: a
+                // poll message without its answers would be a question nobody can answer.
                 function (Message $message) use ($replyTo, $poll): void {
                     $message->replyTo = $replyTo;
                     if ($poll instanceof ChatPollCreate) {
                         $this->chatPollCreator->addTo($message, $poll);
                     }
                 },
+                afterCommit: $recordWhatItCarries,
             );
         } catch (\Throwable $e) {
             if ($media instanceof BandSpaceFile) {
@@ -244,10 +247,7 @@ readonly class ChatMessagePostProcessor implements ProcessorInterface
     /**
      * The rows the renderer reads to name a member who has since left the band.
      *
-     * Written here rather than inside MessageSenderProcedure, and after it returns rather than during:
-     * that procedure is shared with direct messages, which have no mentions, and it holds pessimistic
-     * write locks on every member row plus the thread for the length of its transaction. Nothing that
-     * can wait for the commit belongs in there.
+     * Once the message is committed and before anybody is told, see MessageSenderProcedure::processByThread().
      *
      * Best-effort, like the notification, and for a reason that is easy to get wrong: by the time this
      * runs the message is **already committed** in its own transaction. Letting a failure here 500 the

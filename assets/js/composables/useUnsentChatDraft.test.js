@@ -51,6 +51,8 @@ describe('the draft of a conversation', () => {
     let hasLeft = false
     const composer = {
       held,
+      isSending: result.isSending,
+      keepIfLeft: result.keepIfLeft,
       type: (content) => {
         held.value = { ...held.value, content }
       },
@@ -194,6 +196,34 @@ describe('the draft of a conversation', () => {
     })
   })
 
+  it('is locked where it is being sent, and nowhere else (#1683)', async () => {
+    const first = openComposer()
+    first.type('Salut')
+    const message = first.send()
+    first.leave()
+    const [second, elsewhere] = [openComposer(), openComposer(ELSEWHERE)]
+    assert.deepEqual(
+      [first, second, elsewhere].map(({ isSending }) => isSending.value),
+      [true, false, false]
+    )
+
+    await message.fails()
+    assert.equal(first.isSending.value, false)
+  })
+
+  it('takes in what is only ready once its conversation was left (#1683)', async () => {
+    const recorded = (name) => ({ ...EMPTY, voiceNote: { name } })
+    const first = openComposer()
+    first.type('Salut')
+    assert.equal(first.keepIfLeft(recorded('held here')), false)
+    first.leave()
+    const elsewhere = openComposer(ELSEWHERE)
+    assert.equal(first.keepIfLeft(recorded('left')), true)
+
+    assert.deepEqual(elsewhere.held.value, EMPTY)
+    assert.deepEqual(openComposer().held.value, { ...recorded('left'), content: 'Salut' })
+  })
+
   it('is forgotten once the session has expired, on its way included', async () => {
     const [typed, sent] = [openComposer(), openComposer(ELSEWHERE)]
     typed.type('Salut')
@@ -203,6 +233,7 @@ describe('the draft of a conversation', () => {
 
     isSignedIn = false
     typed.leave()
+    typed.keepIfLeft(textDraft('Salut'))
     await message.fails()
     isSignedIn = true
     assert.deepEqual(openComposer().held.value, EMPTY)

@@ -14,6 +14,11 @@ import { recordingExtension } from './chatVoiceNote.js'
  * @property {string} playbackUrl an object URL for listening before sending, revoked with the draft
  */
 
+/** A recording nobody sent yet: cut short (#1665), or stopped to be heard first. */
+export function unsentVoiceNote(recording, durationSeconds) {
+  return { file: fileOf(recording), durationSeconds, hasFailed: false }
+}
+
 function fileOf(recording) {
   return new File([recording], `note-vocale.${recordingExtension(recording.type)}`, {
     type: recording.type
@@ -102,11 +107,6 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     }
   }
 
-  /** A recording nobody sent yet: cut short (#1665), or stopped to be heard first. */
-  function keep(recording, durationSeconds) {
-    restore({ file: fileOf(recording), durationSeconds, hasFailed: false })
-  }
-
   /** Holds a note, or puts back the one a composer kept when it left, with a playback URL of its own. */
   function restore({ file, durationSeconds, hasFailed }) {
     replaceDraft({ file, durationSeconds, hasFailed, playbackUrl: urls.create(file) })
@@ -125,5 +125,5 @@ export function createVoiceNoteSender({ deliver, onDraftChange, urls = browserOb
     replaceDraft(null)
   }
 
-  return { send, sendDraft, keep, restore, discard, dispose }
+  return { send, sendDraft, restore, discard, dispose }
 }

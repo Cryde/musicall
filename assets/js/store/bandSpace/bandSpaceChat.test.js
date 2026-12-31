@@ -613,6 +613,111 @@ describe('reading the band chat', () => {
     assert.equal(markAsRead.mock.callCount(), 1)
   })
 
+  describe('when it could not be marked read (#1683)', () => {
+    const comeBackDown = async () => {
+      await store.setSeeingLatest(false)
+      await store.setSeeingLatest(true)
+    }
+
+    it('is tried again the next time the reader sees the newest message', async () => {
+      markAsRead.mock.mockImplementationOnce(() => Promise.reject(new Error('500')))
+      await store.setSeeingLatest(true)
+      await settled()
+      await comeBackDown()
+      assert.equal(markAsRead.mock.callCount(), 2)
+      await settled()
+      await comeBackDown()
+      assert.equal(markAsRead.mock.callCount(), 2)
+    })
+
+    it('is not tried again on the band opened meanwhile', async () => {
+      const mark = Promise.withResolvers()
+      markAsRead.mock.mockImplementationOnce(() => mark.promise)
+      store.setSeeingLatest(true)
+      store.clear()
+      await store.loadMessages(OTHER_SPACE_ID)
+      await store.setSeeingLatest(true)
+      mark.reject(new Error('500'))
+      await settled()
+      await comeBackDown()
+      assert.deepEqual(
+        markAsRead.mock.calls.map((call) => call.arguments),
+        [[SPACE_ID], [OTHER_SPACE_ID]]
+      )
+    })
+  })
+
+  it('reads what the refresh of a read brings after the one of an arrival failed, and only that (#1683)', async () => {
+    await store.setSeeingLatest(true)
+    markAsRead.mock.resetCalls()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    mock.method(bandSpaceChatApi, 'getMessages', () => Promise.reject(new Error('500')), {
+      times: 1
+    })
+    await receive('m2')
+    assert.equal(markAsRead.mock.callCount(), 0)
+
+    for (let i = 0; i < 2; i++) {
+      store.handleChatRead(SPACE_ID)
+      mock.timers.runAll()
+      await settled()
+    }
+    assert.deepEqual(heldIds(), ['m1', 'm2'])
+    assert.equal(markAsRead.mock.callCount(), 1)
+    mock.timers.reset()
+  })
+
+  describe('when more were missed than a page holds (#1683)', () => {
+    const late = (id) => messageOf(id, { creation_datetime: '2027-01-01T10:00:00+00:00' })
+
+    beforeEach(async () => {
+      await store.setSeeingLatest(true)
+      markAsRead.mock.resetCalls()
+      mock.method(bandSpaceChatApi, 'getMessages', async () => ({
+        member: [late('m62'), late('m61')],
+        totalItems: 62
+      }))
+    })
+
+    const reconnect = () => store.handleIncomingMessage({ bandSpaceId: SPACE_ID, messageId: null })
+
+    it('starts again from the newest ones, for who was reading them', async () => {
+      await reconnect()
+      assert.deepEqual(heldIds(), ['m61', 'm62'])
+      assert.equal(store.isAtTail, true)
+      assert.equal(store.hasOlderMessages, true)
+      assert.equal(markAsRead.mock.callCount(), 1)
+    })
+
+    it('keeps what is read higher up, the missing ones being loaded on the way down', async () => {
+      await store.setSeeingLatest(false)
+      await reconnect()
+      assert.deepEqual(heldIds(), ['m1'])
+      assert.equal(store.isAtTail, false)
+      assert.equal(store.hasOlderMessages, false)
+      assert.equal(store.hasNewerMessages, true)
+      assert.equal(markAsRead.mock.callCount(), 0)
+
+      const windows = holdWindows()
+      const newer = store.loadNewerMessages(SPACE_ID)
+      windows.m1.resolve({ messages: [late('m60'), late('m61'), late('m62')], has_newer: false })
+      await newer
+      assert.deepEqual(heldIds(), ['m1', 'm60', 'm61', 'm62'])
+      assert.equal(store.isAtTail, true)
+      await store.setSeeingLatest(true)
+      assert.equal(markAsRead.mock.callCount(), 1)
+    })
+
+    it('goes to the message the reader sends from there', async () => {
+      await store.setSeeingLatest(false)
+      await reconnect()
+      mock.method(bandSpaceChatApi, 'postMessage', async () => late('m62'))
+      await store.sendMessage(SPACE_ID, 'Salut')
+      assert.deepEqual(heldIds(), ['m61', 'm62'])
+      assert.equal(store.isAtTail, true)
+    })
+  })
+
   describe('when messages arrive (#1678)', () => {
     let requests
 
@@ -1028,7 +1133,8 @@ describe('reading the band chat', () => {
     it('stays at the newest message, reached while a jump that then fails was on its way', async () => {
       const page = store.loadNewerMessages(SPACE_ID)
       const jump = store.jumpToMessage(SPACE_ID, 'pinned')
-      windows.read.resolve(windowOn('newest', { has_newer: false }))
+      const newest = messageOf('newest', { creation_datetime: '2027-01-01T10:00:00+00:00' })
+      windows.read.resolve(windowOn('newest', { has_newer: false, messages: [newest] }))
       await page
       windows.pinned.reject(new Error('500'))
       await jump

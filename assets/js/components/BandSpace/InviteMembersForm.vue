@@ -1,20 +1,20 @@
 <template>
   <div>
-    <form @submit.prevent="handleSubmit" class="flex gap-2 md:gap-3">
+    <form ref="form" @submit.prevent="handleSubmit" class="flex gap-2 md:gap-3">
       <InputText
         ref="field"
         v-model="typed"
         :placeholder="t('band_space.members.invite_placeholder')"
         :aria-label="t('band_space.members.invite_placeholder')"
         class="min-w-0 flex-1 max-md:!text-[0.9375rem]"
-        :disabled="isSending"
+        :readonly="isSending"
         :autofocus="autofocus"
       />
-      <Button
+      <BusyButton
         type="submit"
         :label="t('band_space.members.invite')"
         icon="pi pi-send"
-        :loading="isSending"
+        :busy="isSending"
         :disabled="parseInvitees(typed).length === 0"
       />
     </form>
@@ -30,12 +30,12 @@
 </template>
 
 <script setup>
-import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bandSpaceSettingsApi from '../../api/bandSpace/band-space-settings.js'
 import { parseInvitees, sendInvitations } from '../../utils/sendInvitations.js'
+import BusyButton from '../Global/BusyButton.vue'
 
 /**
  * Invites one or more people to a space, by email or username. Admin only server side, so the host shows it
@@ -56,12 +56,14 @@ const isSending = defineModel('sending', { type: Boolean, default: false })
 
 const { t } = useI18n()
 
+const form = useTemplateRef('form')
 const field = useTemplateRef('field')
 const typed = ref('')
 const sent = ref([])
 const refused = ref([])
 
 async function handleSubmit() {
+  if (isSending.value) return
   if (!props.keepSent) sent.value = []
   refused.value = []
   isSending.value = true
@@ -75,6 +77,9 @@ async function handleSubmit() {
   refused.value = outcome.refused
   typed.value = outcome.left
   isSending.value = false
+  // An empty field turns the button off, which would lose a keyboard's place. A finger's is left alone, or the
+  // keyboard of the phone would cover the answer.
+  if (typed.value === '' && form.value?.querySelector('button:focus-visible')) focus()
 }
 
 // Taken away while sending, by an admin demoted for instance: once unmounted, its events no longer reach the host,
@@ -88,5 +93,9 @@ async function inviteOne(invitee) {
   emit('invited', invitation)
 }
 
-defineExpose({ focus: () => field.value?.$el.focus() })
+function focus() {
+  field.value?.$el.focus()
+}
+
+defineExpose({ focus })
 </script>

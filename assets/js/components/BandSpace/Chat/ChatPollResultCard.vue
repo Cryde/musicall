@@ -32,7 +32,7 @@
         @click="emit('propose-dates')"
       />
       <!-- Nothing to do came out of a poll nobody answered: the message's own actions still make a task of it. -->
-      <Button
+      <BusyButton
         v-if="hasAnswers"
         class="h-9 flex-auto whitespace-nowrap max-md:h-11 pointer-coarse:h-11"
         :label="t('band_space_chat.poll_result.create_task')"
@@ -40,7 +40,7 @@
         severity="secondary"
         size="small"
         outlined
-        :loading="isTaskPending"
+        :busy="isTaskPending"
         @click="emit('create-task')"
       />
     </div>
@@ -53,6 +53,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserSecurityStore } from '../../../store/user/security.js'
 import { isDatePoll } from '../../../utils/chatPoll.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import ChatPollFooter from './ChatPollFooter.vue'
 import ChatPollRanking from './ChatPollRanking.vue'
 import ChatReplyQuote from './ChatReplyQuote.vue'

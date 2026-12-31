@@ -1,4 +1,4 @@
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, readonly, ref, watch } from 'vue'
 import { useUserSecurityStore } from '../store/user/security.js'
 import { addToDraft } from '../utils/chatAttachmentDraft.js'
 import { onReload } from '../utils/draftsOverReload.js'
@@ -22,7 +22,8 @@ export function useUnsentChatDraft({
   onFailedAfterLeaving
 }) {
   const userSecurityStore = useUserSecurityStore()
-  let isSending = false
+  // Of this composer alone: a slow upload locks no other conversation (#1683).
+  const isSending = ref(false)
   let hasLeft = false
 
   function keep(draft) {
@@ -47,7 +48,7 @@ export function useUnsentChatDraft({
 
   function keepWhatIsHeld() {
     // On its way: kept below if it fails, or a message that went out would come back as a draft.
-    if (!isSending && !isBlank()) keep(currentDraft())
+    if (!isSending.value && !isBlank()) keep(currentDraft())
   }
 
   const forgetReload = onReload(keepWhatIsHeld)
@@ -57,9 +58,19 @@ export function useUnsentChatDraft({
     keepWhatIsHeld()
   })
 
+  /**
+   * For what is only ready once the conversation has been left, such as the recording that ended there.
+   *
+   * @returns {boolean} whether it was too late to hold it here
+   */
+  function keepIfLeft(draft) {
+    if (hasLeft) keep(draft)
+    return hasLeft
+  }
+
   /** Sends the draft, and keeps it if that fails with nobody left on the conversation to resend it. */
   async function whileSending(draft, send) {
-    isSending = true
+    isSending.value = true
     try {
       await send()
     } catch (e) {
@@ -69,11 +80,11 @@ export function useUnsentChatDraft({
       }
       throw e
     } finally {
-      isSending = false
+      isSending.value = false
     }
   }
 
-  return { whileSending }
+  return { isSending: readonly(isSending), whileSending, keepIfLeft }
 }
 
 /** Two messages that never went out, as one. It has room for one photo and one voice note: the first of each. */

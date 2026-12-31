@@ -19,7 +19,7 @@
           :key="option.value"
           class="flex items-center gap-3 cursor-pointer"
         >
-          <RadioButton v-model="reason" :value="option.value" name="report-reason" :disabled="isSubmitting" />
+          <RadioButton v-model="reason" :value="option.value" name="report-reason" />
           <span class="text-sm">{{ option.label }}</span>
         </label>
         <small v-if="fieldErrors.reason" class="text-red-600 dark:text-red-400">{{ fieldErrors.reason }}</small>
@@ -34,7 +34,6 @@
           v-model="details"
           rows="4"
           fluid
-          :disabled="isSubmitting"
           :invalid="isTooLong || !!fieldErrors.details"
           aria-describedby="report-details-counter"
         />
@@ -54,12 +53,12 @@
 
       <div class="flex justify-end gap-2">
         <Button :label="t('shared.report.cancel')" severity="secondary" text :disabled="isSubmitting" @click="visible = false" />
-        <Button
+        <BusyButton
           type="submit"
           :label="t('shared.report.submit')"
           icon="pi pi-flag"
           severity="danger"
-          :loading="isSubmitting"
+          :busy="isSubmitting"
           :disabled="!canSubmit"
         />
       </div>
@@ -79,6 +78,7 @@ import { useI18n } from 'vue-i18n'
 import reportApi from '../../api/report/report.js'
 import { handleApiError } from '../../api/utils/handleApiError.js'
 import { REPORT_DETAILS_MAX_LENGTH, REPORT_REASON_OPTIONS } from '../../utils/reportTarget.js'
+import BusyButton from '../Global/BusyButton.vue'
 
 const HTTP_TOO_MANY_REQUESTS = 429
 
@@ -99,12 +99,10 @@ const errorMessage = ref('')
 const fieldErrors = ref({})
 
 const isTooLong = computed(() => details.value.length > REPORT_DETAILS_MAX_LENGTH)
-const canSubmit = computed(
-  () => !!reason.value && !!props.targetId && !isTooLong.value && !isSubmitting.value
-)
+const canSubmit = computed(() => !!reason.value && !!props.targetId && !isTooLong.value)
 
 async function handleSubmit() {
-  if (!canSubmit.value) {
+  if (!canSubmit.value || isSubmitting.value) {
     return
   }
 

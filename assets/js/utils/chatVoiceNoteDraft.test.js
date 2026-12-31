@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { createVoiceNoteSender } from './chatVoiceNoteDraft.js'
+import { createVoiceNoteSender, unsentVoiceNote } from './chatVoiceNoteDraft.js'
 
 /**
  * The composer's waiting voice note (#1057, #1681): kept on a failure or to be heard, sent as the very same
@@ -73,7 +73,7 @@ describe('createVoiceNoteSender', () => {
   it('keeps a recording without sending it, then sends it as any other', async () => {
     const built = build([true])
 
-    built.sender.keep(recording, 42)
+    built.sender.restore(unsentVoiceNote(recording, 42))
     assert.equal(built.delivered.length, 0)
     assert.equal(built.draft.file.name, 'note-vocale.webm')
     assert.equal(built.draft.durationSeconds, 42)
@@ -86,7 +86,7 @@ describe('createVoiceNoteSender', () => {
 
   it('says that a kept recording failed once a send did, and keeps its URL', async () => {
     const built = build([false])
-    built.sender.keep(recording, 42)
+    built.sender.restore(unsentVoiceNote(recording, 42))
     const kept = built.draft
 
     assert.equal(await built.sender.sendDraft(), false)

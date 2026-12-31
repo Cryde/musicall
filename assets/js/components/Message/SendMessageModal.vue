@@ -131,10 +131,10 @@
           text
           @click="forgetAndClose"
         />
-        <Button
+        <BusyButton
           :label="t('message.send_modal.send')"
           icon="pi pi-send"
-          :loading="isSending"
+          :busy="isSending"
           :disabled="!canSend"
           class="px-5"
           @click="sendMessage"
@@ -163,6 +163,7 @@ import { isPickedRecipient } from '../../utils/messageRecipient.js'
 import { revealField } from '../../utils/revealField.js'
 import { unsentMessages } from '../../utils/unsentDrafts.js'
 import { userHandle } from '../../utils/userHandle.js'
+import BusyButton from '../Global/BusyButton.vue'
 
 const props = defineProps({
   selectedRecipient: {
@@ -219,7 +220,6 @@ const canSend = computed(() => {
     !userSecurityStore.isAuthenticatedLoading &&
     content.value.trim().length > 0 &&
     targetRecipient.value &&
-    !isSending.value &&
     !isRecipientDeleted.value
   )
 })
@@ -284,7 +284,7 @@ function searchUsers(event) {
 }
 
 async function sendMessage() {
-  if (!canSend.value) return
+  if (!canSend.value || isSending.value) return
   if (!isPickedRecipient(targetRecipient.value)) {
     isRecipientMissing.value = true
     revealField(RECIPIENT_ID)

@@ -214,6 +214,7 @@ when@test:
             tags:
                 - { name: kernel.event_listener, event: kernel.request }
                 - { name: kernel.event_listener, event: Symfony\Component\Mailer\Event\MessageEvent }
+                - { name: kernel.event_listener, event: App\Event\MessagePostedEvent }
                 - { name: kernel.event_listener, event: App\Event\MessageSentEvent }
 
         # Only the interface, which is what publishers inject. Not mercure.hub.default itself: that

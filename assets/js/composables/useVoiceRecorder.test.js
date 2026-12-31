@@ -46,6 +46,9 @@ function fakeStream() {
   return { getTracks: () => [{ stop: () => stoppedTracks++ }] }
 }
 
+/** Past the fake recorder's own `setTimeout(0)`. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
+
 /** Holds the microphone back, as the permission prompt or a slow device does. */
 function holdMicrophone() {
   const requests = []
@@ -106,7 +109,7 @@ describe('useVoiceRecorder', () => {
     assert.equal(recorders.length, 1)
     recorder.cancel()
     // Let the cancelled recorder settle here, not during the next test.
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
   })
 
   it('answers a stop that is still settling with null when cancelled, rather than never', async () => {
@@ -118,7 +121,7 @@ describe('useVoiceRecorder', () => {
     recorder.cancel()
 
     assert.equal(await stopping, null)
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
     assert.equal(recorder.isRecording.value, false)
     assert.equal(stoppedTracks, 1)
   })
@@ -128,7 +131,7 @@ describe('useVoiceRecorder', () => {
     await recorder.start()
 
     recorder.cancel()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
 
     assert.equal(recorder.isRecording.value, false)
     assert.equal(stoppedTracks, 1)
@@ -206,7 +209,6 @@ describe('useVoiceRecorder', () => {
   })
 
   describe('when the microphone goes away while recording', () => {
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
     let kept
     let recorder
 
@@ -260,6 +262,60 @@ describe('useVoiceRecorder', () => {
     })
   })
 
+  describe('when the conversation is left while recording (#1683)', () => {
+    let kept
+    let recorder
+    let leave
+
+    beforeEach(async () => {
+      kept = []
+      const mounted = mountComposable(() =>
+        useVoiceRecorder({
+          onLimitReached: () => {},
+          onInterrupted: (recording) => kept.push(recording.type)
+        })
+      )
+      recorder = mounted.result
+      leave = mounted.unmount
+      await recorder.start()
+    })
+
+    it('hands back what it recorded, and releases the microphone', async () => {
+      now = 3000
+      leave()
+      await settled()
+      assert.deepEqual(kept, ['audio/webm;codecs=opus'])
+      assert.equal(stoppedTracks, 1)
+    })
+
+    it('hands back nothing that lasted less than a second', async () => {
+      now = 400
+      leave()
+      await settled()
+      assert.deepEqual(kept, [])
+      assert.equal(stoppedTracks, 1)
+    })
+
+    it('lets the note being sent go out, once', async () => {
+      now = 3000
+      const stopping = recorder.stop()
+      leave()
+      assert.equal((await stopping).type, 'audio/webm;codecs=opus')
+      await settled()
+      assert.deepEqual(kept, [])
+      assert.equal(stoppedTracks, 1)
+    })
+
+    it('hands back once what the microphone had just cut short', async () => {
+      now = 3000
+      recorders[0].stop()
+      leave()
+      await settled()
+      assert.equal(kept.length, 1)
+      assert.equal(stoppedTracks, 1)
+    })
+  })
+
   // #1663: it recorded unseen, and the limit sent the note to the conversation open by then.
   it('records nothing when the conversation is left before the microphone opens', async () => {
     const requests = holdMicrophone()
@@ -288,7 +344,7 @@ describe('useVoiceRecorder', () => {
     assert.equal(recorder.isRecording.value, true)
 
     recorder.cancel()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
     assert.equal(stoppedTracks, 1)
   })
 
@@ -308,7 +364,7 @@ describe('useVoiceRecorder', () => {
     assert.equal(stoppedTracks, 1)
     assert.equal(recorder.isRecording.value, true)
     recorder.cancel()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
     assert.equal(stoppedTracks, 2)
   })
 
@@ -338,6 +394,6 @@ describe('useVoiceRecorder', () => {
     assert.equal(recorder.isRecording.value, true)
     assert.equal(recorder.error.value, '')
     recorder.cancel()
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await settled()
   })
 })

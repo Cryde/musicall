@@ -97,8 +97,7 @@ readonly class MessagePostedListener
      * the message mentions is left out when the mention push reaches them: two pushes for one message
      * is one too many. Never throws, for the same reason as the signal below.
      *
-     * The mentions are resolved here rather than read back: this runs before the chat processor
-     * records them.
+     * The mentions are resolved here rather than read back: recording them is best effort.
      *
      * @param list<User> $members
      */

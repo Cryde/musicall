@@ -4,7 +4,8 @@ import {
   hasOlderToLoad,
   knownTotal,
   mergeMessages,
-  nextOlderPageToLoad
+  nextOlderPageToLoad,
+  withNewestPage
 } from './messagePagination.js'
 
 const at = (iri, time) => ({ '@id': iri, creation_datetime: time })
@@ -120,6 +121,22 @@ describe('mergeMessages', () => {
     )
   })
 
+  it('puts those of the same second in the order of the server, whichever came first (#1683)', () => {
+    const written = (id) => ({ id, ...at(`/api/messages/${id}`, '2026-09-11T10:00:00+00:00') })
+    const inOrder = ['a', 'b', 'c']
+
+    for (const [held, page] of [
+      [['b'], ['a', 'c']],
+      [['a', 'c'], ['b']],
+      [['c'], ['a', 'b', 'c']]
+    ]) {
+      assert.deepEqual(
+        mergeMessages(held.map(written), page.map(written)).map(({ id }) => id),
+        inOrder
+      )
+    }
+  })
+
   it('takes the fetched copy of a message it already held', () => {
     const held = [
       { '@id': '/api/messages/a', creation_datetime: '2026-09-11T10:00:00+00:00', content: 'old' }
@@ -177,5 +194,51 @@ describe('mergeMessages', () => {
 
     assert.equal(held.length, 1)
     assert.equal(page.length, 1)
+  })
+})
+
+describe('withNewestPage (#1683)', () => {
+  /** One a minute, numbered by it. */
+  const messages = (...minutes) =>
+    minutes.map((minute) => at(minute, `2026-09-11T10:${String(minute).padStart(2, '0')}:00+00:00`))
+  const shown = (held, page, isSeeingLatest) => {
+    const pane = withNewestPage(messages(...held), messages(...page), isSeeingLatest)
+    return { ids: pane.messages.map((message) => message['@id']), isAtTail: pane.isAtTail }
+  }
+
+  for (const isSeeingLatest of [true, false]) {
+    it(`adds a page that reaches what is held, ${isSeeingLatest ? '' : 'not '}seeing the latest`, () => {
+      // Down to a single message in common, the last one held.
+      assert.deepEqual(shown([1, 2, 3], [3, 4], isSeeingLatest), {
+        ids: [1, 2, 3, 4],
+        isAtTail: true
+      })
+      // The page goes further back than what is held: a message sent while the first page was loading.
+      assert.deepEqual(shown([4], [1, 2, 3], isSeeingLatest), {
+        ids: [1, 2, 3, 4],
+        isAtTail: true
+      })
+      assert.deepEqual(shown([], [1, 2], isSeeingLatest), { ids: [1, 2], isAtTail: true })
+      assert.deepEqual(shown([1, 2], [], isSeeingLatest), { ids: [1, 2], isAtTail: true })
+    })
+  }
+
+  it('starts again from the page when messages are missing before it, for who sees the latest', () => {
+    assert.deepEqual(shown([1, 2], [8, 9], true), { ids: [8, 9], isAtTail: true })
+  })
+
+  it('keeps what is read higher up, and stops before what is missing', () => {
+    assert.deepEqual(shown([1, 2], [8, 9], false), { ids: [1, 2], isAtTail: false })
+  })
+
+  it('sees what is missing behind a message sent from a pane that was late', () => {
+    assert.deepEqual(shown([1, 2, 9], [7, 8, 9], false), { ids: [1, 2], isAtTail: false })
+    assert.deepEqual(shown([1, 2, 9], [7, 8, 9], true), { ids: [7, 8, 9], isAtTail: true })
+  })
+
+  it('does so too when the page was read before that message was sent', () => {
+    // Kept at the end of what is read, it would pass for the newest one, with nothing missing before it.
+    assert.deepEqual(shown([1, 2, 10], [7, 8, 9], false), { ids: [1, 2], isAtTail: false })
+    assert.deepEqual(shown([1, 2, 10], [7, 8, 9], true), { ids: [7, 8, 9, 10], isAtTail: true })
   })
 })

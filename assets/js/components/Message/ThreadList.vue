@@ -25,9 +25,12 @@
           />
         </li>
       </ul>
-      <p v-else class="m-0 p-4 text-center text-sm text-surface-600 dark:text-surface-400">
-        {{ t('message.thread_list.no_match') }}
-      </p>
+      <!-- Always there, as a live region is only read when it changes. -->
+      <div role="status">
+        <p v-if="!visibleThreads.length" class="m-0 p-4 text-center text-sm text-surface-600 dark:text-surface-400">
+          {{ t('message.thread_list.no_match') }}
+        </p>
+      </div>
     </template>
 
     <LoadError

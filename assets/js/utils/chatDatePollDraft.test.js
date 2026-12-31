@@ -4,6 +4,7 @@ import {
   datePollFromDraft,
   emptyDatePollDraft,
   endsNextDay,
+  rowProblem,
   rowsForDays,
   slotFromRow
 } from './chatDatePollDraft.js'
@@ -110,6 +111,37 @@ describe('slotFromRow', () => {
     assert.equal(slotFromRow(rowOf({ start: '' })), null)
     assert.equal(slotFromRow(rowOf({ start: '25:00' })), null)
     assert.equal(slotFromRow(rowOf({ end: '19:75' })), null)
+  })
+})
+
+describe('rowProblem (#1683)', () => {
+  const UNKNOWN_HOUR = "Cette heure n'existe pas. Indique une heure entre 00:00 et 23:59."
+  const START_MISSING = "Indique l'heure de début, ou coche « Toute la journée »."
+
+  it('has nothing to say of hours that make a slot', () => {
+    assert.equal(rowProblem(rowOf()), null)
+    assert.equal(rowProblem(rowOf({ end: '' })), null)
+    assert.equal(rowProblem(rowOf({ start: '', isAllDay: true })), null)
+    assert.equal(rowProblem(rowOf({ start: '25:00', isAllDay: true })), null)
+  })
+
+  it('tells of an hour that does not exist, at either end', () => {
+    assert.equal(rowProblem(rowOf({ start: '25:00' })), UNKNOWN_HOUR)
+    assert.equal(rowProblem(rowOf({ end: '19:75' })), UNKNOWN_HOUR)
+    assert.equal(rowProblem(rowOf({ start: '', end: '24:00' })), UNKNOWN_HOUR)
+    assert.equal(rowProblem(rowOf({ start: '25:00' }), { isTypingStart: true }), UNKNOWN_HOUR)
+  })
+
+  it('asks for the start left empty, not while it is being typed', () => {
+    assert.equal(rowProblem(rowOf({ start: '' })), START_MISSING)
+    assert.equal(rowProblem(rowOf({ start: '' }), { isTypingStart: true }), null)
+  })
+
+  it('says nothing of an hour half typed', () => {
+    for (const hour of ['2_:__', '25:__', '25:0_']) {
+      assert.equal(rowProblem(rowOf({ start: hour }), { isTypingStart: true }), null)
+      assert.equal(rowProblem(rowOf({ end: hour })), null)
+    }
   })
 })
 

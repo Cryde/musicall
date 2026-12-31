@@ -3,8 +3,8 @@
     v-model:visible="visible"
     modal
     :header="followed ? t('band_space_chat.poll_create.dates_header') : t('band_space_chat.poll_create.header')"
-    :closable="!chatStore.isSending"
-    :close-on-escape="!chatStore.isSending"
+    :closable="!isSending"
+    :close-on-escape="!isSending"
     v-bind="sheetDialog"
   >
     <form :id="formId" class="flex flex-col gap-5" @submit.prevent="send" @keydown.enter="keepFromSending">
@@ -113,16 +113,16 @@
         :label="t('band_space_chat.poll_create.cancel')"
         severity="secondary"
         text
-        :disabled="chatStore.isSending"
+        :disabled="isSending"
         @click="visible = false"
       />
-      <Button
+      <BusyButton
         type="submit"
         :form="formId"
         :label="t('band_space_chat.poll_create.send')"
         icon="pi pi-send"
-        :loading="chatStore.isSending"
-        :disabled="!pollToSend || chatStore.isSending"
+        :busy="isSending"
+        :disabled="!pollToSend"
       />
     </template>
   </Dialog>
@@ -148,6 +148,7 @@ import {
 } from '../../../utils/chatPoll.js'
 import { emptyPollDraft, pollFromDraft } from '../../../utils/chatPollDraft.js'
 import { chatSendErrorMessage } from '../../../utils/chatSendError.js'
+import BusyButton from '../../Global/BusyButton.vue'
 import ChatPollSlotPicker from './ChatPollSlotPicker.vue'
 
 /**
@@ -222,6 +223,7 @@ const kind = ref(props.followed ? 'dates' : 'question')
 const drafts = ref({ question: KINDS.question.emptyDraft(), dates: KINDS.dates.emptyDraft() })
 const draft = computed(() => drafts.value[kind.value])
 const error = ref('')
+const isSending = ref(false)
 const pollToSend = computed(() => KINDS[kind.value].pollFrom(draft.value))
 
 /** Enter in a field would send a poll half written to the whole band. */
@@ -247,15 +249,18 @@ function removeOption(index) {
 }
 
 async function send() {
-  if (!pollToSend.value || chatStore.isSending) return
+  if (!pollToSend.value || isSending.value) return
 
   error.value = ''
+  isSending.value = true
   try {
     const { question, poll } = pollToSend.value
     await chatStore.sendPoll(props.bandSpaceId, question, poll, props.followed?.messageId)
   } catch (e) {
     error.value = chatSendErrorMessage(e)
     return
+  } finally {
+    isSending.value = false
   }
 
   drafts.value[kind.value] = KINDS[kind.value].emptyDraft()
